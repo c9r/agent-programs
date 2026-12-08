@@ -1,0 +1,253 @@
+# Validation
+
+Tests of the prototype's load-bearing assumptions. Each entry says what was run, what happened, and what it means. Entries are a record and aren't rewritten. Where a later entry changes what an earlier one means, the earlier one says so.
+
+Environment: macOS (Darwin 25.4), Claude Code CLI 2.1.339 (2.1.340 from E11 on), Node 26.8.2, pnpm 12.4.2, `@anthropic-ai/claude-agent-sdk` 0.3.337, `@modelcontextprotocol/sdk` 1.32.2. The CLI is logged in with a claude.ai subscription, and no `ANTHROPIC_API_KEY` is set.
+
+Every spawned process ran with the parent session's `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` variables removed. A child that inherits them believes it is nested inside the parent. The daemon must remove them too.
+
+## E1. Agent SDK sessions run on the subscription
+
+**Ran:** one `query()` on Haiku, with a scrubbed environment. The script read the `init` message and `accountInfo()`, made the SDK's usage request, and logged every `rate_limit_event`.
+
+**Happened:**
+- **Auth:** `init.apiKeySource` was `none`, and `accountInfo().apiProvider` was `firstParty` with a subscription type.
+- **Usage request:** returned `subscription_type: "max"` and the plan's usage windows.
+- **Rate-limit event:** the SDK emitted one. Only subscription sessions produce it. It reported overage disabled for the organization, so usage can't spill into credits.
+- **Cost:** `result.total_cost_usd` was 0.0034. That is the notional price of the API equivalent, not a charge.
+
+**Means:**
+- The daemon uses the Agent SDK for local sessions.
+- `total_cost_usd` is the measure local budgets use. *Later: every agent's `program-mod` meters usage, and this is the cross-check for local agents (E13).*
+- `rate_limit_event` gives the plan's usage windows.
+- The docs say a subscription login is for the owner's own use. A product would need API keys, which bears on the concept's pricing question.
+
+## E2. Pushing into a running session, and resuming an idle one
+
+**Ran:** an SDK `query()` in streaming-input mode, run in four steps:
+1. Message 1 asked for `sleep 6` via Bash.
+2. Message 2 was pushed while that ran.
+3. After the result, the session sat idle for 8 s, and then message 3 was pushed.
+4. The session was closed and continued twice with `claude -p --resume <id>`.
+
+**Happened:**
+- **Mid-turn push:** message 2 was absorbed into the running turn, and the turn produced one result.
+- **Idle push:** message 3 was answered in 1.0 s.
+- **Resume:** both resumes kept the session id and remembered the earlier messages. They took 1.6 s and 1.3 s end to end.
+
+**Means:**
+- A message that arrives mid-turn is seen at the agent's next model call.
+- Resuming is the recovery path for a local session whose process died. A closed session can't receive messages (E9), so agents stay live rather than being closed between turns.
+
+## E3. A spawned session mounts the program MCP server
+
+**Ran:** a stateless Streamable-HTTP MCP server with two tools, `whoami` and `send`. It identified the caller by bearer token. An SDK session mounted it over HTTP.
+
+**Happened:**
+- **Connection:** the server showed as `connected`.
+- **Calls:** the agent called `whoami` and then `send`, and the server attributed both calls to the right agent from the token alone.
+- **Tool loading:** MCP tools are deferred, so the agent spent one `ToolSearch` call loading them first.
+
+**Means:** the `mcp` package is one HTTP MCP server, served by the daemon and shared by local and cloud agents. A local agent is identified by a token the daemon mints at spawn, which carries no account credential. A cloud agent is identified by its session id (E5).
+
+## E4. Astro 7 in the pnpm monorepo
+
+**Ran:** a two-package pnpm workspace:
+- a `shared` package that exports raw `.ts`
+- a `ui` package with `astro@^7.4.14`
+
+Then `pnpm install` and a build.
+
+**Happened:** the install and build were clean, and the page rendered a string imported from the shared `.ts` source. Node 26 also ran `.ts` natively and ran `node:sqlite`.
+
+**Means:**
+- No package except the UI needs a build step.
+- The daemon uses `node:sqlite`.
+
+## E5. Cloud sessions from this machine
+
+**Ran:** from a throwaway repository:
+- `claude --cloud "<probe>"`
+- `claude -p --cloud <id> --output-format json "<follow-up>"`
+- `claude --teleport <id>`, to read the transcript
+
+**Happened:**
+- **Starting a session:** `claude --cloud` refuses to run without an interactive terminal.
+  - Under `expect`, after accepting the workspace-trust prompt once, it printed `Created cloud session: <title>`, the `View:` URL and a `--teleport` hint, then returned.
+  - With no GitHub remote, it uploaded the local repository.
+- **Follow-ups:** `claude -p --cloud <id> --output-format json "<msg>"` took 1.4 s and returned `{"ok":true,"session_id":…,"url":…}`. It never returns the reply.
+- **Inside the container:**
+  - It runs Ubuntu 24.04.
+  - `CLAUDE_CODE_REMOTE_SESSION_ID` holds the session's id, with a `cse_` prefix in place of `session_`.
+  - Egress goes through a proxy, which refused an unlisted host (example.com) with 403.
+- **Exfiltration check:** the agent refused to POST data to an unknown host.
+- **Configuration:** allowed domains and network secrets can be set only in the claude.ai environment editor.
+
+**Means:**
+- The cloud backend runs `claude --cloud` under a pseudo-terminal and reads the session id from its output.
+- Cloud agents reach the program only through the MCP server, at a host on the environment's allowlist.
+- A network secret is shared by every session in its environment, so it holds a program token. The daemon identifies each agent by its session id.
+- Quick tunnels change hostname on every run and live under a shared domain. The daemon's public host is therefore a named Cloudflare Tunnel on the owner's own domain.
+- The daemon can't see a cloud session's usage. Only the plan's usage windows (E1) reflect it. *Later: the agent's `program-mod` reports it (E14).*
+
+## E6. Keeping a local agent away from the owner's credentials
+
+**Ran:** an SDK session with the following setup:
+- an allowlisted environment
+- `Read` limited to its clone, plus a few Bash commands including `git *`
+- the SDK sandbox, allowed to read and write only the clone, with no network
+
+A decoy file sat beside the clone. The session tried to read it with `Read`, with `cat`, and through a git alias that runs a shell. It also tried an outbound request and writes outside the clone.
+
+**Happened:**
+- `Read` and `cat` were refused.
+- The git alias got past the tool rules, which `Bash(git *)` matches. The sandbox then blocked it.
+- The network request was blocked.
+- Writes outside the clone were refused once the sandbox denied them explicitly. Temp directories aren't covered by default.
+- Work inside the clone was unaffected.
+
+**Means:**
+- Bash in the SDK sandbox, plus an allowlisted environment, keeps the owner's credentials out of a local agent's reach. That is the charter's scoped access.
+- The sandbox is needed because `Bash(git *)` can run a shell.
+
+## E7. The subscription login can be checked without a model call
+
+**Ran:** an SDK `query()` in streaming-input mode, calling `accountInfo()` before any message was sent.
+
+**Happened:** it answered in 217 ms with `apiProvider: firstParty` and a subscription type.
+
+**Means:** the daemon checks the login once at start-up. All its sessions share that login.
+
+## E8. A cloud session runs the model it was started with
+
+**Ran:**
+- `claude --cloud "<desc>" --model haiku`.
+- Then `claude --model haiku --cloud "Reply with only the exact model id you are running as."`, with the reply read through `--teleport`.
+
+**Happened:**
+- With `--model` after `--cloud`, the CLI read it as part of the description and failed.
+- With `--model` first, the session replied `claude-haiku-5-5`.
+
+**Means:** the cloud backend passes `--model` before `--cloud`.
+
+## E9. Claude Code's messaging reaches the program's sessions
+
+**Ran:** two local sessions, each told to answer any cross-session message by replying to its sender:
+- an Agent SDK session started with `extraArgs: { name: 'ap-sdk-probe' }`
+- a `claude --bg -n ap-bg-probe` session
+
+From another session, `ListAgents` was checked, then each was sent a message with `SendMessage`. A cloud session was also sent a message asking for a reply. Finally both local sessions were stopped, and one was messaged again.
+
+**Happened:**
+- Both local sessions were listed under their names: the SDK one as `interactive`, the other as `bg`.
+- The idle SDK session started a turn on its own when the message arrived, and replied. The background session also replied.
+- Sending to the cloud session succeeded. The tool reported that a cloud session can message a computer only after the owner allows it in the Claude app on a trusted device, and no reply came.
+- Once a session had stopped, sending to it failed: "No agent named 'ap-sdk-probe' is reachable".
+
+**Means:**
+- Local agents are Agent SDK sessions named after their agent. Messaging between them is Claude Code's own, and it wakes an idle session. *Later: the program carries its own messages, delivered by the `program-mod` (E13, E14).*
+- An agent must stay alive to receive messages, so every live session counts against the concurrency limit until its supervisor stops it.
+- A cloud agent can message local agents only once the owner has allowed it on a trusted device.
+
+## E10. `/goal` keeps an Agent SDK session working until its condition holds
+
+**Ran:** two SDK sessions, each sent `/goal <condition>` as input:
+1. A goal the agent could meet in one turn: a file containing a number.
+2. A goal it couldn't. The session's standing rule was to add exactly 1 to a counter per turn and then end the turn, so reaching 3 took several turns. `/goal count.txt contains 3` was sent after the first turn.
+
+A third session listed its tools.
+
+**Happened:**
+- **One-turn goal:** the session answered "Goal set" and worked straight to the condition.
+- **Multi-turn goal:** the agent took the counter to 2 and ended its turn. With no further input, the goal check sent it back. It took the counter to 3, and the session then ended.
+- **Tools:** `goal` appears as a slash command, but there is no tool through which an agent can set or change a goal.
+
+**Means:**
+- A goal makes an agent keep working until it's done, with no one prompting it.
+- Only a session's input can set its goal. The daemon controls the input of the local sessions it starts, so it sets goals there. *Later: a mod can run `/goal` from inside the session (E13).* The owner sets the program lead's goal by typing `/goal` in its Remote Control session.
+
+## E11. MCP elicitation reaches the terminal, not Remote Control
+
+**Ran:** first, an HTTP MCP server with two tools, run in an SDK session on Haiku, with an `onElicitation` callback and no settings sources (`settingSources: []`). The agent was told to call both tools.
+- `project(name, budget)` sent a form-mode elicitation asking for a budget, with the requested amount as the default.
+- `publish(pkg)` sent a URL-mode elicitation pointing at a page on the server. After an accept, it sent the completion notification.
+
+**Happened:**
+- **Capability:** the client advertised `elicitation: { form: {}, url: {} }`.
+- **Form:** `onElicitation` received the message and the schema. Its answer, an accept that changed the budget from 20 to 12, reached the tool in 14 ms.
+- **URL:** `onElicitation` received the URL and its `elicitationId`. After the server's completion notification, the session emitted a `system` message of subtype `elicitation_complete`.
+- **The agent:** it couldn't answer either elicitation itself. It reported the owner's answer as the tool returned it.
+- **Hooks:** the SDK's types show that an `Elicitation` hook can answer an elicitation without showing it, and an `ElicitationResult` hook can change the answer before it reaches the server.
+- **Cost:** `total_cost_usd` was 0.0027.
+
+**Then ran:** the `project` tool alone, from an interactive `claude` session on Haiku driven under `expect`. A second interactive session was started with `--remote-control`, and the owner opened it on a phone while its elicitation was pending.
+
+**Happened:**
+- **Terminal:** the session showed a dialog headed "MCP server 'program' requests your input", with the message, a budget field set to 20, and Accept and Decline. Typing 12 and accepting reached the server as `{"action":"accept","content":{"budget":12}}`.
+- **Remote Control:** no form appeared. The owner got only a notification that the session needed attention on the computer.
+
+**Means:**
+- Elicitation reaches the owner only at the terminal where the session runs. The program lead is reached over Remote Control, so the prototype doesn't use elicitation.
+- Its answers also pass through the session, where a hook can forge them.
+- The owner's approvals are out of band, through the daemon's owner API.
+
+## E12. Channels deliver into local interactive sessions, not cloud sessions
+
+**Ran:** a dependency-free stdio MCP server that declares the `claude/channel` capability and, 20 s after the session initializes, pushes one `notifications/claude/channel` event asking Claude to write a word to a file. It was mounted from a repository's `.mcp.json`, with `MCP_PROTOCOL_NEGOTIATION=legacy`.
+- **Local:** an interactive `claude --dangerously-load-development-channels server:program` session on Haiku, left idle at its prompt.
+- **Cloud:** the same repository and flag, with `claude --model haiku --dangerously-load-development-channels server:program --cloud "<brief>"`. Afterward, the session was asked through `claude -p --cloud <id>` to report on the server, and its transcript was read with `--teleport`.
+
+**Happened:**
+- **Local start:** Claude Code asked to approve the project's MCP server, then showed a warning about development channels that has to be acknowledged in the terminal.
+- **Local delivery:** the event arrived 20 s after initialization, started a turn in the idle session, and Claude wrote the file.
+- **Cloud start:** the local CLI showed the same warning, then created the session.
+- **Cloud delivery:** in the container, the server started, completed the handshake and sent its event, but the event never reached Claude. No file was written, and the agent found no `program` server among its tools.
+
+**Means:**
+- A channel can wake an idle local interactive session and deliver a message labeled with its source.
+- A custom channel needs `--dangerously-load-development-channels` and a terminal to acknowledge it. Claude Code's documentation says the flag is ignored with `-p` and in the Agent SDK, so it doesn't reach the prototype's local agents, which are SDK sessions.
+- A cloud session runs the server but doesn't register it as a channel, and drops its events silently. Channels can't deliver to cloud agents.
+
+## E13. A mod delivers the program's messages and goals into a local session
+
+**Ran:** a mod, `program-inbox`, as a plugin directory in a repository's `.claude/skills/`. From a `session.start` hook it starts a timer that, every 3 s, calls the `program` server's `inbox` tool with `$.mcp.call`, which uses the session's own MCP connection and credentials. It submits each message with `$.prompt.submit`, and runs a goal with `$.command.run({ command: 'goal', args })`.
+- **Local:** an Agent SDK session on Haiku, given the mod through the SDK's `plugins` option and the `program` server over HTTP with a per-agent token. After its first turn it sat idle, with its streaming input open. The server queued a message at 20 s and a goal at 50 s.
+- **Cloud:** the same repository, uploaded by `claude --model haiku --cloud "<brief>"` with no GitHub remote. With no server to reach, the mod instead submitted a fixed prompt 20 s after start, and appended a timestamp to a file every 5 s. The session was left idle for about 100 s, then kept busy for 30 s by a foreground command.
+
+**Happened:**
+- **Identity:** the server identified each `inbox` call by the agent's token. No credential reached the mod.
+- **Message:** delivered about 2 s after it was queued. It started a turn in the idle session. Its origin was `{ kind: 'plugin', name: 'program-inbox' }`, so Claude read it under a sentence naming the plugin as its sender, not as the owner's words.
+- **Goal:** `$.command.run` answered "Goal set", and Claude worked until the condition held.
+- **Cost:** polling made no model calls: 31 polls in 95 s.
+- **Cloud:** the mod's folder was in the container, but no prompt arrived and no timestamp was written, idle or busy. The mod didn't run in that session.
+
+**Not tested:** a cloud session from a repository cloned from GitHub, and a plugin added to the account at claude.ai/customize/plugins, which Claude Code documents as the way plugins reach cloud sessions. Whether an idle cloud container keeps a mod's timers running.
+
+**Means:**
+- Locally, the program delivers its own messages: the mod pulls them through the agent's existing connection to the `program` server, so delivery needs no socket path, no settings for inbound messages, and nothing outside the session.
+- A message arrives labeled as the plugin's, never as the owner's words.
+- The mod can set a goal from inside the session. The daemon no longer needs to control a session's input to set its goal.
+
+## E14. The mod reaches a cloud session through a marketplace in the program repository
+
+**Ran:** a private GitHub repository, cloned by cloud sessions started with `claude --model haiku --cloud "<brief>"` from a local clone whose remote was that repository. Each copy of the probe mod registered a tool, appended a timestamp to its own file every 5 s, and submitted a fixed prompt 20 s after it started. The first session tried three routes at once:
+- the mod in `.claude/skills/`
+- the repository as a plugin marketplace (`.claude-plugin/marketplace.json`), declared in its `.claude/settings.json` under `extraKnownMarketplaces` with a GitHub source, with the mod under `enabledPlugins`
+- a `SessionStart` hook in `.claude/settings.json` that added that marketplace and installed a second copy at user scope
+
+The agent was then asked to add the marketplace from the clone's own path and install from it. A second, fresh session used only the path route: a `SessionStart` hook running `claude plugin marketplace add "$CLAUDE_PROJECT_DIR"`, with the mod under `enabledPlugins`. It was left idle for 10 minutes.
+
+**Happened:**
+- **`.claude/skills/`:** skipped. `claude plugin list` said the workspace wasn't trusted when plugins were scanned. The agent declined to set the trust flag from a script.
+- **GitHub source:** failed. The container has no credentials for cloning a private repository over HTTPS.
+- **The clone's own path:** the marketplace was added, and both enabled copies loaded into the running session without a restart. `/reload-plugins`, sent with `claude -p --cloud`, answered that it isn't available over a remote connection, and wasn't needed.
+- **Unattended:** in the fresh session, the hook added the marketplace 7 s before the first heartbeat. The mod's prompt started a turn in the idle session.
+- **Idle:** 115 heartbeats in 10 minutes, at most 5 s apart except for one 39 s gap. A 2.5-minute idle stretch in the first session showed no gap over 5.0 s.
+- **Starts:** the fresh session's mod submitted its 20 s prompt twice, so a mod can start more than once in one session.
+
+**Not tested:** the mod calling the `program` server from the cloud, which needs the tunnel. A goal run by the mod in a cloud session. Idle stretches longer than 10 minutes.
+
+**Means:**
+- The program repository ships the mod as a plugin marketplace, enables it in `.claude/settings.json`, and adds the marketplace from the clone with a `SessionStart` hook. Every cloud agent then runs the mod, with no credential, no network and no setup by the owner.
+- An idle cloud session keeps running the mod, so the mod can deliver messages and goals to it as it does locally (E13).
+- Delivery must tolerate the mod starting more than once: the inbox clears as it's read, so each message reaches the session once.

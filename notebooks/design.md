@@ -1,0 +1,164 @@
+# Design
+
+How the prototype in `notebooks/prototype.md` is built. The measurements are in `notebooks/validation.md`.
+
+The platform enforces the hard limits the owner sets for each managed program: depth, concurrency, budget, reserved calls and credentials. They are the program's settings, which the daemon holds outside every repository. The charter doesn't set them. Messaging goes through the `program` MCP server. Everything else is agent judgment, guided by the charter.
+
+## Packages
+
+| Package | Holds |
+| :- | :- |
+| `shared` | types and event types, used by the daemon and the UI |
+| `daemon` | the store, the spawn gate, the session backends, the repository hooks' receiver, the owner API, the event stream |
+| `mcp` | the `program` MCP server's tools, served by the daemon over HTTP, and the `program-mod` |
+| `ui` | Astro 7 |
+
+Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step.
+
+## Types
+
+```ts
+type AgentId = string;                       // "ag_…"
+type Principal = AgentId | 'owner';
+type Role = 'program-lead' | 'project-lead' | 'worker';
+type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';
+
+interface Agent {
+  id: AgentId; name: string;                 // name is also its messaging name
+  role: Role; project: string | null;
+  supervisor: Principal; depth: number;
+  backend: 'local' | 'cloud' | 'scripted'; sessionId: string | null;
+  model: string; brief: string; state: AgentState;
+  budget: number; spent: number; delegated: number;   // notional USD, priced from the token usage the program-mod reports
+}
+
+interface Project { name: string; budget: number; createdBy: AgentId; approvedAt: string | null }   // approved by the owner, out of band
+```
+
+## Tools
+
+| Tool | Does |
+| :- | :- |
+| `whoami` | name, role, project, supervisor, and direct reports with their states |
+| `spawn(name, brief, goal, project?, model?, budget?, backend?)` | checks the hard limits and starts a direct report with its brief. Its `program-mod` then runs the goal as `/goal` (E10, E13). Returns its name |
+| `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` runs it as `/goal` (E13) |
+| `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
+| `fund(name, amount)` | gives a direct report more of the caller's remaining budget |
+| `retire(name, successor?)` | retires a direct report and reassigns its reports, to `successor` or to the caller |
+| `send(to, text)` | sends a message to one or more agents by name. The daemon queues it for each recipient and logs it |
+| `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, and says whether its budget is spent. `guide` returns the caller's role guide. `meter` records one model request's token usage |
+| `project(name, budget)` | program lead only: creates a project with a budget from the program's remainder, as `spawn` creates an agent |
+
+A project needs the owner's approval before its lead can start. Approval is out of band: the owner gives it through the owner API, never through an agent's tools or session, and may change the budget in doing so. Nothing about it passes through the program lead, so no agent can approve a project. How the owner and the program lead reach the decision is up to them.
+
+Every agent works toward a goal, and Claude Code's `/goal` keeps it working until the goal holds (E10). The owner sets the program lead's goal by typing `/goal` in its Remote Control session, or the program lead proposes one when the program is founded. Each lead gives its reports their goals. Steering means changing a goal.
+
+Agents message each other with `send`. A child reports its result to its supervisor by message. Escalations carry each level's recommendation in the message text.
+
+## The spawn gate
+
+`spawn` checks four things, and nothing else:
+
+- **Depth:** the program's limit, from its settings.
+- **Concurrency:** the program's limits on local and cloud sessions, from its settings.
+- **Budget:** the child's budget fits in what the caller has left to hand out: `budget − spent − delegated`.
+- **New projects:** a project lead can be started only for a project the owner has approved. Its budget is the project's budget.
+
+A refusal names the limit that was hit. The agent decides what to do next.
+
+**Budget:**
+- **Metering:** every agent's `program-mod` reads each model request's token usage from a `turn.step` hook and reports it to the daemon, local or cloud alike. For local agents the SDK's reported usage per turn is a cross-check (E1).
+- **At the limit:** the daemon stops a local agent at the end of the turn that reaches its budget. A cloud session can't be stopped from the CLI, so there the `program-mod` stops it instead: once the daemon reports the budget spent, its `turn.step` hook answers without calling the model.
+- A lead can give a report more budget from its own remainder with `fund`. The program lead can fund project leads from the program's remainder. The program's budget is the owner's setting, changed out of band through the owner API.
+- The agent can edit its own copy of the mod, so the mod's metering and stop are a convenience, not a guarantee. The plan's usage windows still bound everything (E1).
+
+**Concurrency:**
+- Every live session holds a slot. An agent stays live so it can receive messages, until its supervisor stops it.
+- Stopping a cloud agent frees its slot. Its session lingers idle at claude.ai until someone archives it, because the CLI can't stop a cloud session.
+
+## Reserved calls
+
+- **Starting a project:** the program lead creates it with `project`, and the owner approves it out of band. The gate then admits that project's lead.
+- **API billing, raising limits, publishing:** already impossible for agents. No API key, no raised limit and no publishing credential ever reaches them.
+- **Changing the charter:** goes to the owner like any reserved call.
+- **The escalation path:** a request reaches the owner through the program lead, one message per level, each adding its recommendation.
+
+## Session backends
+
+```ts
+interface SessionSpec { agent: Agent; brief: string; token: string | null; cwd: string; extraDirs: string[] }
+
+interface SessionBackend {
+  start(spec: SessionSpec): Promise<{ sessionId: string; url?: string }>;
+  stop(agent: Agent): Promise<void>;
+}
+```
+
+**Local:** an Agent SDK session named after its agent, loading the `program-mod`. The mod polls the `program` server's `inbox` tool through the session's own MCP connection, submits each message into the session, and runs each goal as `/goal` from inside it (E13). The session gets the mod through the SDK's `plugins` option. Each local session gets:
+- **Working directory:** a clone of the program repository, so `CLAUDE.md`, the charter and the repository's `.claude/settings.json` apply. Clones of the deliverable repositories are added as extra directories.
+- **System prompt:** the `program-mod` adds the role's guide (see Role guides). The brief, which names the supervisor, is the session's first message.
+- **MCP:** the `program` server over HTTP, with the agent's token (E3).
+- **Environment:** built from an allowlist, with Bash running in the SDK sandbox, so the owner's credentials stay out of reach (E6).
+
+**Cloud:** `claude --model <m> --cloud "<brief>"`, run under a pseudo-terminal, starts the session (E5, E8). Its `program-mod` loads from the program repository's marketplace (E14) and delivers its messages and goals, as a local agent's does.
+- **Reaching the daemon:** a cloud agent reaches the daemon's tools through the MCP server, published by a named Cloudflare Tunnel on the owner's domain.
+- **Credentials:** the environment's network secret holds the program token.
+- **Identity:** the repository's `.mcp.json` sends `CLAUDE_CODE_REMOTE_SESSION_ID` as a header, and the daemon maps it to the agent it spawned.
+- **What the container holds:** no credential.
+
+**Program lead:** a long-lived interactive session with Remote Control, started by the daemon under a pseudo-terminal with the program's MCP config, the `program-mod` through `--plugin-dir`, and its brief.
+
+**Scripted:** fixture scripts in place of a model, through the same MCP server, gate and repositories.
+
+## Role guides
+
+The daemon keeps one short guide per role, as Markdown: program lead, project lead and worker. Each is best practice from running programs: how a lead curates its branch and decides when to report, how it filters notifications, how it writes a message, how it decides instead of asking, how a program can use its repository. They are written the way Claude Code's own system prompt treats software work: practice that holds for almost any program, never specific to one kind of work and never a procedure to follow. They are guidance, not rules: nothing checks them, and a program's charter overrides them.
+
+Every agent's `program-mod` reads its role's guide with `guide` and adds it to the system prompt with a `prompt.compose` hook, which can add, replace or drop any section of it. The same mod does this for local agents, cloud agents and the program lead. The section sits after the cache boundary, so agents of one role share their cached prefix up to it.
+
+## Repositories
+
+- **Program repository:** branches are `main`, `project/<name>` and `proposal/<agent>/<n>`. Agents push and merge with plain git. A merge request is a message to the lead, referencing the proposal branch.
+- **What the platform puts in a program repository:** `CHARTER.md`, a `CLAUDE.md` that pulls it in, and the `program-mod` as a plugin marketplace. Its `.claude/settings.json` enables the mod, denies Claude Code's own `SendMessage` and `ListAgents` so every message takes the one path, and has a `SessionStart` hook that adds the marketplace from the clone (E14). The hook acts only in cloud sessions, so local agents, which get the mod through the SDK, leave the owner's user settings alone. Everything else in the repository is the program's own.
+- **Deliverable repositories:** the same pattern. Workers commit to proposal branches, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
+- **Locally:** every repository is a bare repo on disk. A post-receive hook reports each push and merge to the daemon.
+- **In the cloud:** every repository has a private GitHub copy. The daemon pushes local changes to it and fetches cloud agents' branches back.
+
+## Event log
+
+The event log records what the platform does, and nothing else.
+
+- **Format:** every state change is one JSON line: `seq`, `ts`, `type`, `actor` and `data`.
+- **What it records:**
+  - spawns, each with its brief and goal
+  - goals set, stops, retirements and reassignments
+  - agents' state changes
+  - refusals at the gate, naming the limit
+  - turns and spend
+  - projects created and approved, and changes to the program's settings
+  - pushes and merges, as refs and SHAs, reported by the repositories' hooks
+  - messages sent with `send`: sender, recipients and text
+- **What it doesn't record:** transcripts and file contents. Each session's transcript is Claude Code's record of the session, and the repositories hold the files.
+- **Why it's enough for oversight:** every decision that goes through the platform is in the log, with its stated reason: a spawn's brief, a goal, a merge's commit message. The reasoning behind decisions that never touch the platform is in the transcripts and the program repository.
+- **Storage:** the daemon appends to SQLite and rebuilds its state by replaying the log.
+- **Audit:** the log is the audit log.
+
+## Owner access
+
+- The owner talks to the program lead in its session, over Remote Control or in the UI's program lead chat.
+- The UI reads local agents' transcripts through the daemon. For a cloud agent it links to the session at claude.ai.
+- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives only in the daemon's memory and reaches the browser through a one-time login link.
+- The subscription login is checked once when the daemon starts (E7).
+
+## Cloud setup for development
+
+Needed only from milestone 4, when cloud agents have to reach the daemon on the owner's machine. Two steps need the repository owner, because they need the owner's own login or device:
+1. Log `cloudflared` in, in the browser.
+2. In the claude.ai environment editor, create an environment:
+   - **Network access:** Limited.
+   - **Allowed domains:** the tunnel's hostname.
+   - **Network secret:** the program token, sent to that hostname.
+
+   This is UI-only. If the Chrome extension is connected, the developing session does it.
+
+Everything else is development work: creating the named tunnel to the daemon's cloud port, and the private GitHub copies of the test fixture's program and deliverable repositories.

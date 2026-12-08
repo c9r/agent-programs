@@ -1,0 +1,22 @@
+@CHARTER.md
+
+# agent-programs
+
+The proof of concept for agent-programs: Claude running a program as a hierarchy of Claude Code sessions, with a daemon standing in for the platform.
+
+## The record
+
+- `STATUS.md`: where things stand.
+- `PLAN.md`: what is intended, milestone by milestone.
+- `notebooks/concept.md`: the concept.
+- `notebooks/prototype.md`: how the prototype implements it.
+- `notebooks/design.md`: how the prototype is built.
+- `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number (E1–E14).
+
+## Working rules
+
+- Any `claude` process or Agent SDK session you start must have `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` removed from its environment. Otherwise it believes it is nested in your session.
+- Decide and keep working. When you make a call the owner would want to know about, tell them in one sentence: the decision, its reason, and what would reverse it. Ask only about the charter's reserved calls.
+- Never use Sonnet, for anything.
+- Write American English.
+- A milestone is done only when a live run on the test fixture shows it end to end. Its event log is kept in `fixtures/runs/`, and the run gets a notebook entry.
