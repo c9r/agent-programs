@@ -48,7 +48,7 @@
     --color-danger-border: light-dark(#ecc5bd, #5e3029);
     --color-focus: light-dark(#3a6fc0, #86ade8);
 
-    /* ---- Agent states: the platform's own words, one mark each ---- */
+    /* ---- Agent states: the platform's own names, one mark each ---- */
     --color-state-working: light-dark(#e0601a, #ff8a3d);
     --color-state-working-halo: light-dark(rgb(224 96 26 / 0.5), rgb(255 138 61 / 0.55));
     --color-state-waiting: light-dark(#56708c, #8aa3bf);

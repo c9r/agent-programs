@@ -39,7 +39,7 @@ const SHOWN = 40;
 
 /**
  * Claude Code's own record of the session, newest first, since the owner opens
- * it to see what the agent is doing: its words, the turns it was given, and its
+ * it to see what the agent is doing: what it said, the turns it was given, and its
  * tool calls folded, a call with no result yet marked running.
  */
 function Transcript({ a, t: read }: { a: Agent; t: TranscriptState | undefined }) {

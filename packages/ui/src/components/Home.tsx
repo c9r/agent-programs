@@ -55,7 +55,7 @@ function StartLead() {
             <h2>Start the program lead</h2>
             <p class="t-secondary">It works for you from here: it proposes projects for you to approve, and brings you only what the charter reserves to you.</p>
           </div>
-          <Field label="Brief" hint="what you want, in your own words">
+          <Field label="Brief" hint="what you want the program to do">
             <TextArea rows={5} value={brief} onInput={(e) => setBrief((e.target as HTMLTextAreaElement).value)} />
           </Field>
           <Field label="Goal" hint="the condition it works toward until it holds">
@@ -130,9 +130,9 @@ function LandedRepo({ v, name }: { v: View; name: string }) {
 }
 
 /**
- * Where the program stands, in the words of the people who know: the goal it
+ * Where the program stands, from the people who know: the goal it
  * works toward, the lead's own status, its last report to the owner, and the
- * owner's last word to it, which in a program like the capstone carries the
+ * owner's last message to it, which in a program like the capstone carries the
  * owner's verification.
  */
 function Standing({ v, lead }: { v: View; lead: Agent }) {
@@ -177,7 +177,7 @@ function Standing({ v, lead }: { v: View; lead: Agent }) {
         <CardBody>
           <div class="standing__part">
             <h3 class="t-label standing__label">
-              <span>Your last word to it</span>
+              <span>Your last message</span>
               <span class="standing__source"><Time ts={told.ts} /></span>
             </h3>
             <Expandable lines={4}><RichText class="t-secondary" text={told.text} /></Expandable>
@@ -285,7 +285,7 @@ export function Home({ v }: { v: View }) {
         <div class="section home">
           <div class="home__col">
             <section class="home__standing" aria-labelledby="standing">
-              <div class="section-head"><h2 id="standing">Standing</h2><span class="section-head__aside">in the lead's words and yours</span></div>
+              <div class="section-head"><h2 id="standing">Standing</h2><span class="section-head__aside">from the lead's status and messages</span></div>
               <Standing v={v} lead={lead} />
             </section>
             <section class="home__landed" aria-labelledby="landed">

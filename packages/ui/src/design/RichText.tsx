@@ -53,7 +53,7 @@ function blocks(text: string): Block[] {
   return out;
 }
 
-/** An agent's words with their paragraphs, lists and code kept. */
+/** An agent's text with its paragraphs, lists and code kept. */
 export function RichText({ text, class: cls }: { text: string; class?: string }) {
   return (
     <div class={cls ? `rich ${cls}` : 'rich'}>

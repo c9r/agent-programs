@@ -9,7 +9,7 @@ type Turn = { ts: string; kind: 'brief' | 'owner' | 'lead' | 'goal'; text: strin
 /**
  * The conversation the owner has with the program lead: the brief that started
  * it, what the owner said, what the lead sent the owner, and the goals the
- * owner set. The owner's words reach the lead's session as typed; Remote
+ * owner set. The owner's messages reach the lead's session as typed; Remote
  * Control is the other way in.
  */
 export function Chat({ v }: { v: View }) {

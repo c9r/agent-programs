@@ -1,5 +1,5 @@
 /* The reset and the elements' defaults, then the type roles every view sets
-   text in: the serif for the program's own words, the sans for the interface,
+   text in: the serif for the program's own text, the sans for the interface,
    mono for SHAs, branches and tool names. */
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }

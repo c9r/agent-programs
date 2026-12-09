@@ -440,7 +440,7 @@
   .expandable__clip[data-long] { mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5lh), transparent); }
   .expandable__toggle { margin-block-start: var(--space-1-5); }
 
-  /* ---- Rich text: an agent's words, with its lists and code kept ---- */
+  /* ---- Rich text: an agent's text, with its lists and code kept ---- */
   .rich { overflow-wrap: anywhere; }
   .rich > * + * { margin-block-start: var(--flow-block); }
   .rich ul, .rich ol { padding-inline-start: var(--flow-indent); }
