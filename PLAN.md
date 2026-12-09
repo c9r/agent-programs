@@ -51,6 +51,19 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
    - **Usage:** not a constraint, the owner says: the full run goes ahead at $40 an arm with a four-hour cap. Its guard stops it cleanly at 97% of the account's weekly window, before a full window could fail every session mid-run. Program leads in harness runs have Remote Control off, so they don't notify the owner.
    - **Verified by:** each arm's event log, and a notebook entry comparing them. If the program doesn't beat the flat arm, that is the finding.
 
+## Beyond the capstone: the scale programs are for
+
+*From the owner, December 9.* A program is many disparate parts that have to agree, not one deliverable with one test suite. sqllogictest and test262 are project-scale: they test whether depth helps on one large project, and can't test what a program is for. The target scale is something like a commerce platform better than Shopify. It would run on Cloudflare, be AI-native in how owners build their stores and how shoppers use them, have an MCP server for finding products, and take payments through Stripe. It would run Claude Code sessions in Cloudflare containers to make custom storefronts from standard components, and finding the line between agents' creative freedom and standards, accessibility and maintainability would be part of the program's own work.
+
+We work up to it. What that scale needs from the platform marks the rungs:
+- **Cloud agents** (milestone 4).
+- **Several deliverable repositories** with interfaces their leads negotiate.
+- **More than one login:** the owner has 14 accounts, so a daemon that spreads agents across logins becomes a real need.
+- **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Some judgment stays with the owner as the customer, and the reserved calls fall there: live payment keys, production deploys, domains.
+- **Long horizons:** compaction, restarts and steering over days and months.
+
+**The next rung** after the capstone: a small program with genuinely separate parts, such as an API, a web front end and an MCP server for one modest product, each verified on its own and together, run over several days.
+
 The UI can start once the event format settles at the end of milestone 1, working against scripted runs.
 
 ## Not built
