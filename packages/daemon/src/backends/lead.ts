@@ -49,6 +49,13 @@ export class LeadBackend implements SessionBackend {
     const env = { ...this.ws.env(dirs) };
     for (const dir of [dirs.cwd, ...dirs.extra]) ensureTrusted(this.claude, dir, env);
 
+    // A background session outlives the daemon: one still running is the lead,
+    // and gets no second session resuming the same conversation.
+    if (spec.resume && agent.sessionId && (await this.running(agent.sessionId, env))) {
+      this.reporter.session(agent.id, agent.sessionId, agent.url);
+      return;
+    }
+
     const label = `${this.program()}-${agent.name}`;
     const resume = spec.resume && agent.sessionId;
     const args = [
@@ -72,6 +79,17 @@ export class LeadBackend implements SessionBackend {
     const sessionId = await this.sessionIdOf(short, env);
     this.reporter.session(agent.id, sessionId, null);
     if (this.remoteControl) void this.findUrl(agent.id, sessionId, env);
+  }
+
+  /** Whether a background session is still running, by `claude agents`. */
+  private async running(sessionId: string, env: Record<string, string>): Promise<boolean> {
+    try {
+      const { stdout } = await run(this.claude, ['agents', '--json'], { env });
+      const found = (JSON.parse(stdout) as Array<{ sessionId: string; status?: string | null }>).find((a) => a.sessionId === sessionId);
+      return !!found?.status;
+    } catch {
+      return false;
+    }
   }
 
   private async sessionIdOf(short: string, env: Record<string, string>): Promise<string> {
