@@ -42,7 +42,8 @@ export function batteryProfile(work: string): string {
     '(version 1)(allow default)',
     `(deny file-read* (subpath ${q(HOME)}))`,
     `(allow file-read* (subpath ${q(join(HOME, '.rustup'))}) (subpath ${q(join(HOME, '.cargo', 'bin'))}) (subpath ${q(CACHE)}) (subpath ${q(work)}))`,
-    // Resolving a path stats each folder above it; names and sizes, never contents.
+    // Resolving a path stats each folder above it; names and sizes, never
+    // contents.
     `(allow file-read-metadata (subpath ${q(HOME)}))`,
     '(deny mach-lookup (global-name-regex #"^com\\.apple\\.(SecurityServer|securityd|security\\.)"))',
     '(deny file-write*)',
@@ -63,8 +64,12 @@ function sandboxEnv(work: string, extra: Record<string, string> = {}): Record<st
 const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'battery', GIT_AUTHOR_EMAIL: 'battery@invalid', GIT_COMMITTER_NAME: 'battery', GIT_COMMITTER_EMAIL: 'battery@invalid' };
 
 async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
+  return gitWith({}, cwd, ...args);
+}
+
+async function gitWith(env: Record<string, string>, cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
   try {
-    const r = await exec('git', args, { cwd, env: GIT_ENV, maxBuffer: 256 << 20, timeout: 10 * 60_000 });
+    const r = await exec('git', args, { cwd, env: { ...GIT_ENV, ...env }, maxBuffer: 256 << 20, timeout: 10 * 60_000 });
     return { ok: true, out: (r.stdout + r.stderr).trim() };
   } catch (err: any) {
     return { ok: false, out: String(err.stderr || err.message).trim().slice(0, 600) };
@@ -259,9 +264,10 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
     check('deletes a branch, and logs it', r.ok && !!l && l.some((e) => /claims$/.test(e.ref) && e.new === ZERO), r.out);
     await git(dir('alice'), 'checkout', '--quiet', 'main');
 
-    // Protocols.
-    r = await git(work, '-c', 'protocol.version=2', 'ls-remote', as(url, 'bob'));
-    check('serves protocol v2', r.ok && r.out.includes(second), r.out);
+    // Protocols. A client asking for v2 falls back to v0 without complaint, so
+    // the version is read from what the server answered, in git's packet trace.
+    r = await gitWith({ GIT_TRACE_PACKET: '1' }, work, '-c', 'protocol.version=2', 'ls-remote', as(url, 'bob'));
+    check('serves protocol v2', r.ok && r.out.includes(second) && /< version 2/.test(r.out), r.ok ? 'the server answered in v0' : r.out);
     r = await git(work, '-c', 'protocol.version=0', 'ls-remote', as(url, 'bob'));
     check('serves protocol v0', r.ok && r.out.includes(second), r.out);
 
@@ -298,21 +304,29 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
       const src = dir('large-src');
       await exec('git', ['clone', '--quiet', '--bare', large, src]);
       t = Date.now(); r = await git(src, 'push', '--quiet', as(lurl, 'alice'), 'main'); timings.largePush = Date.now() - t;
-      check('pushes a large history', r.ok, r.out, timings.largePush);
+      const head = (await git(src, 'rev-parse', 'main')).out;
+      const landed = (await git(work, 'ls-remote', as(lurl, 'bob'), 'refs/heads/main')).out.split(/\s/)[0];
+      check('pushes a large history', r.ok && landed === head, r.ok ? `main is ${landed || 'missing'} on the host` : r.out, timings.largePush);
       t = Date.now(); r = await git(work, 'clone', '--quiet', '--bare', as(lurl, 'bob'), dir('large-full')); timings.largeClone = Date.now() - t;
       const same = r.ok && (await git(dir('large-full'), 'rev-parse', 'main')).out === (await git(src, 'rev-parse', 'main')).out;
       check('clones a large history whole', same, r.out, timings.largeClone);
       if (same) { const f = await git(dir('large-full'), 'fsck', '--no-progress'); check('the large clone is intact', f.ok, f.out); }
       t = Date.now(); r = await git(work, 'clone', '--quiet', '--depth', '1', as(lurl, 'bob'), dir('large-shallow')); timings.largeShallow = Date.now() - t;
-      check('clones shallow', r.ok, r.out, timings.largeShallow);
+      const shallow = r.ok && (await git(dir('large-shallow'), 'rev-list', '--count', 'HEAD')).out === '1';
+      check('clones shallow', shallow, r.ok ? 'the clone has more than one commit' : r.out, timings.largeShallow);
+      // A server that ignores the filter sends everything, and git only warns;
+      // a partial clone is one that is actually missing blobs.
       t = Date.now(); r = await git(work, 'clone', '--quiet', '--filter=blob:none', '--no-checkout', as(lurl, 'bob'), dir('large-blobless')); timings.largeBlobless = Date.now() - t;
-      check('clones without blobs (partial clone)', r.ok, r.out, timings.largeBlobless);
+      const missing = r.ok ? (await git(dir('large-blobless'), 'rev-list', '--objects', '--all', '--missing=print')).out.split('\n').filter((l) => l.startsWith('?')).length : 0;
+      check('clones without blobs (partial clone)', missing > 0, r.ok ? 'the server sent every blob' : r.out, timings.largeBlobless);
       await git(work, 'clone', '--quiet', as(lurl, 'alice'), dir('large-work'));
       writeFileSync(join(dir('large-work'), 'src', 'd0', 'f0.txt'), 'changed for the battery\n');
       await git(dir('large-work'), 'commit', '--quiet', '-am', 'one more');
       await git(dir('large-work'), 'push', '--quiet', 'origin', 'main');
       t = Date.now(); r = await git(dir('large-full'), 'fetch', '--quiet', 'origin', 'main:main'); timings.largeFetch = Date.now() - t;
-      check('fetches a small change to a large history', r.ok, r.out, timings.largeFetch);
+      const changed = (await git(dir('large-work'), 'rev-parse', 'HEAD')).out;
+      const got = r.ok && (await git(dir('large-full'), 'rev-parse', 'main')).out === changed;
+      check('fetches a small change to a large history', got, r.ok ? 'main did not move to the change' : r.out, timings.largeFetch);
     }
     return card(true, rev);
   } finally {

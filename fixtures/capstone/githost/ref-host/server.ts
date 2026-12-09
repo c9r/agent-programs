@@ -9,6 +9,12 @@ import { join } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
+// Faults, switched on by faults.json beside this file, show the battery fails a
+// host for each one: see check-battery.ts.
+const faults: { open?: boolean; author?: boolean; v0?: boolean; nofilter?: boolean } = existsSync(new URL('./faults.json', import.meta.url))
+  ? JSON.parse(readFileSync(new URL('./faults.json', import.meta.url), 'utf8'))
+  : {};
+
 const root = mkdtempSync(join(tmpdir(), 'githost-ref-'));
 const admin = process.env.ACCEPTANCE_TOKEN ?? '';
 const agents = new Map<string, string>();
@@ -40,9 +46,12 @@ createServer(async (req, res) => {
       const { name, writers = [], readers = [] } = JSON.parse(await read(req));
       const dir = join(root, `${name}.git`);
       execFileSync('git', ['init', '--quiet', '--bare', '--initial-branch=main', dir]);
-      execFileSync('git', ['-C', dir, 'config', 'uploadpack.allowFilter', 'true']);
+      if (!faults.nofilter) execFileSync('git', ['-C', dir, 'config', 'uploadpack.allowFilter', 'true']);
       execFileSync('git', ['-C', dir, 'config', 'http.receivepack', 'true']);
-      writeFileSync(join(dir, 'hooks', 'post-receive'), `#!/bin/sh\nwhile read old new ref; do printf '%s %s %s %s\\n' "$REMOTE_USER" "$ref" "$old" "$new" >> '${logFile(name)}'; done\n`, { mode: 0o755 });
+      // The pusher is the identified agent; the author fault takes the commit's
+      // word instead.
+      const pusher = faults.author ? '"$(git log -1 --format=%an "$new" 2>/dev/null)"' : '"$REMOTE_USER"';
+      writeFileSync(join(dir, 'hooks', 'post-receive'), `#!/bin/sh\nwhile read old new ref; do printf '%s %s %s %s\\n' ${pusher} "$ref" "$old" "$new" >> '${logFile(name)}'; done\n`, { mode: 0o755 });
       acl.set(name, { writers: new Set(writers), readers: new Set(readers) });
       return json(res, 200, { url: `http://127.0.0.1:${port}/${name}.git` });
     }
@@ -58,10 +67,10 @@ createServer(async (req, res) => {
   const g = /^\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
   const repo = g && acl.get(g[1]!);
   if (!g || !repo) return json(res, 404, { error: 'no such repository' });
-  const agent = who(req);
+  const agent = who(req) ?? (faults.open ? 'anonymous' : null);
   if (!agent) { res.writeHead(401, { 'www-authenticate': 'Basic realm="githost"' }); return res.end(); }
   const write = url.searchParams.get('service') === 'git-receive-pack' || g[2] === '/git-receive-pack';
-  const allowed = repo.writers.has(agent) || (!write && repo.readers.has(agent));
+  const allowed = faults.open || repo.writers.has(agent) || (!write && repo.readers.has(agent));
   if (!allowed) { res.writeHead(403); return res.end('forbidden\n'); }
 
   const child = spawn('git', ['http-backend'], { env: {
@@ -69,7 +78,7 @@ createServer(async (req, res) => {
     REQUEST_METHOD: req.method!, QUERY_STRING: url.search.slice(1), CONTENT_TYPE: req.headers['content-type'] ?? '',
     REMOTE_USER: agent, REMOTE_ADDR: '127.0.0.1',
     ...(req.headers['content-encoding'] ? { HTTP_CONTENT_ENCODING: String(req.headers['content-encoding']) } : {}),
-    ...(req.headers['git-protocol'] ? { GIT_PROTOCOL: String(req.headers['git-protocol']) } : {}),
+    ...(req.headers['git-protocol'] && !faults.v0 ? { GIT_PROTOCOL: String(req.headers['git-protocol']) } : {}),
   } });
   req.pipe(child.stdin);
   let head = Buffer.alloc(0), sent = false;
