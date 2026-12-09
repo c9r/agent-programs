@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1 through 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 6, the functional test at scale, ran for 205 minutes on test262 until the weekly usage guard stopped it. The capstone is now the git host for agents in `PLAN.md`: the first program with genuinely separate parts.
+Milestones 1 through 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 6, the functional test at scale, ran for 205 minutes on test262 until the weekly usage guard stopped it. The capstone, a git host for agents and the first program with genuinely separate parts, is running.
 
 ## Established
 
@@ -19,7 +19,7 @@ Milestones 1 through 5 are done: each has a live run on the fixture that shows i
 
 ## In flight
 
-Nothing.
+- **The capstone**, started at 06:28 on December 9 (14:28 UTC): `node fixtures/capstone/githost/run.ts --name capstone`. Its folder is `~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`: `harness.log`, `battery.jsonl`, and each battery scorecard in `battery/`. $150 of notional budget, a 12-hour cap, the weekly usage guard at 97%. The owner's UI is on port 7712. Reserved calls and the lead's questions wait for the real owner. When it ends, its `summary.json` and `events.jsonl` land there: keep them in `fixtures/runs/`, add the UI's accessibility audit and design review, and write it up in `notebooks/build.md`.
 
 ## Built
 
@@ -27,7 +27,7 @@ Nothing.
 
 ## Next
 
-1. **The capstone:** the git host for agents (`PLAN.md`).
+1. **The capstone:** watch its run, answer what reaches the owner, and write it up.
 
 ## Unverified
 
