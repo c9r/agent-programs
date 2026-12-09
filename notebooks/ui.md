@@ -44,7 +44,7 @@ Every color that differs by scheme is a `light-dark()` pair, and `color-scheme` 
 - **Inverse:** `--color-inverse`, `-hover`, `--color-text-on-inverse`, for the primary button.
 - **The one accent,** a rust, for what needs the owner and for spend: `--color-accent`, `-text` (on its soft fill), `-soft`, `-border`.
 - **Feedback:** `--color-success` and `-soft` (landed, merged), `--color-danger`, `-soft` and `-border` (failed, refused), `--color-focus`.
-- **Agent states:** `--color-state-working` and its `-halo`, `-waiting`, `-idle`, `-ended`, `-failed`, and `--color-owner`. Working is a saturated orange, the most alive color on the page; it was a pale peach that read as inactive.
+- **Agent states:** `--color-state-working` and its `-halo`, `-idle`, `-ended`, `-failed`, and `--color-owner`. Working is a saturated orange, the most alive color on the page; it was a pale peach that read as inactive.
 - **Model families:** Opus purple, Haiku blue-grey, Fable amber, each a background and foreground pair.
 - **Meter:** `--color-meter-track`, `-fill` (the accent), `-reserve`.
 - **Elevation:** `--shadow-raised` (cards, the selected nav item), `--shadow-overlay` (menus), `--shadow-dialog` over `--color-scrim`, `--shadow-composer`.
@@ -93,7 +93,7 @@ Views also share compositions in `components/bits.tsx`: **ModelBadge**, **AgentL
 
 ### What an agent is doing
 
-`lib/doing.ts` answers it from two sources and takes the newer. The transcript (`/api/transcript/<agent>`, Claude Code's own record of a local session) gives the last tool call, named by its description where it has one ("Running `Bash` Spool push to disk and time phases"), or the last thing the agent said, and when; a tool call with no result yet is running, and the program's `wait` reads as "Waiting for a message or an event". The event log gives the last thing it did on the platform: told someone something, pushed, started an agent, set a goal. A cloud agent, whose transcript lives at claude.ai, still gets an honest line from the log, and the line's tooltip says which source it came from, or that a local agent's transcript isn't on this machine. A working agent whose newest activity is over ten minutes old reads "quiet since" in the accent. Transcripts are read once per agent and again every fifteen seconds while it is live, shared across views. A recorded run replayed in time cuts transcripts and repository history at the replay's position, so nothing runs ahead of the log.
+`lib/doing.ts` answers it from two sources and takes the newer. The transcript (`/api/transcript/<agent>`, Claude Code's own record of a local session) gives the last tool call, named by its description where it has one ("Running `Bash` Spool push to disk and time phases"), or the last thing the agent said, and when; a tool call with no result yet is running. The event log gives the last thing it did on the platform: told someone something, pushed, started an agent, set a goal. A cloud agent, whose transcript lives at claude.ai, still gets an honest line from the log, and the line's tooltip says which source it came from, or that a local agent's transcript isn't on this machine. A working agent whose newest activity is over ten minutes old reads "quiet since" in the accent. Transcripts are read once per agent and again every fifteen seconds while it is live, shared across views. A recorded run replayed in time cuts transcripts and repository history at the replay's position, so nothing runs ahead of the log.
 
 ### Rules
 
@@ -102,7 +102,7 @@ Views also share compositions in `components/bits.tsx`: **ModelBadge**, **AgentL
 - Every state a view can be in gets a decided rendering: empty, live, something ready for the owner, finished, recorded, failed, signed out. Counts never say zero out loud; an absent count means none.
 - Everything the owner can see has an address.
 - Alignment is by baseline wherever text meets text; dots sit on the baseline so they line up with the x-height.
-- Terms are the platform's own: working, waiting, idle, stopped, retired, failed; project lead, worker; landed, pushed, merged.
+- Terms are the platform's own: working, idle, stopped, retired, failed; project lead, worker; landed, pushed, merged.
 
 ## Chrome
 

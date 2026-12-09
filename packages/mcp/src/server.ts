@@ -32,7 +32,7 @@ const usageSchema = z.object({
 });
 
 /** Builds the `program` MCP server for one authenticated agent. */
-export function programServer(platform: Platform, caller: AgentId, request?: AbortSignal): McpServer {
+export function programServer(platform: Platform, caller: AgentId): McpServer {
   const s = new McpServer({ name: 'program', version: '0.1.0' });
 
   s.registerTool('whoami', {
@@ -50,7 +50,7 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
     inputSchema: {
       name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).describe('Unique in the program, lowercase with dashes. Others message it by this name.'),
       brief: z.string().describe('Its first message.'),
-      goal: z.string().describe('The condition it works toward, checked by Claude Code\'s /goal.'),
+      goal: z.string().describe('The condition it works toward until it holds; make it checkable.'),
       project: z.string().optional().describe('Program lead only: the approved project whose lead this is.'),
       model: z.string().optional().describe('Model alias, such as haiku or opus. Defaults to the program\'s default.'),
       budget: z.number().positive().optional().describe('Notional USD from your headroom. Required except for a project lead.'),
@@ -90,8 +90,7 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
       'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
       'Keep it short, and point to files and SHAs instead of pasting them.',
     // Lenient about shape: a single name, or `message` for `text`. A failed
-    // send made in parallel with a wait would leave an agent waiting on a
-    // report it never sent.
+    // send would leave its supervisor waiting on a report it never got.
     inputSchema: {
       to: z.union([z.string(), z.array(z.string()).min(1)]),
       text: z.string().min(1).optional(),
@@ -102,16 +101,6 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
     if (!text) throw new Refusal('Give the message in `text`.');
     return platform.send(caller, typeof a.to === 'string' ? [a.to] : a.to, text);
   }));
-
-  s.registerTool('wait', {
-    description:
-      'Wait for a message or a new goal, when you have nothing to do until one arrives: a report\'s result, a reply, an approval. ' +
-      'Returns the messages as soon as any arrive, or after `seconds` (default and at most 240) with nothing; then call it again. ' +
-      'Waiting this way costs nothing. Ending your turn to wait does not work while you have a goal: Claude Code sends you back to it.',
-    inputSchema: { seconds: z.number().int().nonnegative().max(240).optional() },
-    // A wait whose caller has gone, cancelled or disconnected, must not take
-    // messages it can't deliver.
-  }, (a, extra) => run(() => platform.wait(caller, a.seconds, request ? AbortSignal.any([extra.signal, request]) : extra.signal)));
 
   s.registerTool('project', {
     description:
@@ -136,7 +125,7 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
 
   s.registerTool('meter', {
     description: 'Internal to the program-mod. Do not call it.',
-    inputSchema: { usage: usageSchema.optional(), state: z.enum(['working', 'idle']).optional(), entered: z.array(z.string()).optional() },
+    inputSchema: { usage: usageSchema.optional(), state: z.enum(['working', 'idle']).optional() },
   }, (a) => run(() => { platform.meter(caller, a); return 'ok'; }));
 
   return s;

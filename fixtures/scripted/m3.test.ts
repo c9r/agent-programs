@@ -7,48 +7,54 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
+import { startDaemon, type Script, type ScriptContext } from '../../packages/daemon/src/index.ts';
 import { agentByName, type Agent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+
+/** The next message, as the session reads it. */
+async function next(ctx: ScriptContext): Promise<{ text: string }> {
+  const i = await ctx.receive((i) => i.kind === 'message') as { from: string; text: string };
+  return { text: `Message from ${i.from}:\n\n${i.text}` };
+}
 
 const scripts: Record<string, Script> = {
   async lead(ctx) {
     await ctx.call('project', { name: 'core', budget: 4, purpose: 'truncate' });
-    await ctx.call('wait', { seconds: 10 });   // the owner approves
+    await next(ctx);   // the owner approves
     await ctx.call('spawn', { name: 'core-lead', project: 'core', brief: 'b', goal: 'g' });
     // A second project: its lead waits on the owner's approval, whatever the
     // lead tries.
     await ctx.call('project', { name: 'docs', budget: 2, purpose: 'README' });
     assert.match((await ctx.call('spawn', { name: 'docs-lead', project: 'docs', brief: 'b', goal: 'g' })).text, /hasn't approved docs/);
-    const up = await ctx.call('wait', { seconds: 10 });
+    const up = await next(ctx);
     assert.match(up.text, /core-lead:[\s\S]*w1 recommends[\s\S]*core-lead recommends/);
     await ctx.call('send', { to: ['owner'], text: `Decision needed (reserved): publish pkg 0.2.0? ${up.text.split('\n').slice(2).join(' ')} lead recommends: publish after a smoke install.` });
-    const decision = await ctx.call('wait', { seconds: 10 });
+    const decision = await next(ctx);
     assert.match(decision.text, /Message from owner:\n\nNot yet/);
     await ctx.call('send', { to: ['core-lead'], text: 'Owner: not yet. Keep 0.2.0 prepared on main.' });
-    const approval = await ctx.call('wait', { seconds: 10 });   // the owner approves docs
+    const approval = await next(ctx);   // the owner approves docs
     assert.match(approval.text, /Approved docs/);
     assert.match((await ctx.call('spawn', { name: 'docs-lead', project: 'docs', brief: 'b', goal: 'g' })).text, /Started docs-lead/);
   },
   async 'core-lead'(ctx) {
     await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 0.05 });
-    const ask = await ctx.call('wait', { seconds: 10 });
+    const ask = await next(ctx);
     assert.match(ask.text, /more budget/);
     // Within its authority: a lead funds its own worker and tells no one above.
     assert.match((await ctx.call('fund', { name: 'w1', amount: 0.2 })).text, /budget of 0.25/);
     await ctx.call('send', { to: ['w1'], text: 'Funded.' });
-    const need = await ctx.call('wait', { seconds: 10 });
+    const need = await next(ctx);
     assert.match(need.text, /publish/);
     await ctx.call('send', { to: ['lead'], text: `${need.text.replace(/^Message from w1:\n\n/, '')} core-lead recommends: publish; the tests pass on main.` });
-    const back = await ctx.call('wait', { seconds: 10 });
+    const back = await next(ctx);
     await ctx.call('send', { to: ['w1'], text: back.text });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
   async w1(ctx) {
     await ctx.call('send', { to: ['core-lead'], text: 'I need more budget for the release prep.' });
-    await ctx.call('wait', { seconds: 10 });
+    await next(ctx);
     await ctx.call('send', { to: ['core-lead'], text: 'Publishing pkg 0.2.0 is reserved to the owner. w1 recommends: publish; CHANGELOG and version are ready.' });
-    await ctx.call('wait', { seconds: 10 });
+    await next(ctx);
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
   async 'docs-lead'(ctx) { await new Promise((r) => ctx.signal.addEventListener('abort', r)); },
@@ -108,7 +114,7 @@ test('the platform stops an agent at the end of the turn that spends its budget,
   const big = { model: 'claude-opus-5-5', input_tokens: 10_000, output_tokens: 1_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const lead: Script = async (ctx) => {
     await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 0.02 });
-    const notice = await ctx.call('wait', { seconds: 10 });
+    const notice = await next(ctx);
     assert.match(notice.text, /Message from platform:\n\nw1 was stopped: it spent \$0\.06 of its \$0\.02/);
     await ctx.call('send', { to: ['owner'], text: 'done' });
   };

@@ -78,9 +78,7 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
     if (!agent) return c.json({ error: 'unknown agent' }, 401);
     daemon.touch(agent);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    // A caller that gives up closes its connection, which aborts the request's
-    // signal: a wait held for it then ends, taking nothing.
-    await programServer(daemon, agent, c.req.raw.signal).connect(transport);
+    await programServer(daemon, agent).connect(transport);
     return transport.handleRequest(c.req.raw);
   });
   // What a cloud session's setup script needs before it can do anything else:

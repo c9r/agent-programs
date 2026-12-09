@@ -194,7 +194,7 @@ done
     return { ...env, ...this.sessionEnv(dirs) };
   }
 
-  /** The variables that are the agent's own: its git config, and the MCP timeout. */
+  /** The variables that are the agent's own: its git config, and the program's reach. */
   sessionEnv(dirs: AgentDirs): Record<string, string> {
     const gitconfig = join(dirs.root, '.session', 'gitconfig');
     return {
@@ -202,8 +202,6 @@ done
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
-      // `wait` holds a tool call open for up to four minutes.
-      MCP_TOOL_TIMEOUT: String(15 * 60 * 1000),
     };
   }
 

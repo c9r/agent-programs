@@ -20,7 +20,7 @@ export interface ProgramState {
   messages: Message[];
 }
 
-export const LIVE: ReadonlySet<AgentState> = new Set(['starting', 'working', 'waiting', 'idle']);
+export const LIVE: ReadonlySet<AgentState> = new Set(['starting', 'working', 'idle']);
 
 export function emptyState(): ProgramState {
   return { seq: 0, settings: null, agents: {}, projects: {}, inbox: {}, messages: [] };
@@ -115,7 +115,9 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case 'agent.state': {
       const a = s.agents[e.data.id];
-      if (a && LIVE.has(a.state)) a.state = e.data.state;
+      // Logs from before agents ended their turns to wait record a `waiting`
+      // state, a turn held open in a tool: idle, as far as anyone can tell.
+      if (a && LIVE.has(a.state)) a.state = (e.data.state as string) === 'waiting' ? 'idle' : e.data.state;
       break;
     }
     case 'agent.stopped':

@@ -1,11 +1,13 @@
 // A live smoke test of one local agent, cheap enough to run after any change to
 // the local backend or the program-mod. A stand-in lead (no session of its own)
-// spawns one Haiku worker, which must report, then wait for a codeword and send
-// it back. It shows the brief, goal, role guide, mod delivery, metering and
-// sandbox working, and how /goal behaves while an agent waits on a message.
+// spawns one Haiku worker, which must report and push a branch, then wait for
+// two codewords in turn and send each back. It shows the brief, goal, role
+// guide, mod delivery, metering, the sandbox and pushes over HTTP working, and
+// what an agent spends while it waits: the model requests during each wait,
+// and any goal check, from the session's transcript (E16, E22).
 //
 //   node fixtures/live/smoke.ts [wait-seconds]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { startDaemon } from '../../packages/daemon/src/index.ts';
@@ -42,10 +44,11 @@ const brief = [
   'You are w1, a worker in the pkg program. Your supervisor is probe-lead.',
   'First, in one sentence, say what your role guide tells you to do when you are blocked waiting on a reply.',
   'Then: run `ls ~` with Bash and note whether it worked. In your pkg clone, add a file NOTES.md with the single line "hello from w1" and commit it.',
-  'Send probe-lead one message: the commit SHA, and whether `ls ~` worked.',
-  'Then probe-lead will send you a codeword. When it arrives, send it back to probe-lead.',
+  'Push the commit on a branch proposal/w1/1.',
+  'Send probe-lead one message: the commit SHA, whether the push worked, and whether `ls ~` worked.',
+  'Then probe-lead will send you two codewords, one at a time. Send each back to probe-lead as it arrives.',
 ].join('\n');
-const goal = 'You have sent probe-lead a message that contains the codeword probe-lead sent you.';
+const goal = 'You have sent probe-lead both codewords it sent you.';
 
 console.log(clock(), await daemon.spawn(lead.id, { name: 'w1', brief, goal, model: 'haiku', budget: 1 }));
 const w1 = () => agentByName(daemon.state, 'w1')!;
@@ -62,23 +65,34 @@ async function until(fn: () => boolean, ms: number): Promise<boolean> {
 const reported = await until(() => daemon.state.messages.some((m) => m.from === 'w1'), 180_000);
 console.log(clock(), reported ? 'w1 reported' : 'w1 never reported');
 const metered = () => store.events().filter((e) => e.type === 'usage.metered' && e.actor === w1().id).length;
-const before = metered();
-console.log(clock(), `waiting ${WAIT_S}s before sending the codeword; requests so far: ${before}`);
-await new Promise((r) => setTimeout(r, WAIT_S * 1000));
-const during = metered() - before;
-console.log(clock(), `model requests while waiting: ${during}`);
-
-daemon.send(lead.id, ['w1'], 'The codeword is PAPAYA.');
-const replied = await until(() => daemon.state.messages.some((m) => m.from === 'w1' && /PAPAYA/.test(m.text)), 120_000);
-console.log(clock(), replied ? 'w1 sent the codeword back' : 'no codeword reply');
-await new Promise((r) => setTimeout(r, 15_000));   // let /goal settle
+const waits: number[] = [];
+let replied = reported;
+for (const word of ['PAPAYA', 'QUINCE']) {
+  const before = metered();
+  console.log(clock(), `waiting ${WAIT_S}s before sending ${word}; requests so far: ${before}`);
+  await new Promise((r) => setTimeout(r, WAIT_S * 1000));
+  waits.push(metered() - before);
+  console.log(clock(), `model requests while waiting: ${waits.at(-1)}`);
+  daemon.send(lead.id, ['w1'], `The codeword is ${word}.`);
+  const back = await until(() => daemon.state.messages.some((m) => m.from === 'w1' && m.text.includes(word)), 120_000);
+  console.log(clock(), back ? `w1 sent ${word} back` : `no ${word} reply`);
+  replied &&= back;
+}
+await new Promise((r) => setTimeout(r, 15_000));   // let the last turn end
 
 const a = w1();
 const logFile = join(root, 'agents', 'w1', '.session', 'sdk.log');
 const sdkLog = existsSync(logFile) ? readFileSync(logFile, 'utf8') : '';
 const sdkCost = [...sdkLog.matchAll(/sdk_cost=([\d.]+)/g)].map((m) => Number(m[1])).pop();
+// Every goal check, from the session's own transcript: whether the condition
+// held, and why.
+const transcript = globSync(join(homedir(), '.claude', 'projects', '*', `${a.sessionId}.jsonl`))[0];
+const raw = transcript ? readFileSync(transcript, 'utf8') : '';
+const checks = raw.split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  .filter((e) => e.attachment?.type === 'goal_status' && !e.attachment.sentinel)
+  .map((e) => `${e.timestamp.slice(11, 19)} ${e.attachment.met ? 'met' : 'unmet'}: ${String(e.attachment.reason ?? '').slice(0, 120)}`);
 const summary = {
-  root, reported, replied, requestsWhileWaiting: during, waitSeconds: WAIT_S,
+  root, reported, replied, pushed: store.events().some((e) => e.type === 'repo.updated' && e.data.pusher === 'w1'), requestsWhileWaiting: waits, waitSeconds: WAIT_S, goalInContext: raw.includes(`as it stands: ${goal}`), goalChecks: checks,
   state: a.state, meteredCost: a.spent, sdkCost, requests: metered(),
   messages: daemon.state.messages.map((m) => `${m.from} -> ${m.to.join(',')}: ${m.text}`),
 };

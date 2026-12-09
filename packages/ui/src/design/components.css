@@ -106,7 +106,6 @@
      solid while a halo breathes out of it. */
   .dot--working { background: var(--color-state-working); animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
   .dot--starting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--color-state-working); }
-  .dot--waiting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--color-state-waiting); }
   .dot--idle { background: var(--color-state-idle); }
   .dot--stopped, .dot--retired { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--color-state-ended); }
   .dot--failed { background: var(--color-state-failed); }

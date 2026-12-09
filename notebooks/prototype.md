@@ -52,7 +52,6 @@ Every agent, local or cloud, mounts the same HTTP MCP server. A local agent is i
 | `fund(name, amount)` | Gives a direct report more of the caller's budget |
 | `retire(name, successor?)` | Retires a direct report and reassigns its reports |
 | `send(to, text)` | Sends a message to one or more agents by name |
-| `wait(seconds?)` | Holds the caller's turn open until a message arrives, and returns it |
 | `project(name, budget)` | The program lead creates a project, as `spawn` creates an agent. The owner approves it out of band |
 
 The server also has tools only the `program-mod` calls: one for the agent's inbox, one for its role guide, and one for reporting its usage.
@@ -61,13 +60,13 @@ The server also has tools only the `program-mod` calls: one for the agent's inbo
 
 Agents message each other through the `program` MCP server's `send` tool. Any agent can message any other, local or cloud. Reports, escalations, merge requests and notifications are all messages. One path serves every agent, wherever it runs: Claude Code's own messaging can't carry a cloud agent's reports to a local supervisor (E9), and it reaches cloud sessions only from a local session connected to Remote Control. The daemon queues each message, and the `program-mod` delivers it.
 
-The `program-mod` is a Claude Code mod that every agent's session runs, local or cloud: the platform's half inside the session. It adds the agent's role guide to its system prompt, reports its usage, and delivers its messages and goals. Every few seconds the mod reads the agent's inbox from the `program` server over the session's own MCP connection, and submits each message into the session, where it starts a turn if the session is idle. The message is labeled as the plugin's, not the owner's (E13). The mod also sets goals the same way, with `/goal` run from inside the session. Local agents load it through the Agent SDK's `plugins` option. The program repository ships it as a plugin marketplace that its `.claude/settings.json` enables, and a `SessionStart` hook adds that marketplace from the clone, so every cloud agent runs it too (E14).
+The `program-mod` is a Claude Code mod that every agent's session runs, local or cloud: the platform's half inside the session. It adds the agent's role guide to its system prompt, reports its usage, and delivers its messages and goals. Every few seconds the mod reads the agent's inbox from the `program` server over the session's own MCP connection, and submits each message into the session, where it starts a turn if the session is idle. The message is labeled as the plugin's, not the owner's (E13). Goals arrive the same way, as messages, and the mod keeps the current one in the session's context. Local agents load it through the Agent SDK's `plugins` option. The program repository ships it as a plugin marketplace that its `.claude/settings.json` enables, and a `SessionStart` hook adds that marketplace from the clone, so every cloud agent runs it too (E14).
 
 Agents' sessions deny Claude Code's own `SendMessage` and `ListAgents`, so every message takes the one path.
 
 ### Orientation
 
-An agent's brief names its supervisor and gives it a goal. Claude Code's `/goal` keeps it working until the goal holds. The owner sets the program lead's goal, and each lead sets its reports' goals. `whoami` answers everything else about an agent's place in the org chart. Each program's charter sits at the root of its program repository as `CHARTER.md`, and `CLAUDE.md` pulls it in with `@CHARTER.md`. Nothing about the org chart is injected into an agent's context. Each role also gets a short guide of best practices in its system prompt, which the charter can override.
+An agent's brief names its supervisor and gives it a goal, which it works toward until the goal holds. The owner sets the program lead's goal, and each lead sets its reports' goals. `whoami` answers everything else about an agent's place in the org chart. Each program's charter sits at the root of its program repository as `CHARTER.md`, and `CLAUDE.md` pulls it in with `@CHARTER.md`. Nothing about the org chart is injected into an agent's context. Each role also gets a short guide of best practices in its system prompt, which the charter can override.
 
 ### Session backends
 
