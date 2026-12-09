@@ -31,7 +31,7 @@ To run a daemon yourself on the test program, and open the owner's UI with the l
 pnpm daemon --root ~/.agent-programs/my-program --fixture
 ```
 
-The home view offers to start the program lead with your brief and goal. From there, the UI's Needs you list, Approve buttons and the program lead chat are how you run it.
+The home view offers to start the program lead with your brief and goal. From there, the UI's Ready for you list, Approve buttons and the program lead chat are how you steer it, whenever you choose.
 
 To look at a recorded run in the UI:
 

@@ -30,15 +30,16 @@ export function useRoute(): Route {
 }
 
 /**
- * What needs the owner, everywhere in the chrome: projects to approve, and
- * messages to the owner since the owner last spoke.
+ * What is ready for the owner, everywhere in the chrome: projects proposed,
+ * and what the program has said to the owner since the owner last spoke.
+ * States the owner acts on when they choose, never a queue they owe.
  */
-export function needsOwner(v: View) {
+export function readyForOwner(v: View) {
   const s = v.state;
-  const approvals = Object.values(s.projects).filter((p) => !p.approvedAt);
+  const proposed = Object.values(s.projects).filter((p) => !p.approvedAt);
   const lastSaid = [...s.messages].reverse().find((m) => m.from === 'owner');
-  const unanswered = s.messages.filter((m) => m.to.includes('owner') && (!lastSaid || m.ts > lastSaid.ts));
-  return { approvals, unanswered };
+  const fresh = s.messages.filter((m) => m.to.includes('owner') && (!lastSaid || m.ts > lastSaid.ts));
+  return { proposed, fresh };
 }
 
 /**
@@ -55,7 +56,7 @@ function useNow(live: boolean): number {
   return now;
 }
 
-const SHOWN_NEEDS = 3;
+const SHOWN_READY = 3;
 
 export default function App() {
   const v = useProgram();
@@ -64,7 +65,7 @@ export default function App() {
   const s = v.state;
   const lead = programLead(s);
   const agents = Object.values(s.agents);
-  const { approvals, unanswered } = needsOwner(v);
+  const { proposed, fresh } = readyForOwner(v);
   const recorded = v.access === 'recorded';
   // A browser the daemon refuses sees how to sign in, and its own settings.
   const out = v.access === 'signed-out';
@@ -78,7 +79,7 @@ export default function App() {
     { key: 'org', label: 'Org chart', count: live || undefined, countLabel: `${live} live` },
     { key: 'repo', label: 'Repository' },
     { key: 'messages', label: 'Messages', count: s.messages.length || undefined, countLabel: `${s.messages.length} messages` },
-    { key: 'chat', label: 'Program lead', count: unanswered.length || undefined, countLabel: `${unanswered.length} unanswered`, accent: true },
+    { key: 'chat', label: 'Program lead', count: fresh.length || undefined, countLabel: `${fresh.length} new`, accent: true },
   ];
   const spent = agents.reduce((t, a) => t + a.spent, 0);
   const budget = s.settings?.budget ?? 0;
@@ -109,24 +110,24 @@ export default function App() {
               : <span title={n.countLabel}>{n.count}</span>,
           }))} />
 
-          {!out && <section class="sidebar__needs" aria-labelledby="needs-you">
-            <h2 class="t-label sidebar__heading" id="needs-you">Needs you</h2>
-            {approvals.map((p) => (
-              <a class="need" href="#/home">
-                <span class="need__kind">Approve project</span>
-                <span class="need__text t-truncate">{p.name} · {money(p.budget)}</span>
+          {!out && <section class="sidebar__ready" aria-labelledby="ready-for-you">
+            <h2 class="t-label sidebar__heading" id="ready-for-you">Ready for you</h2>
+            {proposed.map((p) => (
+              <a class="ready" href="#/home">
+                <span class="ready__kind">Project proposed</span>
+                <span class="ready__text t-truncate">{p.name} · {money(p.budget)}</span>
               </a>
             ))}
-            {unanswered.slice(-SHOWN_NEEDS).map((m) => (
-              <a class="need" href="#/chat">
-                <span class="need__kind">From {m.from} · <Time ts={m.ts} /></span>
-                <span class="need__text t-truncate">{m.text.split('\n')[0]}</span>
+            {fresh.slice(-SHOWN_READY).map((m) => (
+              <a class="ready" href="#/chat">
+                <span class="ready__kind">From {m.from} · <Time ts={m.ts} /></span>
+                <span class="ready__text t-truncate">{m.text.split('\n')[0]}</span>
               </a>
             ))}
-            {unanswered.length > SHOWN_NEEDS && (
-              <a class="sidebar__more" href="#/chat">{unanswered.length - SHOWN_NEEDS} earlier in the chat</a>
+            {fresh.length > SHOWN_READY && (
+              <a class="sidebar__more" href="#/chat">{fresh.length - SHOWN_READY} earlier in the chat</a>
             )}
-            {!approvals.length && !unanswered.length && <p class="sidebar__none">Nothing right now.</p>}
+            {!proposed.length && !fresh.length && <p class="sidebar__none">Nothing right now.</p>}
           </section>}
 
           <footer class="sidebar__foot">

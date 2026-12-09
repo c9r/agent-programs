@@ -13,7 +13,7 @@ One person uses it: the program's owner. Using it on the running capstone, throu
 5. **Talking to the program lead:** answering an escalation, steering. A view of its own, shaped like a chat.
 6. **The owner's own things,** rarely: how this browser shows the UI, the limits the program runs under, how the owner is signed in. These are the owner's, not the program's, so they live where an owner looks for their own things in any serious app: in Settings, reached from the account control at the foot of the sidebar.
 
-And on every view, the glance: the sidebar's status line, **Needs you** (projects awaiting approval and messages to the owner since the owner last spoke, or "Nothing right now", so silence is a statement), and the spend.
+And on every view, the glance: the sidebar's status line, **Ready for you** (projects proposed and messages to the owner since the owner last spoke, or "Nothing right now", so silence is a statement). States the owner takes up when they choose, never a queue they owe, and the spend.
 
 ## The information architecture
 
@@ -67,8 +67,8 @@ Each has one state vocabulary: hover, active (pressed), focus-visible (the ring)
 
 - **Button** (`Button`, `LinkButton`): `secondary` (default, bordered surface), `primary` (inverse; the one act a view exists for: Approve, Start, Send, Save changes), `ghost` (chrome and quiet actions: "Open in Remote Control", Revert), `text` (inside running content: "Show all"), `danger-quiet` (the way to an irreversible act: "Stop all 5 live agents…") and `danger` (the act itself, inside its confirmation); sizes `sm` and `md`; `block`. Disabled buttons drop to the disabled text color and say not-allowed.
 - **IconButton:** a square ghost button whose label is required, as its name and tooltip. Nothing in the UI ships an unlabeled icon.
-- **Badge:** neutral, `outline` (the sidebar's "Recorded"), `accent` (awaiting approval, unanswered count), `success` (merged), `danger`, the three model families, and `count`.
-- **StatusDot:** the five agent states, one mark each, plus the owner. Working is a solid saturated dot with a halo breathing out of it; starting is a ring in the same color; waiting is a slate ring (a turn held open, costing nothing); idle is filled grey; stopped and retired are a faint ring; failed is red. It carries the state's name as its accessible name and tooltip.
+- **Badge:** neutral, `outline` (the sidebar's "Recorded"), `accent` (a proposed project, the count of new messages), `success` (merged), `danger`, the three model families, and `count`.
+- **StatusDot:** the agent states, one mark each, plus the owner. Working is a solid saturated dot with a halo breathing out of it; starting is a ring in the same color; idle, between turns and costing nothing, is filled grey; stopped and retired are a faint ring; failed is red. It carries the state's name as its accessible name and tooltip.
 - **Card** and **CardBody:** a raised surface; bodies inside are divided by hairlines; `accent` for an approval. Cards clip without becoming scroll containers, so sticky parts inside still stick.
 - **List**, **ListRow**, **ListFoot:** rows divided by hairlines, `dense` for logs; a day row heads each day's rows when a list spans days; the foot holds the list's one action.
 - **Tabs:** links with `aria-current` when they are places with an address (repositories, an agent's record), or a `tablist` the arrow keys, Home and End move through when they aren't.
@@ -99,7 +99,7 @@ Views also share compositions in `components/bits.tsx`: **ModelBadge**, **AgentL
 
 - Views compose components and arrange them with classes in `views.css`. A view never sets presentation inline; the only `style` attributes carry data as custom properties (a meter's share, a clip's line count).
 - A new look is a new variant in `design/`, used everywhere, not a one-off in a view.
-- Every state a view can be in gets a decided rendering: empty, live, waiting on the owner, finished, recorded, failed, signed out. Counts never say zero out loud; an absent count means none.
+- Every state a view can be in gets a decided rendering: empty, live, something ready for the owner, finished, recorded, failed, signed out. Counts never say zero out loud; an absent count means none.
 - Everything the owner can see has an address.
 - Alignment is by baseline wherever text meets text; dots sit on the baseline so they line up with the x-height.
 - Terms are the platform's own: working, waiting, idle, stopped, retired, failed; project lead, worker; landed, pushed, merged.
@@ -108,12 +108,12 @@ Views also share compositions in `components/bits.tsx`: **ModelBadge**, **AgentL
 
 - **Brand and status:** the program's name in the serif, and under it the program lead's state as a dot and a label. In a recorded run an outlined "Recorded" badge sits at the end of that line, on its baseline. When the stream drops on a live daemon, the line says "Reconnecting…"; when the daemon refuses the browser, "Not signed in".
 - **Navigation:** Home, Org chart (with the count of live agents), Repository, Messages (with the count of messages), Program lead (with an accent count of the lead's messages the owner hasn't answered).
-- **Needs you:** each approval and each unanswered message to the owner as an accent card: what it is, from whom and when, and its first line. Three at most, with "N earlier in the chat" past that.
+- **Ready for you:** each proposed project and each message to the owner since the owner last spoke as an accent card: what it is, from whom and when, and its first line. Three at most, with "N earlier in the chat" past that.
 - **Foot:** the spend meter, then, under a full-width hairline that sets the owner's things apart from the program's, the **account control**: the person mark, "Owner", and how this browser reads the program ("Signed in on this browser", "Reading a recorded run", "Not signed in"), with a chevron that says it opens. Its menu heads with "Owner of <program>" and the same state, then Settings and, while the owner is signed in to a live lead, "Lead in Remote Control", opening the lead's claude.ai session. There is no "Sign out", because nothing can do it: see Sign-in below.
 
 ## Per view
 
-- **Home** is the overview, in two columns for the owner's two questions, with approvals awaiting the owner above both. Under the program's name, one line: the lead's state, the live sessions by state with the zeros left out (or when every session ended), and the spend.
+- **Home** is the overview, in two columns for the owner's two questions, with proposed projects above both. Under the program's name, one line: the lead's state, the live sessions by state with the zeros left out (or when every session ended), and the spend.
   - **Standing** (left): where the program stands, from those who know. The goal, clamped to three lines. The **status the lead keeps** in `STATUS.md` on the program repository's `main`, its newest section, when the lead keeps one (the capstone's does, and so does milestone 2's). **Its last report to you**, the lead's latest message to the owner, with a link to reply. **Your last message**, the owner's latest message to the lead, which in the capstone carries the owner's battery results. Each is clipped with "Show all".
   - **Landed** (left, under Standing): each repository's `main`, deliverables first, its three newest commits with who made them and when, and the count; the name links to the repository view.
   - **Now** (right): every agent as an agent row with its doing line, the lead and its own workers first, then each project under its name, purpose and spend. With nothing live it is titled **Agents** and the lines say what each did last. This replaces the project cards and the worker roster, which showed goals, not activity.
