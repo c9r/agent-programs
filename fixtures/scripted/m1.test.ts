@@ -226,3 +226,45 @@ test('a newer wait replaces an older one, and only the newest gets the message',
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a cancelled wait leaves its messages for the next one', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m1x-'));
+  createFixture(root);
+  const lead: Script = async (ctx) => {
+    // A raw call whose connection really closes, as a client that gives up would close it.
+    const abort = new AbortController();
+    const first = fetch(mcpUrl, {
+      method: 'POST', signal: abort.signal,
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${tokenOf()}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'wait', arguments: { seconds: 30 } } }),
+    }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 300));
+    abort.abort();
+    await first;
+    await new Promise((r) => setTimeout(r, 100));
+    await ctx.call('send', { to: ['owner'], text: 'cancelled' });
+    // The owner speaks after the cancelled wait. Through the inbox, the mod's path: a wait still
+    // registered for the cancelled call would hold the message back, or take it into a call no one hears.
+    const got = await ctx.receive((i) => i.kind === 'message' && i.from === 'owner', 5000);
+    assert.equal((got as any).text, 'still here');
+    await ctx.call('send', { to: ['owner'], text: 'done' });
+  };
+  let mcpUrl = '';
+  let tokenOf = () => '';
+  const d = await startDaemon({ root, scripts: () => lead });
+  mcpUrl = d.mcpUrl;
+  tokenOf = () => d.daemon.store.tokenFor(agentByName(d.daemon.state, 'lead')!.id)!;
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    await waitFor(() => d.daemon.state.messages.some((m) => m.text === 'cancelled') || d.scripted!.errors.length > 0);
+    await new Promise((r) => setTimeout(r, 200));
+    d.daemon.say('still here');
+    await waitFor(() => d.daemon.state.messages.some((m) => m.text === 'done') || d.scripted!.errors.length > 0);
+    assert.deepEqual(d.scripted!.errors, []);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
