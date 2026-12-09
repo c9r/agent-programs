@@ -62,7 +62,21 @@ We work up to it. What that scale needs from the platform marks the rungs:
 - **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Design quality is judged too, not by the owner but by review sessions scoped and prompted for it. Each looks at screenshots of the real pages at real sizes and scores them against a rubric. The owner keeps only the reserved calls: live payment keys, production deploys, domains.
 - **Long horizons:** compaction, restarts and steering over days and months.
 
-**The next rung** after the capstone, once cloud agents work: a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. The brief states the outcome and nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. Whether there's a storefront generator, a seller dashboard or an MCP server for AI shoppers, and how far agents' creative freedom goes before the standard components take over, is the program's to work out. The event log shows why it chose. It is scored by the battery above, design review included, at every checkpoint.
+**The next rung** after the capstone: a git host built for agents, on Cloudflare, with a UI for the humans who read and steer. The brief states the outcome and the agents' needs, nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. The needs:
+- every change attributed to the agent that made it
+- access scoped to what each agent should touch
+- cheap clones of what an agent needs
+- notifications an agent pulls when it is ready
+- review as the way work merges
+
+It comes before the commerce rung for three reasons:
+- **It's what the platform needs:** push attribution (E18), sandboxed agents with no network, and cloud agents without an account-wide credential all reduce to git hosting. The program builds something agent-programs can then run on.
+- **It has real oracles:** unmodified git clients cloning, fetching and pushing.
+- **The hardest part has a head start:** the owner's `gitworker` (a git protocol library for cloud and edge, in `~/Code/gitworker`) and `git-hydrate` (large files kept in an object store) are offered as material. Whether to build on them is the lead's decision.
+
+It is scored by a battery: real git clients against it, tests and accessibility audits of the UI, a security review of the scoping, and design review sessions on screenshots of the UI.
+
+**After it:** a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. Again the brief is the outcome. How far agents' creative freedom goes in each seller's storefront before the standard components take over is part of the program's own work.
 
 ## Not built
 
