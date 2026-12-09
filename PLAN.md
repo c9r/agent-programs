@@ -31,7 +31,7 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
      - A worker's need to publish `pkg` reaches the owner with each level's recommendation attached.
      - The program lead creates a second project. The gate refuses its lead until the owner approves the project out of band, and then admits it.
      - A project lead gives a worker more budget from its own with `fund`, without escalating.
-4. **Cloud.**
+4. **Cloud.** *Done December 9: `fixtures/runs/m4-2026-12-09T07-48-30.*`.*
    - **Builds:** the cloud backend; the relay, a Worker the daemon connects out to, which carries MCP and git (E21); identity by session id; and the `program-mod`'s marketplace and setup script in the program repository (E14).
    - **Live run:** milestones 1–3's flows with a cloud worker, then with a cloud project lead and worker. No container holds a credential.
    - **Needed first:** a cloud environment whose network reaches `workers.dev`. The owner set the default environment to Full on December 9.
