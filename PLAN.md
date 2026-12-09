@@ -34,7 +34,7 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
 4. **Cloud.**
    - **Builds:** the cloud backend, the tunnel, the GitHub copies, cloud identity, and the `program-mod`'s marketplace in the program repository (E14).
    - **Live run:** milestones 1–3's flows with a cloud worker, then with a cloud project lead and worker. No container holds a credential.
-   - **Needs first:** the two cloud setup steps that need the repository owner (design, "Cloud setup for development").
+   - **Needs first:** one step from the owner (E19): a cloud environment with limited network that allows the relay's hostname, `agent-programs-relay.vizmodeai.workers.dev`. The daemon's public endpoint is a relay Worker it connects out to, deployed with wrangler; there is no tunnel. Each cloud agent gets its own scoped token, so there is no network secret either.
 5. **Demonstration.**
    - **Builds:** the UI's five views.
    - **Live run:** milestones 1–3's flows, followed in the UI as they happen.
