@@ -10,11 +10,11 @@ import { Daemon } from './daemon.ts';
 import { agentApp, listen, ownerApp } from './http.ts';
 import { Store } from './store.ts';
 import { watchPushes } from './pushes.ts';
-import { Workspace } from './workspace.ts';
+import { Workspace, type Reach } from './workspace.ts';
 
 export { Daemon } from './daemon.ts';
 export { Store } from './store.ts';
-export { Workspace, git } from './workspace.ts';
+export { Workspace, git, type Reach } from './workspace.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
 export interface DaemonOptions {
@@ -26,6 +26,8 @@ export interface DaemonOptions {
   scripts?: (agent: Agent) => Script | undefined;
   /** The Claude Code executable sessions run on. */
   claude?: string;
+  /** What agents may reach beyond their own folders. */
+  reach?: Reach;
 }
 
 export interface RunningDaemon {
@@ -39,7 +41,7 @@ export interface RunningDaemon {
 }
 
 export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
-  const ws = new Workspace(opts.root);
+  const ws = new Workspace(opts.root, opts.reach);
   const store = new Store(join(opts.root, 'daemon.db'));
   const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
   const claude = opts.claude ?? execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
