@@ -77,7 +77,12 @@ It comes before the commerce rung for three reasons:
   - `gix-protocol` doesn't build for `wasm32`: its client transports pull in Unix-only code. Its crate docs list the server side of upload-pack and receive-pack only as in-process plumbing, so a server is the program's to write.
   - Pack generation reads objects through `gix_object::Find`, one synchronous `try_find(id, buffer)`. A Durable Object's SQLite storage is synchronous, and its storage calls aren't subrequests, so objects can live there. R2 is asynchronous, which suits large objects or work in Containers. `git-hydrate`, the owner's tool for keeping large files in an object store, is also on offer.
   
-  These are findings for the lead to weigh, not a design.
+  These are findings for the lead to weigh, not a design. `gitworker` isn't used at all.
+- **The owner's constraints**, which go in that program's charter:
+  - Git operations are in Rust wherever possible: compiled to WebAssembly in Workers and Durable Objects, native in Containers.
+  - Application functionality is TypeScript in Workers and Durable Objects.
+  - The UI is Astro 7.4, rendered on the server, with islands of React where it has to be dynamic.
+  - Current best practice throughout.
 
 Running git on Cloudflare is the hard part. The owner asks for Workers and Durable Objects where possible, and Cloudflare Containers where a Worker's memory and CPU limits run out. Repacking, delta compression at scale, merges with conflicts, and diffs over long histories are likely there; refs that must update atomically suit a Durable Object per repository. Where that line falls, and how it moves as repositories grow, is the program's central decision. No brief can make it.
 
