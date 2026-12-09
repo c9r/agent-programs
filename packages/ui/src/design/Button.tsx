@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ComponentChildren } from 'preact';
 import { Icon, type IconName } from './Icon.tsx';
 
-type Variant = 'secondary' | 'primary' | 'ghost' | 'text';
+type Variant = 'secondary' | 'primary' | 'ghost' | 'text' | 'danger' | 'danger-quiet';
 type Size = 'sm' | 'md';
 
 function classes(variant: Variant, size: Size, extra?: string): string {

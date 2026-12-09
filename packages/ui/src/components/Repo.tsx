@@ -1,5 +1,6 @@
 import { branchOf, notifiedOf, type ProgramEvent } from '@ap/shared';
-import { Badge, Card, Empty, Icon, InlineText, List, ListRow, Tabs, Time } from '../design/index.ts';
+import { useContext } from 'preact/hooks';
+import { Badge, Card, ClockContext, Empty, Icon, InlineText, List, ListRow, Tabs, Time } from '../design/index.ts';
 import { nameOf, useFetch, type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
 
@@ -11,8 +12,6 @@ interface RepoView {
 
 type Update = Extract<ProgramEvent, { type: 'repo.updated' }>;
 
-const PUSHES_SHOWN = 12;
-
 export function Repo({ v, repo }: { v: View; repo?: string }) {
   const s = v.state;
   const names = useFetch<string[]>('/api/repos');
@@ -21,6 +20,10 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
   const current = repo ?? repos[0] ?? 'program';
   const updates = v.events.filter((e): e is Update => e.type === 'repo.updated');
   const view = useFetch<RepoView>(names?.length ? `/api/repos/${encodeURIComponent(current)}` : null, updates.length);
+  // A recorded run replayed in time reads the repository as it ended, so
+  // commits after the replay's position are left out.
+  const clock = useContext(ClockContext);
+  const main = (view?.main ?? []).filter((c) => clock.live || Date.parse(c.date) <= clock.now);
   const mine = updates.filter((u) => u.data.repo === current);
 
   const kindOf = (b: string) => (b === 'main' ? 0 : b.startsWith('project/') ? 1 : 2);
@@ -54,7 +57,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
             <Card>
               {!view ? <Empty>Loading…</Empty> : (
                 <List label="Commits on main">
-                  {view.main.map((c) => {
+                  {main.map((c) => {
                     const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
                     const told = u ? notifiedOf(v.events, u) : [];
                     return (
@@ -104,23 +107,6 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
                         </ListRow>
                       );
                     })}
-                  </List>
-                )}
-              </Card>
-            </section>
-
-            <section aria-labelledby="repo-pushes">
-              <div class="section-head"><h2 id="repo-pushes">Pushes</h2><span class="section-head__aside">newest first</span></div>
-              <Card>
-                {!mine.length ? <Empty>No pushes yet.</Empty> : (
-                  <List dense label="Pushes">
-                    {[...mine].reverse().slice(0, PUSHES_SHOWN).map((u) => (
-                      <ListRow class="push">
-                        <code class="t-truncate">{branchOf(u.data.ref)}</code>
-                        <span class="t-meta">by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /></span>
-                        <span class="t-meta push__time"><Time ts={u.ts} format="clock" /></span>
-                      </ListRow>
-                    ))}
                   </List>
                 )}
               </Card>
