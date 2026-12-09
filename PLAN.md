@@ -59,12 +59,10 @@ We work up to it. What that scale needs from the platform marks the rungs:
 - **Cloud agents** (milestone 4).
 - **Several deliverable repositories** with interfaces their leads negotiate.
 - **More than one login:** the owner has 14 accounts, so a daemon that spreads agents across logins becomes a real need.
-- **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Some judgment stays with the owner as the customer, and the reserved calls fall there: live payment keys, production deploys, domains.
+- **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Design quality is judged too, not by the owner but by review sessions scoped and prompted for it. Each looks at screenshots of the real pages at real sizes and scores them against a rubric. The owner keeps only the reserved calls: live payment keys, production deploys, domains.
 - **Long horizons:** compaction, restarts and steering over days and months.
 
-**The next rung** after the capstone: a small program with genuinely separate parts, such as an API, a web front end and an MCP server for one modest product, each verified on its own and together, run over several days.
-
-The UI can start once the event format settles at the end of milestone 1, working against scripted runs.
+**The next rung** after the capstone, once cloud agents work: a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. The brief states the outcome and nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. Whether there's a storefront generator, a seller dashboard or an MCP server for AI shoppers, and how far agents' creative freedom goes before the standard components take over, is the program's to work out. The event log shows why it chose. It is scored by the battery above, design review included, at every checkpoint.
 
 ## Not built
 
