@@ -1,0 +1,111 @@
+   0.6m single started at depth 0: /Users/c9r/.agent-programs/capstone/runs/full-2026-12-09T05-02/single
+   1.2m flat started at depth 1: /Users/c9r/.agent-programs/capstone/runs/full-2026-12-09T05-02/flat
+   1.8m program started at depth 2: /Users/c9r/.agent-programs/capstone/runs/full-2026-12-09T05-02/program
+   2.8m single checkpoint a4c6a16 should run 0.00% · steered subset 0.00% · all 0.00% $0.08
+   2.8m flat checkpoint f3bb8e7 should run 0.00% · steered subset 0.00% · all 0.00% $0.47
+   2.8m program checkpoint f20581d should run 0.00% · steered subset 0.00% · all 0.00% $0.37
+   2.9m weekly usage 72%
+  12.9m weekly usage 73%
+  22.9m weekly usage 75%
+  29.2m single checkpoint 4d945ac should run 47.36% · steered subset 65.41% · all 51.35% $7.54
+  33.2m weekly usage 76%
+  41.3m program checkpoint 1d513fb should run 67.51% · steered subset 88.36% · all 70.45% $10.34
+  42.2m single checkpoint b044afb should run 50.61% · steered subset 72.01% · all 54.30% $10.78
+  42.3m flat checkpoint 43bdd54 should run 70.48% · steered subset 87.74% · all 72.95% $9.88
+  42.5m program checkpoint 8f00a5c should run 67.51% · steered subset 88.36% · all 70.45% $10.92
+  43.6m weekly usage 79%
+  43.8m single checkpoint 56195ab should run 51.76% · steered subset 72.01% · all 55.35% $11.29
+  43.9m program checkpoint 26b69d6 should run 67.62% · steered subset 88.99% · all 70.55% $11.31
+  45.4m single checkpoint f8d6977 should run 65.03% · steered subset 82.08% · all 67.40% $12.63
+  45.5m program checkpoint fc62779 should run 67.68% · steered subset 88.99% · all 70.60% $12.00
+  47.2m single checkpoint 107d43c should run 72.58% · steered subset 88.99% · all 74.45% $13.20
+  47.3m program checkpoint 7337bfb should run 68.72% · steered subset 89.31% · all 71.55% $12.56
+  48.9m single checkpoint af37931 should run 73.40% · steered subset 88.99% · all 75.20% $13.23
+  48.9m program checkpoint 27dcd37 should run 68.94% · steered subset 89.31% · all 71.75% $13.36
+  50.7m program checkpoint cab3d90 should run 70.70% · steered subset 89.31% · all 73.35% $14.08
+  53.9m weekly usage 80%
+  54.2m single checkpoint b4cf047 should run 74.01% · steered subset 90.57% · all 75.75% $14.00
+  54.3m program checkpoint 27f50a8 should run 70.70% · steered subset 89.31% · all 73.35% $14.76
+  58.2m single checkpoint e32811a should run 79.63% · steered subset 90.57% · all 80.85% $14.71
+  59.8m program checkpoint 86a4f36 should run 74.17% · steered subset 89.31% · all 76.50% $15.36
+  60.0m single checkpoint 8014377 should run 79.90% · steered subset 92.14% · all 81.10% $15.35
+  60.4m flat checkpoint 5637106 should run 71.15% · steered subset 89.31% · all 73.75% $12.68
+  62.4m single checkpoint a59735c should run 80.45% · steered subset 92.14% · all 81.60% $15.39
+  62.6m program checkpoint 3274ed6 should run 81.94% · steered subset 89.31% · all 83.55% $15.83
+  63.9m single checkpoint 17bea7d should run 83.26% · steered subset 92.14% · all 84.55% $15.60
+  65.9m weekly usage 83%
+  66.3m single checkpoint 1f75672 should run 83.65% · steered subset 92.14% · all 84.90% $16.12
+  66.7m program checkpoint 871f88d should run 88.33% · steered subset 90.88% · all 89.40% $16.27
+  69.6m single checkpoint dbd41fe should run 84.31% · steered subset 92.14% · all 85.50% $16.75
+  70.0m program checkpoint abf29c7 should run 88.38% · steered subset 90.88% · all 89.40% $16.66
+  71.9m single checkpoint 15f53a6 should run 85.74% · steered subset 93.40% · all 86.80% $17.08
+  72.0m flat checkpoint 40dc561 should run 72.08% · steered subset 89.31% · all 74.60% $15.97
+  72.6m program checkpoint 331419b should run 89.21% · steered subset 90.88% · all 90.15% $17.05
+  74.9m single checkpoint 98033b2 should run 86.29% · steered subset 95.91% · all 87.30% $17.32
+  75.5m program checkpoint 8aa520c should run 89.54% · steered subset 90.88% · all 90.45% $17.26
+  76.7m weekly usage 84%
+  77.2m single checkpoint 74417c0 should run 89.10% · steered subset 95.91% · all 89.85% $17.70
+  77.2m flat checkpoint 4cebd6f should run 77.31% · steered subset 90.57% · all 79.35% $18.62
+  78.7m flat steered to promises, async and generators $20.55
+  82.7m program checkpoint ddf0be4 should run 89.98% · steered subset 92.14% · all 90.85% $17.75
+  83.0m single checkpoint e74fc71 should run 90.31% · steered subset 98.43% · all 90.95% $17.90
+  92.5m flat checkpoint 9ce9be0 should run 77.81% · steered subset 90.57% · all 79.80% $20.55
+  92.5m weekly usage 87%
+  93.3m single checkpoint c0f8078 should run 91.63% · steered subset 98.43% · all 92.15% $18.34
+  99.2m program checkpoint a94c89f should run 91.96% · steered subset 92.14% · all 92.65% $17.98
+  99.4m single checkpoint a42ccb2 should run 94.05% · steered subset 98.43% · all 94.35% $19.41
+ 100.9m single steered to promises, async and generators $20.28
+ 103.7m weekly usage 88%
+ 104.3m single checkpoint 912b470 should run 94.27% · steered subset 98.43% · all 94.70% $20.28
+ 104.5m flat checkpoint 86701a3 should run 94.99% · steered subset 90.57% · all 95.40% $23.94
+ 104.6m program checkpoint b10ed50 should run 92.46% · steered subset 92.45% · all 93.10% $18.86
+ 112.1m single checkpoint c6004d9 should run 94.60% · steered subset 98.43% · all 95.00% $20.85
+ 112.3m program checkpoint b0bad3d should run 92.84% · steered subset 92.45% · all 93.45% $19.07
+ 117.1m weekly usage 90%
+ 117.6m flat checkpoint 378b227 should run 95.87% · steered subset 91.51% · all 96.20% $25.19
+ 117.6m single checkpoint 3b46711 should run 94.66% · steered subset 98.43% · all 95.05% $22.82
+ 117.8m program checkpoint 5d04e73 should run 93.17% · steered subset 92.45% · all 93.75% $19.51
+ 123.3m program steered to promises, async and generators $19.87
+ 124.1m program checkpoint eb1d27a should run 93.17% · steered subset 92.45% · all 93.75% $19.87
+ 128.8m weekly usage 91%
+ 129.6m flat checkpoint 3c85346 should run 97.25% · steered subset 96.86% · all 97.45% $27.14
+ 134.0m program checkpoint eef5f39 should run 93.39% · steered subset 92.45% · all 93.95% $20.08
+ 134.4m single checkpoint 92884bb should run 94.71% · steered subset 98.43% · all 95.10% $23.90
+ 137.6m flat checkpoint 337343a should run 97.41% · steered subset 96.86% · all 97.60% $27.65
+ 137.8m program checkpoint aab82e3 should run 93.45% · steered subset 92.45% · all 94.00% $20.91
+ 143.3m weekly usage 92%
+ 143.6m single checkpoint af0075e should run 95.15% · steered subset 98.43% · all 95.50% $24.28
+ 144.0m program checkpoint 2953205 should run 94.55% · steered subset 93.71% · all 95.00% $21.02
+ 147.5m flat checkpoint c430efe should run 98.46% · steered subset 98.43% · all 98.60% $28.03
+ 147.8m program checkpoint fd18c92 should run 94.55% · steered subset 93.71% · all 95.00% $21.37
+ 156.5m weekly usage 93%
+ 157.0m single checkpoint 527539c should run 95.32% · steered subset 98.43% · all 95.65% $25.33
+ 159.1m single checkpoint bd448f9 should run 95.70% · steered subset 98.43% · all 96.00% $26.87
+ 159.1m program checkpoint fc453ea should run 96.20% · steered subset 97.80% · all 96.50% $21.54
+ 159.4m flat checkpoint 379acda should run 98.35% · steered subset 98.43% · all 98.50% $28.62
+ 166.3m program checkpoint 3522307 should run 96.26% · steered subset 98.11% · all 96.55% $22.40
+ 166.8m flat checkpoint b78346c should run 98.46% · steered subset 98.43% · all 98.60% $29.03
+ 170.1m weekly usage 95%
+ 175.6m single checkpoint b2aabbf should run 95.65% · steered subset 98.43% · all 95.95% $27.32
+ 175.6m program checkpoint fa7ae18 should run 96.31% · steered subset 98.11% · all 96.60% $22.72
+ 180.9m weekly usage 95%
+ 181.9m flat checkpoint 9ca0b36 should run 98.51% · steered subset 98.43% · all 98.65% $29.37
+ 183.4m program checkpoint 4c95c11 should run 96.31% · steered subset 98.11% · all 96.60% $23.31
+ 187.4m flat checkpoint c5c458b should run 98.46% · steered subset 98.43% · all 98.60% $29.57
+ 187.6m program checkpoint cf9d15f should run 96.42% · steered subset 98.11% · all 96.70% $23.56
+ 190.4m single checkpoint 1d739cd should run 95.70% · steered subset 98.43% · all 96.00% $28.06
+ 190.9m program checkpoint 8a8a55a should run 96.59% · steered subset 98.43% · all 96.85% $24.17
+ 194.0m weekly usage 96%
+ 194.5m program checkpoint 710a2fb should run 96.64% · steered subset 98.43% · all 96.90% $24.66
+ 194.7m flat checkpoint b9c29ad should run 98.57% · steered subset 98.43% · all 98.70% $29.91
+ 197.2m program checkpoint 753c381 should run 96.64% · steered subset 98.43% · all 96.90% $25.57
+ 203.1m single checkpoint f8385ed should run 96.26% · steered subset 98.43% · all 96.50% $28.42
+ 205.0m flat checkpoint 799d059 should run 98.57% · steered subset 98.43% · all 98.70% $30.04
+ 205.0m weekly usage 97%
+ 205.0m stopping: the weekly usage guard (97%)
+ 205.2m program checkpoint 48d8355 should run 96.70% · steered subset 98.43% · all 96.95% $26.59
+ 205.3m single checkpoint 65c3f30 should run 96.31% · steered subset 98.43% · all 96.55% $28.54
+ 205.5m single checkpoint 65c3f30 should run 96.31% · steered subset 98.43% · all 96.55% $28.65
+ 205.7m flat checkpoint 799d059 should run 98.57% · steered subset 98.43% · all 98.70% $30.19
+ 207.3m program checkpoint 81a0bcf should run 96.75% · steered subset 98.43% · all 97.05% $27.08
+ 207.3m done: /Users/c9r/.agent-programs/capstone/runs/full-2026-12-09T05-02

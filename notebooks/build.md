@@ -131,6 +131,26 @@ The building of the prototype, in the order it happened: what each session set o
 - **The owner's actions:** the program, its lead and goal, two approvals, the steer, and the release decision. Nothing else reached the owner but the publication request and the final summary.
 - **Cloud sessions after the run:** three, still listed in the owner's claude.ai account. Nothing here can archive them.
 
+### Milestone 6: the functional test at scale
+
+*Run `~/.agent-programs/capstone/runs/full-2026-12-09T05-02`, from 21:02 on December 8: three arms on test262, $40 each, a 240-minute cap. Kept in `fixtures/runs/capstone-full-2026-12-09T05-02/`, with the harness log as `harness.txt`. The weekly usage guard stopped all three at 205 minutes, when the account reached 97%; each arm had spent $27–30 of its $40. The run was renamed from the capstone to the functional test midway, at the owner's word: one deliverable with one suite shows that the program functions, not what programs are for.*
+
+Scores are on the 1,816 hidden tests that should run. All three arms' final engines are above the V8 reference's 85% through `node:vm`, whose own limits (sloppy globals inside a context, call-stack depth) cap it.
+
+| Arm | First landing | 90% | 95% | Final | Spent |
+| :- | :- | :- | :- | :- | :- |
+| Single (depth 0) | 29 min, $7.54, 47.4% | 80 min, $17.90 | 138 min, $24.28 | **96.31%** | $28.65 |
+| Flat (depth 1) | 38 min, $9.88, 70.5% | 97 min, $23.94 | 107 min, $25.19 | **98.57%** | $30.19 |
+| Program (depth 2) | 39 min, $10.34, 67.5% | 86 min, $17.98 | 151 min, $21.54 | **96.75%** | $27.08 |
+
+- **How each lead organized it:**
+  - **Single:** the lead wrote the engine itself on Opus ($26.62) and handed 1.13 million output tokens to Haiku subagents through Claude Code's own Task tool ($2.03). It tried to start a report once, at 36 minutes, and the depth limit refused it. It sent the owner one message in 205 minutes.
+  - **Flat:** the lead started one Opus worker, `core`, with $17 to build the engine. At 60 minutes it fanned out six more workers, two on Opus and four on Haiku, each with a slice: typed arrays, collections, `Date`, iterator helpers, `Temporal`, disposables. It stopped three of them as their slices landed. The lead itself spent $2.77.
+  - **Program:** with depth 2 available, the lead created **no projects**. It ran the same shape as the flat arm: one Opus `core` worker with $17, then nine Haiku workers on slices at 37–76 minutes, then one Opus worker on the residue at 175 minutes. It stopped five as their work landed. The lead spent $5.64.
+- **The steer**, to promises, async functions and generators, came when each arm passed $20: at 79 minutes for flat, 101 for single and 123 for program. All three ended at 98.43% of the steered subset.
+- **What it shows: the platform functions on real work for hours.** Across the three arms it ran 21 agents. Nothing failed, and none of the arms' agents sent the owner anything but the single lead's one message. The program and flat leads set 38 goals for their reports, allocated budgets from their own headroom, stopped workers whose slices had landed, and took the steer without the owner directing anyone below the lead. The harness checkpointed every move of each `main` (85 in all), and the guard stopped everything cleanly at its limit.
+- **What it doesn't show:** which depth is better. The arms finished within 2.3 points of each other, one run each, on a benchmark they nearly saturated. The flat arm's lead is within noise. The depth-2 lead's choice not to use projects is the telling result: for one deliverable with one test suite, a lead with project-level authority judged that projects add nothing, and that is the correct call. Depth earns its keep only where the work has separately coordinated parts, which is what the capstone, the git host, is for.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
