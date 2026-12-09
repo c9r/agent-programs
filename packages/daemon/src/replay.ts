@@ -37,5 +37,7 @@ if (speed > 0) {
 } else {
   for (const e of events) replay.release(e);
 }
-const server = await listen(ownerApp(replay, root, null, null).app, Number(values.port));
+const owner = ownerApp(replay, root, null, null);
+const server = await listen(owner.app, Number(values.port));
 console.log(`replaying ${file} (${events.length} events${speed > 0 ? `, ${speed}x` : ''}) at http://127.0.0.1:${server.port}`);
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { owner.close(); process.exit(0); });

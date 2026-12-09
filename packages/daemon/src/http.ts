@@ -1,4 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serve, type ServerType } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -19,6 +22,17 @@ export interface ReadSource {
 }
 
 const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
+
+/**
+ * A copy of the UI as built when this process started. The daemon serves the
+ * code it started with, so a rebuild in the working tree mustn't reach a
+ * running program's pages.
+ */
+function uiSnapshot(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'ap-ui-'));
+  if (existsSync(UI_DIST)) cpSync(UI_DIST, dir, { recursive: true });
+  return dir;
+}
 
 function bearer(c: Context): string {
   return (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -96,8 +110,9 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
  * daemon's memory; a browser gets it through a one-time login link. Without a
  * daemon it serves a recorded run, read-only.
  */
-export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null, token: string | null): { app: Hono; loginCode: () => string } {
+export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null, token: string | null): { app: Hono; loginCode: () => string; close: () => void } {
   const app = new Hono();
+  const ui = uiSnapshot();
   const codes = new Set<string>();
 
   // The token goes to the page, which keeps it in this origin's localStorage
@@ -169,8 +184,8 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     app.post('/api/stop', async (c) => op(c, async () => daemon.stopAll('stopped by the owner')));
   }
 
-  app.use('/*', serveStatic({ root: UI_DIST, rewriteRequestPath: (p) => p }));
-  app.get('*', serveStatic({ root: UI_DIST, path: 'index.html' }));
+  app.use('/*', serveStatic({ root: ui, rewriteRequestPath: (p) => p }));
+  app.get('*', serveStatic({ root: ui, path: 'index.html' }));
 
   return {
     app,
@@ -179,6 +194,7 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
       codes.add(code);
       return code;
     },
+    close: () => rmSync(ui, { recursive: true, force: true }),
   };
 }
 
