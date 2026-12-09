@@ -37,8 +37,6 @@ export interface Reach {
   env?: Record<string, string>;
   /** Whether agents may read the web, through WebFetch and WebSearch: documentation, for work on fast-moving platforms. */
   web?: boolean;
-  /** Whether servers agents run may listen on this machine's loopback, as a local dev server does. */
-  localBinding?: boolean;
 }
 
 export class Workspace {
@@ -244,9 +242,12 @@ done
           allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
           allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
         },
-        // Loopback, for the daemon's git server; anything more is the program's
-        // reach.
-        network: { allowedDomains: ['127.0.0.1', ...(this.reach.domains ?? [])], ...(this.reach.localBinding ? { allowLocalBinding: true } : {}) },
+        // Loopback, which every agent needs: its clones fetch and push over
+        // HTTP to the daemon's git server, which the sandbox reaches only with
+        // local binding allowed, and the program's own dev servers listen
+        // there. The daemon's ports each ask for their own credential.
+        // Anything more is the program's reach.
+        network: { allowedDomains: ['127.0.0.1', ...(this.reach.domains ?? [])], allowLocalBinding: true },
       },
     };
   }

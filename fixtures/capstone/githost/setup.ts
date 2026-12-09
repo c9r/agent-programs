@@ -37,7 +37,6 @@ export function githostReach(root: string): Reach {
       WRANGLER_SEND_METRICS: 'false',
     },
     web: true,
-    localBinding: true,
   };
 }
 
