@@ -154,7 +154,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a = s.agents[e.data.id];
       if (!a) break;
       a.goal = e.data.condition;
-      const from = e.actor === 'owner' || e.actor === 'daemon' ? e.actor : s.agents[e.actor]?.name ?? e.actor;
+      const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
       s.inbox[a.id]?.push({ kind: 'goal', id: e.data.item, from, condition: e.data.condition });
       break;
     }
@@ -193,7 +193,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       break;
     }
     case 'message.sent': {
-      const from = e.actor === 'owner' || e.actor === 'daemon' ? e.actor : s.agents[e.actor]?.name ?? e.actor;
+      const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
       s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts });
       for (const name of e.data.to) {
         const r = agentByName(s, name);

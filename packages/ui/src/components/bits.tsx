@@ -29,7 +29,7 @@ export function Budget({ spent, given, held = 0 }: { spent: number; given: numbe
 }
 
 export function AgentLink({ name }: { name: string }) {
-  if (name === 'owner') return <span>owner</span>;
+  if (name === 'owner' || name === 'platform') return <span style={{ fontWeight: 550 }}>{name}</span>;
   return <a href={`#/org/${encodeURIComponent(name)}`} style={{ textDecoration: 'none', fontWeight: 550 }}>{name}</a>;
 }
 

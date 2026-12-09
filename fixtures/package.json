@@ -6,5 +6,8 @@
     "@ap/daemon": "workspace:*",
     "@ap/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.0.0"
   }
 }

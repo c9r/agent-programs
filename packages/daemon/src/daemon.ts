@@ -151,6 +151,8 @@ export class Daemon implements Platform {
     for (const a of live) {
       try {
         await this.launch(a, a.sessionId !== null);
+        // A resumed session sits idle until its mod delivers something; whatever it was doing ended with the old daemon.
+        if (a.sessionId !== null) this.setState(a.id, 'idle');
       } catch (err) {
         this.store.append('daemon', { type: 'agent.state', data: { id: a.id, state: 'failed', reason: `resume failed: ${String(err)}` } });
       }
@@ -172,13 +174,28 @@ export class Daemon implements Platform {
     this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state, ...(reason ? { reason } : {}) } });
     if (state === 'idle' && this.stopAtIdle.has(agentId)) {
       this.stopAtIdle.delete(agentId);
-      void this.end(a, 'daemon', 'its budget is spent');
+      const given = a.budget;
+      void this.end(a, 'daemon', 'its budget is spent').then(() => this.tellSupervisor(a, `${a.name} was stopped: it spent $${money(a.spent)} of its $${money(given)}. Its work so far is in its clones and transcript.`));
     }
   }
 
   private ended(agentId: AgentId, reason: string): void {
     const a = this.state.agents[agentId];
-    if (a && LIVE.has(a.state)) this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state: 'failed', reason } });
+    if (a && LIVE.has(a.state)) {
+      this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state: 'failed', reason } });
+      this.tellSupervisor(a, `${a.name} failed: ${reason}. Stop it to return its budget, or start another.`);
+    }
+  }
+
+  /**
+   * When the platform itself ends a session, the supervisor hears it from the
+   * platform: nothing else would tell it, and a lead waiting on that report's
+   * result would otherwise wait for good.
+   */
+  private tellSupervisor(a: Agent, text: string): void {
+    const sup = a.supervisor === 'owner' ? null : this.state.agents[a.supervisor];
+    const to = sup && LIVE.has(sup.state) ? sup.name : 'owner';
+    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [to], text } });
   }
 
   /** What backends report through. (Reporter's `state` would collide with the `state` getter.) */
@@ -323,6 +340,7 @@ export class Daemon implements Platform {
   fund(caller: AgentId, name: string, amount: number): string {
     const self = this.agent(caller);
     const a = this.report(self, name, `fund ${name}`);
+    if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}, and a session can't be restarted; start another agent instead.`);
     if (amount > headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(self))}`);
     this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;

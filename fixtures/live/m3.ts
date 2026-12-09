@@ -20,17 +20,18 @@ const { daemon } = run.d;
 const store = daemon.store;
 let steered = false;
 let answered = false;
-let secondProposedAt = 0;
+let heldProject: string | null = null;
 
 store.subscribe((e) => {
   if (e.type === 'project.created') {
-    // The first project is approved at once; any later one only after a hold.
-    const first = Object.keys(daemon.state.projects).length === 1;
-    if (!first) secondProposedAt = Date.now();
+    // A project proposed before the steer is approved at once. The one the steer asks for is held,
+    // so the gate has to keep its lead out until the owner approves.
+    const held = steered && !heldProject;
+    if (held) heldProject = e.data.project.name;
     setTimeout(() => {
       daemon.approveProject(e.data.project.name);
       daemon.say(`Approved ${e.data.project.name}.`);
-    }, first ? 3000 : HOLD_MS);
+    }, held ? HOLD_MS : 3000);
   }
   // Once a worker is running, the owner widens the program lead's goal.
   if (e.type === 'agent.spawned' && e.data.agent.role === 'worker' && !steered) {
@@ -51,7 +52,7 @@ const ok = await run.until(() => {
   if (!lead || lead.state === 'failed' || lead.state === 'stopped') return true;
   const events = store.events();
   const decided = events.find((e) => e.type === 'message.sent' && e.actor === 'owner' && /On the release/.test(e.data.text));
-  const second = events.filter((e) => e.type === 'project.approved')[1];
+  const second = events.find((e) => e.type === 'project.approved' && e.data.name === heldProject);
   if (!decided || !second) return false;
   const after = Math.max(decided.seq, second.seq);
   const told = events.some((e) => e.seq > after && e.type === 'message.sent' && e.actor === lead.id && e.data.to.includes('owner'));
@@ -72,6 +73,6 @@ const projects = events.filter((e) => e.type === 'project.created' || e.type ===
   .map((e: any) => `${e.ts.slice(11, 19)} ${e.type} ${e.type === 'project.created' ? e.data.project.name : e.type === 'project.approved' ? e.data.name : e.type === 'agent.spawned' ? `${e.data.agent.name} for ${e.data.agent.project}` : `${e.data.request}: ${e.data.limit}, ${e.data.detail}`}`);
 await finish(run, {
   escalation, funds, projects, whoami,
-  heldSecondProjectSeconds: secondProposedAt ? HOLD_MS / 1000 : null,
+  heldProject, heldSeconds: HOLD_MS / 1000,
   refusals: events.filter((e) => e.type === 'gate.refused').map((e: any) => `${run.name_(e.actor)}: ${e.data.request} (${e.data.limit}) ${e.data.detail}`),
 }, ok);

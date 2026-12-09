@@ -98,3 +98,35 @@ test('milestone 3: escalation, funding, and project approval', async () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('the platform stops an agent at the end of the turn that spends its budget, and tells its supervisor', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m3b-'));
+  createFixture(root);
+  const big = { model: 'claude-opus-5-5', input_tokens: 10_000, output_tokens: 1_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  const lead: Script = async (ctx) => {
+    await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 0.02 });
+    const notice = await ctx.call('wait', { seconds: 10 });
+    assert.match(notice.text, /Message from platform:\n\nw1 was stopped: it spent \$0\.06 of its \$0\.02/);
+    await ctx.call('send', { to: ['owner'], text: 'done' });
+  };
+  const w1: Script = async (ctx) => {
+    // One model request costing $0.06 against a $0.02 budget; the turn then ends.
+    await ctx.call('meter', { usage: big });
+    assert.equal((await ctx.call('inbox')).json().exhausted, true);
+  };
+  const d = await startDaemon({ root, scripts: (a: Agent) => (a.name === 'lead' ? lead : w1) });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    const end = Date.now() + 15_000;
+    while (!d.daemon.state.messages.some((m) => m.to.includes('owner')) && !d.scripted!.errors.length && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(d.scripted!.errors, []);
+    const w = agentByName(d.daemon.state, 'w1')!;
+    assert.equal(w.state, 'stopped');
+    assert.ok(d.daemon.store.events().some((e) => e.type === 'budget.exhausted' && e.data.id === w.id));
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

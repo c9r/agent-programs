@@ -6,7 +6,9 @@ Milestones 1 and 2 are done: live runs on the fixture showed each end to end. Mi
 
 - **Milestone 1, live** (`fixtures/runs/m1-2026-12-09T03-00-50.*`). A program lead, a project lead and two workers. Reports by message, steering through two levels, every `whoami` correct, only the project approval and a summary reaching the owner.
 - **Milestone 2, live** (`fixtures/runs/m2-2026-12-09T03-15-21.*`). Two projects through the repository loop in both repositories: proposals by workers, project branches by project leads, `main` by the program lead, and each merge into `main` notifying only the lead it concerned. A change from the owner that concerned one project reached that project only.
-- **Scripted runs** (`pnpm test`, 6 tests): milestones 1–3. That covers every gate refusal, funding, stopping and reassignment, steering, metering, overlapping waits, the repository loop, and escalation with each level's recommendation.
+- **Scripted runs** (`pnpm test`, 6 tests): milestones 1–3. That covers every gate refusal, funding, stopping and reassignment, steering, metering, overlapping waits, the repository loop, escalation with each level's recommendation, and the budget stop with the platform's notice to the supervisor.
+- **Daemon restart** (`fixtures/live/resume-smoke.ts`): a new daemon on the same root resumes a worker's session, memory intact.
+- **The owner's way in** (`fixtures/live/ui-smoke.ts`): the one-time login link, the cookie, the start form.
 - **Validation:** E1–E17. E15: the program lead is a background session with Remote Control. E16: agents wait with `wait`, because `/goal` sends a waiting agent back. E17: Claude Code cuts long MCP calls short, so `wait` answers within those limits.
 
 ## In flight
@@ -26,5 +28,4 @@ Milestones 1 and 2 are done: live runs on the fixture showed each end to end. Mi
 
 ## Unverified
 
-- Resuming sessions after a daemon restart (`resumeAll`): written, never run.
-- The budget stop: never fired live.
+- A cloud agent past its budget: the mod's `turn.step` answer without the model has never fired.
