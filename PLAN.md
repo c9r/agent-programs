@@ -38,7 +38,7 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
 5. **Demonstration.**
    - **Builds:** the UI's five views.
    - **Live run:** milestones 1–3's flows, followed in the UI as they happen.
-6. **Capstone.** Milestones 1–5 prove the mechanism on a fixture built to be cheap. The capstone tests whether the mechanism is worth having, on a substantial program whose result a harness can verify.
+6. **Functional test at scale** (*was the capstone*). Milestones 1–5 prove the mechanism on a fixture built to be cheap. This runs it on substantial work for hours, at depth 0, 1 and 2. It shows the program functions under real load: leads choosing models and budgets, workers building something large, work landing on `main`, a midway steer, budgets running out. A single-deliverable benchmark can't show what programs exist to do, which is many disparate parts that have to agree. That is the capstone, below. *Renamed December 9, at the owner's word.*
    - **The program:** build a JavaScript engine in Rust, scored against test262, TC39's official ECMAScript conformance suite. The engine is the deliverable, in its own repository. *Changed December 9:* the first choice, a SQL engine scored against sqllogictest, was ended by its pilot. One Opus 5.5 session wrote a 3,200-line engine passing 99.93% of the hidden slice in nine minutes for about $3. A benchmark one session saturates can't tell the arms apart (`notebooks/build.md`, "the pilot ends the capstone as planned"). test262's surface is a parser, an interpreter and dozens of largely independent built-ins, far beyond what one session holds. That is the shape of work a hierarchy should parallelize. DuckDB's broader SQL suite was the alternative that would have kept a SQL engine.
    - **Scoring:** a random slice of the suite is held out from every agent and scored only by the harness. The result is the hidden slice's pass rate against tokens spent, as a curve.
    - **Arms:** the same task, models and token budget, run three ways, which differ only in the daemon's depth limit:
@@ -51,7 +51,7 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
    - **Usage:** not a constraint, the owner says: the full run goes ahead at $40 an arm with a four-hour cap. Its guard stops it cleanly at 97% of the account's weekly window, before a full window could fail every session mid-run. Program leads in harness runs have Remote Control off, so they don't notify the owner.
    - **Verified by:** each arm's event log, and a notebook entry comparing them. If the program doesn't beat the flat arm, that is the finding.
 
-## Beyond the capstone: the scale programs are for
+## The capstone, and the scale programs are for
 
 *From the owner, December 9.* A program is many disparate parts that have to agree, not one deliverable with one test suite. sqllogictest and test262 are project-scale: they test whether depth helps on one large project, and can't test what a program is for. The target scale is something like a commerce platform better than Shopify. It would run on Cloudflare, be AI-native in how owners build their stores and how shoppers use them, have an MCP server for finding products, and take payments through Stripe. It would run Claude Code sessions in Cloudflare containers to make custom storefronts from standard components, and finding the line between agents' creative freedom and standards, accessibility and maintainability would be part of the program's own work.
 
@@ -62,14 +62,14 @@ We work up to it. What that scale needs from the platform marks the rungs:
 - **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Design quality is judged too, not by the owner but by review sessions scoped and prompted for it. Each looks at screenshots of the real pages at real sizes and scores them against a rubric. The owner keeps only the reserved calls: live payment keys, production deploys, domains.
 - **Long horizons:** compaction, restarts and steering over days and months.
 
-**The next rung** after the capstone: a git host built for agents, on Cloudflare, with a UI for the humans who read and steer. The brief states the outcome and the agents' needs, nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. The needs:
+**The capstone:** a git host built for agents, on Cloudflare, with a UI for the humans who read and steer. The brief states the outcome and the agents' needs, nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. The needs:
 - every change attributed to the agent that made it
 - access scoped to what each agent should touch
 - cheap clones of what an agent needs
 - notifications an agent pulls when it is ready
 - review as the way work merges
 
-It comes before the commerce rung for three reasons:
+It is the first program with genuinely separate parts, and it comes before the commerce rung for three reasons:
 - **It's what the platform needs:** push attribution (E18), sandboxed agents with no network, and cloud agents without an account-wide credential all reduce to git hosting. The program builds something agent-programs can then run on.
 - **It has real oracles:** unmodified git clients cloning, fetching and pushing.
 - **Measured material for the hardest part** (December 9). The owner's `gitworker` is a dead end: it hits Workers' subrequest limits. gitoxide (the `gix` crates, Rust, MIT or Apache-2.0) is the candidate. Checked on this machine at `gix-pack` 0.78:

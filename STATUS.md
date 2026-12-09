@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6 (the capstone) is built and piloted on test262; its full run is in flight.
+Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6, now the functional test at scale, is running on test262. The capstone is now the git host for agents in `PLAN.md`: the first program with genuinely separate parts.
 
 ## Established
 
@@ -16,7 +16,7 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 
 ## In flight
 
-- **Milestone 6's full run**, started at 21:02 on December 8: `node fixtures/capstone/run.ts --bench js --name full --budget 40 --minutes 240`. Its folder is `~/.agent-programs/capstone/runs/full-2026-12-09T05-02/`; it logs to `harness.log` and `checkpoints.jsonl` there. When it ends: score the arms' curves, read how each lead organized its work, and write the comparison in `notebooks/build.md`.
+- **Milestone 6's run** (the functional test at scale), started at 21:02 on December 8: `node fixtures/capstone/run.ts --bench js --name full --budget 40 --minutes 240`. Its folder is `~/.agent-programs/capstone/runs/full-2026-12-09T05-02/`; it logs to `harness.log` and `checkpoints.jsonl` there. When it ends: score the arms' curves, read how each lead organized its work, and write the comparison in `notebooks/build.md`.
 
 ## Built
 
