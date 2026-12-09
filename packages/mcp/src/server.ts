@@ -31,7 +31,7 @@ const usageSchema = z.object({
 });
 
 /** Builds the `program` MCP server for one authenticated agent. */
-export function programServer(platform: Platform, caller: AgentId): McpServer {
+export function programServer(platform: Platform, caller: AgentId, request?: AbortSignal): McpServer {
   const s = new McpServer({ name: 'program', version: '0.1.0' });
 
   s.registerTool('whoami', {
@@ -106,7 +106,8 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
       'Returns the messages as soon as any arrive, or after `seconds` (default and at most 240) with nothing; then call it again. ' +
       'Waiting this way costs nothing. Ending your turn to wait does not work while you have a goal: Claude Code sends you back to it.',
     inputSchema: { seconds: z.number().int().nonnegative().max(240).optional() },
-  }, (a) => run(() => platform.wait(caller, a.seconds)));
+    // A wait whose caller has gone, cancelled or disconnected, must not take messages it can't deliver.
+  }, (a, extra) => run(() => platform.wait(caller, a.seconds, request ? AbortSignal.any([extra.signal, request]) : extra.signal)));
 
   s.registerTool('project', {
     description:

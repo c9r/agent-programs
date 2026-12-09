@@ -47,7 +47,7 @@ export interface Platform {
   send(caller: AgentId, to: string[], text: string): string;
   project(caller: AgentId, name: string, budget: number, purpose: string): string;
   /** Holds the caller's turn open until a message or goal arrives for it, or `seconds` pass. */
-  wait(caller: AgentId, seconds?: number): Promise<string>;
+  wait(caller: AgentId, seconds?: number, signal?: AbortSignal): Promise<string>;
   inbox(caller: AgentId): InboxReply;
   guide(caller: AgentId): string;
   meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle'; entered?: string[] }): void;

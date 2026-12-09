@@ -7,7 +7,7 @@ import { git, type Workspace } from '../workspace.ts';
 /** What a scripted agent can do: call its tools, and wait for its inbox, as a model would through the mod. */
 export interface ScriptContext {
   agent: Agent;
-  call(tool: string, args?: Record<string, unknown>): Promise<{ text: string; isError: boolean; json(): any }>;
+  call(tool: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; isError: boolean; json(): any }>;
   /** Waits until an inbox item matches, and returns it. Everything pulled before it is kept for later waits. */
   receive(match?: (item: InboxItem) => boolean, timeoutMs?: number): Promise<InboxItem>;
   /** Runs git in the agent's clone of `repo`, as the agent: its pushes are attributed to it. */
@@ -51,8 +51,8 @@ export class ScriptedBackend implements SessionBackend {
     this.reporter.session(spec.agent.id, `scripted-${spec.agent.id}`, null);
 
     const held: InboxItem[] = [];
-    const call: ScriptContext['call'] = async (tool, args = {}) => {
-      const r: any = await client.callTool({ name: tool, arguments: args });
+    const call: ScriptContext['call'] = async (tool, args = {}, signal) => {
+      const r: any = await client.callTool({ name: tool, arguments: args }, undefined, signal ? { signal } : undefined);
       const text = r.content?.[0]?.text ?? '';
       return { text, isError: Boolean(r.isError), json: () => JSON.parse(text) };
     };

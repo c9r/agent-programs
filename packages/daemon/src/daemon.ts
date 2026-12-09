@@ -373,7 +373,7 @@ export class Daemon implements Platform {
    * it, so each reaches the session once: as the tool's result here, or from
    * the mod. Goals always go to the mod, which runs them as /goal.
    */
-  async wait(caller: AgentId, seconds = 240): Promise<string> {
+  async wait(caller: AgentId, seconds = 240, signal?: AbortSignal): Promise<string> {
     const self = this.agent(caller);
     const ready = this.takeMessages(caller);
     if (ready) return ready;
@@ -392,8 +392,13 @@ export class Daemon implements Platform {
     this.waiting.add(caller);
     this.setState(caller, 'waiting');
     let superseded = false;
+    let gone = false;
     const goal = await new Promise<string | null>((resolve) => {
-      const done = (why: string | null) => { off(); clearTimeout(timer); if (this.waiters.get(caller) === cancel) this.waiters.delete(caller); resolve(why); };
+      const done = (why: string | null) => { off(); clearTimeout(timer); signal?.removeEventListener('abort', leave); if (this.waiters.get(caller) === cancel) this.waiters.delete(caller); resolve(why); };
+      // The caller went away: the messages stay queued for its next wait or its mod.
+      const leave = () => { gone = true; done(null); };
+      if (signal?.aborted) { gone = true; resolve(null); return; }
+      signal?.addEventListener('abort', leave);
       const cancel = () => { superseded = true; done(null); };
       this.waiters.set(caller, cancel);
       const timer = setTimeout(() => done(null), ms);
@@ -404,6 +409,11 @@ export class Daemon implements Platform {
       });
     });
     if (superseded) return 'A newer wait replaced this one.';
+    if (gone) {
+      this.waiting.delete(caller);
+      if (LIVE.has(this.agent(caller).state)) this.setState(caller, 'working');
+      return 'The wait was cancelled.';
+    }
     // Take what arrived once the event that woke us has been fully applied.
     await new Promise((r) => setImmediate(r));
     this.waiting.delete(caller);

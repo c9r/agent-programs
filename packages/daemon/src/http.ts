@@ -53,7 +53,9 @@ export function agentApp(daemon: Daemon): Hono {
     const agent = daemon.store.agentForToken(bearer(c));
     if (!agent) return c.json({ error: 'unknown agent token' }, 401);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    await programServer(daemon, agent).connect(transport);
+    // A caller that gives up closes its connection, which aborts the request's signal:
+    // a wait held for it then ends, taking nothing.
+    await programServer(daemon, agent, c.req.raw.signal).connect(transport);
     return transport.handleRequest(c.req.raw);
   });
   return app;
