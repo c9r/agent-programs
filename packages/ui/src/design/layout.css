@@ -20,7 +20,6 @@
   }
 
   .page-head { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-6); }
-  .page-head__title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); }
 
   .section { margin-block-start: var(--space-10); }
   .section:first-child { margin-block-start: 0; }
@@ -29,5 +28,4 @@
     margin-block-end: var(--space-3);
   }
   .section-head__aside { font-size: var(--text-sm); color: var(--color-text-tertiary); }
-  .section-head__end { margin-inline-start: auto; align-self: center; }
 }

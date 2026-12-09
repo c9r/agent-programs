@@ -10,9 +10,16 @@ export interface View {
   events: ProgramEvent[];
   live: boolean;
   connected: boolean;
+  /**
+   * Who is reading: the signed-in owner of a live program, anyone reading a
+   * recorded run (the replay server asks no one to sign in), or a browser the
+   * daemon refuses, because it never signed in or the daemon has restarted
+   * since and minted a new token.
+   */
+  access: 'checking' | 'owner' | 'recorded' | 'signed-out';
 }
 
-let view: View = { state: emptyState(), events: [], live: false, connected: false };
+let view: View = { state: emptyState(), events: [], live: false, connected: false, access: 'checking' };
 const listeners = new Set<() => void>();
 let started = false;
 let pending = false;
@@ -28,10 +35,26 @@ function notify(): void {
   });
 }
 
-function start(): void {
+/** Asks the owner API who this browser is; false when it refuses. */
+async function check(): Promise<boolean> {
+  const r = await fetch('/api/state');
+  if (r.status === 401) {
+    view.access = 'signed-out';
+    view.connected = false;
+    notify();
+    return false;
+  }
+  const s = await r.json();
+  view.live = Boolean(s.live);
+  view.access = view.live ? 'owner' : 'recorded';
+  notify();
+  return true;
+}
+
+async function start(): Promise<void> {
   if (started) return;
   started = true;
-  fetch('/api/state').then((r) => r.json()).then((s) => { view.live = Boolean(s.live); notify(); }).catch(() => {});
+  if (!(await check().catch(() => true))) return;
   // ?static loads the log once, for screenshots and for reading a recorded run
   // without a stream.
   if (new URLSearchParams(location.search).has('static')) {
@@ -44,7 +67,12 @@ function start(): void {
   }
   const source = new EventSource('/api/events/stream');
   source.onopen = () => { view.connected = true; notify(); };
-  source.onerror = () => { view.connected = false; notify(); };
+  source.onerror = () => {
+    view.connected = false;
+    notify();
+    // A daemon that restarted refuses the old sign-in; stop retrying then.
+    void check().then((ok) => { if (!ok) source.close(); }).catch(() => {});
+  };
   source.onmessage = (m) => {
     const e = JSON.parse(m.data) as ProgramEvent;
     if (e.seq <= view.state.seq) return;
@@ -57,7 +85,7 @@ function start(): void {
 export function useProgram(): View {
   const [, tick] = useState(0);
   useEffect(() => {
-    start();
+    void start();
     const l = () => tick((n) => n + 1);
     listeners.add(l);
     return () => { listeners.delete(l); };
@@ -77,8 +105,8 @@ export function useFetch<T>(url: string | null, again: unknown = null): T | null
   return data;
 }
 
-export async function post(path: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
-  const r = await fetch(`/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+export async function post(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<{ ok: boolean; error?: string }> {
+  const r = await fetch(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (r.ok) return { ok: true };
   return { ok: false, error: ((await r.json().catch(() => ({}))) as any).error ?? r.statusText };
 }
