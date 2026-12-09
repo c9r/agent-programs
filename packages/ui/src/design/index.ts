@@ -8,7 +8,6 @@ export { Card, CardBody } from './Card.tsx';
 export { List, ListRow, ListFoot } from './List.tsx';
 export { Tabs, type TabItem } from './Tabs.tsx';
 export { Segmented, type Segment } from './Segmented.tsx';
-export { ChoiceMenu, type MenuChoice } from './Menu.tsx';
 export { Field, TextArea, Select } from './Field.tsx';
 export { Callout } from './Callout.tsx';
 export { Empty } from './Empty.tsx';

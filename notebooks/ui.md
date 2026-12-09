@@ -10,7 +10,6 @@ One person uses it: the program's owner. In order of how often they come for it:
 2. **Talking to the program lead:** answering an escalation, steering. This gets a view of its own, shaped like a chat, because that is what it is.
 3. **Oversight:** why did something happen, who decided it? The home view's **Decisions** list, and the org chart's per-agent goals, briefs, messages and transcripts.
 4. **What landed:** the repository view, per repository.
-5. **Once per device:** the theme. It is reachable from every view but costs the chrome one quiet row.
 
 ## The system
 
@@ -18,13 +17,13 @@ One person uses it: the program's owner. In order of how often they come for it:
 
 - `design/layers.css` declares the cascade: `reset, tokens, base, layout, components, views, utilities`. Every rule lives in one layer, so specificity never decides between a component and a view; the layer order does.
 - `design/tokens.css` holds every raw value. `design/base.css` holds the reset, element defaults, the one focus ring and the type roles. `design/layout.css` holds the frame. `design/components.css` holds the components, and the Preact components beside it render them. `styles/views.css` arranges components per view.
-- `pages/index.astro` imports the CSS in layer order, and its inline script applies a stored theme before the first paint.
+- `pages/index.astro` imports the CSS in layer order.
 
 ### Tokens
 
-Every color that differs by scheme is a `light-dark()` pair. `color-scheme` picks one: it follows the system unless `:root[data-theme]` says `light` or `dark`.
+Every color that differs by scheme is a `light-dark()` pair, and `color-scheme` picks one by the system's setting. There is no theme switch in the UI: the scheme is a preference of the owner's device, which the system already holds, and a control for it would cost the chrome room on every view to change something set once.
 
-- **Surfaces, by elevation:** `--color-bg` (the page, warm paper), `--color-bg-chrome` (the sidebar, a shade darker), `--color-surface` (cards), `--color-surface-overlay` (menus), `--color-surface-sunken` (wells, tracks, inline code, the transcript's given turns), `--color-surface-owner` (the owner's chat bubbles), `--color-surface-selected`, and the washes `--color-surface-hover` and `--color-surface-pressed`.
+- **Surfaces, by elevation:** `--color-bg` (the page, warm paper), `--color-bg-chrome` (the sidebar, a shade darker), `--color-surface` (cards), `--color-surface-overlay` (a raised surface: a secondary button under the pointer), `--color-surface-sunken` (wells, tracks, inline code, the transcript's given turns), `--color-surface-owner` (the owner's chat bubbles), `--color-surface-selected`, and the washes `--color-surface-hover` and `--color-surface-pressed`.
 - **Text, by emphasis:** `--color-text`, `-secondary`, `-tertiary`, `-disabled`. Tertiary is the darkest grey that still reads as quiet, chosen to meet 4.5:1 on the sidebar in both schemes; the old muted grey was 3.4:1.
 - **Lines:** `--color-border` (hairlines), `-strong` (controls), `-hover`.
 - **Inverse:** `--color-inverse`, `-hover`, `--color-text-on-inverse`, for the primary button.
@@ -33,13 +32,13 @@ Every color that differs by scheme is a `light-dark()` pair. `color-scheme` pick
 - **Agent states:** `--color-state-working`, `-waiting`, `-idle`, `-ended`, `-failed`, and `--color-owner`.
 - **Model families:** Opus purple, Haiku blue-grey, Fable amber, each a background and foreground pair.
 - **Meter:** `--color-meter-track`, `-fill` (the accent), `-reserve`.
-- **Elevation:** `--shadow-raised` (cards, the selected nav item), `--shadow-overlay` (menus), `--shadow-composer`.
+- **Elevation:** `--shadow-raised` (cards, the selected nav item), `--shadow-composer`.
 - **Type:** the serif (Iowan Old Style, then Palatino and Georgia), the system sans and mono; sizes `xs` 11.5 to `3xl` 30; leadings `tight`, `snug`, `normal`, `prose`; weights `normal`, `medium`, `strong` (590, for names); `--mono-scale` shrinks inline mono to sit with the text around it.
 - **Space:** a 4 px grid from `--space-0-5` (2 px) to `--space-16` (64 px).
 - **Shape and size:** radii `xs` to `xl` and `full`; control heights 28 and 32; the badge, icon, dot, meter, tab, sidebar, page, chat and measure widths; the fixed columns lists align on (time, spend).
 - **Rich text and emphasis:** inline code's scale and padding, the underline offset, the icon stroke, rich text's block and list spacing in ems, and three opacities (dimmed, faint, the pulse's low point).
 - **Focus:** a 2 px ring in `--color-focus`, offset 2 px, on `:focus-visible` only.
-- **Motion:** `--duration-fast` (120 ms) for hover and color, `--duration-moderate` (200 ms) for a menu opening, `--duration-pulse` for the working dot, two easings. Under `prefers-reduced-motion` durations fall to zero and animations stop; the working dot still reads, as a filled orange dot.
+- **Motion:** `--duration-fast` (120 ms) for hover and color, `--duration-moderate` (200 ms) for larger transitions, `--duration-pulse` for the working dot, two easings. Under `prefers-reduced-motion` durations fall to zero and animations stop; the working dot still reads, as a filled orange dot.
 
 The only raw values outside `tokens.css` are the container-query breakpoints, which CSS can't take from a variable, and the mask that fades a clipped message, whose black is alpha, not a color.
 
@@ -51,7 +50,7 @@ A view names a role, never a size: `t-prose` (the program's own words: goals, th
 
 Each has one state vocabulary: hover, active (pressed), focus-visible (the ring), disabled, and selected where a choice is shown.
 
-- **Button** (`Button`, `LinkButton`): `secondary` (default, bordered surface), `primary` (inverse; the one act a view exists for: Approve, Start, Send), `ghost` (chrome: the theme row, "Open in Remote Control"), `text` (inside running content: "Show all"); sizes `sm` and `md`; `block` and `row` (a full-width ghost row in navigation weight). Disabled buttons drop to the disabled text color and a flat fill and say not-allowed.
+- **Button** (`Button`, `LinkButton`): `secondary` (default, bordered surface), `primary` (inverse; the one act a view exists for: Approve, Start, Send), `ghost` (chrome: "Open in Remote Control"), `text` (inside running content: "Show all"); sizes `sm` and `md`; `block` and `row` (a full-width ghost row in navigation weight). Disabled buttons drop to the disabled text color and a flat fill and say not-allowed.
 - **IconButton:** a square ghost button whose label is required, as its name and tooltip. Nothing in the UI ships an unlabeled icon.
 - **Badge:** neutral, `outline` (the sidebar's "Recorded"), `accent` (awaiting approval, unanswered count), `success` (merged), `danger`, the three model families, and `count`.
 - **StatusDot:** the five agent states, one mark each, plus the owner. Working pulses; waiting is a ring (a turn held open, costing nothing); idle is filled grey; stopped and retired are a faint ring; failed is red. It carries its state word as its accessible name and tooltip.
@@ -59,7 +58,6 @@ Each has one state vocabulary: hover, active (pressed), focus-visible (the ring)
 - **List**, **ListRow**, **ListFoot:** rows divided by hairlines, `dense` for logs; a day row heads each day's rows when a list spans days; the foot holds the list's one action.
 - **Tabs:** links with `aria-current` when they are navigation (repositories), or a `tablist` the arrow keys, Home and End move through (an agent's record).
 - **Segmented:** one choice among a few, in place: a radio group the arrow keys move through. Used for the message filter and the composer's mode. A segment with nothing behind it is disabled, not hidden.
-- **ChoiceMenu:** a menu button with a short menu of choices, one checked. Enter, Space or an arrow opens it on the checked choice; the arrows, Home and End move; Enter or Space chooses; Escape and Tab close it, and focus returns to the button; a click outside closes it.
 - **Field**, **TextArea**, **Select:** a label with a quieter hint on the same line, over a control that shows hover and focus in its border.
 - **Composer:** the box the owner writes to the program lead in: Enter sends, Shift+Enter breaks the line, it grows with its text, and its border takes the focus color while anything in it has focus.
 - **Callout:** a condition the owner should know, said where it applies: neutral (a recorded run), accent, danger (a refused approval or send).
@@ -82,11 +80,10 @@ Views also share three compositions in `components/bits.tsx`: **ModelBadge**, **
 
 ## Chrome
 
-- **Brand and status:** the program's name in the serif, and under it the program lead's state as a dot and words. In a recorded run an outlined "Recorded" badge sits at the end of that line, on its baseline, legible on the sidebar in both themes. When the stream drops on a live daemon, the line says "Reconnecting…".
+- **Brand and status:** the program's name in the serif, and under it the program lead's state as a dot and words. In a recorded run an outlined "Recorded" badge sits at the end of that line, on its baseline, legible on the sidebar in both schemes. When the stream drops on a live daemon, the line says "Reconnecting…".
 - **Navigation:** Home, Org chart (with the count of live agents), Repository, Messages (with the count of messages), Program lead (with an accent count of the lead's messages the owner hasn't answered).
 - **Needs you:** each approval and each unanswered message to the owner as an accent card: what it is, from whom and when, and its first line. Three at most, with "N earlier in the chat" past that.
-- **Foot:** the spend meter, then a hairline, then the theme.
-- **Theme:** chosen once per device, so it is a quiet labeled row at the very foot of the sidebar: a half-filled circle, "Theme", and the current choice ("System") at the end. It opens a menu upward of System, Light and Dark with their icons and a check on the current one. Light or Dark is stored in `localStorage.theme` and applied before the first paint; System removes it. It was a three-button group in the sidebar and then an unlabeled icon beside the program's name; both were wrong, one for its weight in the chrome and the other for saying nothing.
+- **Foot:** the spend meter.
 
 ## Per view
 
@@ -98,7 +95,7 @@ Views also share three compositions in `components/bits.tsx`: **ModelBadge**, **
 
 ## Verified
 
-Each view in both themes at 1440 × 900 and at 1100 px: finished runs (milestones 1 to 4 and the test262 program arm, 21 agents), mid-run cuts of milestones 3 and 4 with the daemon's `live` flag forced on to show the Approve button and composer, milestone 4 replayed in time through the stream, a snapshot of the running capstone (workers outside projects, nothing reaching the owner), and a program with no lead. The theme menu was driven by keyboard: it opens on the checked choice, moves, chooses, closes on Escape with focus back on its button, and a chosen theme survives a reload. No console errors in any view.
+Each view in both themes at 1440 × 900 and at 1100 px: finished runs (milestones 1 to 4 and the test262 program arm, 21 agents), mid-run cuts of milestones 3 and 4 with the daemon's `live` flag forced on to show the Approve button and composer, milestone 4 replayed in time through the stream, a snapshot of the running capstone (workers outside projects, nothing reaching the owner), and a program with no lead. No console errors in any view.
 
 ## Cuts
 
@@ -106,6 +103,7 @@ Each view in both themes at 1440 × 900 and at 1100 px: finished runs (milestone
 - **No live transcript streaming.** The panel refetches as events arrive, which is enough to follow a run.
 - **No graph drawing for the org chart.** An indented tree carries the same structure at any size, and reads at a glance.
 - **No per-turn spend charts.** The log has the data (`usage.metered`); nothing the owner decides turns on it yet.
+- **No theme switch.** The UI follows the system's light or dark setting; see Tokens.
 - **No layout below about 1000 px of window.** The sidebar doesn't collapse; the owner works at a desk.
 - **No Markdown beyond what agents use.** RichText keeps paragraphs, lists, code and bold; headings, links and tables in an agent's text read as plain text.
 

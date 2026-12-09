@@ -187,41 +187,6 @@
   .segmented__item:disabled .t-num { color: inherit; }
   .segmented--sm .segmented__item { block-size: calc(var(--size-control-sm) - 3 * var(--space-0-5)); padding-inline: var(--space-2); }
 
-  /* ---- Menu: a popover of choices, opened from a button ---- */
-  .menu-anchor { position: relative; }
-  .menu {
-    position: absolute; z-index: var(--z-overlay);
-    inset-inline: 0;
-    min-inline-size: var(--size-menu);
-    padding: var(--space-1);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-overlay);
-    box-shadow: var(--shadow-overlay);
-    transform-origin: bottom center;
-    animation: menu-in var(--duration-moderate) var(--ease-out);
-  }
-  .menu--up { inset-block-end: calc(100% + var(--space-1-5)); }
-  .menu--down { inset-block-start: calc(100% + var(--space-1-5)); transform-origin: top center; }
-  .menu__label { padding: var(--space-2) var(--space-2-5) var(--space-1); }
-  .menu__item {
-    display: flex; align-items: center; gap: var(--space-2-5);
-    inline-size: 100%;
-    block-size: var(--size-control-md);
-    padding-inline: var(--space-2-5);
-    border: 0; border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--color-text);
-    font-size: var(--text-md);
-    text-align: start;
-  }
-  .menu__item:hover, .menu__item:focus-visible { background: var(--color-surface-hover); outline: none; }
-  .menu__item:active { background: var(--color-surface-pressed); }
-  .menu__item .icon { color: var(--color-text-secondary); }
-  .menu__check { margin-inline-start: auto; color: var(--color-text); visibility: hidden; }
-  .menu__item[aria-checked="true"] .menu__check { visibility: visible; }
-  @keyframes menu-in { from { opacity: 0; transform: translateY(var(--space-1)) scale(var(--scale-enter)); } }
-
   /* ---- Text input ---- */
   .field { display: flex; flex-direction: column; gap: var(--space-1-5); }
   .field__label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-secondary); }
