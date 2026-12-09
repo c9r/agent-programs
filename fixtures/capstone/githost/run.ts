@@ -1,0 +1,158 @@
+// The capstone: one program builds a git host for agents, on Cloudflare. The
+// harness plays only the owner's standing role: it approves projects, and runs
+// the battery on every move of `githost`'s main, telling the program lead what
+// changed. Reserved calls and the lead's questions wait for the real owner, in
+// the UI or over Remote Control.
+//
+//   node fixtures/capstone/githost/run.ts [--budget 150] [--hours 12] [--name run]
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+import { git, startDaemon } from '../../../packages/daemon/src/index.ts';
+import { LIVE, programLead, type ProgramEvent } from '../../../packages/shared/src/index.ts';
+import { runBattery, type Scorecard } from './battery.ts';
+import { GITHOST, createGithost, githostReach } from './setup.ts';
+
+const { values } = parseArgs({ options: {
+  budget: { type: 'string', default: '150' },
+  hours: { type: 'string', default: '12' },
+  name: { type: 'string', default: 'run' },
+} });
+const BUDGET = Number(values.budget);
+const HOURS = Number(values.hours);
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
+const root = join(GITHOST, 'runs', `${values.name}-${stamp}`);
+mkdirSync(join(root, 'battery'), { recursive: true });
+const t0 = Date.now();
+const clock = () => `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m`;
+const say = (...a: unknown[]) => {
+  const line = [clock(), ...a].join(' ');
+  console.log(line);
+  appendFileSync(join(root, 'harness.log'), line + '\n');
+};
+
+const BRIEF = [
+  "I'm the owner of this program. Build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
+  'The charter says what agents need from it, the constraints I set, and how I check it. Read it, and `NOTES.md`.',
+  `You have $${BUDGET} of notional budget, the program's whole budget, and the platform stops agents that spend theirs.`,
+  'What to build, in what order, and how to organize the work are yours to decide; that decision matters more than any other.',
+  'Land working increments on `main` of `githost` early: I run my battery of git clients against `main` whenever it moves, and tell you what it finds.',
+  "Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.",
+].join(' ');
+const GOAL = "githost's main serves the host locally through the charter's acceptance interface and passes the owner's battery; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
+
+/** The account's weekly usage, from the rate-limit event a one-word Haiku request returns. */
+async function weeklyUsage(): Promise<number | null> {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CLAUDE_CODE_') && k !== 'CLAUDECODE' && k !== 'AI_AGENT')) as Record<string, string>;
+  try {
+    for await (const m of query({ prompt: 'Reply: ok', options: { model: 'haiku', env, settingSources: [], persistSession: false } })) {
+      if (m.type === 'rate_limit_event') return (m as any).rate_limit_info?.unifiedWindows?.seven_day?.utilization ?? null;
+    }
+  } catch { /* unknown */ }
+  return null;
+}
+
+createGithost(root);
+const d = await startDaemon({ root, reach: githostReach(root), remoteControl: true, ownerPort: 7712, agentPort: 7711 });
+const { daemon } = d;
+const store = daemon.store;
+const name = (id: string) => daemon.state.agents[id]?.name ?? id;
+store.subscribe((e: ProgramEvent) => {
+  if (e.type === 'project.created') {
+    // The owner's standing approval: projects within the program's budget go
+    // ahead.
+    setTimeout(() => {
+      try {
+        daemon.approveProject(e.data.project.name);
+        say('approved project', e.data.project.name, `$${e.data.project.budget}`);
+      } catch { /* already */ }
+    }, 10_000);
+  }
+  if (e.type === 'message.sent' && e.data.to.includes('owner') && e.actor !== 'owner') {
+    say('TO OWNER from', name(e.actor) + ':', e.data.text.replace(/\s+/g, ' '));
+  }
+  if (e.type === 'agent.spawned') say('spawned', e.data.agent.name, `(${e.data.agent.role}, ${e.data.agent.model}, $${e.data.agent.budget}) by`, name(e.actor));
+  if (e.type === 'repo.updated' && e.data.ref === 'refs/heads/main') say('main', e.data.repo, e.data.after.slice(0, 7), 'by', e.data.pusher, '-', e.data.subject);
+  if (e.type === 'gate.refused') say('refused', name(e.actor), e.data.request, `(${e.data.limit})`);
+});
+
+daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'haiku' });
+await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+writeFileSync(join(root, 'owner.txt'), `UI login (works once): ${d.loginUrl()}\nRemote Control: ${programLead(daemon.state)?.url ?? 'see the UI'}\n`);
+say('started:', root);
+say('owner UI login:', d.loginUrl());
+
+// The battery, on every move of githost's main, one run at a time.
+const bare = join(root, 'repos', 'githost.git');
+// The seed commit is empty: there is nothing to check until the program lands
+// something.
+let tested: string | null = git(bare, 'rev-parse', 'main');
+let last: Scorecard | null = null;
+let running = false;
+const cards: Array<{ minutes: number; spent: number; sha: string; passed: number; total: number; served: boolean; timings: Record<string, number> }> = [];
+const spent = () => Object.values(daemon.state.agents).reduce((t, a) => t + a.spent, 0);
+
+async function battery(final = false): Promise<void> {
+  if (running) return;
+  const sha = git(bare, 'rev-parse', 'main');
+  if (sha === tested && !final) return;
+  running = true;
+  try {
+    const card = await runBattery(bare, sha, join(root, 'battery', `${cards.length}-${sha.slice(0, 7)}.server.log`));
+    tested = sha;
+    writeFileSync(join(root, 'battery', `${cards.length}-${sha.slice(0, 7)}.json`), JSON.stringify(card, null, 2));
+    cards.push({ minutes: (Date.now() - t0) / 60000, spent: spent(), sha, passed: card.passed, total: card.total, served: card.served, timings: card.timings });
+    appendFileSync(join(root, 'battery.jsonl'), JSON.stringify(cards.at(-1)) + '\n');
+    say('battery', sha.slice(0, 7), `${card.passed}/${card.total}`, card.served ? 'served' : 'not served', `$${spent().toFixed(2)}`);
+    // The owner tells the lead what the battery found, when it changed.
+    const failing = card.checks.filter((c) => !c.ok);
+    const changed = !last || last.passed !== card.passed || last.served !== card.served;
+    const lead = programLead(daemon.state);
+    if (changed && !final && lead && LIVE.has(lead.state)) {
+      const lines = [
+        `My battery on githost main ${sha.slice(0, 7)}: ${card.passed} of ${card.total} checks pass${card.served ? '' : '; the host did not serve'}.`,
+        ...failing.slice(0, 12).map((c) => `- fails: ${c.name}${c.detail ? ` (${c.detail.replace(/\s+/g, ' ').slice(0, 160)})` : ''}`),
+        ...(card.served && Object.keys(card.timings).length ? [`Timings, ms: ${Object.entries(card.timings).map(([k, v]) => `${k} ${v}`).join(', ')}.`] : []),
+      ];
+      daemon.say(lines.join('\n'));
+    }
+    last = card;
+  } catch (err) {
+    say('battery error', String(err).slice(0, 300));
+  } finally {
+    running = false;
+  }
+}
+
+let stopReason = 'the program lead finished';
+let lastUsage = 0;
+while (true) {
+  await new Promise((r) => setTimeout(r, 60_000));
+  void battery();
+  const lead = programLead(daemon.state);
+  const live = Object.values(daemon.state.agents).filter((a) => LIVE.has(a.state));
+  if (!lead || !LIVE.has(lead.state) || !live.length) { stopReason = 'no live agents'; break; }
+  if (spent() >= BUDGET * 0.995) { stopReason = 'the budget is spent'; break; }
+  if (Date.now() - t0 >= HOURS * 3600_000) { stopReason = 'the time cap'; break; }
+  if (Date.now() - lastUsage >= 15 * 60_000) {
+    lastUsage = Date.now();
+    const u = await weeklyUsage();
+    say('weekly usage', u === null ? 'unknown' : `${(u * 100).toFixed(0)}%`, `· spent $${spent().toFixed(2)}`);
+    if (u !== null && u >= 0.97) { stopReason = 'the weekly usage guard (97%)'; break; }
+  }
+}
+say('stopping:', stopReason);
+await daemon.stopAll(`program over: ${stopReason}`);
+while (running) await new Promise((r) => setTimeout(r, 2000));
+await battery(true);
+writeFileSync(join(root, 'summary.json'), JSON.stringify({
+  stopReason, minutes: (Date.now() - t0) / 60000, budget: BUDGET, spent: spent(),
+  agents: Object.values(daemon.state.agents).map((a) => `${a.name} (${a.role}, ${a.model}${a.project ? `, ${a.project}` : ''}) $${a.spent.toFixed(2)} ${a.state}`),
+  battery: cards,
+  messagesToOwner: daemon.state.messages.filter((m) => m.to.includes('owner')).map((m) => `${m.from}: ${m.text}`),
+}, null, 2));
+writeFileSync(join(root, 'events.jsonl'), store.events().map((e) => JSON.stringify(e)).join('\n') + '\n');
+await d.close();
+say('done:', root);
+process.exit(0);

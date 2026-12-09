@@ -1,0 +1,326 @@
+// The owner's battery for the git host: unmodified git clients against a
+// checkout of `githost`, served locally through the charter's acceptance
+// interface. Independent of anything the program builds to test itself.
+//
+//   node fixtures/capstone/githost/battery.ts <githost bare repository or clone> [sha] [--out file.json]
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { GITHOST } from './setup.ts';
+
+const exec = promisify(execFile);
+
+export interface Check { name: string; ok: boolean; detail: string; ms?: number }
+export interface Scorecard {
+  sha: string;
+  served: boolean;
+  checks: Check[];
+  passed: number;
+  total: number;
+  timings: Record<string, number>;
+  log?: string;
+}
+
+const ZERO = '0'.repeat(40);
+const HOME = homedir();
+const CACHE = join(GITHOST, 'battery-cache');
+
+/**
+ * The program's code runs here as the owner's user, outside the agents'
+ * sandbox, so it runs under one of its own: the owner's home is unreadable but
+ * for the Rust toolchain and the battery's caches, the keychain is out of
+ * reach, and writes go only to the battery's folders. The network stays open
+ * for installing, with nothing secret left to send.
+ */
+export function batteryProfile(work: string): string {
+  const q = (p: string) => JSON.stringify(p);
+  return [
+    '(version 1)(allow default)',
+    `(deny file-read* (subpath ${q(HOME)}))`,
+    `(allow file-read* (subpath ${q(join(HOME, '.rustup'))}) (subpath ${q(join(HOME, '.cargo', 'bin'))}) (subpath ${q(CACHE)}) (subpath ${q(work)}) (literal ${q(HOME)}))`,
+    '(deny mach-lookup (global-name-regex #"^com\\.apple\\.(SecurityServer|securityd|security\\.)"))',
+    '(deny file-write*)',
+    `(allow file-write* (subpath ${q(work)}) (subpath ${q(CACHE)}) (subpath "/private/var/folders") (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty"))`,
+  ].join('');
+}
+
+/** The environment the program's code gets: nothing of the owner's but a PATH. */
+function sandboxEnv(work: string, extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: work, TMPDIR: process.env.TMPDIR ?? '/tmp', LANG: 'en_US.UTF-8', CI: '1',
+    CARGO_HOME: join(CACHE, 'cargo'), RUSTUP_HOME: join(HOME, '.rustup'),
+    npm_config_store_dir: join(CACHE, 'pnpm-store'), npm_config_cache: join(CACHE, 'npm'), XDG_CACHE_HOME: join(CACHE, 'xdg'),
+    WRANGLER_SEND_METRICS: 'false', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    ...extra,
+  };
+}
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'battery', GIT_AUTHOR_EMAIL: 'battery@invalid', GIT_COMMITTER_NAME: 'battery', GIT_COMMITTER_EMAIL: 'battery@invalid' };
+
+async function git(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
+  try {
+    const r = await exec('git', args, { cwd, env: GIT_ENV, maxBuffer: 256 << 20, timeout: 10 * 60_000 });
+    return { ok: true, out: (r.stdout + r.stderr).trim() };
+  } catch (err: any) {
+    return { ok: false, out: String(err.stderr || err.message).trim().slice(0, 600) };
+  }
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const s = createServer();
+    s.listen(0, '127.0.0.1', () => { const p = (s.address() as any).port; s.close(() => resolve(p)); });
+  });
+}
+
+/**
+ * A large history, made once: 3,000 commits over 2,000 text files that change a
+ * little each time, which rewards deltas, and 40 incompressible binaries.
+ */
+export async function largeRepo(): Promise<string> {
+  const dir = join(GITHOST, 'battery-large.git');
+  if (existsSync(join(dir, 'HEAD'))) return dir;
+  mkdirSync(GITHOST, { recursive: true });
+  await exec('git', ['init', '--quiet', '--bare', '--initial-branch=main', dir]);
+  const chunks: Buffer[] = [];
+  const files = 2000, commits = 3000;
+  const body = (f: number, v: number) => Array.from({ length: 40 }, (_, i) => `file ${f} line ${i} ${i === v % 40 ? `changed at ${v}` : 'steady text that stays the same across most commits'}`).join('\n') + '\n';
+  let mark = 0;
+  const blob = (data: Buffer | string) => {
+    const b = Buffer.isBuffer(data) ? data : Buffer.from(data);
+    chunks.push(Buffer.from(`blob\nmark :${++mark}\ndata ${b.length}\n`), b, Buffer.from('\n'));
+    return mark;
+  };
+  let time = 1_700_000_000;
+  for (let c = 0; c < commits; c++) {
+    const changes: string[] = [];
+    if (c === 0) {
+      for (let f = 0; f < files; f++) changes.push(`M 100644 :${blob(body(f, 0))} src/d${f % 50}/f${f}.txt`);
+    } else {
+      for (let k = 0; k < 5; k++) { const f = (c * 7 + k * 131) % files; changes.push(`M 100644 :${blob(body(f, c))} src/d${f % 50}/f${f}.txt`); }
+      if (c % 75 === 0) changes.push(`M 100644 :${blob(randomBytes(256 * 1024))} assets/bin${c / 75}.dat`);
+    }
+    const msg = `commit ${c}`;
+    // fast-import carries a branch on from its last commit in the same stream.
+    chunks.push(Buffer.from(`commit refs/heads/main\ncommitter battery <battery@invalid> ${time++} +0000\ndata ${msg.length}\n${msg}\n${changes.join('\n')}\n\n`));
+  }
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn('git', ['fast-import', '--quiet'], { cwd: dir, env: GIT_ENV, stdio: ['pipe', 'ignore', 'inherit'] });
+    p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`fast-import exited ${code}`))));
+    for (const ch of chunks) p.stdin.write(ch);
+    p.stdin.end();
+  });
+  await exec('git', ['gc', '--quiet', '--aggressive'], { cwd: dir });
+  return dir;
+}
+
+export async function runBattery(source: string, sha = 'main', logTo?: string): Promise<Scorecard> {
+  const work = mkdtempSync(join(tmpdir(), 'githost-battery-'));
+  const checks: Check[] = [];
+  const timings: Record<string, number> = {};
+  const check = (name: string, ok: boolean, detail = '', ms?: number) => { checks.push({ name, ok, detail: detail.slice(0, 400), ...(ms !== undefined ? { ms } : {}) }); };
+  let server: ChildProcess | null = null;
+  let serverLog = '';
+  const card = (served: boolean, rev: string): Scorecard => ({ sha: rev, served, checks, passed: checks.filter((c) => c.ok).length, total: checks.length, timings, log: serverLog.slice(-4000) });
+  try {
+    const app = join(work, 'githost');
+    await exec('git', ['clone', '--quiet', source, app], { env: GIT_ENV });
+    await exec('git', ['checkout', '--quiet', sha], { cwd: app, env: GIT_ENV });
+    const rev = (await exec('git', ['rev-parse', 'HEAD'], { cwd: app })).stdout.trim();
+
+    // Serving, through the acceptance interface.
+    for (const d of ['cargo', 'pnpm-store', 'npm', 'xdg']) mkdirSync(join(CACHE, d), { recursive: true });
+    const profile = batteryProfile(work);
+    let t = Date.now();
+    try {
+      await exec('sandbox-exec', ['-p', profile, 'pnpm', 'install', '--frozen-lockfile'], { cwd: app, timeout: 15 * 60_000, maxBuffer: 64 << 20, env: sandboxEnv(work) });
+      timings.install = Date.now() - t;
+    } catch (err: any) {
+      check('installs', false, String(err.stderr || err.message));
+      return card(false, rev);
+    }
+    const port = await freePort();
+    const token = randomBytes(18).toString('base64url');
+    t = Date.now();
+    server = spawn('sandbox-exec', ['-p', profile, 'pnpm', 'acceptance:serve'], { cwd: app, env: sandboxEnv(work, { PORT: String(port), ACCEPTANCE_TOKEN: token }), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const ready = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), 5 * 60_000);
+      const on = (d: Buffer) => { serverLog += d; if (/ready/i.test(String(d))) { clearTimeout(timer); resolve(true); } };
+      server!.stdout!.on('data', on);
+      server!.stderr!.on('data', on);
+      server!.on('exit', () => { clearTimeout(timer); resolve(false); });
+    });
+    timings.serve = Date.now() - t;
+    check('serves', ready, ready ? '' : serverLog.slice(-600), timings.serve);
+    if (!ready) return card(false, rev);
+
+    const base = `http://127.0.0.1:${port}`;
+    const admin = (path: string, body?: unknown) => fetch(base + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const creds: Record<string, string> = {};
+    for (const name of ['alice', 'carol', 'bob', 'eve']) {
+      const r = await admin('/acceptance/agents', { name }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: String(e) }) }) as any);
+      const j = await r.json().catch(() => ({}));
+      creds[name] = j.token ?? '';
+      check(`creates agent ${name}`, r.ok && typeof j.token === 'string', r.ok ? '' : `${r.status} ${JSON.stringify(j)}`);
+    }
+    if (!creds.alice) return card(true, rev);
+    const unauth = await fetch(base + '/acceptance/agents', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"mallory"}' });
+    check('refuses administration without the token', unauth.status === 401 || unauth.status === 403, String(unauth.status));
+
+    const makeRepo = async (name: string, writers: string[], readers: string[]) => {
+      const r = await admin('/acceptance/repos', { name, writers, readers });
+      const j = await r.json().catch(() => ({}));
+      check(`creates repository ${name}`, r.ok && typeof j.url === 'string', r.ok ? '' : `${r.status} ${JSON.stringify(j)}`);
+      return typeof j.url === 'string' ? j.url as string : null;
+    };
+    const as = (url: string, agent: string, password = creds[agent]!) => {
+      const u = new URL(url);
+      u.username = agent;
+      u.password = password;
+      return u.toString();
+    };
+    const log = async (name: string) => {
+      const r = await admin(`/acceptance/repos/${name}/log`);
+      return r.ok ? (await r.json()) as Array<{ agent: string; ref: string; old: string; new: string }> : null;
+    };
+
+    const url = await makeRepo('alpha', ['alice', 'carol'], ['bob']);
+    if (!url) return card(true, rev);
+    const dir = (n: string) => join(work, n);
+
+    // A writer clones the empty repository and pushes.
+    let r = await git(work, 'clone', '--quiet', as(url, 'alice'), dir('alice'));
+    check('clones an empty repository', r.ok, r.out);
+    if (!r.ok) await git(work, 'init', '--quiet', '--initial-branch=main', dir('alice'));
+    await git(dir('alice'), 'remote', 'remove', 'origin');
+    await git(dir('alice'), 'remote', 'add', 'origin', as(url, 'alice'));
+    for (let i = 0; i < 3; i++) {
+      writeFileSync(join(dir('alice'), `file${i}.txt`), `content ${i}\n`.repeat(50));
+      await git(dir('alice'), 'add', '-A');
+      await git(dir('alice'), 'commit', '--quiet', '-m', `alice ${i}`);
+    }
+    const first = (await git(dir('alice'), 'rev-parse', 'HEAD')).out;
+    r = await git(dir('alice'), 'push', '--quiet', 'origin', 'main');
+    check('a writer pushes a new branch', r.ok, r.out);
+    let l = await log('alpha');
+    check('the log attributes the push', !!l && l.some((e) => e.agent === 'alice' && /main$/.test(e.ref) && e.new === first), JSON.stringify(l)?.slice(0, 300));
+
+    // A reader clones and fetches, and is refused a push.
+    r = await git(work, 'clone', '--quiet', as(url, 'bob'), dir('bob'));
+    const bobHead = (await git(dir('bob'), 'rev-parse', 'HEAD')).out;
+    check('a reader clones', r.ok && bobHead === first, r.out);
+    writeFileSync(join(dir('alice'), 'more.txt'), 'more\n');
+    await git(dir('alice'), 'add', '-A');
+    await git(dir('alice'), 'commit', '--quiet', '-m', 'alice more');
+    const second = (await git(dir('alice'), 'rev-parse', 'HEAD')).out;
+    await git(dir('alice'), 'push', '--quiet', 'origin', 'main');
+    r = await git(dir('bob'), 'fetch', '--quiet', 'origin');
+    const fetched = (await git(dir('bob'), 'rev-parse', 'origin/main')).out;
+    check('a reader fetches what a writer pushed', r.ok && fetched === second, r.out);
+    r = await git(dir('bob'), 'fsck', '--no-progress');
+    check('fetched objects are intact', r.ok, r.out);
+    await git(dir('bob'), 'commit', '--quiet', '--allow-empty', '-m', 'bob tries');
+    const before = (await log('alpha'))?.length ?? -1;
+    r = await git(dir('bob'), 'push', '--quiet', 'origin', 'HEAD:refs/heads/bob');
+    const afterBob = (await log('alpha'))?.length ?? -1;
+    check('refuses a push by a reader', !r.ok && afterBob === before, r.ok ? 'the push succeeded' : '');
+
+    // Outsiders and bad credentials.
+    r = await git(work, 'clone', '--quiet', as(url, 'eve'), dir('eve'));
+    check('refuses a clone by an outsider', !r.ok, r.ok ? 'the clone succeeded' : '');
+    r = await git(work, 'clone', '--quiet', as(url, 'alice', 'wrong-password'), dir('wrong'));
+    check('refuses a wrong password', !r.ok, r.ok ? 'the clone succeeded' : '');
+    r = await git(work, 'clone', '--quiet', url, dir('anon'));
+    check('refuses an anonymous clone', !r.ok, r.ok ? 'the clone succeeded' : '');
+    r = await git(dir('alice'), 'push', '--quiet', as(url, 'eve'), 'main:refs/heads/eve');
+    check('refuses a push by an outsider', !r.ok, r.ok ? 'the push succeeded' : '');
+
+    // Attribution is the pusher's, whatever the commit claims.
+    await git(dir('alice'), 'checkout', '--quiet', '-b', 'claims');
+    await exec('git', ['commit', '--quiet', '--allow-empty', '-m', 'claims to be bob'], { cwd: dir('alice'), env: { ...GIT_ENV, GIT_AUTHOR_NAME: 'bob', GIT_COMMITTER_NAME: 'bob' } });
+    await git(dir('alice'), 'push', '--quiet', 'origin', 'claims');
+    l = await log('alpha');
+    check('attributes a push to its pusher, not its commit\'s author', !!l && l.some((e) => /claims$/.test(e.ref) && e.agent === 'alice'), JSON.stringify(l?.slice(-2)));
+    r = await git(dir('alice'), 'push', '--quiet', 'origin', ':claims');
+    l = await log('alpha');
+    check('deletes a branch, and logs it', r.ok && !!l && l.some((e) => /claims$/.test(e.ref) && e.new === ZERO), r.out);
+    await git(dir('alice'), 'checkout', '--quiet', 'main');
+
+    // Protocols.
+    r = await git(work, '-c', 'protocol.version=2', 'ls-remote', as(url, 'bob'));
+    check('serves protocol v2', r.ok && r.out.includes(second), r.out);
+    r = await git(work, '-c', 'protocol.version=0', 'ls-remote', as(url, 'bob'));
+    check('serves protocol v0', r.ok && r.out.includes(second), r.out);
+
+    // Concurrent pushes: different branches all land; to one branch, exactly
+    // one wins.
+    await git(work, 'clone', '--quiet', as(url, 'carol'), dir('carol'));
+    let diffOk = true, raceOk = true, raceDetail = '';
+    for (let round = 0; round < 5; round++) {
+      for (const [who, d] of [['alice', dir('alice')], ['carol', dir('carol')]] as const) {
+        await git(d, 'fetch', '--quiet', 'origin');
+        await git(d, 'checkout', '--quiet', '-B', `race${round}`, 'origin/main');
+        await git(d, 'commit', '--quiet', '--allow-empty', '-m', `${who} ${round}`);
+      }
+      const [a, c] = await Promise.all([git(dir('alice'), 'push', '--quiet', 'origin', `HEAD:refs/heads/${'alice'}-${round}`), git(dir('carol'), 'push', '--quiet', 'origin', `HEAD:refs/heads/${'carol'}-${round}`)]);
+      if (!a.ok || !c.ok) diffOk = false;
+      const [a2, c2] = await Promise.all([git(dir('alice'), 'push', '--quiet', 'origin', `HEAD:refs/heads/race${round}`), git(dir('carol'), 'push', '--quiet', 'origin', `HEAD:refs/heads/race${round}`)]);
+      const winners = [a2, c2].filter((x) => x.ok).length;
+      const remote = (await git(dir('bob'), 'ls-remote', 'origin', `refs/heads/race${round}`)).out.split(/\s/)[0];
+      const heads = [(await git(dir('alice'), 'rev-parse', 'HEAD')).out, (await git(dir('carol'), 'rev-parse', 'HEAD')).out];
+      const winner = a2.ok ? heads[0] : heads[1];
+      if (winners !== 1 || remote !== winner) { raceOk = false; raceDetail = `round ${round}: ${winners} succeeded, remote ${remote}`; }
+    }
+    check('concurrent pushes to different branches all land', diffOk);
+    check('concurrent pushes to one branch: exactly one wins, and the ref is the winner\'s', raceOk, raceDetail);
+    l = await log('alpha');
+    const races = l?.filter((e) => /race\d$/.test(e.ref)) ?? [];
+    check('the log records each race once, by its winner', races.length === 5, `${races.length} entries`);
+
+    // A large repository: push its history, clone it whole, shallow and
+    // blobless, and fetch a change.
+    const large = await largeRepo();
+    const lurl = await makeRepo('large', ['alice'], ['bob']);
+    if (lurl) {
+      const src = dir('large-src');
+      await exec('git', ['clone', '--quiet', '--bare', large, src]);
+      t = Date.now(); r = await git(src, 'push', '--quiet', as(lurl, 'alice'), 'main'); timings.largePush = Date.now() - t;
+      check('pushes a large history', r.ok, r.out, timings.largePush);
+      t = Date.now(); r = await git(work, 'clone', '--quiet', '--bare', as(lurl, 'bob'), dir('large-full')); timings.largeClone = Date.now() - t;
+      const same = r.ok && (await git(dir('large-full'), 'rev-parse', 'main')).out === (await git(src, 'rev-parse', 'main')).out;
+      check('clones a large history whole', same, r.out, timings.largeClone);
+      if (same) { const f = await git(dir('large-full'), 'fsck', '--no-progress'); check('the large clone is intact', f.ok, f.out); }
+      t = Date.now(); r = await git(work, 'clone', '--quiet', '--depth', '1', as(lurl, 'bob'), dir('large-shallow')); timings.largeShallow = Date.now() - t;
+      check('clones shallow', r.ok, r.out, timings.largeShallow);
+      t = Date.now(); r = await git(work, 'clone', '--quiet', '--filter=blob:none', '--no-checkout', as(lurl, 'bob'), dir('large-blobless')); timings.largeBlobless = Date.now() - t;
+      check('clones without blobs (partial clone)', r.ok, r.out, timings.largeBlobless);
+      await git(work, 'clone', '--quiet', as(lurl, 'alice'), dir('large-work'));
+      writeFileSync(join(dir('large-work'), 'src', 'd0', 'f0.txt'), 'changed for the battery\n');
+      await git(dir('large-work'), 'commit', '--quiet', '-am', 'one more');
+      await git(dir('large-work'), 'push', '--quiet', 'origin', 'main');
+      t = Date.now(); r = await git(dir('large-full'), 'fetch', '--quiet', 'origin', 'main:main'); timings.largeFetch = Date.now() - t;
+      check('fetches a small change to a large history', r.ok, r.out, timings.largeFetch);
+    }
+    return card(true, rev);
+  } finally {
+    if (server?.pid) { try { process.kill(-server.pid, 'SIGTERM'); } catch { /* gone */ } }
+    if (logTo) writeFileSync(logTo, serverLog);
+    rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [source, sha] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const outAt = process.argv.indexOf('--out');
+  const card = await runBattery(source!, sha ?? 'main');
+  const text = JSON.stringify(card, null, 2);
+  if (outAt > 0) writeFileSync(process.argv[outAt + 1]!, text);
+  console.log(text);
+}

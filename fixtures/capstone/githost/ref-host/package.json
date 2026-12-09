@@ -1,0 +1,7 @@
+{
+  "name": "githost-reference",
+  "private": true,
+  "type": "module",
+  "description": "A reference host for checking the battery: stock git http-backend behind the acceptance interface.",
+  "scripts": { "acceptance:serve": "node server.ts" }
+}
