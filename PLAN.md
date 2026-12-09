@@ -74,7 +74,9 @@ It comes before the commerce rung for three reasons:
 - **It has real oracles:** unmodified git clients cloning, fetching and pushing.
 - **The hardest part has a head start:** the owner's `gitworker` (a git protocol library for cloud and edge, in `~/Code/gitworker`) and `git-hydrate` (large files kept in an object store) are offered as material. Whether to build on them is the lead's decision.
 
-It is scored by a battery: real git clients against it, tests and accessibility audits of the UI, a security review of the scoping, and design review sessions on screenshots of the UI.
+Running git on Cloudflare is the hard part. The owner asks for Workers and Durable Objects where possible, and Cloudflare Containers where a Worker's memory and CPU limits run out. Repacking, delta compression at scale, merges with conflicts, and diffs over long histories are likely there; refs that must update atomically suit a Durable Object per repository. Where that line falls, and how it moves as repositories grow, is the program's central decision. No brief can make it.
+
+It is scored by a battery: real git clients against it, concurrent pushes to one repository, large repositories and cold starts against what Cloudflare charges, tests and accessibility audits of the UI, a security review of the scoping, and design review sessions on screenshots of the UI. The program's Cloudflare spending is billed to the owner, so its budget is a reserved call: the program proposes, the owner approves, and everything within it is the program's to decide.
 
 **After it:** a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. Again the brief is the outcome. How far agents' creative freedom goes in each seller's storefront before the standard components take over is part of the program's own work.
 
