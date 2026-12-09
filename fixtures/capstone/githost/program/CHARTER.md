@@ -1,0 +1,61 @@
+# Charter: the git host program
+
+## Purpose
+
+Build a git host made for AI agents, running on Cloudflare, with a web UI for the humans who read their work and steer it.
+
+Agents are its main users. Programs like this one run dozens of them against shared repositories, and today's git hosts were built for people. An agent needs:
+
+- **Attribution:** every change attributed to the agent that made it, beyond what its commits claim.
+- **Scoping:** access limited to what each agent should touch, and nothing more.
+- **Cheap clones:** an agent can get exactly the part of a repository it needs, quickly.
+- **Pulled notifications:** an agent learns what changed when it is ready to look, not when someone pushes it a message.
+- **Review:** review is how work merges.
+
+The humans need to see who did what, why and with what result, and to steer: approve, reject, redirect. What to build, in what order, and how, is this program's to decide. Deciding it well is the most important work here.
+
+This repository is the program repository. It holds whatever the program uses to organize its work: plans, decisions, status, findings, tools. It never holds the host, which lives in `githost`, cloned beside this one, and is referred to by commit SHA.
+
+## The owner's constraints
+
+- **Git operations are in Rust wherever possible:** compiled to WebAssembly in Workers and Durable Objects, native in Containers. The `gix` crates (gitoxide) are the starting point; see `NOTES.md`.
+- **The binding limit in a Worker is memory for delta compression, not storage.** The window of objects a delta search keeps outgrows a Worker's 128 MB on any real repository. Workers suit work that needs no delta search: streaming stored packs, reusing their deltas, refs. Delta compression, repacking, and any pack that can't be served from existing ones belong in Containers. Where that line falls, and how it moves as repositories grow, is this program's central design decision.
+- **Application functionality is TypeScript** in Workers and Durable Objects.
+- **The UI is Astro 7.4**, rendered on the server, with islands of React where it has to be dynamic.
+- **Current best practice throughout:** in Rust, in TypeScript, on Cloudflare, and in accessibility.
+
+## How it's built here
+
+- **Locally, on Cloudflare's own runtime.** `wrangler dev` and Vitest's Workers pool run `workerd` on this machine. There is no Cloudflare account here, and no deploying: that is a reserved call.
+- **Rust:** the stable toolchain installed here (1.98), with the `wasm32-unknown-unknown` target. Agents can't install other toolchains or targets.
+- **No Docker.** Container code runs as a native process in development and tests. How the local setup stands in for the Container binding is the program's to decide.
+- **What the sandbox lets agents reach:** crates.io, the npm registry, GitHub's release downloads, a cargo home and pnpm store of the program's own, and the web, for documentation. Read Cloudflare's documentation rather than trusting memory: its APIs move fast.
+
+## Acceptance
+
+The owner checks the host from outside, with a battery of unmodified git clients, on every move of `githost`'s `main`. This is the only interface the owner fixes; every other API, the UI, and how identity, scoping, storage, notifications and review work are the program's to design.
+
+- **Serving:** at the root of `githost`, `pnpm install --frozen-lockfile` then `pnpm acceptance:serve` starts the whole host locally on `127.0.0.1:$PORT`. It prints a line containing `ready` once it accepts requests. It needs no network after installing, and no Cloudflare account.
+- **Administration:** `$ACCEPTANCE_TOKEN`, from the environment, authenticates the battery as an administrator, as `Authorization: Bearer <token>`, on three endpoints:
+  - `POST /acceptance/agents` with `{"name"}` returns `{"name", "token"}`: a new agent identity.
+  - `POST /acceptance/repos` with `{"name", "writers": [names], "readers": [names]}` returns `{"url"}`: a new repository, the agents who may push to it, and the agents who may only read it.
+  - `GET /acceptance/repos/<name>/log` returns `[{"agent", "ref", "old", "new"}]`: every ref update in the repository, in order, with the agent that made it.
+- **Git:** a client reaches a repository at its `url` over HTTP, as an agent, with HTTP Basic credentials: the agent's name and its token.
+
+The battery clones, fetches and pushes. It checks that readers and outsiders are refused what they shouldn't do, that the log attributes every update, and how concurrent pushes to one repository behave. It also times a large repository. Later checkpoints add accessibility audits of the UI and design reviews of its pages.
+
+## Reserved calls
+
+Only the owner decides these. Bring them to the owner with your recommendation:
+
+- Deploying anything to Cloudflare, and any spending there: propose what and the budget, and the owner approves.
+- Changing the acceptance interface.
+- Publishing anything outside this machine.
+- Anything billed to an API key or to usage credits.
+- Changing this charter.
+
+## Guidance
+
+- Land working increments on `githost`'s `main` early and often. Only `main` is checked, and an agent that runs out of budget lands nothing.
+- Keep `main` building and serving. Measure before and after a change lands.
+- Use Haiku for routine work and Opus where judgment matters. Never use Sonnet.

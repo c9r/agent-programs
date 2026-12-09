@@ -89,6 +89,16 @@ Running git on Cloudflare is the hard part. The owner asks for Workers and Durab
 
 It is scored by a battery: real git clients against it, concurrent pushes to one repository, large repositories and cold starts against what Cloudflare charges, tests and accessibility audits of the UI, a security review of the scoping, and design review sessions on screenshots of the UI. The program's Cloudflare spending is billed to the owner, so its budget is a reserved call: the program proposes, the owner approves, and everything within it is the program's to decide.
 
+**How it runs** (decided December 9, when it began):
+- **One program, depth 2, on the real backends.** An Opus program lead with Remote Control, so the owner can watch and steer it from a phone or the UI. It has $150 of notional budget and a 12-hour cap. It is not an arm comparison: the functional test already showed depth can't be ranked on one deliverable, and this program is judged by what it builds.
+- **Repositories:** the program repository, and one deliverable repository, `githost`. How to divide the work inside it, into crates, packages and Workers, is the program's call.
+- **Development is local, on Cloudflare's own runtime.** Agents build and test against `workerd`, through `wrangler dev` and Vitest's Workers pool, with no Cloudflare credential. Deploying, and any Cloudflare spending, are reserved calls: they reach the owner when the program asks, with its proposal, and not before.
+- **No Docker for agents.** A bind mount would let a container read anything on the machine, past the sandbox. So Container code runs as a native process locally, and the program decides how its local setup stands in for the Container binding.
+- **Reach:** the Rust toolchain with the `wasm32` target, crates.io, the npm registry, a pnpm store and cargo home of the program's own, and the web for documentation (WebFetch and WebSearch), because Cloudflare's APIs move faster than any model's training.
+- **The acceptance interface is the only part of the design the brief fixes.** The battery can only check from outside if it can start the host and create identities and repositories. The charter therefore fixes three administrator endpoints and a serve command, and nothing else.
+- **The battery** runs on every move of `githost`'s `main`. It installs and serves the host, then drives unmodified git clients against it: clone, fetch and push; refusals for readers and outsiders; attribution of every ref update; concurrent pushes to one branch and to different ones; and a large repository, timed. Later checkpoints add accessibility audits and design review sessions on screenshots of the UI.
+- **The owner's side:** the harness approves projects as the owner's standing approval, logged as the owner's. Everything else that reaches the owner waits for the real owner: reserved calls, and anything the program lead decides to ask.
+
 **After it:** a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. Again the brief is the outcome. How far agents' creative freedom goes in each seller's storefront before the standard components take over is part of the program's own work.
 
 ## Not built
