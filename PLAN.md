@@ -72,7 +72,12 @@ We work up to it. What that scale needs from the platform marks the rungs:
 It comes before the commerce rung for three reasons:
 - **It's what the platform needs:** push attribution (E18), sandboxed agents with no network, and cloud agents without an account-wide credential all reduce to git hosting. The program builds something agent-programs can then run on.
 - **It has real oracles:** unmodified git clients cloning, fetching and pushing.
-- **The hardest part has a head start:** the owner's `gitworker` (a git protocol library for cloud and edge, in `~/Code/gitworker`) and `git-hydrate` (large files kept in an object store) are offered as material. Whether to build on them is the lead's decision.
+- **Measured material for the hardest part** (December 9). The owner's `gitworker` is a dead end: it hits Workers' subrequest limits. gitoxide (the `gix` crates, Rust, MIT or Apache-2.0) is the candidate. Checked on this machine at `gix-pack` 0.78:
+  - `gix-hash`, `gix-object`, `gix-ref`, `gix-packetline` (git's wire framing) and `gix-pack` build for `wasm32-unknown-unknown`. `gix-pack` builds with pack generation on (object counting, delta compression, writing the pack a fetch needs), using its `wasm` feature and no threads.
+  - `gix-protocol` doesn't build for `wasm32`: its client transports pull in Unix-only code. Its crate docs list the server side of upload-pack and receive-pack only as in-process plumbing, so a server is the program's to write.
+  - Pack generation reads objects through `gix_object::Find`, one synchronous `try_find(id, buffer)`. A Durable Object's SQLite storage is synchronous, and its storage calls aren't subrequests, so objects can live there. R2 is asynchronous, which suits large objects or work in Containers. `git-hydrate`, the owner's tool for keeping large files in an object store, is also on offer.
+  
+  These are findings for the lead to weigh, not a design.
 
 Running git on Cloudflare is the hard part. The owner asks for Workers and Durable Objects where possible, and Cloudflare Containers where a Worker's memory and CPU limits run out. Repacking, delta compression at scale, merges with conflicts, and diffs over long histories are likely there; refs that must update atomically suit a Durable Object per repository. Where that line falls, and how it moves as repositories grow, is the program's central decision. No brief can make it.
 
