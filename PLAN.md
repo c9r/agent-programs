@@ -46,11 +46,16 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
      - the daemon with its depth limit set to 1: one lead and its workers
      - the full program
    - **Measured:** the hidden slice's pass rate against tokens; the owner-facing events and how much the owner wrote; wall-clock time; regressions that reached `main`; and how often the leads compacted.
-   - **Steering:** midway through, the goal changes from matching SQLite to matching PostgreSQL where the suite's records differ. The change should reach only the projects it concerns, and the effect shows in that subset of records.
+   - **Steering:** midway through, the goal changes from matching SQLite to matching MySQL where the suite's records differ. The suite has no PostgreSQL-specific records: 264,534 `skipif postgresql` and no `onlyif postgresql`, so a switch to PostgreSQL would only drop records. It has about 1.47 million `onlyif mysql` records paired with `skipif mysql` alternatives, such as MySQL's `DIV` beside `/`. The change should reach only the projects it concerns, and the effect shows in the MySQL-conditional records.
+   - **How it's built:**
+     - **The engine's interface:** a binary that reads one JSON request per line, `{"sql": …}`, and answers each with its typed rows or an error. The harness owns the sqllogictest format: parsing, conditions, value formatting, sorting, hashing. So no engine scores itself. A reference engine on `node:sqlite` checks the runner.
+     - **The suite:** 622 files, 7.4 million records, in `~/.agent-programs/capstone/suite` (the public mirror `gregrahn/sqllogictest`). A fixed random set of files is held out from every agent, capped at about 50,000 records so a checkpoint scores in minutes. The rest is visible to the agents, with the runner, in the program repository.
+     - **The arms are one setting:** the same daemon, brief, goal and model, with `maxDepth` 0, 1 and 2. At depth 0 the program lead can't spawn, so it is one long session with `/goal` and its own subagents.
+     - **Scale:** each arm gets the same notional budget, a wall-clock cap, and a stop if the account's weekly usage window passes 85%, so the owner's other work keeps headroom. A small pilot calibrates the budget before the full run.
+     - **Checkpoints:** whenever an arm's engine `main` moves, the harness builds it and scores the hidden slice twice, as SQLite and as MySQL, recording tokens spent and wall-clock against pass rate. A drop between checkpoints is a regression that reached `main`.
+     - **Crates:** the capstone's sandbox allows crates.io, and the Rust toolchain is readable; `CARGO_HOME` is shared under the program's root.
    - **Needs first:**
-     - The scale. Usage isn't the constraint. If one account's usage windows aren't enough, the daemon would hold more than one login, which the design doesn't cover yet. Running on an API key is a reserved call.
-     - Crates for the workers: either downloaded ahead of time, or crates.io allowed through the local sandbox and the cloud environment's allowed domains.
-     - A check that the suite's per-engine records support the steering change.
+     - Settled: the scale (above); crates (above); the steering check (MySQL, above).
    - **Verified by:** each arm's event log, and a notebook entry comparing them. If the program doesn't beat the flat arm, that is the finding.
 
 The UI can start once the event format settles at the end of milestone 1, working against scripted runs.

@@ -24,13 +24,27 @@ export interface AgentDirs {
  * The root must sit outside any other project, or Claude Code would load
  * that project's CLAUDE.md into every agent.
  */
+/** What a program's agents may reach beyond their own folders: toolchains, data, hosts. */
+export interface Reach {
+  /** Folders agents may read, such as a toolchain or a test suite. */
+  readable?: string[];
+  /** Folders agents may write, such as a shared package cache. */
+  writable?: string[];
+  /** Hosts Bash may reach through the sandbox, such as a package registry. */
+  domains?: string[];
+  /** Variables every agent's session gets. */
+  env?: Record<string, string>;
+}
+
 export class Workspace {
   readonly root: string;
   readonly repos: string;
   readonly agents: string;
+  readonly reach: Reach;
 
-  constructor(root: string) {
+  constructor(root: string, reach: Reach = {}) {
     this.root = root;
+    this.reach = reach;
     this.repos = join(root, 'repos');
     this.agents = join(root, 'agents');
     mkdirSync(this.repos, { recursive: true });
@@ -111,6 +125,7 @@ done
     // Clones the agent makes itself name it in their pushes too.
     if (!existsSync(gitconfig)) writeFileSync(gitconfig, `[push]\n\tpushOption = agent=${basename(dirs.root)}\n`);
     return {
+      ...this.reach.env,
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
@@ -135,6 +150,7 @@ done
         defaultMode: 'dontAsk',
         allow: [
           `Read(${own})`, `Edit(${own})`, `Write(${own})`, 'Glob', 'Grep', 'Bash',
+          ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
           'mcp__program', 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
           'CronCreate', 'CronDelete', 'CronList', 'Monitor',
         ],
@@ -147,10 +163,10 @@ done
         allowUnsandboxedCommands: false,
         filesystem: {
           denyRead: [homedir()],
-          allowRead: [dirs.root, this.repos],
-          allowWrite: [dirs.root, this.repos],
+          allowRead: [dirs.root, this.repos, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
+          allowWrite: [dirs.root, this.repos, ...(this.reach.writable ?? [])],
         },
-        network: { allowedDomains: [] },
+        network: { allowedDomains: this.reach.domains ?? [] },
       },
     };
   }
