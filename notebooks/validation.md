@@ -216,7 +216,7 @@ A third session listed its tools.
 
 **Happened:**
 - **Identity:** the server identified each `inbox` call by the agent's token. No credential reached the mod.
-- **Message:** delivered about 2 s after it was queued. It started a turn in the idle session. Its origin was `{ kind: 'plugin', name: 'program-inbox' }`, so Claude read it under a sentence naming the plugin as its sender, not as the owner's words.
+- **Message:** delivered about 2 s after it was queued. It started a turn in the idle session. Its origin was `{ kind: 'plugin', name: 'program-inbox' }`, so Claude read it under a sentence naming the plugin as its sender, not as the owner's.
 - **Goal:** `$.command.run` answered "Goal set", and Claude worked until the condition held.
 - **Cost:** polling made no model calls: 31 polls in 95 s.
 - **Cloud:** the mod's folder was in the container, but no prompt arrived and no timestamp was written, idle or busy. The mod didn't run in that session.
@@ -225,7 +225,7 @@ A third session listed its tools.
 
 **Means:**
 - Locally, the program delivers its own messages: the mod pulls them through the agent's existing connection to the `program` server, so delivery needs no socket path, no settings for inbound messages, and nothing outside the session.
-- A message arrives labeled as the plugin's, never as the owner's words.
+- A message arrives labeled as the plugin's, never as the owner's.
 - The mod can set a goal from inside the session. The daemon no longer needs to control a session's input to set its goal.
 
 ## E14. The mod reaches a cloud session through a marketplace in the program repository

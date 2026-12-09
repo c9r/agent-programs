@@ -8,8 +8,8 @@ import { QUIET_MS, asOf, doingOf, type TranscriptState } from '../lib/doing.ts';
 /** An agent's model as a badge in its family's color. */
 export function ModelBadge({ model }: { model: string }) {
   const f = family(model);
-  const word = f === 'other' ? model : f[0]!.toUpperCase() + f.slice(1);
-  return <Badge tone={f === 'other' ? 'neutral' : (f as BadgeTone)} title={model}>{word}</Badge>;
+  const label = f === 'other' ? model : f[0]!.toUpperCase() + f.slice(1);
+  return <Badge tone={f === 'other' ? 'neutral' : (f as BadgeTone)} title={model}>{label}</Badge>;
 }
 
 /**
@@ -28,7 +28,7 @@ export function Names({ names }: { names: string[] }) {
 
 /**
  * An agent as one line, the same wherever agents are listed: its state, its
- * name with a word of role where the role isn't obvious, its model and its
+ * name with a label of role where the role isn't obvious, its model and its
  * spend. The spend column is fixed, so rows line up down a list.
  */
 export function AgentRow({ agent, role, children }: { agent: Agent; role?: string; children?: ComponentChildren }) {

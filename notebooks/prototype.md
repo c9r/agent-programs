@@ -61,7 +61,7 @@ The server also has tools only the `program-mod` calls: one for the agent's inbo
 
 Agents message each other through the `program` MCP server's `send` tool. Any agent can message any other, local or cloud. Reports, escalations, merge requests and notifications are all messages. One path serves every agent, wherever it runs: Claude Code's own messaging can't carry a cloud agent's reports to a local supervisor (E9), and it reaches cloud sessions only from a local session connected to Remote Control. The daemon queues each message, and the `program-mod` delivers it.
 
-The `program-mod` is a Claude Code mod that every agent's session runs, local or cloud: the platform's half inside the session. It adds the agent's role guide to its system prompt, reports its usage, and delivers its messages and goals. Every few seconds the mod reads the agent's inbox from the `program` server over the session's own MCP connection, and submits each message into the session, where it starts a turn if the session is idle. The message is labeled as the plugin's, not the owner's words (E13). The mod also sets goals the same way, with `/goal` run from inside the session. Local agents load it through the Agent SDK's `plugins` option. The program repository ships it as a plugin marketplace that its `.claude/settings.json` enables, and a `SessionStart` hook adds that marketplace from the clone, so every cloud agent runs it too (E14).
+The `program-mod` is a Claude Code mod that every agent's session runs, local or cloud: the platform's half inside the session. It adds the agent's role guide to its system prompt, reports its usage, and delivers its messages and goals. Every few seconds the mod reads the agent's inbox from the `program` server over the session's own MCP connection, and submits each message into the session, where it starts a turn if the session is idle. The message is labeled as the plugin's, not the owner's (E13). The mod also sets goals the same way, with `/goal` run from inside the session. Local agents load it through the Agent SDK's `plugins` option. The program repository ships it as a plugin marketplace that its `.claude/settings.json` enables, and a `SessionStart` hook adds that marketplace from the clone, so every cloud agent runs it too (E14).
 
 Agents' sessions deny Claude Code's own `SendMessage` and `ListAgents`, so every message takes the one path.
 
@@ -106,7 +106,7 @@ The deliverable repositories follow the same pattern. Workers commit to proposal
 
 ## Talking to the program lead
 
-The program lead runs as a Claude Code background session with Remote Control, so the owner can talk to it from a phone, or open it in a terminal with `claude attach` (E15). The owner's messages from the UI reach it through the daemon, as the user's own words. Escalations that reach the top arrive as messages to the owner.
+The program lead runs as a Claude Code background session with Remote Control, so the owner can talk to it from a phone, or open it in a terminal with `claude attach` (E15). The owner's messages from the UI reach it through the daemon, as the user's own messages. Escalations that reach the top arrive as messages to the owner.
 
 ## The UI
 

@@ -133,7 +133,7 @@ The building of the prototype, in the order it happened: what each session set o
 
 ### Milestone 6: the functional test at scale
 
-*Run `~/.agent-programs/capstone/runs/full-2026-12-09T05-02`, from 21:02 on December 8: three arms on test262, $40 each, a 240-minute cap. Kept in `fixtures/runs/capstone-full-2026-12-09T05-02/`, with the harness log as `harness.txt`. The weekly usage guard stopped all three at 205 minutes, when the account reached 97%; each arm had spent $27–30 of its $40. The run was renamed from the capstone to the functional test midway, at the owner's word: one deliverable with one suite shows that the program functions, not what programs are for.*
+*Run `~/.agent-programs/capstone/runs/full-2026-12-09T05-02`, from 21:02 on December 8: three arms on test262, $40 each, a 240-minute cap. Kept in `fixtures/runs/capstone-full-2026-12-09T05-02/`, with the harness log as `harness.txt`. The weekly usage guard stopped all three at 205 minutes, when the account reached 97%; each arm had spent $27–30 of its $40. The run was renamed from the capstone to the functional test midway, at the owner's request: one deliverable with one suite shows that the program functions, not what programs are for.*
 
 Scores are on the 1,816 hidden tests that should run. All three arms' final engines are above the V8 reference's 85% through `node:vm`, whose own limits (sloppy globals inside a context, call-stack depth) cap it.
 

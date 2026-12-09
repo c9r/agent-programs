@@ -111,7 +111,7 @@ export async function post(path: string, body: unknown, method: 'POST' | 'PATCH'
   return { ok: false, error: ((await r.json().catch(() => ({}))) as any).error ?? r.statusText };
 }
 
-// ---- Words and numbers, as the owner reads them ----
+// ---- Text and numbers, as the owner reads them ----
 
 /**
  * Dollars. Budgets are whole dollars and read as "$30"; spend reads to the

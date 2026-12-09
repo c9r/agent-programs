@@ -4,7 +4,7 @@ import { direction, type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
 
 type Dir = 'up' | 'down' | 'across';
-const WORD: Record<Dir, string> = { up: 'Up', down: 'Down', across: 'Across' };
+const LABEL: Record<Dir, string> = { up: 'Up', down: 'Down', across: 'Across' };
 const ICON = { up: 'up', down: 'down', across: 'across' } as const;
 
 /**
@@ -26,7 +26,7 @@ export function Messages({ v }: { v: View }) {
       <div class="messages-bar">
         <Segmented label="Direction" value={filter} onChange={setFilter} items={[
           { key: 'all', label: 'All', count: rows.length },
-          ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={ICON[d]} size="sm" />{WORD[d]}</>, count: count(d), disabled: !count(d) })),
+          ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={ICON[d]} size="sm" />{LABEL[d]}</>, count: count(d), disabled: !count(d) })),
         ]} />
       </div>
       <Card>
@@ -34,7 +34,7 @@ export function Messages({ v }: { v: View }) {
           <List label="Messages">
             {shown.map(({ m, dir }) => (
               <ListRow class="message">
-                <span class="message__dir" title={WORD[dir]}><Icon name={ICON[dir]} size="sm" label={WORD[dir]} /></span>
+                <span class="message__dir" title={LABEL[dir]}><Icon name={ICON[dir]} size="sm" label={LABEL[dir]} /></span>
                 <div class="message__body">
                   <p class="message__meta">
                     <AgentLink name={m.from} /> <span class="t-meta">to</span> <Names names={m.to} />
