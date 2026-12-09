@@ -90,6 +90,15 @@ The building of the prototype, in the order it happened: what each session set o
 - **The hidden split** (`~/.agent-programs/capstone/hidden-js.json`): 2,000 in-scope tests drawn at random once, across the suite as it is weighted. A checkpoint scores them in seconds. 377 of them are the steered subset: promises, async functions, `await`, generators and `yield`.
 - **The harness takes `--bench js`**, now the default, and keeps the same arms, guard and sandboxed scoring. The brief says to land increments on `main` early.
 
+### Milestone 6: the test262 pilot
+
+*Run `~/.agent-programs/capstone/runs/jspilot-2026-12-09T04-20`: three arms, $5 each, a 30-minute cap. Its logs are kept in `fixtures/runs/capstone-jspilot-2026-12-09T04-20/`. The harness log says "steered to MySQL" for the steer: hard-coded wording, since fixed. The steer each lead got was the JavaScript one.*
+
+- **The single session** (depth 0) landed twice. At $2.08 its engine passed **47.03%** of the hidden tests that should run. At $2.19, after the steer to promises, async functions and generators, it passed **52.59%**, and the steered subset went from 24.84% to 56.60%. The cap stopped it with $2.81 left. Its engine is 8,488 lines of Rust: lexer, parser, interpreter, built-ins, generators, promises, async generators. Its only dependencies are `indexmap` and `serde_json`, and it has no process or file access. Its Opus lead wrote 49,934 output tokens itself ($1.92). It handed 287,991 output tokens of code-writing to Haiku subagents through Claude Code's own Task tool, for $0.27.
+- **The flat and program arms** (depth 1 and 2) started no agents and used no subagents. Their Opus leads wrote the engine themselves, 170,940 and 175,499 output tokens, and spent their $5 in 22 minutes. Neither landed anything, so both scored 0%. What they left in their worktrees doesn't compile: 37 errors in the flat arm's.
+- **What it shows:** test262 isn't saturated in a pilot: half the hidden tests in 30 minutes leaves a long curve to measure, which sqllogictest didn't. At this budget, the lead's judgment about delegating dominates: the arm that couldn't spawn delegated to cheap subagents and landed, and the arms that could spawn did neither. One run per arm at $5 is a pilot, not a verdict.
+- **Not launched:** the full run. The account's weekly window went from 56% to 70% in under three hours of this evening, mostly outside the capstone. A run at a scale that can tell the arms apart would push it to its limit days before Saturday's reset, starving the owner's other work. The owner decides when.
+
 ### Robustness
 
 - **Daemon restart** (`fixtures/live/resume-smoke.ts`): a Haiku worker reported and sat in `wait`. The daemon shut down, ending the worker's SDK session, and a new daemon started on the same root. It replayed the log, resumed the session by its id, and the worker answered a question sent after the restart 6 s later, quoting the number it had written before the restart. Its state after replay still read `waiting` until its mod reported again: the log can't know a session ended with its daemon.
