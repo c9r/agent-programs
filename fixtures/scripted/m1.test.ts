@@ -200,3 +200,29 @@ test('the gate refuses past the concurrency limit, and admits again once a sessi
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a newer wait replaces an older one, and only the newest gets the message', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m1w-'));
+  createFixture(root);
+  const lead: Script = async (ctx) => {
+    const older = ctx.call('wait', { seconds: 30 });
+    await new Promise((r) => setTimeout(r, 100));
+    const newer = ctx.call('wait', { seconds: 30 });
+    assert.match((await older).text, /newer wait replaced/);
+    assert.match((await newer).text, /Message from owner:\n\nping/);
+    await ctx.call('send', { to: 'owner', message: 'pong' });   // a lenient send: one name, `message`
+  };
+  const d = await startDaemon({ root, scripts: () => lead });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    await new Promise((r) => setTimeout(r, 400));
+    d.daemon.say('ping');
+    await waitFor(() => d.daemon.state.messages.some((m) => m.to.includes('owner')) || d.scripted!.errors.length > 0);
+    assert.deepEqual(d.scripted!.errors, []);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

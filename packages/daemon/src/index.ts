@@ -50,7 +50,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
 
   const agents = await listen(agentApp(daemon), opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
-  const owner = ownerApp(daemon, ownerToken);
+  const owner = ownerApp(store, opts.root, daemon, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
 

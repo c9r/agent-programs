@@ -1,0 +1,12 @@
+{
+  "name": "@ap/ui",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "astro build", "dev": "astro dev" },
+  "dependencies": {
+    "@ap/shared": "workspace:*",
+    "@astrojs/preact": "^6.1.6",
+    "astro": "^7.4.14",
+    "preact": "^11.3.0"
+  }
+}

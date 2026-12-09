@@ -94,7 +94,7 @@ done
     for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
     env.GIT_CONFIG_GLOBAL = join(dirs.root, '.session', 'gitconfig');
     env.GIT_CONFIG_NOSYSTEM = '1';
-    // `wait` holds a tool call open for up to ten minutes.
+    // `wait` holds a tool call open for up to four minutes.
     env.MCP_TOOL_TIMEOUT = String(15 * 60 * 1000);
     env.XDG_CONFIG_HOME = join(dirs.root, '.session', 'config');
     if (!existsSync(env.GIT_CONFIG_GLOBAL)) writeFileSync(env.GIT_CONFIG_GLOBAL, '');

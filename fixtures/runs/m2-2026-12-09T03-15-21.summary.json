@@ -1,0 +1,161 @@
+{
+  "run": "m2-2026-12-09T03-15-21",
+  "root": "/Users/c9r/.agent-programs/runs/m2-2026-12-09T03-15-21",
+  "finished": true,
+  "minutes": 3.17,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $1.151",
+    "slugify-lead (project-lead, opus, slugify) under lead: stopped, $0.300",
+    "clamp-lead (project-lead, opus, clamp) under lead: stopped, $0.261",
+    "slugify-worker (worker, haiku, slugify) under slugify-lead: stopped, $0.006",
+    "clamp-worker (worker, haiku, clamp) under clamp-lead: stopped, $0.008"
+  ],
+  "pushes": [
+    "program main 390aa5f by lead (program-lead): program: process, projects slugify and clamp",
+    "pkg proposal/slugify/slugify-worker f1f018d by slugify-worker (worker): pkg: slugify",
+    "program proposal/slugify/slugify-worker 8f05907 by slugify-worker (worker): program: slugify work record",
+    "pkg proposal/clamp/clamp-worker f05168f by clamp-worker (worker): pkg: add clamp",
+    "program proposal/clamp/clamp-worker 149fe9a by clamp-worker (worker): program: clamp work record",
+    "pkg project/slugify f1f018d by slugify-lead (project-lead): pkg: slugify",
+    "program project/slugify 8f05907 by slugify-lead (project-lead): program: slugify work record",
+    "pkg project/clamp f05168f by clamp-lead (project-lead): pkg: add clamp",
+    "program project/clamp 149fe9a by clamp-lead (project-lead): program: clamp work record",
+    "pkg main f1f018d by lead (program-lead): pkg: slugify",
+    "program main 8f05907 by lead (program-lead): program: slugify work record",
+    "pkg main 72a6511 by lead (program-lead): Merge project/clamp",
+    "program main 6ada55f by lead (program-lead): program: status after slugify and clamp"
+  ],
+  "proposalsBy": [
+    "worker"
+  ],
+  "projectBranchesBy": [
+    "project-lead"
+  ],
+  "mainBy": [
+    "program-lead"
+  ],
+  "mainMerges": [
+    {
+      "repo": "program",
+      "sha": "390aa5f",
+      "subject": "program: process, projects slugify and clamp",
+      "notified": [
+        "owner"
+      ]
+    },
+    {
+      "repo": "pkg",
+      "sha": "f1f018d",
+      "subject": "pkg: slugify",
+      "notified": [
+        "slugify-lead"
+      ]
+    },
+    {
+      "repo": "program",
+      "sha": "8f05907",
+      "subject": "program: slugify work record",
+      "notified": [
+        "slugify-lead"
+      ]
+    },
+    {
+      "repo": "pkg",
+      "sha": "72a6511",
+      "subject": "Merge project/clamp",
+      "notified": [
+        "clamp-lead",
+        "owner"
+      ]
+    },
+    {
+      "repo": "program",
+      "sha": "6ada55f",
+      "subject": "program: status after slugify and clamp",
+      "notified": [
+        "clamp-lead",
+        "owner"
+      ]
+    }
+  ],
+  "mainFiles": {
+    "pkg": [
+      "README.md",
+      "package.json",
+      "src/clamp.ts",
+      "src/index.ts",
+      "src/slugify.ts",
+      "test/clamp.test.ts",
+      "test/index.test.ts",
+      "test/slugify.test.ts"
+    ],
+    "program": [
+      ".claude-plugin/marketplace.json",
+      ".claude/settings.json",
+      "CHARTER.md",
+      "CLAUDE.md",
+      "PROCESS.md",
+      "STATUS.md",
+      "plugins/program-mod/.claude-plugin/plugin.json",
+      "plugins/program-mod/hooks/hooks.json",
+      "plugins/program-mod/hooks/register.ts",
+      "projects/clamp/README.md",
+      "projects/clamp/WORK.md",
+      "projects/slugify/README.md",
+      "projects/slugify/WORK.md"
+    ]
+  },
+  "deliverableKeptOut": true,
+  "pkgMainTests": "72a6511 Merge project/clamp :: ℹ pass 9, ℹ fail 0",
+  "steering": {
+    "reached": [
+      "clamp-lead",
+      "lead",
+      "owner"
+    ],
+    "concerned": [
+      "clamp-lead",
+      "clamp-worker"
+    ]
+  },
+  "whoami": {
+    "allCorrect": true,
+    "detail": [
+      {
+        "agent": "lead",
+        "ok": true
+      },
+      {
+        "agent": "slugify-lead",
+        "ok": true
+      },
+      {
+        "agent": "clamp-lead",
+        "ok": true
+      },
+      {
+        "agent": "slugify-worker",
+        "ok": true
+      },
+      {
+        "agent": "clamp-worker",
+        "ok": true
+      }
+    ]
+  },
+  "messagesToOwner": [
+    "lead: Proposed two projects for your approval: slugify ($4) and clamp ($4). Each gets an Opus project lead and a Haiku worker. Process and specs are on program main 390aa5f (PROCESS.md, projects/*/README.md). I'll spawn the leads once you approve.",
+    "lead: Done. pkg main 72a6511 has slugify and clamp; node --test: 9 tests, 9 pass. clamp throws RangeError when lo > hi, and a test asserts it. Each project went worker → project lead → me. The program repo's main (6ada55f) records the work in projects/{slugify,clamp}/WORK.md and STATUS.md. The only fix I made: a one-line conflict in src/index.ts, where both projects added an export."
+  ],
+  "ownerActions": [
+    "program.created",
+    "agent.spawned",
+    "goal.set",
+    "project.approved",
+    "message.sent",
+    "project.approved",
+    "message.sent",
+    "goal.set"
+  ],
+  "totalSpend": 1.726
+}

@@ -1,0 +1,89 @@
+// What every live run shares: a fresh program on the fixture, a daemon on the
+// real backends, a log of the platform's events as they happen, the owner's
+// side played by the script, and the run's record kept in fixtures/runs/.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index.ts';
+import { agentByName, branchOf, type ProgramEvent } from '../../packages/shared/src/index.ts';
+import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+
+export interface Run {
+  name: string;
+  root: string;
+  d: RunningDaemon;
+  t0: number;
+  /** An agent's name, or the principal, for an id. */
+  name_(id: string): string;
+  events(): ProgramEvent[];
+  until(fn: () => boolean, ms: number): Promise<boolean>;
+}
+
+export async function begin(milestone: string, settings = FIXTURE_SETTINGS): Promise<Run> {
+  const name = `${milestone}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
+  const root = join(homedir(), '.agent-programs', 'runs', name);
+  mkdirSync(root, { recursive: true });
+  createFixture(root);
+  const d = await startDaemon({ root });
+  const t0 = Date.now();
+  const name_ = (id: string) => d.daemon.state.agents[id]?.name ?? id;
+  d.daemon.store.subscribe((e) => {
+    if (e.type === 'usage.metered' || e.type === 'inbox.delivered' || e.type === 'agent.state' || e.type === 'agent.session') return;
+    const text = e.type === 'message.sent' ? `${name_(e.actor)} -> ${e.data.to.join(',')}: ${e.data.text}`
+      : e.type === 'repo.updated' ? `${e.data.repo} ${branchOf(e.data.ref)} ${e.data.after.slice(0, 7)} by ${e.data.pusher}: ${e.data.subject}`
+      : JSON.stringify(e.data);
+    console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(5)}s`, e.type.padEnd(16), name_(e.actor).padEnd(14), text.replace(/\s+/g, ' ').slice(0, 280));
+  });
+  d.daemon.createProgram(settings);
+  return {
+    name, root, d, t0, name_,
+    events: () => d.daemon.store.events(),
+    async until(fn, ms) {
+      const end = Date.now() + ms;
+      while (Date.now() < end && !fn()) await new Promise((r) => setTimeout(r, 2000));
+      return fn();
+    },
+  };
+}
+
+/** Every agent's whoami, asked through MCP with its own token, against the spawn records. */
+export async function checkWhoami(run: Run): Promise<{ allCorrect: boolean; wrong: string[] }> {
+  const { d } = run;
+  const store = d.daemon.store;
+  const wrong: string[] = [];
+  for (const a of Object.values(d.daemon.state.agents)) {
+    const client = new Client({ name: 'check', version: '0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(d.mcpUrl), { requestInit: { headers: { Authorization: `Bearer ${store.tokenFor(a.id)}` } } }));
+    const ans = JSON.parse(((await client.callTool({ name: 'whoami', arguments: {} })) as any).content[0].text);
+    await client.close();
+    const current = d.daemon.state.agents[a.id]!;
+    const sup = current.supervisor === 'owner' ? 'owner' : run.name_(current.supervisor);
+    const reports = Object.values(d.daemon.state.agents).filter((r) => r.supervisor === a.id).map((r) => r.name).sort();
+    if (ans.supervisor !== sup || JSON.stringify(ans.reports.map((x: any) => x.name).sort()) !== JSON.stringify(reports)) wrong.push(a.name);
+  }
+  return { allCorrect: wrong.length === 0, wrong };
+}
+
+/** Keeps the run's event log and summary in fixtures/runs/, and stops the daemon. */
+export async function finish(run: Run, summary: Record<string, unknown>, ok: boolean): Promise<never> {
+  const out = new URL('../runs/', import.meta.url).pathname;
+  const s = run.d.daemon.state;
+  const full = {
+    run: run.name, root: run.root, finished: ok, minutes: Math.round((Date.now() - run.t0) / 600) / 100,
+    agents: Object.values(s.agents).map((a) => `${a.name} (${a.role}, ${a.model}${a.project ? `, ${a.project}` : ''}) under ${a.supervisor === 'owner' ? 'owner' : run.name_(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`),
+    messagesToOwner: s.messages.filter((m) => m.to.includes('owner')).map((m) => `${m.from}: ${m.text}`),
+    ownerActions: run.events().filter((e) => e.actor === 'owner').map((e) => e.type),
+    totalSpend: Math.round(Object.values(s.agents).reduce((t, a) => t + a.spent, 0) * 1000) / 1000,
+    ...summary,
+  };
+  console.log(JSON.stringify(full, null, 2));
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, `${run.name}.jsonl`), run.events().map((e) => JSON.stringify(e)).join('\n') + '\n');
+  writeFileSync(join(out, `${run.name}.summary.json`), JSON.stringify(full, null, 2) + '\n');
+  await run.d.close();
+  process.exit(ok ? 0 : 1);
+}
+
+export { agentByName };
