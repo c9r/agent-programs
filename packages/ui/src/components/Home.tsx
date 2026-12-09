@@ -9,7 +9,7 @@ import { Activity } from './activity.tsx';
 const spentBy = (agents: Agent[]) => agents.reduce((t, a) => t + a.spent, 0);
 const liveFirst = (a: Agent, b: Agent) => Number(LIVE.has(b.state)) - Number(LIVE.has(a.state)) || a.createdAt.localeCompare(b.createdAt);
 
-/** A project the program lead proposed, held for the owner's approval. */
+/** A project the program lead proposed, ready for the owner to approve whenever they choose. */
 function Approval({ p, live, by }: { p: Project; live: boolean; by: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -20,7 +20,7 @@ function Approval({ p, live, by }: { p: Project; live: boolean; by: string }) {
           <div class="approval__main">
             <div class="approval__head">
               <h3>{p.name}</h3>
-              <Badge tone="accent">Awaiting your approval</Badge>
+              <Badge tone="accent">Proposed</Badge>
             </div>
             <RichText class="t-secondary" text={p.purpose} />
             <div class="t-meta">Proposed by <AgentLink name={by} /> · <Time ts={p.createdAt} /> · budget {money(p.budget)}</div>
@@ -274,7 +274,7 @@ export function Home({ v }: { v: View }) {
       {v.live && s.settings && !lead && <section class="section"><StartLead /></section>}
 
       {pending.length > 0 && (
-        <section class="section home-stack" aria-label="Awaiting your approval">
+        <section class="section home-stack" aria-label="Proposed projects">
           {pending.map((p) => <Approval p={p} live={v.live} by={nameOf(s, p.createdBy)} />)}
         </section>
       )}
