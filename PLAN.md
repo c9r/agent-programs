@@ -80,6 +80,7 @@ It comes before the commerce rung for three reasons:
   These are findings for the lead to weigh, not a design. `gitworker` isn't used at all.
 - **The owner's constraints**, which go in that program's charter:
   - Git operations are in Rust wherever possible: compiled to WebAssembly in Workers and Durable Objects, native in Containers.
+  - The binding limit in a Worker is memory for delta compression, not storage. The window of objects a delta search keeps outgrows a Worker's memory on any real repository. So Workers suit work that needs no delta search: streaming stored packs, reusing their deltas, refs. Delta compression, repacking and any pack that can't be served from existing ones belong in Containers.
   - Application functionality is TypeScript in Workers and Durable Objects.
   - The UI is Astro 7.4, rendered on the server, with islands of React where it has to be dynamic.
   - Current best practice throughout.
