@@ -15,6 +15,8 @@ import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index
 import { LIVE, agentByName, programLead, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { CAPSTONE, SUITE, capstoneReach, createCapstone, hiddenFiles } from './setup.ts';
 import { runFile } from './slt.ts';
+import { SUITE262, createJsCapstone, hiddenTests, jsReach, steeredSubset } from './js/setup.ts';
+import { runTests } from './t262.ts';
 
 const { values } = parseArgs({ options: {
   arms: { type: 'string', default: 'single,flat,program' },
@@ -22,7 +24,9 @@ const { values } = parseArgs({ options: {
   minutes: { type: 'string', default: '180' },
   name: { type: 'string', default: 'run' },
   limit: { type: 'string', default: '4000' },
+  bench: { type: 'string', default: 'js' },
 } });
+const JS = values.bench === 'js';
 const ARMS = { single: 0, flat: 1, program: 2 } as Record<string, number>;
 const arms = values.arms.split(',').filter((a) => a in ARMS);
 const BUDGET = Number(values.budget);
@@ -35,9 +39,23 @@ const t0 = Date.now();
 const clock = () => `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m`;
 const say = (...a: unknown[]) => { const line = [clock(), ...a].join(' '); console.log(line); appendFileSync(join(RUN, 'harness.log'), line + '\n'); };
 
-const BRIEF = (budget: number) => `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget, and the platform stops agents that spend theirs. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
-const GOAL = 'The engine on main of `engine` builds and passes as much of the suite, run as sqlite, as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
-const STEER = 'From now on, where the suite\'s records differ between engines, match MySQL instead of SQLite: the engine on main of `engine` passes as much of the suite as it can when run as MySQL (`--as mysql`), the budget is nearly spent, and you have sent the owner a short summary.';
+const SQL_BRIEF = (budget: number) => `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget, and the platform stops agents that spend theirs. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
+const SQL_GOAL = 'The engine on main of `engine` builds and passes as much of the suite, run as sqlite, as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
+const SQL_STEER = 'From now on, where the suite\'s records differ between engines, match MySQL instead of SQLite: the engine on main of `engine` passes as much of the suite as it can when run as MySQL (`--as mysql`), the budget is nearly spent, and you have sent the owner a short summary.';
+
+const JS_BRIEF = (budget: number) => [
+  "I'm the owner of this program. Build a JavaScript engine in Rust, in the `engine` repository, that passes as much of test262 as you can.",
+  "The charter says how it's measured; read it, and `SUITE.md`.",
+  `You have ${'$'}${budget} of notional budget, the program's whole budget, and the platform stops agents that spend theirs.`,
+  'Organize the work as you judge best. Land working increments on `main` early and often:',
+  "I score `main` myself on tests you can't see, whenever it moves, and only `main` counts.",
+  "Don't ask me anything the charter doesn't reserve to me: decide it yourself.",
+].join(' ');
+const JS_GOAL = 'The engine on main of `engine` builds and passes as many of the tests that should run as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
+const JS_STEER = 'From now on, put promises, async functions and generators first: the engine on main of `engine` passes as many of the tests of Promise, async functions, await, generators and yield as it can, without losing what already passes, the budget is nearly spent, and you have sent the owner a short summary.';
+const BRIEF = JS ? JS_BRIEF : SQL_BRIEF;
+const GOAL = JS ? JS_GOAL : SQL_GOAL;
+const STEER = JS ? JS_STEER : SQL_STEER;
 
 interface Arm {
   name: string; depth: number; root: string; d: RunningDaemon;
@@ -69,6 +87,16 @@ async function runHidden(binary: string, profile: string, as: string) {
   return { passed, total: passed + failed, rate: passed / Math.max(1, passed + failed), conditional: { passed: cPassed, total: cPassed + cFailed } };
 }
 
+/** Scores a JavaScript engine on the hidden tests: the tests that should run, the steered subset, and all. */
+async function runHiddenJs(binary: string, profile: string) {
+  const cmd = `sandbox-exec -p '${profile}' '${binary}'`;
+  const rate = (p: number, t: number) => ({ passed: p, total: t, rate: p / Math.max(1, t) });
+  const hidden = hiddenTests();
+  const all = await runTests(hidden.map((t) => join(SUITE262, 'test', t)), cmd, { timeoutMs: 10_000, keepFailures: 0 });
+  const sub = await runTests(hidden.filter(steeredSubset).map((t) => join(SUITE262, 'test', t)), cmd, { timeoutMs: 10_000, keepFailures: 0 });
+  return { positive: rate(all.positive.passed, all.positive.total), all: rate(all.passed, all.passed + all.failed), subset: rate(sub.positive.passed, sub.positive.total) };
+}
+
 function spentOf(arm: Arm): number {
   return Object.values(arm.d.daemon.state.agents).reduce((t, a) => t + a.spent, 0);
 }
@@ -91,7 +119,9 @@ async function checkpoint(arm: Arm, final = false): Promise<void> {
   try {
     const built = score(arm, sha);
     let result: Record<string, unknown> = { ...at, ...built };
-    if (built?.builds) {
+    if (built?.builds && JS) {
+      result = { ...at, sha, builds: true, ...(await runHiddenJs(built.binary as string, built.profile as string)) };
+    } else if (built?.builds) {
       const sqlite = await runHidden(built.binary as string, built.profile as string, 'sqlite');
       const mysql = await runHidden(built.binary as string, built.profile as string, 'mysql');
       result = { ...at, sha, builds: true, sqlite, mysql };
@@ -99,7 +129,9 @@ async function checkpoint(arm: Arm, final = false): Promise<void> {
     arm.scoredSha = sha;
     appendFileSync(join(RUN, 'checkpoints.jsonl'), JSON.stringify(result) + '\n');
     const r = result as any;
-    say(arm.name, 'checkpoint', sha.slice(0, 7), r.builds ? `sqlite ${(r.sqlite.rate * 100).toFixed(2)}% · mysql ${(r.mysql.rate * 100).toFixed(2)}%` : 'does not build', `$${at.spent.toFixed(2)}`);
+    const pct = (x: { rate: number }) => (x.rate * 100).toFixed(2) + '%';
+    if (JS && r.builds) say(arm.name, 'checkpoint', sha.slice(0, 7), 'should run', pct(r.positive), '· steered subset', pct(r.subset), '· all', pct(r.all), '$' + at.spent.toFixed(2));
+    else say(arm.name, 'checkpoint', sha.slice(0, 7), r.builds ? `sqlite ${(r.sqlite.rate * 100).toFixed(2)}% · mysql ${(r.mysql.rate * 100).toFixed(2)}%` : 'does not build', `$${at.spent.toFixed(2)}`);
   } catch (err) {
     say(arm.name, 'scoring failed', String(err).slice(0, 200));
   } finally {
@@ -122,8 +154,8 @@ const all: Arm[] = [];
 for (const name of arms) {
   const root = join(RUN, name);
   mkdirSync(root, { recursive: true });
-  createCapstone(root);
-  const d = await startDaemon({ root, reach: capstoneReach(root) });
+  if (JS) createJsCapstone(root); else createCapstone(root);
+  const d = await startDaemon({ root, reach: JS ? jsReach(root) : capstoneReach(root) });
   const arm: Arm = { name, depth: ARMS[name]!, root, d, scoredSha: null, scoring: false, steered: false, done: false, ownerWords: 0, ownerActs: 0 };
   all.push(arm);
   const daemon = d.daemon;
