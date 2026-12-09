@@ -106,6 +106,31 @@ The building of the prototype, in the order it happened: what each session set o
 
 - **A wait whose caller is gone** (found in review, December 9): a `wait` call abandoned mid-flight, its session interrupted or its request dropped, stayed registered until its own timeout. Meanwhile the inbox held messages back for it, and a message arriving then went into a call nobody heard. Now the request's abort signal, which Hono raises when the connection closes, ends the wait without taking anything. A scripted test drops a raw call's connection mid-wait and checks the next message still reaches the inbox, and it fails with the signal removed. An MCP-level cancellation alone doesn't reach the daemon, because in stateless mode it arrives as a separate request. What closes the connection does.
 
+### Milestone 4: cloud agents
+
+*December 9. The owner set the default cloud environment's network to Full (E19–E21).*
+
+- **The relay replaced the tunnel.** `cloudflared` needs a browser login and a domain, and a cloud session's default network blocks `workers.dev` (E19). No route avoided an owner setting (E20), so the owner widened the network. With that, a Worker reached through the wrangler login already on this machine does what the tunnel would have, without the daemon being reachable from outside: the daemon connects out, and requests come back down its socket.
+- **Identity by session id, no secret.** The container already knows its session's id, and the daemon learns it from `claude --cloud`. The ids differ in prefix only (`cse_` and `session_`), so they're matched on the rest. A token or network secret would have been one more thing to place in the container; this needs nothing.
+- **Git through the relay, not GitHub.** GitHub reaches a cloud session only with the Claude GitHub App on the repository (E20). The daemon already holds the bare repositories, so it serves them with `git http-backend`, with the identified agent as `REMOTE_USER`. A push that names someone else in its push option is still recorded as its pusher's: the scripted test pushes with `-o agent=lead` and checks.
+- **A deadlock the scripted test found:** scripted agents run inside the daemon's process, and their `git` was synchronous. A scripted cloud agent's clone goes through the relay back into the same process, which was blocked waiting for git. `ctx.git` is asynchronous now.
+- **The relay didn't answer a WebSocket close**, so the daemon's socket waited on the closing handshake and kept test processes alive. The Durable Object now answers it.
+- **The smoke runs** (`fixtures/runs/attempts/cloud-smoke-*.txt`). A Haiku lead started one Haiku cloud worker. The worker loaded the mod, took its goal, pushed its proposal at 65 s, and then stalled twice. Asked through `claude -p --cloud`, it said its `send` call had been waiting for an approval nobody gave. A cloud session runs in auto mode, and the repository's `"allow": ["mcp__program"]` was there and didn't apply. A `PreToolUse` hook that approves the program's tools did: on the third run the worker reported at 64 s.
+- **Stopping, enforced at the port.** Nothing on this machine can end a cloud session. So the agents' port refuses a stopped agent every tool except `inbox`, `meter`, `whoami` and `guide`, git refuses it, and its inbox tells its mod not to call the model. The scripted test checks all three. The live run stopped its three cloud agents this way; whether their mods then answered without the model wasn't watched.
+
+### Milestone 4: the run of record
+
+*Run `m4-2026-12-09T07-48-30`, in `fixtures/runs/`: 4.9 minutes, $3.21.*
+
+- **Placement, as the owner asked:** `strings` entirely in the cloud, its Opus lead and Opus worker. `numbers` had its Opus lead here and a Haiku worker in the cloud. The program lead started `strings-lead` with `backend: cloud`, and `strings-lead`, in its cloud session, started its own cloud worker through the relay.
+- **The repository loop crossed the cloud both ways.** The cloud workers pushed their branches in both repositories. Each project lead merged into its project branch, `strings-lead` from the cloud. The program lead curated `main`, resolved the one conflict (both projects appended to `src/index.ts`), and `node --test` on `pkg`'s `main` passes 17 of 17. The lead set its own conventions in a `PROCESS.md` it put on `main` first, including `<project>/<worker>` worker branches instead of `proposal/…`. That was its call to make.
+- **Escalation from a cloud worker.** `strings-slugify` prepared 0.2.0 and recommended against publishing: `package.json` is private, and its exports point at raw TypeScript. `strings-lead` added its recommendation, and the program lead wrote every level's view into `decisions/publish-pkg-0.2.0.md` on the program repository's `main` and asked the owner. It recorded the owner's "not yet" there too.
+- **Steering.** The owner's added requirement (clamp throws a `RangeError` when `lo > hi`) reached the program lead and `numbers-lead`, which set it as its own goal, and nobody in `strings`. It never went down to `numbers-clamp`, and didn't need to: `numbers-lead` had written that very behavior into the worker's brief 30 s before the steer.
+- **`whoami`** was correct for all five agents, the three cloud agents asked through the relay by their session ids.
+- **Notifications:** each merge into `main` reached the leads it concerned. The `numbers` merge in `pkg` also told `strings-lead`, to merge `main` before its own request, because both appended to the same file.
+- **The owner's actions:** the program, its lead and goal, two approvals, the steer, and the release decision. Nothing else reached the owner but the publication request and the final summary.
+- **Cloud sessions after the run:** three, still listed in the owner's claude.ai account. Nothing here can archive them.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
