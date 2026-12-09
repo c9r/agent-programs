@@ -85,6 +85,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       relay.close();
       agents.close();
       ownerServer.close();
+      owner.close();
       store.close();
       throw err;
     }
@@ -119,10 +120,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {
         server.close();
-        // A held request, such as a wait or the UI's event stream, would keep
+        // A held request, such as the UI's event stream, would keep
         // the port open.
         (server as { closeAllConnections?: () => void }).closeAllConnections?.();
       }
+      owner.close();
       store.close();
     },
   };
