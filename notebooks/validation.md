@@ -332,3 +332,17 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - No `cloudflared` login and no tunnel. The daemon's public endpoint is a relay Worker on `workers.dev`, which the daemon connects out to.
 - Cloud agents still need their environment to allow the relay's hostname. That setting exists only in claude.ai's environment editor, so it is the owner's one step: an environment with limited network and `agent-programs-relay.vizmodeai.workers.dev` allowed.
 - No network secret. Each cloud agent gets its own scoped token from the daemon, as local agents do. Tokens are program-only, never account-wide, which the charter allows in containers.
+
+## E20. Every route from a cloud session to the daemon needs one setting from the owner
+
+*December 9, 2026.*
+
+**Docs** (code.claude.com, `cloud-environments`, `mcp` and `self-hosted-environments`, read December 8):
+- **Default network:** a new environment starts at Limited with the package-manager allowlist. That list includes GitHub, `*.amazonaws.com`, `*.googleapis.com` and `*.r2.cloudflarestorage.com`, and has no `workers.dev`, `pages.dev`, `trycloudflare.com` or other tunnel hosts.
+- **Changing the network:** environments are added and edited only in claude.ai's environment dialog. `/remote-env` only picks the default environment. No flag, repository file or server-managed setting adds an allowed domain.
+- **Self-hosted environments** (`--environment ccpool_…`) are Team and Enterprise only, and need an Owner to enable them in admin settings.
+- **Connectors** reach a cloud session from outside the allowlist, but adding a custom connector is also a claude.ai step.
+
+**Ran:** a private repository, `c9r/agent-programs-relay-probe`, and a cloud session started on it with `claude --cloud` (session `session_01JNVfinNHKNA44eYtawvgkR`). It had no `origin`: the session was seeded from a local bundle. So `fetch` and `push` failed, and `api.github.com` answered 403 for the repository. GitHub reaches a cloud session only for repositories the Claude GitHub App is installed on, and installing it is a GitHub settings step.
+
+**Means:** every route to the daemon needs exactly one owner setting. One of: an allowed domain in an environment, a connector, the GitHub App on a repository, or a self-hosted environment. The allowed domain is the smallest of these, so milestone 4 stays as E19 has it.
