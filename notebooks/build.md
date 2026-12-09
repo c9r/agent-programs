@@ -162,6 +162,7 @@ Scores are on the 1,816 hidden tests that should run. All three arms' final engi
   - `run.ts --resume <root>` picks up a program the harness started, and `--note` sends the lead a message from the owner; a signal now detaches the sessions instead of killing them.
   - The platform tells each resumed agent it was restarted. Before, a resumed session sat idle until someone messaged it, which would have stalled every worker.
   - Also, a lead's background session outlives the daemon, and resuming used to start a second one on the same conversation. The lead backend now reattaches to a session still running.
+- **A second battery fault, at 28 minutes:** the battery assumed an empty repository's clone lands on `main`. Stock git's server advertises its unborn default branch, so the reference host passed; a host that advertises none leaves the clone on the client's default, `master`, and five checks failed for the battery's assumption, not the host's. The battery now picks its branch itself. Rerun on the same commit, `7ce1657`, githost passed 31 of 32, failing only shallow clones. The lead got the correction from the owner. `battery.jsonl`'s entries for `693b67b`, `7ce1657` (0/1) and `7ce1657` (25/32) are the battery's faults, not the program's.
 - **The restart, at 26 minutes:** four Opus and Haiku workers mid-turn and the lead. The workers resumed with their memory and went back to work on the platform's notice; the lead was reattached, still one session. The owner's note corrected the two false battery results.
 
 ### Not yet verified
