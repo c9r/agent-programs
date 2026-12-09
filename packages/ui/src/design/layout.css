@@ -1,0 +1,33 @@
+/* The frame every view sits in: the sidebar, the main column, and the page
+   inside it with its header and sections. Pages are containers, so a view's
+   own layout answers to the room it has, not to the window. */
+@layer layout {
+  .shell {
+    display: grid;
+    grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+    block-size: 100dvh;
+  }
+  .main { overflow-y: auto; container: main / inline-size; scrollbar-gutter: stable; }
+
+  .page {
+    max-inline-size: var(--size-page);
+    margin-inline: auto;
+    padding: var(--space-8) var(--space-10) var(--space-16);
+  }
+  .page--wide { max-inline-size: var(--size-page-wide); }
+  @container main (inline-size < 760px) {
+    .page { padding-inline: var(--space-6); }
+  }
+
+  .page-head { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-6); }
+  .page-head__title { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); }
+
+  .section { margin-block-start: var(--space-10); }
+  .section:first-child { margin-block-start: 0; }
+  .section-head {
+    display: flex; align-items: baseline; gap: var(--space-2-5);
+    margin-block-end: var(--space-3);
+  }
+  .section-head__aside { font-size: var(--text-sm); color: var(--color-text-tertiary); }
+  .section-head__end { margin-inline-start: auto; align-self: center; }
+}

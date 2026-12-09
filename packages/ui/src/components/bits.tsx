@@ -1,45 +1,45 @@
+import type { ComponentChildren } from 'preact';
 import type { Agent } from '@ap/shared';
-import { family, money, STATE_WORD } from '../lib/program.ts';
+import { Badge, StatusDot, type BadgeTone } from '../design/index.ts';
+import { family, money } from '../lib/program.ts';
 
-
-export function StateDot({ state }: { state: Agent['state'] }) {
-  return <span class={`dot ${state}`} title={STATE_WORD[state]} />;
-}
-
-export function ModelPill({ model }: { model: string }) {
+/** An agent's model as a badge in its family's color. */
+export function ModelBadge({ model }: { model: string }) {
   const f = family(model);
-  return <span class={`pill ${f}`}>{f === 'other' ? model : f[0]!.toUpperCase() + f.slice(1)}</span>;
+  const word = f === 'other' ? model : f[0]!.toUpperCase() + f.slice(1);
+  return <Badge tone={f === 'other' ? 'neutral' : (f as BadgeTone)} title={model}>{word}</Badge>;
 }
 
 /**
- * What an agent spent itself against what it was given. While it runs, what it
- * has handed to its reports shows as held; once it stops, that has been spent
- * or returned.
+ * An agent's name, linking to its place in the org chart. The owner and the
+ * platform aren't agents, so they don't link.
  */
-export function Budget({ spent, given, held = 0 }: { spent: number; given: number; held?: number }) {
-  const total = given || 1;
-  return (
-    <div class="row" style={{ gap: '10px' }}>
-      <div class="bar grow">
-        <i class="spent" style={{ width: `${Math.min(100, (spent / total) * 100)}%` }} />
-        <i class="held" style={{ width: `${Math.min(100, (held / total) * 100)}%` }} />
-      </div>
-      <span class="small ink2 num">{money(spent)} spent of {money(given)}{held > 0 ? ` · ${money(held)} with reports` : ''}</span>
-    </div>
-  );
-}
-
 export function AgentLink({ name }: { name: string }) {
-  if (name === 'owner' || name === 'platform') return <span style={{ fontWeight: 550 }}>{name}</span>;
-  return <a href={`#/org/${encodeURIComponent(name)}`} style={{ textDecoration: 'none', fontWeight: 550 }}>{name}</a>;
+  if (name === 'owner' || name === 'platform' || name === 'daemon') return <span class="agent">{name === 'daemon' ? 'platform' : name}</span>;
+  return <a class="agent" href={`#/org/${encodeURIComponent(name)}`}>{name}</a>;
 }
 
-/** Renders text with SHAs and branch names set in mono. */
-export function Rich({ text }: { text: string }) {
-  const parts = text.split(/(\b[0-9a-f]{7,40}\b|`[^`]+`)/g);
+/** A list of names: "a, b and c". */
+export function Names({ names }: { names: string[] }) {
+  return <>{names.map((n, i) => <>{i === 0 ? '' : i === names.length - 1 ? ' and ' : ', '}<AgentLink name={n} /></>)}</>;
+}
+
+/**
+ * An agent as one line, the same wherever agents are listed: its state, its
+ * name with a word of role where the role isn't obvious, its model and its
+ * spend. The spend column is fixed, so rows line up down a list.
+ */
+export function AgentRow({ agent, role, children }: { agent: Agent; role?: string; children?: ComponentChildren }) {
   return (
-    <span class="text">
-      {parts.map((p, i) => (i % 2 === 1 ? <code key={i}>{p.replace(/`/g, '')}</code> : p))}
-    </span>
+    <div class="agent-row">
+      <StatusDot state={agent.state} />
+      <span class="agent-row__name">
+        <AgentLink name={agent.name} />
+        {role && <span class="t-meta t-truncate">{role}</span>}
+        {children}
+      </span>
+      <ModelBadge model={agent.model} />
+      <span class="agent-row__spend">{money(agent.spent)}</span>
+    </div>
   );
 }

@@ -1,0 +1,93 @@
+/* The reset and the elements' defaults, then the type roles every view sets
+   text in: the serif for the program's own words, the sans for the interface,
+   mono for SHAs, branches and tool names. */
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; block-size: 100%; }
+  h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+  ul, ol { padding: 0; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  img, svg { display: block; }
+}
+
+@layer base {
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: var(--weight-normal) var(--text-md) / var(--leading-normal) var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-underline-offset: var(--underline-offset); text-decoration-thickness: var(--border-width); }
+  code, kbd, samp, pre { font-family: var(--font-mono); font-size: var(--mono-scale); }
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    font-weight: var(--weight-normal);
+    letter-spacing: var(--tracking-heading);
+    text-wrap: balance;
+  }
+  h1 { font-size: var(--text-3xl); line-height: var(--leading-tight); }
+  h2 { font-size: var(--text-2xl); line-height: var(--leading-tight); }
+  h3 { font-size: var(--text-xl); line-height: var(--leading-tight); }
+  ::selection { background: var(--color-accent-soft); }
+
+  /* One focus ring for everything focusable, shown to the keyboard only. */
+  :focus { outline: none; }
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+/* Type roles. A view names the role, never a size. */
+@layer components {
+  .t-prose {
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: var(--leading-prose);
+  }
+  .t-lede {
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: var(--leading-prose);
+    color: var(--color-text-secondary);
+    max-inline-size: var(--size-measure);
+    text-wrap: pretty;
+  }
+  .t-meta { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-tertiary); }
+  .t-secondary { color: var(--color-text-secondary); }
+  .t-small { font-size: var(--text-sm); line-height: var(--leading-snug); }
+  .t-label {
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+  }
+  .t-num { font-variant-numeric: tabular-nums; }
+  .t-strong { font-weight: var(--weight-strong); }
+  .t-mono { font-family: var(--font-mono); font-size: var(--mono-scale); }
+  .t-danger { color: var(--color-danger); }
+  .t-truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
+  .t-clamp-2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+@layer utilities {
+  .u-sr-only {
+    position: absolute; inline-size: var(--border-width); block-size: var(--border-width); overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+}

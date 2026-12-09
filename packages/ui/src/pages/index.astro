@@ -1,5 +1,10 @@
 ---
-import '../styles/global.css';
+import '../design/layers.css';
+import '../design/tokens.css';
+import '../design/base.css';
+import '../design/layout.css';
+import '../design/components.css';
+import '../styles/views.css';
 import App from '../components/App.tsx';
 ---
 <!doctype html>
@@ -10,7 +15,8 @@ import App from '../components/App.tsx';
     <meta name="color-scheme" content="light dark" />
     <title>Program</title>
     <script is:inline>
-      // The owner's theme, applied before the first paint so a dark page never flashes light.
+      // The owner's theme, applied before the first paint so a dark page never
+      // flashes light.
       const theme = localStorage.getItem('theme');
       if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
     </script>
