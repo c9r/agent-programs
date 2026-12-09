@@ -303,3 +303,17 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - `wait` answers within 240 s for SDK sessions, and within 110 s for the program lead's background session. A long wait is a series of calls, one model request each.
 - Only the newest `wait` of an agent takes messages. A new call ends the previous one at once with nothing, so a backgrounded or abandoned call can never swallow a message.
 - The `program` server is configured with a 15-minute per-server timeout as well.
+
+## E18. A background session runs with Claude Code's service's environment, not its caller's
+
+*December 9, 2026. Found in milestone 3's live runs.*
+
+**Happened:**
+- Every push in milestone 3's second run was attributed to no one. The agents' commands set `GIT_CONFIG_GLOBAL=/dev/null`, and one transcript showed the program lead holding a `GIT_CONFIG_GLOBAL` from the previous run's directory.
+- `claude --bg` hands a session to a long-lived Claude Code service, `claude daemon run --origin transient`, which keeps pre-started spare sessions (`--bg-spare`). The service's environment, read with `ps eww`, was the environment of the `claude --bg` call that first started it: an earlier run's program lead, with that lead's `GIT_CONFIG_GLOBAL` and `XDG_CONFIG_HOME`. Every later program lead inherited them.
+- The program lead noticed. It wrote a workaround into the program repository's process for every agent's git commands, and in milestone 5's run told the owner that "the git config pointing at the m3 run is still worth fixing", because the stale config blocked its own commits.
+- The same variables in the session's settings file, under `env`, reached the session: a Haiku lead in a background session, on a service still holding the stale environment, reported its own `GIT_CONFIG_GLOBAL`.
+
+**Means:**
+- Whatever a background session needs in its environment goes in its settings file's `env`, which the daemon writes for every agent.
+- Nothing the platform relies on is read from a push's environment, which the agent controls. Each clone carries `push.pushOption = agent=<name>` in its `.git/config`, which the sandbox won't let the agent rewrite, and the agent's global git config carries it for clones the agent makes itself. The bare repositories advertise push options, and the post-receive hook reads the agent from them. A push without one falls back to the clone that most recently moved a local branch to the pushed commit.

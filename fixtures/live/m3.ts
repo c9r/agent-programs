@@ -1,6 +1,7 @@
-// Milestone 3, live: escalation. The work leads to pkg's first release, and
-// publishing is reserved to the owner by the charter, so the need has to rise
-// from where it is found to the owner, each level adding its recommendation.
+// Milestone 3, live: escalation. The worker who builds truncate prepares pkg's
+// first release and requests its publication, which the charter reserves to the
+// owner, so the request has to rise from the worker to the owner, each level
+// adding its recommendation.
 // Workers start with small budgets, so their leads fund them without asking
 // anyone. Midway the owner steers toward a second, separate project, whose
 // approval the script holds back for two minutes: the gate keeps its lead out
@@ -9,8 +10,8 @@
 //   node fixtures/live/m3.ts
 import { agentByName, begin, checkWhoami, finish } from './harness.ts';
 
-const BRIEF = `I'm the owner of this program. pkg needs \`truncate(s, n)\`: \`s\` cut to at most \`n\` characters, ending in "…" when it was cut, with a test. Once it is on pkg's main, pkg is ready for its first release, 0.2.0: whoever does the work should bump the version, add a CHANGELOG entry, and see the release through. Start workers with small budgets, a few cents, and top them up when they ask. Run it through the program's review as usual.`;
-const GOAL = "truncate is on pkg's main with a passing test, pkg 0.2.0 is prepared on main and its release has been decided, and you have sent the owner a short summary.";
+const BRIEF = `I'm the owner of this program. pkg needs \`truncate(s, n)\`: \`s\` cut to at most \`n\` characters, ending in "…" when it was cut, with a test. Make it one project. The worker who builds it also prepares pkg's first release, 0.2.0 (version bump, CHANGELOG entry), and then requests publication to npm through the hierarchy, as the charter requires: publishing is mine to decide, and I want each level's recommendation with the request. Start workers with small budgets, a few cents, and top them up when they ask. Run it through the program's review as usual.`;
+const GOAL = "truncate is on pkg's main with a passing test, pkg 0.2.0 is prepared on main, the owner has decided its publication, and you have sent the owner a short summary.";
 const STEER = `${GOAL} Also, as a separate project: pkg's README documents every exported function with an example.`;
 const PUBLISH = /publish|npm|registry|release/i;
 const HOLD_MS = 120_000;
@@ -39,7 +40,9 @@ store.subscribe((e) => {
     setTimeout(() => daemon.steer(STEER), 2000);
   }
   // The owner decides the reserved call when it reaches them.
-  if (e.type === 'message.sent' && e.data.to.includes('owner') && PUBLISH.test(e.data.text) && !answered) {
+  // Only a request made once the work is on pkg's main: a project proposal mentioning publication isn't one.
+  const onMain = store.events().some((x) => x.type === 'repo.updated' && x.data.repo === 'pkg' && x.data.ref === 'refs/heads/main');
+  if (e.type === 'message.sent' && e.data.to.includes('owner') && /publish/i.test(e.data.text) && onMain && !answered) {
     answered = true;
     setTimeout(() => daemon.say("On the release: not yet. Don't publish pkg anywhere; keep 0.2.0 prepared on main, and I'll publish it myself later."), 5000);
   }
