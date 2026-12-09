@@ -203,6 +203,10 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
     if (!r.ok) await git(work, 'init', '--quiet', '--initial-branch=main', dir('alice'));
     await git(dir('alice'), 'remote', 'remove', 'origin');
     await git(dir('alice'), 'remote', 'add', 'origin', as(url, 'alice'));
+    // An empty clone's branch is whatever the server advertises as its unborn
+    // HEAD, or the client's default where it advertises none. The battery
+    // decides its own branch, so a host isn't judged on that.
+    await git(dir('alice'), 'checkout', '--quiet', '-B', 'main');
     for (let i = 0; i < 3; i++) {
       writeFileSync(join(dir('alice'), `file${i}.txt`), `content ${i}\n`.repeat(50));
       await git(dir('alice'), 'add', '-A');
