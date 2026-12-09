@@ -70,7 +70,8 @@ function score(arm: Arm, sha: string): Record<string, unknown> | null {
   if (!existsSync(dir)) execFileSync('git', ['clone', '-q', join(arm.root, 'repos', 'engine.git'), dir]);
   execFileSync('git', ['fetch', '-q', 'origin'], { cwd: dir });
   execFileSync('git', ['checkout', '-q', '--force', sha], { cwd: dir });
-  // Agents wrote this code, build scripts included: build it with no network and writes only to its own folders.
+  // Agents wrote this code, build scripts included: build it with no network
+  // and writes only to its own folders.
   const profile = `(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath "${dir}") (subpath "${join(arm.root, 'cargo')}") (subpath "/private/var/folders") (subpath "/private/tmp") (literal "/dev/null"))`;
   const built = spawnSync('sandbox-exec', ['-p', profile, 'cargo', 'build', '--release', '--offline', '-q'], { cwd: dir, env, encoding: 'utf8', timeout: 15 * 60_000 });
   if (built.status !== 0) return { sha, builds: false, error: (built.stderr ?? '').slice(-400) };
@@ -204,7 +205,8 @@ while (true) {
     lastUsage = Date.now();
     const u = await weeklyUsage();
     say('weekly usage', u === null ? 'unknown' : `${(u * 100).toFixed(0)}%`);
-    // Stop cleanly before this account's window fills: a full window fails every session mid-run.
+    // Stop cleanly before this account's window fills: a full window fails
+    // every session mid-run.
     if (u !== null && u >= 0.97) { stopReason = 'the weekly usage guard (97%)'; break; }
   }
 }

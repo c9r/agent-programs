@@ -1,14 +1,16 @@
-// The relay: the daemon's public endpoint, for agents in Claude Code cloud sessions.
+// The relay: the daemon's public endpoint, for agents in Claude Code cloud
+// sessions.
 //
-// The daemon runs on the owner's machine, where nothing outside can reach it. So it
-// connects out, holding one WebSocket to a Durable Object named for its channel, and
-// every request an agent sends to https://<relay>/<channel>/... travels down that
-// socket to the daemon and its answer comes back up. The relay holds no credential
-// and decides nothing: who an agent is, and what it may do, is the daemon's call.
+// The daemon runs on the owner's machine, where nothing outside can reach it.
+// So it connects out, holding one WebSocket to a Durable Object named for its
+// channel, and every request an agent sends to https://<relay>/<channel>/...
+// travels down that socket to the daemon and its answer comes back up. The
+// relay holds no credential and decides nothing: who an agent is, and what it
+// may do, is the daemon's call.
 //
-// Frames are JSON text. A request is `req`, then its body as `data` chunks, then
-// `end`; the answer is `res`, `data` chunks, `end`. Either side may send `abort`.
-// Chunks stay well under a Durable Object's WebSocket message limit.
+// Frames are JSON text. A request is `req`, then its body as `data` chunks,
+// then `end`; the answer is `res`, `data` chunks, `end`. Either side may send
+// `abort`. Chunks stay well under a Durable Object's WebSocket message limit.
 import { DurableObject } from 'cloudflare:workers';
 
 interface Env {
@@ -64,7 +66,8 @@ export class Relay extends DurableObject<Env> {
     }
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
-    // A daemon that reconnects replaces the old socket; what was in flight on it is lost.
+    // A daemon that reconnects replaces the old socket; what was in flight on
+    // it is lost.
     this.drop('the daemon reconnected');
     this.daemon?.close(1012, 'replaced');
     this.daemon = server;
@@ -94,7 +97,8 @@ export class Relay extends DurableObject<Env> {
     });
     const send = (f: Frame) => daemon.send(JSON.stringify(f));
     send({ t: 'req', id, method: req.method, path, headers: [...req.headers].filter(([k]) => !k.startsWith('cf-')) });
-    // A caller that gives up cancels its request at the daemon, as a closed connection would.
+    // A caller that gives up cancels its request at the daemon, as a closed
+    // connection would.
     req.signal?.addEventListener('abort', () => {
       if (this.pending.delete(id)) send({ t: 'abort', id, reason: 'the caller went away' });
     });

@@ -10,10 +10,10 @@ import { MOD_DIR, type Workspace } from '../workspace.ts';
 const run = promisify(execFile);
 
 /**
- * The program lead as a Claude Code background session with Remote Control:
- * the owner can open it from a phone, or with `claude attach` in a terminal,
- * and the daemon needs no terminal of its own. An Agent SDK session refuses
- * Remote Control, so the lead can't share the local backend.
+ * The program lead as a Claude Code background session with Remote Control: the
+ * owner can open it from a phone, or with `claude attach` in a terminal, and
+ * the daemon needs no terminal of its own. An Agent SDK session refuses Remote
+ * Control, so the lead can't share the local backend.
  *
  * Claude Code refuses a background session in a folder it hasn't been told to
  * trust, so the daemon accepts the trust prompt once for each lead's clone: a
@@ -52,7 +52,8 @@ export class LeadBackend implements SessionBackend {
     const label = `${this.program()}-${agent.name}`;
     const resume = spec.resume && agent.sessionId;
     const args = [
-      // Remote Control is how the owner reaches the lead; an automated run has no owner to reach, and leaves it off.
+      // Remote Control is how the owner reaches the lead; an automated run has
+      // no owner to reach, and leaves it off.
       '--bg', '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
       '--model', agent.model,
       '--permission-mode', 'dontAsk',
@@ -64,7 +65,8 @@ export class LeadBackend implements SessionBackend {
       ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief]),
     ];
     const { stdout, stderr } = await run(this.claude, args, { cwd: dirs.cwd, env });
-    // A background session takes an id of its own (it ignores --session-id); its short id is the prefix.
+    // A background session takes an id of its own (it ignores --session-id);
+    // its short id is the prefix.
     const short = (stdout + stderr).match(/backgrounded · ([0-9a-f]{8})/)?.[1];
     if (!short) throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
     const sessionId = await this.sessionIdOf(short, env);

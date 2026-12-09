@@ -11,8 +11,9 @@ for await (const line of createInterface({ input: process.stdin })) {
   try {
     const { sql } = JSON.parse(line) as { sql: string };
     const stmt = db.prepare(sql);
-    // Rows by position: a query may name two columns alike. Integers as BigInt, then as
-    // JSON numbers when they fit and as decimal strings when they don't.
+    // Rows by position: a query may name two columns alike. Integers as BigInt,
+    // then as JSON numbers when they fit and as decimal strings when they
+    // don't.
     stmt.setReturnArrays(true);
     stmt.setReadBigInts(true);
     const rows = stmt.columns().length ? (stmt.all() as unknown as unknown[][]) : (stmt.run(), []);

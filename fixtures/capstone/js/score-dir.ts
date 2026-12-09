@@ -1,4 +1,5 @@
-// Scores a JavaScript engine built from a folder on the hidden tests, as the harness would: for calibration.
+// Scores a JavaScript engine built from a folder on the hidden tests, as the
+// harness would: for calibration.
 //   node fixtures/capstone/js/score-dir.ts <engine folder>
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';

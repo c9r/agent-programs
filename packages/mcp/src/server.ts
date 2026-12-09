@@ -88,8 +88,9 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
     description:
       'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
       'Keep it short, and point to files and SHAs instead of pasting them.',
-    // Lenient about shape: a single name, or `message` for `text`. A failed send
-    // made in parallel with a wait would leave an agent waiting on a report it never sent.
+    // Lenient about shape: a single name, or `message` for `text`. A failed
+    // send made in parallel with a wait would leave an agent waiting on a
+    // report it never sent.
     inputSchema: {
       to: z.union([z.string(), z.array(z.string()).min(1)]),
       text: z.string().min(1).optional(),
@@ -107,7 +108,8 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
       'Returns the messages as soon as any arrive, or after `seconds` (default and at most 240) with nothing; then call it again. ' +
       'Waiting this way costs nothing. Ending your turn to wait does not work while you have a goal: Claude Code sends you back to it.',
     inputSchema: { seconds: z.number().int().nonnegative().max(240).optional() },
-    // A wait whose caller has gone, cancelled or disconnected, must not take messages it can't deliver.
+    // A wait whose caller has gone, cancelled or disconnected, must not take
+    // messages it can't deliver.
   }, (a, extra) => run(() => platform.wait(caller, a.seconds, request ? AbortSignal.any([extra.signal, request]) : extra.signal)));
 
   s.registerTool('project', {

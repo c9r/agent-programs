@@ -13,7 +13,8 @@ export function ModelPill({ model }: { model: string }) {
 
 /**
  * What an agent spent itself against what it was given. While it runs, what it
- * has handed to its reports shows as held; once it stops, that has been spent or returned.
+ * has handed to its reports shows as held; once it stops, that has been spent
+ * or returned.
  */
 export function Budget({ spent, given, held = 0 }: { spent: number; given: number; held?: number }) {
   const total = given || 1;

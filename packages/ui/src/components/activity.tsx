@@ -27,7 +27,8 @@ export function describe(s: ProgramState, e: ProgramEvent) {
     case 'gate.refused': return <>The platform refused {who}'s request to {e.data.request} ({e.data.limit}): {e.data.detail}.</>;
     case 'repo.updated': {
       const b = branchOf(e.data.ref);
-      // Proposals are pushed; project branches and main are curated, so a push there lands work.
+      // Proposals are pushed; project branches and main are curated, so a push
+      // there lands work.
       const curated = b === 'main' || b.startsWith('project/');
       const by = e.data.pusher ? <AgentLink name={e.data.pusher} /> : 'Someone';
       const tip = <><code>{e.data.after.slice(0, 7)}</code>{e.data.subject ? <> · <span class="ink2"><Rich text={e.data.subject} /></span></> : null}</>;

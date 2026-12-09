@@ -29,7 +29,8 @@ store.subscribe((e) => {
 });
 
 daemon.createProgram(FIXTURE_SETTINGS);
-// The stand-in lead: an agent record with no session, so the probe can act as it.
+// The stand-in lead: an agent record with no session, so the probe can act as
+// it.
 const lead: Agent = {
   id: 'ag_probe_lead', name: 'probe-lead', role: 'program-lead', project: null, supervisor: 'owner', depth: 0,
   backend: 'scripted', sessionId: null, url: null, model: 'none', brief: '', goal: null, state: 'idle',

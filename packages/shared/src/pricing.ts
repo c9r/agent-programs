@@ -2,8 +2,8 @@ import type { Usage } from './types.ts';
 
 /**
  * Notional USD per million tokens, from Anthropic's published API prices.
- * Budgets are priced as if the usage were billed, though it runs on the
- * owner's subscription and nothing is charged.
+ * Budgets are priced as if the usage were billed, though it runs on the owner's
+ * subscription and nothing is charged.
  */
 interface Price { input: number; output: number; cacheRead: number }
 

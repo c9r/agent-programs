@@ -1,12 +1,13 @@
-// The program-mod: the platform's half inside every agent's session, local or cloud.
+// The program-mod: the platform's half inside every agent's session, local or
+// cloud.
 //
 // It pulls the agent's messages and goals from the `program` MCP server through
 // the session's own connection and puts them into the session, adds the agent's
 // role guide to its system prompt, and meters every model request. The server
 // identifies the agent from that connection, so the mod holds no credential.
 //
-// The mod can start more than once in one session (E14), and the inbox clears as
-// it is read, so each item reaches the session once whichever copy pulls it.
+// The mod can start more than once in one session (E14), and the inbox clears
+// as it is read, so each item reaches the session once whichever copy pulls it.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Api = any;
@@ -52,9 +53,9 @@ function framed(item: Item): string {
 }
 
 /**
- * Puts one item into the session. A message enters the running turn, or starts one.
- * A goal is announced the same way, so an agent mid-turn knows it at once, and is
- * set with /goal, which Claude Code runs when the turn ends.
+ * Puts one item into the session. A message enters the running turn, or starts
+ * one. A goal is announced the same way, so an agent mid-turn knows it at once,
+ * and is set with /goal, which Claude Code runs when the turn ends.
  */
 async function deliver($: Api, item: Item): Promise<void> {
   if (item.kind === 'goal') {
@@ -68,7 +69,8 @@ async function deliver($: Api, item: Item): Promise<void> {
     }
     return;
   }
-  // The owner's words read bare, as typed; an agent's are framed as a message from it. Either enters the running turn.
+  // The owner's words read bare, as typed; an agent's are framed as a message
+  // from it. Either enters the running turn.
   const args = item.asUser ? { text: item.text ?? '', asUser: true, wait: false } : { text: framed(item), wait: false };
   let why = '';
   inFlight++;
@@ -111,7 +113,8 @@ async function meter($: Api, report: Record<string, unknown>): Promise<void> {
   try {
     await call($, 'meter', report);
   } catch {
-    // Metering is best effort; the plan's usage windows still bound the session.
+    // Metering is best effort; the plan's usage windows still bound the
+    // session.
   }
 }
 
@@ -161,7 +164,8 @@ export function register(on: any): void {
 
   on('turn.step', async function* ($: Api, e: any, next: any) {
     if (exhausted) {
-      // Answer in the model's place: the budget is spent, and the platform stops the session.
+      // Answer in the model's place: the budget is spent, and the platform
+      // stops the session.
       return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null };
     }
     const result = yield* next(e);
@@ -182,8 +186,9 @@ export function register(on: any): void {
     return result;
   });
 
-  // A message the mod has submitted enters after the running tool call. If Claude calls
-  // wait meanwhile, that wait must not block, or the message would wait behind it.
+  // A message the mod has submitted enters after the running tool call. If
+  // Claude calls wait meanwhile, that wait must not block, or the message would
+  // wait behind it.
   on('tool.call', { tool: `mcp__${SERVER}__wait` }, async ($: Api, e: any, next: any) => {
     // A tool call's arguments sit beside `tool` on the event.
     if (inFlight > 0) return next({ ...e, seconds: 0 });

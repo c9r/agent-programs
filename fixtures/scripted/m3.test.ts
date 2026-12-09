@@ -1,7 +1,7 @@
 // Milestone 3, scripted: a reserved call rises from a worker to the owner, one
 // message per level, each adding its recommendation; the owner's answer comes
-// back down. A lead funds a worker from its own budget without asking anyone.
-// A second project's lead is refused until the owner approves the project.
+// back down. A lead funds a worker from its own budget without asking anyone. A
+// second project's lead is refused until the owner approves the project.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -16,7 +16,8 @@ const scripts: Record<string, Script> = {
     await ctx.call('project', { name: 'core', budget: 4, purpose: 'truncate' });
     await ctx.call('wait', { seconds: 10 });   // the owner approves
     await ctx.call('spawn', { name: 'core-lead', project: 'core', brief: 'b', goal: 'g' });
-    // A second project: its lead waits on the owner's approval, whatever the lead tries.
+    // A second project: its lead waits on the owner's approval, whatever the
+    // lead tries.
     await ctx.call('project', { name: 'docs', budget: 2, purpose: 'README' });
     assert.match((await ctx.call('spawn', { name: 'docs-lead', project: 'docs', brief: 'b', goal: 'g' })).text, /hasn't approved docs/);
     const up = await ctx.call('wait', { seconds: 10 });
@@ -73,7 +74,8 @@ test('milestone 3: escalation, funding, and project approval', async () => {
     d.daemon.say('Approved core.');
     await until(() => s.messages.some((m) => m.to.includes('owner')));
     const ask = s.messages.find((m) => m.to.includes('owner'))!;
-    // What reaches the owner is a decision to make, with each level's recommendation.
+    // What reaches the owner is a decision to make, with each level's
+    // recommendation.
     for (const level of ['w1 recommends', 'core-lead recommends', 'lead recommends']) assert.match(ask.text, new RegExp(level));
     d.daemon.say('Not yet.');
     await until(() => s.messages.some((m) => m.from === 'core-lead' && m.to.includes('w1') && /not yet/i.test(m.text)));
@@ -83,7 +85,8 @@ test('milestone 3: escalation, funding, and project approval', async () => {
     assert.deepEqual(d.scripted!.errors, []);
 
     const events = d.daemon.store.events();
-    // The funding stayed between core-lead and w1: nothing about budget went to the lead or the owner.
+    // The funding stayed between core-lead and w1: nothing about budget went to
+    // the lead or the owner.
     assert.equal(events.filter((e) => e.type === 'budget.funded').length, 1);
     assert.ok(!s.messages.some((m) => /budget/.test(m.text) && (m.to.includes('lead') || m.to.includes('owner'))));
     assert.equal(agentByName(s, 'w1')!.budget, 0.25);
@@ -110,7 +113,8 @@ test('the platform stops an agent at the end of the turn that spends its budget,
     await ctx.call('send', { to: ['owner'], text: 'done' });
   };
   const w1: Script = async (ctx) => {
-    // One model request costing $0.06 against a $0.02 budget; the turn then ends.
+    // One model request costing $0.06 against a $0.02 budget; the turn then
+    // ends.
     await ctx.call('meter', { usage: big });
     assert.equal((await ctx.call('inbox')).json().exhausted, true);
   };

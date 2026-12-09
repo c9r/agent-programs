@@ -49,8 +49,9 @@ export async function begin(milestone: string, settings = FIXTURE_SETTINGS, rela
 }
 
 /**
- * Every agent's whoami, against the spawn records, asked as the agent would: with its
- * token for a local agent, and through the relay by its session id for a cloud agent.
+ * Every agent's whoami, against the spawn records, asked as the agent would:
+ * with its token for a local agent, and through the relay by its session id for
+ * a cloud agent.
  */
 export async function checkWhoami(run: Run): Promise<{ allCorrect: boolean; wrong: string[] }> {
   const { d } = run;

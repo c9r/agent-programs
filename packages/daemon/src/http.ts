@@ -66,7 +66,8 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
   app.all('/mcp', async (c) => {
     const agent = caller(c);
     if (!agent) return c.json({ error: 'unknown agent' }, 401);
-    // A stopped session may still be running, in the cloud: it keeps only what lets its mod stand down.
+    // A stopped session may still be running, in the cloud: it keeps only what
+    // lets its mod stand down.
     if (!LIVE.has(daemon.state.agents[agent]!.state) && c.req.method === 'POST') {
       const rpc = await c.req.raw.clone().json().catch(() => null) as { method?: string; params?: { name?: string } } | null;
       if (rpc?.method === 'tools/call' && !STOPPED_MAY.has(rpc.params?.name ?? '')) {
@@ -74,13 +75,14 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
       }
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    // A caller that gives up closes its connection, which aborts the request's signal:
-    // a wait held for it then ends, taking nothing.
+    // A caller that gives up closes its connection, which aborts the request's
+    // signal: a wait held for it then ends, taking nothing.
     await programServer(daemon, agent, c.req.raw.signal).connect(transport);
     return transport.handleRequest(c.req.raw);
   });
-  // What a cloud session's setup script needs before it can do anything else: who it is,
-  // and which repositories to clone. Plain text, for a shell to read.
+  // What a cloud session's setup script needs before it can do anything else:
+  // who it is, and which repositories to clone. Plain text, for a shell to
+  // read.
   app.get('/agent', (c) => {
     const agent = caller(c);
     if (!agent) return c.text('unknown agent\n', 401);
@@ -89,7 +91,8 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
   });
   app.all('/git/*', async (c) => {
     const agent = caller(c);
-    // Git asks again with credentials only after a 401 that names a scheme; ours never will.
+    // Git asks again with credentials only after a 401 that names a scheme;
+    // ours never will.
     if (!agent) return c.text('unknown agent\n', 403);
     const a = daemon.state.agents[agent]!;
     if (!LIVE.has(a.state)) return c.text(`${a.name} is ${a.state}\n`, 403);

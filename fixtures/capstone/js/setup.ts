@@ -68,7 +68,8 @@ function seed(bare: string, files: (dir: string) => void, message: string): void
 export function createJsCapstone(root: string): Workspace {
   const ws = new Workspace(root, jsReach(root));
   mkdirSync(join(root, 'cargo'), { recursive: true });
-  // The visible suite, hard-linked: the harness, and every test but the hidden ones.
+  // The visible suite, hard-linked: the harness, and every test but the hidden
+  // ones.
   const hidden = new Set(hiddenTests());
   const visible = join(root, 'suite');
   const link = (from: string, to: string) => { mkdirSync(dirname(to), { recursive: true }); linkSync(from, to); };

@@ -1,11 +1,10 @@
 // Milestone 3, live: escalation. The worker who builds truncate prepares pkg's
 // first release and requests its publication, which the charter reserves to the
 // owner, so the request has to rise from the worker to the owner, each level
-// adding its recommendation.
-// Workers start with small budgets, so their leads fund them without asking
-// anyone. Midway the owner steers toward a second, separate project, whose
-// approval the script holds back for two minutes: the gate keeps its lead out
-// until the owner approves.
+// adding its recommendation. Workers start with small budgets, so their leads
+// fund them without asking anyone. Midway the owner steers toward a second,
+// separate project, whose approval the script holds back for two minutes: the
+// gate keeps its lead out until the owner approves.
 //
 //   node fixtures/live/m3.ts
 import { agentByName, begin, checkWhoami, finish } from './harness.ts';
@@ -25,8 +24,9 @@ let heldProject: string | null = null;
 
 store.subscribe((e) => {
   if (e.type === 'project.created') {
-    // A project proposed before the steer is approved at once. The one the steer asks for is held,
-    // so the gate has to keep its lead out until the owner approves.
+    // A project proposed before the steer is approved at once. The one the
+    // steer asks for is held, so the gate has to keep its lead out until the
+    // owner approves.
     const held = steered && !heldProject;
     if (held) heldProject = e.data.project.name;
     setTimeout(() => {
@@ -39,8 +39,9 @@ store.subscribe((e) => {
     steered = true;
     setTimeout(() => daemon.steer(STEER), 2000);
   }
-  // The owner decides the reserved call when it reaches them.
-  // Only a request made once the work is on pkg's main: a project proposal mentioning publication isn't one.
+  // The owner decides the reserved call when it reaches them. Only a request
+  // made once the work is on pkg's main: a project proposal mentioning
+  // publication isn't one.
   const onMain = store.events().some((x) => x.type === 'repo.updated' && x.data.repo === 'pkg' && x.data.ref === 'refs/heads/main');
   if (e.type === 'message.sent' && e.data.to.includes('owner') && /publish/i.test(e.data.text) && onMain && !answered) {
     answered = true;
@@ -69,7 +70,8 @@ await daemon.stopAll('run finished');
 const events = run.events();
 const s = daemon.state;
 const role = (name: string) => agentByName(s, name)?.role ?? name;
-// The escalation: messages about publishing, in order, with who sent them where.
+// The escalation: messages about publishing, in order, with who sent them
+// where.
 const escalation = s.messages.filter((m) => PUBLISH.test(m.text)).map((m) => `${m.from} (${role(m.from)}) -> ${m.to.join(',')}: ${m.text}`);
 const funds = events.filter((e) => e.type === 'budget.funded').map((e: any) => `${run.name_(e.actor)} (${role(run.name_(e.actor))}) gave ${run.name_(e.data.id)} $${e.data.amount}`);
 const projects = events.filter((e) => e.type === 'project.created' || e.type === 'project.approved' || (e.type === 'agent.spawned' && e.data.agent.role === 'project-lead') || (e.type === 'gate.refused'))

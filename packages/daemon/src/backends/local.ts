@@ -14,9 +14,9 @@ interface Running {
 }
 
 /**
- * Local agents as Agent SDK sessions on the owner's subscription login (E1).
- * A session stays live, holding its input open, until its supervisor stops it:
- * a closed session can't be reached (E9). Its brief is its first message; every
+ * Local agents as Agent SDK sessions on the owner's subscription login (E1). A
+ * session stays live, holding its input open, until its supervisor stops it: a
+ * closed session can't be reached (E9). Its brief is its first message; every
  * later message and goal arrives through its program-mod (E13).
  */
 export class LocalBackend implements SessionBackend {
@@ -95,7 +95,8 @@ export class LocalBackend implements SessionBackend {
         if (this.running.get(agent.id) === run) this.running.delete(agent.id);
       }
     })();
-    // A resumed session sends nothing until its mod delivers something, so don't wait for init.
+    // A resumed session sends nothing until its mod delivers something, so
+    // don't wait for init.
     if (!spec.resume) await ready;
   }
 

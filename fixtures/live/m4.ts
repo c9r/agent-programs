@@ -1,11 +1,11 @@
 // Milestone 4, live: milestones 1–3's flows with agents in Claude Code cloud
-// sessions. Two projects. `strings` runs entirely in the cloud, its lead and its
-// worker; `numbers` has a local lead and a cloud worker. The repository loop
-// runs through both: workers propose, project leads merge into their project
-// branches, the program lead curates main. The strings worker prepares a release
-// and requests its publication, a call the charter reserves to the owner, so the
-// request rises from a cloud worker through a cloud lead to the owner. Midway
-// the owner steers with a change that concerns `numbers` only.
+// sessions. Two projects. `strings` runs entirely in the cloud, its lead and
+// its worker; `numbers` has a local lead and a cloud worker. The repository
+// loop runs through both: workers propose, project leads merge into their
+// project branches, the program lead curates main. The strings worker prepares
+// a release and requests its publication, a call the charter reserves to the
+// owner, so the request rises from a cloud worker through a cloud lead to the
+// owner. Midway the owner steers with a change that concerns `numbers` only.
 //
 // Cloud agents hold no credential: they reach the program and its repositories
 // through the relay, identified by their session ids (E21).
@@ -39,12 +39,14 @@ store.subscribe((e) => {
       daemon.say(`Approved ${e.data.project.name}.`);
     }, 3000);
   }
-  // Once both projects have a worker, the owner adds a requirement that concerns numbers only.
+  // Once both projects have a worker, the owner adds a requirement that
+  // concerns numbers only.
   if (e.type === 'agent.spawned' && !steered && Object.values(daemon.state.agents).filter((a) => a.role === 'worker').length >= 2) {
     steered = true;
     setTimeout(() => daemon.steer(STEER), 1000);
   }
-  // The owner decides the reserved call once the work is on pkg's main and the request reaches them.
+  // The owner decides the reserved call once the work is on pkg's main and the
+  // request reaches them.
   const onMain = store.events().some((x) => x.type === 'repo.updated' && x.data.repo === 'pkg' && x.data.ref === 'refs/heads/main');
   if (e.type === 'message.sent' && e.data.to.includes('owner') && /publish/i.test(e.data.text) && onMain && !answered) {
     answered = true;

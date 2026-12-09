@@ -22,7 +22,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (script) {
     try {
       script.runInContext(context, { timeout: 5000 });
-      // Let promise jobs and timers run: an async test prints its outcome when it's done.
+      // Let promise jobs and timers run: an async test prints its outcome when
+      // it's done.
       if (/\$DONE|asyncTest/.test(source)) {
         for (let i = 0; i < 40 && !printed.some((p) => p.startsWith('Test262:Async')); i++) await new Promise((r) => setTimeout(r, 5));
       }
