@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6, now the functional test at scale, is running on test262. The capstone is now the git host for agents in `PLAN.md`: the first program with genuinely separate parts.
+Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on one step only the owner can take: allowing the relay's hostname in a cloud environment. Milestone 6, now the functional test at scale, is running on test262. The capstone is now the git host for agents in `PLAN.md`: the first program with genuinely separate parts.
 
 ## Established
 
@@ -24,7 +24,8 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 
 ## Next
 
-1. **Milestone 4 (cloud)** needs the owner for two steps, and nothing else blocks it. One is logging `cloudflared` in (`cloudflared tunnel login`, in a browser). The other is creating the cloud environment in claude.ai's environment editor: limited network, the tunnel's hostname allowed, and the program token as a network secret for that hostname. After that, the cloud backend, the tunnel and the private GitHub copies are development work.
+1. **Milestone 4 (cloud)** needs one step from the owner (E19): in claude.ai's environment editor, an environment with limited network that allows `agent-programs-relay.vizmodeai.workers.dev`. No `cloudflared`, no tunnel, no network secret. The relay Worker is deployed with the wrangler login already on this machine, each cloud agent gets its own scoped token, and the GitHub copies use `gh`. All of that is development work.
+
 ## Unverified
 
 - A cloud agent past its budget: the mod's `turn.step` answer without the model has never fired.

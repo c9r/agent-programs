@@ -317,3 +317,18 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Means:**
 - Whatever a background session needs in its environment goes in its settings file's `env`, which the daemon writes for every agent.
 - Nothing the platform relies on is read from a push's environment, which the agent controls. Each clone carries `push.pushOption = agent=<name>` in its `.git/config`, which the sandbox won't let the agent rewrite, and the agent's global git config carries it for clones the agent makes itself. The bare repositories advertise push options, and the post-receive hook reads the agent from them. A push without one falls back to the clone that most recently moved a local branch to the pushed commit.
+
+## E19. A cloud session's default network drops workers.dev, and wrangler can deploy the relay
+
+*December 9, 2026.*
+
+**Ran:** a throwaway Worker, `ap-relay-probe`, deployed to `https://ap-relay-probe.vizmodeai.workers.dev` with the wrangler login already on this machine (vizmode's, an OAuth token with Workers write). Then a cloud session with default environment settings (`claude --model haiku --cloud …`), asked to `curl` the Worker and `https://example.com`. Afterwards the Worker was deleted.
+
+**Happened:**
+- **The deploy** worked with no new login. The token has no tunnel scope, and doesn't need one.
+- **The cloud session:** both requests failed as network errors, the connection dropped. Nothing reached the Worker.
+
+**Means:**
+- No `cloudflared` login and no tunnel. The daemon's public endpoint is a relay Worker on `workers.dev`, which the daemon connects out to.
+- Cloud agents still need their environment to allow the relay's hostname. That setting exists only in claude.ai's environment editor, so it is the owner's one step: an environment with limited network and `agent-programs-relay.vizmodeai.workers.dev` allowed.
+- No network secret. Each cloud agent gets its own scoped token from the daemon, as local agents do. Tokens are program-only, never account-wide, which the charter allows in containers.
