@@ -2,7 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import type { Agent } from '@ap/shared';
 
 /** The program-mod's plugin directory, which local sessions load directly. */
@@ -67,32 +67,38 @@ export class Workspace {
    * daemon reads. The pusher is the agent whose git config the push ran under.
    */
   installHooks(): void {
-    const hook = `#!/bin/sh
-# Installed by the agent-programs daemon: reports each updated ref.
+    const receive = `#!/bin/sh
+# Installed by the agent-programs daemon: reports each updated ref. The pusher
+# is the agent the daemon authenticated for the push (REMOTE_USER); a push
+# without one is the platform's own.
 repo=$(basename "$PWD" .git)
-# The pusher: the agent its clone names in a push option, else its git config's
-# folder.
-pusher=$(basename "$(dirname "$(dirname "\${GIT_CONFIG_GLOBAL:-/unknown/x/y}")")")
-i=0
-while [ "$i" -lt "\${GIT_PUSH_OPTION_COUNT:-0}" ]; do
-  eval "opt=\\$GIT_PUSH_OPTION_$i"
-  case "$opt" in agent=*) pusher="\${opt#agent=}" ;; esac
-  i=$((i + 1))
-done
-# Over HTTP the daemon has identified the agent itself; that outranks anything
-# the push says.
-[ -n "\${REMOTE_USER:-}" ] && pusher="$REMOTE_USER"
+pusher="\${REMOTE_USER:-platform}"
 while read old new ref; do
   subject=$(git log -1 --format=%s "$new" 2>/dev/null | tr '\\t' ' ')
   printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$repo" "$ref" "$old" "$new" "$pusher" "$subject" >> '${this.pushLog}'
 done
 `;
+    const guard = `#!/bin/sh
+# Installed by the agent-programs daemon: main is never deleted or rewound.
+zero=0000000000000000000000000000000000000000
+while read old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  if [ "$new" = "$zero" ]; then echo "main can't be deleted" >&2; exit 1; fi
+  if [ "$old" != "$zero" ] && ! git merge-base --is-ancestor "$old" "$new"; then
+    echo "main only moves forward: $new doesn't contain $old" >&2; exit 1
+  fi
+done
+`;
     for (const f of readdirSync(this.repos)) {
       if (!f.endsWith('.git')) continue;
-      writeFileSync(join(this.repos, f, 'hooks', 'post-receive'), hook, { mode: 0o755 });
-      git(join(this.repos, f), 'config', 'receive.advertisePushOptions', 'true');
+      const bare = join(this.repos, f);
+      writeFileSync(join(bare, 'hooks', 'post-receive'), receive, { mode: 0o755 });
+      writeFileSync(join(bare, 'hooks', 'pre-receive'), guard, { mode: 0o755 });
+      // A reflog for every ref, so nothing that lands is lost.
+      git(bare, 'config', 'core.logAllRefUpdates', 'always');
     }
   }
+
 
   /**
    * Points the program repository's cloud agents at the daemon: its `.mcp.json`
@@ -120,29 +126,64 @@ done
     }
   }
 
+  /**
+   * The program repository's `CLAUDE.md` on `main`, with its `@path` imports
+   * expanded from `main` too, as Claude Code expands them. Null when there is
+   * none.
+   */
+  programContext(): string | null {
+    const bare = join(this.repos, 'program.git');
+    const show = (path: string): string | null => {
+      try {
+        return execFileSync('git', ['show', `main:${path}`], { cwd: bare, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      } catch {
+        return null;
+      }
+    };
+    const top = show('CLAUDE.md');
+    if (top === null) return null;
+    return top.split('\n').map((line) => {
+      const m = /^@(\S+)\s*$/.exec(line);
+      return m ? (show(m[1]!) ?? line) : line;
+    }).join('\n');
+  }
+
   /** The deliverable repositories, every bare repository but the program's. */
   deliverables(): string[] {
     return readdirSync(this.repos).filter((f) => f.endsWith('.git') && f !== 'program.git').map((f) => f.slice(0, -4));
   }
 
-  /** Clones the repositories an agent works in, once, and returns where they are. */
-  prepare(agent: Agent): AgentDirs {
+  /**
+   * Where agents reach the repositories: the daemon's git server on the agents'
+   * port. Set when the daemon listens. Agents never touch the bare repositories
+   * on disk, so their hooks and config stay the platform's, and every push is
+   * made as the agent the daemon authenticated.
+   */
+  gitBase: string | null = null;
+
+  /**
+   * Clones the repositories an agent works in, once, and points them, and any
+   * clone the agent makes itself, at the daemon's git server with its token.
+   * Done on every start, since the port can change across restarts.
+   */
+  prepare(agent: Agent, token: string): AgentDirs {
+    if (!this.gitBase) throw new Error('the daemon is not listening for git yet');
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, '.session'), { recursive: true });
+    writeFileSync(join(root, '.session', 'gitconfig'), `[http "${this.gitBase}/"]\n\textraHeader = Authorization: Bearer ${token}\n`, { mode: 0o600 });
     const clone = (repo: string): string => {
       const dir = join(root, repo);
       if (!existsSync(dir)) {
         git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
         git(dir, 'config', 'user.name', agent.name);
         git(dir, 'config', 'user.email', `${agent.name}@agents.invalid`);
-        // Every push names its agent; the sandbox keeps the agent from
-        // rewriting .git/config.
-        git(dir, 'config', 'push.pushOption', `agent=${agent.name}`);
       }
+      git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
       return dir;
     };
     return { root, cwd: clone('program'), extra: this.deliverables().map(clone) };
   }
+
 
   /**
    * The environment an agent's session gets: an allowlist, never the daemon's
@@ -158,8 +199,6 @@ done
   /** The variables that are the agent's own: its git config, and the MCP timeout. */
   sessionEnv(dirs: AgentDirs): Record<string, string> {
     const gitconfig = join(dirs.root, '.session', 'gitconfig');
-    // Clones the agent makes itself name it in their pushes too.
-    if (!existsSync(gitconfig)) writeFileSync(gitconfig, `[push]\n\tpushOption = agent=${basename(dirs.root)}\n`);
     return {
       ...this.reach.env,
       GIT_CONFIG_GLOBAL: gitconfig,
@@ -202,10 +241,12 @@ done
         allowUnsandboxedCommands: false,
         filesystem: {
           denyRead: [homedir()],
-          allowRead: [dirs.root, this.repos, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
-          allowWrite: [dirs.root, this.repos, ...(this.reach.writable ?? [])],
+          allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
+          allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
         },
-        network: { allowedDomains: this.reach.domains ?? [], ...(this.reach.localBinding ? { allowLocalBinding: true } : {}) },
+        // Loopback, for the daemon's git server; anything more is the program's
+        // reach.
+        network: { allowedDomains: ['127.0.0.1', ...(this.reach.domains ?? [])], ...(this.reach.localBinding ? { allowLocalBinding: true } : {}) },
       },
     };
   }

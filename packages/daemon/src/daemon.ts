@@ -262,6 +262,17 @@ export class Daemon implements Platform {
 
   // ---- Platform: the `program` MCP server's tools. ----
 
+  /**
+   * Refuses anything but standing down to an agent that isn't live. A stopped
+   * session can still be running, in the cloud above all, and every tool but
+   * whoami, guide, inbox and meter comes through here.
+   */
+  private live(caller: AgentId): Agent {
+    const a = this.agent(caller);
+    if (!LIVE.has(a.state)) throw new Refusal(`You are ${a.state}: the platform no longer acts for you.`);
+    return a;
+  }
+
   whoami(caller: AgentId): WhoAmI {
     const a = this.agent(caller);
     const sup = a.supervisor === 'owner' ? 'owner' : this.state.agents[a.supervisor]?.name ?? a.supervisor;
@@ -275,6 +286,7 @@ export class Daemon implements Platform {
   }
 
   async spawn(caller: AgentId, args: SpawnArgs): Promise<string> {
+    this.live(caller);
     const parent = this.agent(caller);
     const settings = this.settings();
     const request = `spawn ${args.name}`;
@@ -305,7 +317,8 @@ export class Daemon implements Platform {
     } else {
       if (args.budget === undefined) throw new Refusal('Give the new agent a budget from your headroom.');
       budget = args.budget;
-      if (budget > headroom(parent)) this.refuse(caller, request, 'budget', `${money(budget)} is more than your headroom of ${money(headroom(parent))}`);
+      // Giving away all of it would leave nothing for the parent's own turns.
+      if (budget >= headroom(parent)) this.refuse(caller, request, 'budget', `${money(budget)} would leave you none of your headroom of ${money(headroom(parent))}`);
     }
 
     const agent: Agent = {
@@ -330,6 +343,7 @@ export class Daemon implements Platform {
   }
 
   goal(caller: AgentId, name: string | undefined, condition: string): string {
+    this.live(caller);
     const self = this.agent(caller);
     const target = name === undefined || name === self.name ? self : this.report(self, name, `goal ${name}`);
     if (!LIVE.has(target.state)) throw new Refusal(`${target.name} is ${target.state}.`);
@@ -338,6 +352,7 @@ export class Daemon implements Platform {
   }
 
   status(caller: AgentId, name?: string): unknown {
+    this.live(caller);
     const self = this.agent(caller);
     const view = (a: Agent) => ({
       name: a.name, role: a.role, project: a.project, state: a.state, model: a.model, goal: a.goal,
@@ -357,6 +372,7 @@ export class Daemon implements Platform {
   }
 
   async stop(caller: AgentId, name: string): Promise<string> {
+    this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `stop ${name}`);
     // A failed agent can be stopped too, which returns its unspent budget.
@@ -366,6 +382,7 @@ export class Daemon implements Platform {
   }
 
   async retire(caller: AgentId, name: string, successor?: string): Promise<string> {
+    this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `retire ${name}`);
     const to = successor === undefined ? self : this.report(self, successor, `retire ${name} to ${successor}`);
@@ -393,15 +410,19 @@ export class Daemon implements Platform {
   }
 
   fund(caller: AgentId, name: string, amount: number): string {
+    this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `fund ${name}`);
     if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}, and a session can't be restarted; start another agent instead.`);
-    if (amount > headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(self))}`);
+    if (amount >= headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} would leave you none of your headroom of ${money(headroom(self))}`);
     this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
+    // Funded past what it spent, it is no longer due to stop.
+    if (headroom(this.agent(a.id)) > 0) this.stopAtIdle.delete(a.id);
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
 
   send(caller: AgentId, to: string[], text: string): string {
+    this.live(caller);
     const self = this.agent(caller);
     const unknown = to.filter((n) => n !== 'owner' && !agentByName(this.state, n));
     if (unknown.length) throw new Refusal(`No agent named ${unknown.join(', ')}.`);
@@ -411,10 +432,11 @@ export class Daemon implements Platform {
   }
 
   project(caller: AgentId, name: string, budget: number, purpose: string): string {
+    this.live(caller);
     const self = this.agent(caller);
     if (self.role !== 'program-lead') this.refuse(caller, `project ${name}`, 'authority', 'only the program lead proposes projects');
     if (this.state.projects[name]) this.refuse(caller, `project ${name}`, 'name', `a project named ${name} exists`);
-    if (budget > headroom(self)) this.refuse(caller, `project ${name}`, 'budget', `${money(budget)} is more than the program's headroom of ${money(headroom(self))}`);
+    if (budget >= headroom(self)) this.refuse(caller, `project ${name}`, 'budget', `${money(budget)} would leave the program none of its headroom of ${money(headroom(self))}`);
     this.store.append(caller, {
       type: 'project.created',
       data: { project: { name, budget, purpose, createdBy: caller, createdAt: new Date().toISOString(), approvedAt: null } },
@@ -429,6 +451,7 @@ export class Daemon implements Platform {
    * the mod. Goals always go to the mod, which runs them as /goal.
    */
   async wait(caller: AgentId, seconds = 240, signal?: AbortSignal): Promise<string> {
+    this.live(caller);
     const self = this.agent(caller);
     const ready = this.takeMessages(caller);
     if (ready) return ready;
@@ -503,15 +526,28 @@ export class Daemon implements Platform {
     return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0) };
   }
 
+  /**
+   * The program's own instructions, its `CLAUDE.md` on the program repository's
+   * `main`, for sessions that load nothing from their clone.
+   */
+  programContext: () => string | null = () => null;
+
   guide(caller: AgentId): string {
     const a = this.agent(caller);
-    return readFileSync(new URL(`${a.role}.md`, GUIDES), 'utf8');
+    const role = readFileSync(new URL(`${a.role}.md`, GUIDES), 'utf8');
+    // A cloud session reads the program's CLAUDE.md from its clone; any other
+    // loads no settings from its clone, where agents could put hooks, so it
+    // gets the program's instructions here, as they stand on main.
+    const program = a.backend === 'cloud' ? null : this.programContext();
+    return program ? `${role}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : role;
   }
 
   meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle'; entered?: string[] }): void {
     const a = this.agent(caller);
     for (const id of report.entered ?? []) this.handed.get(caller)?.delete(id);
     if (report.usage) {
+      const counts = [report.usage.input_tokens, report.usage.output_tokens, report.usage.cache_read_input_tokens, report.usage.cache_creation_input_tokens, report.usage.ephemeral_5m_input_tokens ?? 0, report.usage.ephemeral_1h_input_tokens ?? 0];
+      if (!counts.every((n) => Number.isInteger(n) && n >= 0)) throw new Refusal('Usage counts are whole numbers of tokens, never negative.');
       const cost = costOf(report.usage);
       this.store.append(caller, { type: 'usage.metered', data: { id: caller, usage: report.usage, cost } });
       const after = this.agent(caller);

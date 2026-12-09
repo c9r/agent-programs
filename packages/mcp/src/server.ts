@@ -20,14 +20,15 @@ async function run(fn: () => unknown): Promise<CallToolResult> {
   }
 }
 
+const tokens = z.number().int().nonnegative();
 const usageSchema = z.object({
   model: z.string(),
-  input_tokens: z.number(),
-  output_tokens: z.number(),
-  cache_read_input_tokens: z.number(),
-  cache_creation_input_tokens: z.number(),
-  ephemeral_5m_input_tokens: z.number().optional(),
-  ephemeral_1h_input_tokens: z.number().optional(),
+  input_tokens: tokens,
+  output_tokens: tokens,
+  cache_read_input_tokens: tokens,
+  cache_creation_input_tokens: tokens,
+  ephemeral_5m_input_tokens: tokens.optional(),
+  ephemeral_1h_input_tokens: tokens.optional(),
 });
 
 /** Builds the `program` MCP server for one authenticated agent. */

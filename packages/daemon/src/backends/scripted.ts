@@ -103,7 +103,7 @@ export class ScriptedBackend implements SessionBackend {
         return git(dir, ...args, { env });
       };
     } else {
-      const dirs = this.ws.prepare(spec.agent);
+      const dirs = this.ws.prepare(spec.agent, spec.token);
       const env = this.ws.env(dirs);
       inRepo = (repo, ...args) =>
         git(repo === 'program' ? dirs.cwd : dirs.extra.find((d) => d.endsWith(`/${repo}`))!, ...args, { env });

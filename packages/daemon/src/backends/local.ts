@@ -35,7 +35,7 @@ export class LocalBackend implements SessionBackend {
 
   async start(spec: SessionSpec): Promise<void> {
     const { agent } = spec;
-    const dirs = this.ws.prepare(agent);
+    const dirs = this.ws.prepare(agent, spec.token);
     const settings = this.ws.settings(dirs);
     const log = join(dirs.root, '.session', 'sdk.log');
     writeFileSync(join(dirs.root, '.session', 'settings.json'), JSON.stringify(settings, null, 2));
@@ -57,7 +57,9 @@ export class LocalBackend implements SessionBackend {
         additionalDirectories: dirs.extra,
         model: agent.model,
         env: this.ws.env(dirs),
-        settingSources: ['project'],
+        // Nothing from the clone: its settings could carry hooks, which run
+        // outside the sandbox. The program's CLAUDE.md arrives with the guide.
+        settingSources: [],
         systemPrompt: { type: 'preset', preset: 'claude_code' },
         settings: settings as any,
         sandbox: settings.sandbox as any,

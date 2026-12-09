@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { LIVE, programLead, type Agent, type Settings as Limits } from '@ap/shared';
 import { Button, Callout, ChoiceCards, Dialog, Icon, NavList, Select, TextInput, Time } from '../design/index.ts';
-import { money, post, type View } from '../lib/program.ts';
+import { money, post, signOut, type View } from '../lib/program.ts';
 import { setMode, useMode, useSystemScheme, type Mode } from '../lib/theme.ts';
 import { AgentLink } from './bits.tsx';
 
@@ -217,14 +217,14 @@ function Session({ v }: { v: View }) {
           <Setting name="This browser" hint="You signed in with the one-time link the daemon printed when it started.">
             <span>Signed in as the program's owner.</span>
           </Setting>
-          <Setting name="How long it lasts" hint="The sign-in is a browser cookie holding the owner token, which lives only in the daemon's memory.">
-            <span>Until this browser closes or the daemon restarts. Each start makes a new token, so a restart signs every browser out.</span>
+          <Setting name="How long it lasts" hint="This browser keeps the owner token for this address only, and sends it with each request. The daemon keeps it only in memory.">
+            <span>Until you sign out here or the daemon restarts. Each start makes a new token, so a restart signs every browser out.</span>
           </Setting>
           <Setting name="Another browser" hint="Each login link works once.">
             <span>Start the daemon again for a new link. That signs this browser out.</span>
           </Setting>
-          <Setting name="Signing out" hint="The cookie can't be read or cleared by this page.">
-            <span>There is no sign-out here: close the browser, or restart the daemon.</span>
+          <Setting name="Signing out" hint="Forgets the token in this browser. The daemon's other browsers stay signed in.">
+            <Button onClick={signOut}>Sign out of this browser</Button>
           </Setting>
         </>}
         {v.access === 'recorded' && (

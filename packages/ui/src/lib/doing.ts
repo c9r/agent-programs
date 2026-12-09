@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LIVE, branchOf, type Agent, type ProgramEvent } from '@ap/shared';
-import type { View } from './program.ts';
+import { api, type View } from './program.ts';
 
 /**
  * What an agent is doing now, as far as anything here can tell. Two sources
@@ -94,7 +94,7 @@ async function load(name: string): Promise<void> {
   if (inflight.has(name)) return;
   inflight.add(name);
   try {
-    const r = await fetch(`/api/transcript/${encodeURIComponent(name)}`);
+    const r = await api(`/api/transcript/${encodeURIComponent(name)}`);
     const entries = r.ok ? ((await r.json()) as Entry[]) : [];
     cache.set(name, { at: Date.now(), state: entries.length ? { status: 'read', entries } : { status: 'absent' } });
   } catch {

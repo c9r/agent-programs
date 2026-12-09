@@ -13,8 +13,8 @@ const PRICES: Array<[RegExp, Price]> = [
   [/haiku/, { input: 0.1, output: 0.5, cacheRead: 0.01 }],
 ];
 
-/** Opus prices stand in for a model the table doesn't know, so an unknown model is never free. */
-const FALLBACK: Price = { input: 4, output: 20, cacheRead: 0.2 };
+/** A model the table doesn't know is priced as the dearest it does, so naming one never saves budget. */
+const FALLBACK: Price = { input: 8, output: 40, cacheRead: 0.2 };
 
 export function priceOf(model: string): Price {
   return PRICES.find(([re]) => re.test(model))?.[1] ?? FALLBACK;

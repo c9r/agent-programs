@@ -35,9 +35,29 @@ function notify(): void {
   });
 }
 
+/** Where this browser keeps the owner token: its own origin's storage. */
+const TOKEN = 'ap_owner';
+
+/**
+ * A request to the owner API, carrying the owner token as a header. The token
+ * stays in this origin's storage, which no other port's page can read.
+ */
+export function api(path: string, init: RequestInit = {}): Promise<Response> {
+  const token = localStorage.getItem(TOKEN);
+  const headers = new Headers(init.headers);
+  if (token) headers.set('authorization', `Bearer ${token}`);
+  return fetch(path, { ...init, headers });
+}
+
+/** Forgets this browser's sign-in. */
+export function signOut(): void {
+  localStorage.removeItem(TOKEN);
+  location.reload();
+}
+
 /** Asks the owner API who this browser is; false when it refuses. */
 async function check(): Promise<boolean> {
-  const r = await fetch('/api/state');
+  const r = await api('/api/state');
   if (r.status === 401) {
     view.access = 'signed-out';
     view.connected = false;
@@ -58,28 +78,58 @@ async function start(): Promise<void> {
   // ?static loads the log once, for screenshots and for reading a recorded run
   // without a stream.
   if (new URLSearchParams(location.search).has('static')) {
-    fetch('/api/events').then((r) => r.json()).then((events: ProgramEvent[]) => {
+    api('/api/events').then((r) => r.json()).then((events: ProgramEvent[]) => {
       for (const e of events) { apply(view.state, e); view.events.push(e); }
       view.connected = true;
       notify();
     }).catch(() => {});
     return;
   }
-  const source = new EventSource('/api/events/stream');
-  source.onopen = () => { view.connected = true; notify(); };
-  source.onerror = () => {
+  void stream();
+}
+
+function receive(e: ProgramEvent): void {
+  if (e.seq <= view.state.seq) return;
+  apply(view.state, e);
+  view.events.push(e);
+  notify();
+}
+
+/**
+ * Follows the event stream. An EventSource can't send the owner token as a
+ * header, so this reads the server-sent events through fetch, and reconnects
+ * from the last event it has, until the daemon refuses this browser.
+ */
+async function stream(): Promise<void> {
+  for (;;) {
+    try {
+      const r = await api(`/api/events/stream?after=${view.state.seq}`, { headers: { accept: 'text/event-stream' } });
+      if (r.ok && r.body) {
+        view.connected = true;
+        notify();
+        const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = '';
+        for (let next = await reader.read(); !next.done; next = await reader.read()) {
+          buffer += next.value;
+          for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+            const block = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            if (/^event: ping$/m.test(block)) continue;
+            const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
+            if (data) receive(JSON.parse(data) as ProgramEvent);
+          }
+        }
+      }
+    } catch {
+      // The connection dropped; check whether the daemon still knows this
+      // browser.
+    }
     view.connected = false;
     notify();
-    // A daemon that restarted refuses the old sign-in; stop retrying then.
-    void check().then((ok) => { if (!ok) source.close(); }).catch(() => {});
-  };
-  source.onmessage = (m) => {
-    const e = JSON.parse(m.data) as ProgramEvent;
-    if (e.seq <= view.state.seq) return;
-    apply(view.state, e);
-    view.events.push(e);
-    notify();
-  };
+    // A daemon that restarted refuses the old sign-in; stop then.
+    if (!(await check().catch(() => true))) return;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
 }
 
 export function useProgram(): View {
@@ -99,14 +149,14 @@ export function useFetch<T>(url: string | null, again: unknown = null): T | null
   useEffect(() => {
     if (!url) { setData(null); return; }
     let live = true;
-    fetch(url).then((r) => (r.ok ? (r.headers.get('content-type')?.includes('json') ? r.json() : r.text()) : null)).then((d) => { if (live) setData(d as T); }).catch(() => {});
+    api(url).then((r) => (r.ok ? (r.headers.get('content-type')?.includes('json') ? r.json() : r.text()) : null)).then((d) => { if (live) setData(d as T); }).catch(() => {});
     return () => { live = false; };
   }, [url, again]);
   return data;
 }
 
 export async function post(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<{ ok: boolean; error?: string }> {
-  const r = await fetch(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await api(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (r.ok) return { ok: true };
   return { ok: false, error: ((await r.json().catch(() => ({}))) as any).error ?? r.statusText };
 }
