@@ -28,6 +28,8 @@ export interface DaemonOptions {
   claude?: string;
   /** What agents may reach beyond their own folders. */
   reach?: Reach;
+  /** Whether the program lead's session takes Remote Control: on, unless no owner will use it. */
+  remoteControl?: boolean;
 }
 
 export interface RunningDaemon {
@@ -62,7 +64,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     backends.scripted = scripted;
   } else {
     backends.local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
-    backends.lead = new LeadBackend(ws, mcpUrl, daemon.reporter, claude, () => daemon.state.settings?.name ?? 'program');
+    backends.lead = new LeadBackend(ws, mcpUrl, daemon.reporter, claude, () => daemon.state.settings?.name ?? 'program', opts.remoteControl ?? true);
   }
 
   ws.installHooks();

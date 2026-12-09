@@ -155,7 +155,7 @@ for (const name of arms) {
   const root = join(RUN, name);
   mkdirSync(root, { recursive: true });
   if (JS) createJsCapstone(root); else createCapstone(root);
-  const d = await startDaemon({ root, reach: JS ? jsReach(root) : capstoneReach(root) });
+  const d = await startDaemon({ root, reach: JS ? jsReach(root) : capstoneReach(root), remoteControl: false });
   const arm: Arm = { name, depth: ARMS[name]!, root, d, scoredSha: null, scoring: false, steered: false, done: false, ownerWords: 0, ownerActs: 0 };
   all.push(arm);
   const daemon = d.daemon;
@@ -204,7 +204,8 @@ while (true) {
     lastUsage = Date.now();
     const u = await weeklyUsage();
     say('weekly usage', u === null ? 'unknown' : `${(u * 100).toFixed(0)}%`);
-    if (u !== null && u >= 0.85) { stopReason = 'the weekly usage guard (85%)'; break; }
+    // Stop cleanly before this account's window fills: a full window fails every session mid-run.
+    if (u !== null && u >= 0.97) { stopReason = 'the weekly usage guard (97%)'; break; }
   }
 }
 say('stopping:', stopReason);

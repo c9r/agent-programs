@@ -25,13 +25,15 @@ export class LeadBackend implements SessionBackend {
   private readonly reporter: Reporter;
   private readonly claude: string;
   private readonly program: () => string;
+  private readonly remoteControl: boolean;
 
-  constructor(ws: Workspace, mcpUrl: string, reporter: Reporter, claudePath: string, program: () => string) {
+  constructor(ws: Workspace, mcpUrl: string, reporter: Reporter, claudePath: string, program: () => string, remoteControl = true) {
     this.ws = ws;
     this.mcpUrl = mcpUrl;
     this.reporter = reporter;
     this.claude = claudePath;
     this.program = program;
+    this.remoteControl = remoteControl;
   }
 
   async start(spec: SessionSpec): Promise<void> {
@@ -50,7 +52,8 @@ export class LeadBackend implements SessionBackend {
     const label = `${this.program()}-${agent.name}`;
     const resume = spec.resume && agent.sessionId;
     const args = [
-      '--bg', '-n', label, '--remote-control', label,
+      // Remote Control is how the owner reaches the lead; an automated run has no owner to reach, and leaves it off.
+      '--bg', '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
       '--model', agent.model,
       '--permission-mode', 'dontAsk',
       '--setting-sources', 'project,local',
@@ -66,7 +69,7 @@ export class LeadBackend implements SessionBackend {
     if (!short) throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
     const sessionId = await this.sessionIdOf(short, env);
     this.reporter.session(agent.id, sessionId, null);
-    void this.findUrl(agent.id, sessionId, env);
+    if (this.remoteControl) void this.findUrl(agent.id, sessionId, env);
   }
 
   private async sessionIdOf(short: string, env: Record<string, string>): Promise<string> {
