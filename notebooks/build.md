@@ -153,6 +153,15 @@ Scores are on the 1,816 hidden tests that should run. All three arms' final engi
 
 ### The capstone: the git host program
 
+**This run is not a test of autonomy, and its results can't be read as one.** Its premise was a program that runs itself and brings the owner only its reserved calls. I, the developing session, intervened throughout:
+- **16 messages to the lead as the owner,** beyond the harness's battery reports: four corrections of battery faults; the strict battery's findings; the subrequest constraint with an audit of the program's code; the request-body caps; a correction of a false claim about the Cloudflare plan; that the UI was its responsibility; a screenshot tool, then its withdrawal.
+- **Two charter changes on the program repository's main** (`2c6c7b7`, `54afd9a`), the first one sweeping enough that the lead re-planned its storage design and redirected every worker.
+- **Three restarts of the platform** under the running program (at 26, 67 and 139 minutes), one of which cut the lead off for 44 minutes.
+- **Battery changes mid-run** that changed what the program was measured against.
+
+What the run does show is about the platform, and the entries below record it: a battery that must be checked against failure before it judges anything, liveness for sessions that lose the platform, and the need for programs to give their agents tools.
+
+
 *Started 06:28 on December 9 (14:28 UTC): `node fixtures/capstone/githost/run.ts --name capstone`, in `~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`.*
 
 - **The battery was checked before it judged anything.** A reference host, stock `git http-backend` behind the acceptance interface (`fixtures/capstone/githost/ref-host/`), passes all 32 checks. The same host with seven deliberate faults (no authentication, everyone allowed everything, attribution taken from the commit's author) fails exactly those seven. Native timings for the large history, as a baseline: push 0.8 s, full clone 0.6 s, shallow 0.4 s, blobless 0.4 s, fetch of one change 0.15 s.
