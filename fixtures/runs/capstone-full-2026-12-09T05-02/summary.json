@@ -1,0 +1,64 @@
+{
+  "stopReason": "the weekly usage guard (97%)",
+  "minutes": 207.27473333333333,
+  "budget": 40,
+  "arms": [
+    {
+      "arm": "single",
+      "depth": 0,
+      "spent": 28.65010331000004,
+      "tokens": 187730984,
+      "agents": [
+        "lead (program-lead, opus) $28.65 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 1,
+      "mainUpdates": 48
+    },
+    {
+      "arm": "flat",
+      "depth": 1,
+      "spent": 30.189520739999992,
+      "tokens": 267938758,
+      "agents": [
+        "lead (program-lead, opus) $2.77 stopped",
+        "core (worker, opus) $15.55 stopped",
+        "typed (worker, opus) $4.45 stopped",
+        "collections (worker, haiku) $0.87 stopped",
+        "date (worker, haiku) $0.79 stopped",
+        "iterhelp (worker, haiku) $0.55 stopped",
+        "temporal (worker, opus) $4.41 stopped",
+        "disposable (worker, haiku) $0.81 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 0,
+      "mainUpdates": 30
+    },
+    {
+      "arm": "program",
+      "depth": 2,
+      "spent": 27.075182009999992,
+      "tokens": 345380231,
+      "agents": [
+        "lead (program-lead, opus) $5.64 stopped",
+        "core (worker, opus) $14.34 stopped",
+        "collections (worker, haiku) $0.40 stopped",
+        "typedarrays (worker, haiku) $0.38 stopped",
+        "regexp (worker, haiku) $0.71 stopped",
+        "date-proxy (worker, haiku) $0.09 stopped",
+        "iterators (worker, haiku) $1.05 stopped",
+        "temporal (worker, haiku) $0.76 stopped",
+        "annexb (worker, haiku) $0.20 stopped",
+        "lang-gaps (worker, haiku) $0.22 stopped",
+        "builtin-gaps (worker, haiku) $0.46 stopped",
+        "residual (worker, opus) $2.82 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 0,
+      "mainUpdates": 59
+    }
+  ]
+}
