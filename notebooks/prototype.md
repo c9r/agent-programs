@@ -52,6 +52,7 @@ Every agent, local or cloud, mounts the same HTTP MCP server. A local agent is i
 | `fund(name, amount)` | Gives a direct report more of the caller's budget |
 | `retire(name, successor?)` | Retires a direct report and reassigns its reports |
 | `send(to, text)` | Sends a message to one or more agents by name |
+| `wait(seconds?)` | Holds the caller's turn open until a message arrives, and returns it |
 | `project(name, budget)` | The program lead creates a project, as `spawn` creates an agent. The owner approves it out of band |
 
 The server also has tools only the `program-mod` calls: one for the agent's inbox, one for its role guide, and one for reporting its usage.
@@ -104,7 +105,7 @@ The deliverable repositories follow the same pattern. Workers commit to proposal
 
 ## Talking to the program lead
 
-The program lead runs as a long-lived interactive session with Remote Control, so the owner can talk to it from a phone. Escalations that reach the top arrive there.
+The program lead runs as a Claude Code background session with Remote Control, so the owner can talk to it from a phone, or open it in a terminal with `claude attach` (E15). The owner's messages from the UI reach it through the daemon, as the user's own words. Escalations that reach the top arrive as messages to the owner.
 
 ## The UI
 

@@ -21,18 +21,18 @@ Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI 
 type AgentId = string;                       // "ag_…"
 type Principal = AgentId | 'owner';
 type Role = 'program-lead' | 'project-lead' | 'worker';
-type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';
+type AgentState = 'starting' | 'working' | 'waiting' | 'idle' | 'stopped' | 'retired' | 'failed';   // waiting: a turn held open in `wait`
 
 interface Agent {
-  id: AgentId; name: string;                 // name is also its messaging name
+  id: AgentId; name: string;                 // name is also its messaging name, unique in the program for good
   role: Role; project: string | null;
-  supervisor: Principal; depth: number;
-  backend: 'local' | 'cloud' | 'scripted'; sessionId: string | null;
-  model: string; brief: string; state: AgentState;
+  supervisor: AgentId | 'owner'; depth: number;
+  backend: 'local' | 'lead' | 'cloud' | 'scripted'; sessionId: string | null; url: string | null;
+  model: string; brief: string; goal: string | null; state: AgentState;
   budget: number; spent: number; delegated: number;   // notional USD, priced from the token usage the program-mod reports
 }
 
-interface Project { name: string; budget: number; createdBy: AgentId; approvedAt: string | null }   // approved by the owner, out of band
+interface Project { name: string; budget: number; purpose: string; createdBy: AgentId; approvedAt: string | null }   // approved by the owner, out of band
 ```
 
 ## Tools
@@ -45,13 +45,14 @@ interface Project { name: string; budget: number; createdBy: AgentId; approvedAt
 | `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
 | `fund(name, amount)` | gives a direct report more of the caller's remaining budget |
 | `retire(name, successor?)` | retires a direct report and reassigns its reports, to `successor` or to the caller |
-| `send(to, text)` | sends a message to one or more agents by name. The daemon queues it for each recipient and logs it |
+| `send(to, text)` | sends a message to one or more agents by name, or to `owner`. The daemon queues it for each recipient and logs it |
+| `wait(seconds?)` | holds the caller's turn open until a message or goal arrives, for up to ten minutes, and returns the messages themselves. While it is open, `inbox` leaves messages for it, so each reaches the session once (E16) |
 | `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, and says whether its budget is spent. `guide` returns the caller's role guide. `meter` records one model request's token usage |
 | `project(name, budget)` | program lead only: creates a project with a budget from the program's remainder, as `spawn` creates an agent |
 
 A project needs the owner's approval before its lead can start. Approval is out of band: the owner gives it through the owner API, never through an agent's tools or session, and may change the budget in doing so. Nothing about it passes through the program lead, so no agent can approve a project. How the owner and the program lead reach the decision is up to them.
 
-Every agent works toward a goal, and Claude Code's `/goal` keeps it working until the goal holds (E10). The owner sets the program lead's goal by typing `/goal` in its Remote Control session, or the program lead proposes one when the program is founded. Each lead gives its reports their goals. Steering means changing a goal.
+Every agent works toward a goal, and Claude Code's `/goal` keeps it working until the goal holds (E10). An agent with nothing to do until a message arrives calls `wait` rather than ending its turn: with a goal armed, ending the turn sends it straight back, about ten times per wait (E16). The owner sets the program lead's goal by typing `/goal` in its Remote Control session, or the program lead proposes one when the program is founded. Each lead gives its reports their goals. Steering means changing a goal.
 
 Agents message each other with `send`. A child reports its result to its supervisor by message. Escalations carry each level's recommendation in the message text.
 
@@ -69,6 +70,7 @@ A refusal names the limit that was hit. The agent decides what to do next.
 **Budget:**
 - **Metering:** every agent's `program-mod` reads each model request's token usage from a `turn.step` hook and reports it to the daemon, local or cloud alike. For local agents the SDK's reported usage per turn is a cross-check (E1).
 - **At the limit:** the daemon stops a local agent at the end of the turn that reaches its budget. A cloud session can't be stopped from the CLI, so there the `program-mod` stops it instead: once the daemon reports the budget spent, its `turn.step` hook answers without calling the model.
+- **Reservation:** budgets reserve downward. An agent's `delegated` is the sum of its direct reports' budgets, and for the program lead also its projects' budgets; its own headroom is `budget − spent − delegated`. A project's budget is reserved from the program lead when the project is created, and its leads draw on the project. When an agent stops, its unspent allowance returns to its supervisor, or to its project for a project lead. When a report moves to a new supervisor, its reservation moves with it up to where the two chains meet. The event log's reducer in `shared` does this, so the daemon and the UI agree.
 - A lead can give a report more budget from its own remainder with `fund`. The program lead can fund project leads from the program's remainder. The program's budget is the owner's setting, changed out of band through the owner API.
 - The agent can edit its own copy of the mod, so the mod's metering and stop are a convenience, not a guarantee. The plan's usage windows still bound everything (E1).
 
@@ -106,7 +108,7 @@ interface SessionBackend {
 - **Identity:** the repository's `.mcp.json` sends `CLAUDE_CODE_REMOTE_SESSION_ID` as a header, and the daemon maps it to the agent it spawned.
 - **What the container holds:** no credential.
 
-**Program lead:** a long-lived interactive session with Remote Control, started by the daemon under a pseudo-terminal with the program's MCP config, the `program-mod` through `--plugin-dir`, and its brief.
+**Program lead:** a Claude Code background session with Remote Control (E15): `claude --bg --remote-control <name>`, with the agent's settings file, the program's MCP config, the `program-mod` through `--plugin-dir`, the deliverables' clones through `--add-dir`, and its brief as the prompt. The daemon needs no terminal: the owner reaches the lead over Remote Control or with `claude attach`. An Agent SDK session refuses Remote Control, so the lead can't share the local backend. Before the first start, the daemon accepts Claude Code's trust prompt for each of the lead's clones, under `expect`, because `--bg` refuses an untrusted folder. It reads the session's id from `claude --bg`'s output, since `--bg` ignores `--session-id`.
 
 **Scripted:** fixture scripts in place of a model, through the same MCP server, gate and repositories.
 
@@ -129,7 +131,7 @@ Every agent's `program-mod` reads its role's guide with `guide` and adds it to t
 The event log records what the platform does, and nothing else.
 
 - **Format:** every state change is one JSON line: `seq`, `ts`, `type`, `actor` and `data`.
-- **What it records:**
+- **What it records**, as the variants of `EventBody` in `shared`:
   - spawns, each with its brief and goal
   - goals set, stops, retirements and reassignments
   - agents' state changes
@@ -137,7 +139,8 @@ The event log records what the platform does, and nothing else.
   - turns and spend
   - projects created and approved, and changes to the program's settings
   - pushes and merges, as refs and SHAs, reported by the repositories' hooks
-  - messages sent with `send`: sender, recipients and text
+  - messages sent with `send`: sender, recipients and text, and their delivery
+  - `whoami` calls with the answer given
 - **What it doesn't record:** transcripts and file contents. Each session's transcript is Claude Code's record of the session, and the repositories hold the files.
 - **Why it's enough for oversight:** every decision that goes through the platform is in the log, with its stated reason: a spawn's brief, a goal, a merge's commit message. The reasoning behind decisions that never touch the platform is in the transcripts and the program repository.
 - **Storage:** the daemon appends to SQLite and rebuilds its state by replaying the log.

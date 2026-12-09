@@ -1,25 +1,25 @@
 # Status
 
-Validation is done, and the design is ready to build. Nothing is implemented yet. The next step is milestone 1 in `PLAN.md`.
+Milestone 1 is done: a live run on the fixture showed it end to end. Milestone 2 is built and passes its scripted run; its live run is next.
 
 ## Established
 
-From `notebooks/validation.md`:
-- **E1:** Agent SDK sessions run on the subscription login.
-- **E2:** a message can be pushed into a running session, and a session whose process died resumes in about 1.5 s.
-- **E3:** a spawned session mounts an HTTP MCP server, and a per-agent token identifies the caller.
-- **E4:** Astro 7 builds in the pnpm workspace. Node 26 runs `.ts` and `node:sqlite` natively.
-- **E5:** cloud sessions can be created from this machine and sent messages. A container knows its own session id. Default egress blocks unknown hosts.
-- **E6:** the SDK sandbox keeps a local agent away from the owner's credentials.
-- **E7:** the subscription login can be checked without a model call.
-- **E8:** a cloud session runs the model it was started with.
-- **E9:** Claude Code's messaging reaches Agent SDK sessions by name and wakes them. A stopped session can't be reached. A cloud session can message local ones only once the owner allows it.
-- **E10:** `/goal` keeps an SDK session working until its condition holds. Only a session's input can set its goal.
-- **E11:** MCP elicitation reaches an SDK host and the terminal of an interactive session, but not Remote Control, which shows only a notification. Owner approval is out of band, through the daemon's owner API.
-- **E12:** a channel wakes an idle local interactive session and delivers to it. A cloud session runs the channel's server but drops its events, and the SDK ignores the development-channel flag.
-- **E13:** a mod delivers messages and goals into an idle local SDK session, pulling them through the session's own MCP connection, labeled as the plugin's. In a cloud session started from an uploaded repository, the mod didn't run.
-- **E14:** the mod runs in cloud sessions when the program repository ships it as a marketplace, enables it, and adds the marketplace from the clone with a `SessionStart` hook. An idle cloud session kept running it for 10 minutes.
+- **Milestone 1, live** (`fixtures/runs/m1-*`, `notebooks/build.md`). An Opus program lead proposed a project and recommended approving it. Once approved, it started an Opus project lead, which started two Haiku workers, and the workers reported to it by message. A mid-run goal change from the owner reached the project lead and both workers. Only the project approval and the final summary reached the owner. `whoami` was correct for every agent, asked through MCP with each agent's own token.
+- **Scripted runs** (`pnpm test`): milestone 1's hierarchy, every gate refusal, funding, stopping and reassignment, steering and metering; milestone 2's repository loop in both repositories, with pushes attributed and notifications tied to merges by SHA.
+- **Validation:** E1–E14 as before, plus E15 (the program lead as a background session with Remote Control) and E16 (`/goal` and waiting; the `wait` tool).
+
+## Built
+
+`shared` (types, events, the state as a fold of the log, pricing, repository analysis), `mcp` (the `program` server's tools and the `program-mod`), `daemon` (store, gate, owner API, local, lead and scripted backends, workspace and sandbox, post-receive hooks and their watcher, role guides), and the fixture with its scripted and live runs. No UI yet.
 
 ## Next
 
-Build milestone 1: the workspace, `shared`, the daemon's store and spawn gate, the MCP tools, the `program-mod` and the role guides, the local and program lead backends, and the test fixture, and run it live.
+1. Milestone 2's live run: `node fixtures/live/m2.ts`, after the role guides gain the branch conventions.
+2. Milestone 3: the escalation flows. The `project` tool and the owner's approval already exist and run in milestones 1 and 2; what's left is the publish escalation and its live run.
+3. Milestone 5's UI can start: the event format has settled.
+4. Milestone 4 needs the owner for two setup steps (`cloudflared` login, the cloud environment), only when it starts.
+
+## Unverified
+
+- Resuming sessions after a daemon restart (`resumeAll`): written, never run.
+- The budget stop: never fired live.

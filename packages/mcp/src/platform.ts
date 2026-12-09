@@ -1,0 +1,54 @@
+import type { AgentId, Backend, InboxItem, Usage } from '@ap/shared';
+
+/** What the platform tells an agent about itself and its place in the org chart. */
+export interface WhoAmI {
+  name: string;
+  role: string;
+  project: string | null;
+  supervisor: string;
+  goal: string | null;
+  model: string;
+  budget: { total: number; spent: number; delegated: number; headroom: number };
+  reports: Array<{ name: string; role: string; state: string; project: string | null }>;
+}
+
+export interface SpawnArgs {
+  name: string;
+  brief: string;
+  goal: string;
+  project?: string;
+  model?: string;
+  budget?: number;
+  backend?: Backend;
+}
+
+export interface InboxReply {
+  items: InboxItem[];
+  /** The agent's own budget is spent: the mod stops calling the model. */
+  exhausted: boolean;
+}
+
+/** A refusal or an error the calling agent should read and act on. */
+export class Refusal extends Error {}
+
+/**
+ * The daemon's operations, as the `program` MCP server calls them on behalf of
+ * one authenticated agent. Every method throws `Refusal` for a request the
+ * caller isn't entitled to or that a hard limit refuses.
+ */
+export interface Platform {
+  whoami(caller: AgentId): WhoAmI;
+  spawn(caller: AgentId, args: SpawnArgs): Promise<string>;
+  goal(caller: AgentId, name: string | undefined, condition: string): string;
+  status(caller: AgentId, name?: string): unknown;
+  stop(caller: AgentId, name: string): Promise<string>;
+  fund(caller: AgentId, name: string, amount: number): string;
+  retire(caller: AgentId, name: string, successor?: string): Promise<string>;
+  send(caller: AgentId, to: string[], text: string): string;
+  project(caller: AgentId, name: string, budget: number, purpose: string): string;
+  /** Holds the caller's turn open until a message or goal arrives for it, or `seconds` pass. */
+  wait(caller: AgentId, seconds?: number): Promise<string>;
+  inbox(caller: AgentId): InboxReply;
+  guide(caller: AgentId): string;
+  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle'; entered?: string[] }): void;
+}

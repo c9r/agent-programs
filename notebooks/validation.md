@@ -251,3 +251,42 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - The program repository ships the mod as a plugin marketplace, enables it in `.claude/settings.json`, and adds the marketplace from the clone with a `SessionStart` hook. Every cloud agent then runs the mod, with no credential, no network and no setup by the owner.
 - An idle cloud session keeps running the mod, so the mod can deliver messages and goals to it as it does locally (E13).
 - Delivery must tolerate the mod starting more than once: the inbox clears as it's read, so each message reaches the session once.
+
+## E15. The program lead runs as a background session with Remote Control
+
+*December 9, 2026. From here on, Claude Code CLI 2.1.340 and the SDK's `query()` pointed at that CLI.*
+
+**Ran:**
+- An Agent SDK session on Haiku with `settings: { remoteControlAtStartup: true }`, then `/remote-control` sent as input.
+- `claude --bg -n <name> --remote-control <name> --model haiku "<prompt>"` in a fresh git clone, then `claude agents --json`, `claude logs <id>` and `claude stop <id>`.
+- The same with the daemon's full argument list: `--permission-mode dontAsk`, `--setting-sources project,local`, `--settings`, `--mcp-config` with `--strict-mcp-config`, `--plugin-dir` for the program-mod, `--add-dir` for the deliverable's clone, and `--session-id`.
+
+**Happened:**
+- **SDK:** the setting started no bridge, and `/remote-control` answered "isn't available in this environment".
+- **Trust:** `claude --bg` refuses a folder that hasn't been trusted: "Workspace not trusted. Run `claude` in … once and accept the trust prompt". Trusting a parent folder doesn't cover a git repository inside it, and every `--add-dir` folder needs trust too. Accepting the prompt once in a throwaway interactive session under `expect` sets `hasTrustDialogAccepted` for that folder, and `--bg` then starts.
+- **Remote Control:** the session's terminal output showed "/remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_…". `claude logs` prints it.
+- **The full argument list:** the session loaded the mod and the `program` server. The mod delivered its goal and the owner's message, and metered its usage. The lead called `whoami` and `wait`, and answered the owner within 3 s of the message.
+- **Session id:** `--bg` ignored `--session-id` and took an id of its own. `claude --bg` prints its short id (`backgrounded · 3f64ddb2`), which is the session id's first eight characters, and `claude agents --json` maps it to the full id. A `claude stop` aimed at the id the daemon had passed found nothing, and the session kept running until it was stopped by its real id.
+- **Permission mode:** without `--permission-mode`, a background session starts in auto mode.
+
+**Means:**
+- The program lead is a background session, not a session under a pseudo-terminal. The daemon needs no terminal, the owner reaches the lead over Remote Control or with `claude attach`, and Claude Code keeps the session.
+- The daemon accepts the trust prompt once for each of the lead's clones: folders the platform made itself.
+- The daemon reads the session's id from `claude --bg`'s output, never assumes the one it asked for.
+
+## E16. `/goal` keeps sending a waiting agent back; a `wait` tool holds its turn open instead
+
+*December 9, 2026.*
+
+**Ran:** `fixtures/live/smoke.ts`: a Haiku worker on the local backend, with the goal "You have sent probe-lead a message that contains the codeword probe-lead sent you." Its brief had it report, then wait for the codeword. The script held the codeword back for 90 s, then sent it. A second run, after the change below, held it back for 120 s.
+
+**Happened:**
+- **Ending the turn to wait:** the worker reported, said it was waiting, and ended its turn. The goal's Stop hook judged the condition unmet and sent it back. It said it was waiting again, nine times in 31 s, until Claude Code overrode the hook: "A hook blocked the turn from ending 9 consecutive times—overriding and ending turn." The goal stayed armed. 14 model requests went to waiting. When the codeword came, the next turn ended the same way, with the evaluator called again.
+- **Metering:** the mod metered $0.0134 for the session, and the SDK reported $0.0189. The goal evaluator's model calls don't pass through `turn.step`, so the mod never sees them.
+- **With `wait`:** the worker called `wait` after reporting, and the call stayed open for 120 s with no model request. The codeword came back as the tool's result, and the worker answered 1 s after it was sent. The session cost $0.0080 by the SDK's count, against $0.0189 before. The mod metered $0.0062 of it.
+- **A race in the first `wait`:** when `wait` only announced that a message had arrived, leaving delivery to the mod's 3-second poll, the worker called `wait` again before the mod had put the message in. The mod then took the message from the inbox, its prompt queued behind the open call, and the call waited for a message that had already been taken.
+
+**Means:**
+- An agent waiting with a goal set mustn't end its turn: with `/goal` armed that costs about ten requests per wait, every wait. Leads wait most of the time.
+- The `program` server has a `wait` tool. It returns the messages themselves, at once if any are queued, or as soon as one arrives, for up to ten minutes. While a wait is open, `inbox` leaves messages for it, so each reaches the session once. Goals still go to the mod, which runs them as `/goal`. A tool call the mod has already submitted a message behind doesn't block: the mod's `tool.call` hook turns a `wait` into a zero-second one while its prompt is in flight.
+- The mod's metering undercounts by the goal evaluator's calls, about a quarter of a small session's cost. For local agents, the SDK's cost is the cross-check.

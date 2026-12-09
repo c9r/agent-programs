@@ -1,0 +1,5 @@
+{
+  "name": "agent-programs",
+  "owner": { "name": "agent-programs" },
+  "plugins": [{ "name": "program-mod", "source": "./plugins/program-mod" }]
+}

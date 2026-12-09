@@ -1,0 +1,5 @@
+{
+  "name": "program-mod",
+  "version": "0.1.0",
+  "description": "The program platform's half inside an agent's session: delivers its messages and goals, adds its role guide, and meters its usage."
+}

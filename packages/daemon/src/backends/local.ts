@@ -1,0 +1,123 @@
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { query, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { Agent } from '@ap/shared';
+import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
+import { MOD_DIR, type Workspace } from '../workspace.ts';
+
+interface Running {
+  query: Query;
+  /** Ends the session's input, which ends the session. */
+  close(): void;
+  /** The SDK's own notional cost for the session so far, to cross-check the mod's metering. */
+  sdkCost: number;
+}
+
+/**
+ * Local agents as Agent SDK sessions on the owner's subscription login (E1).
+ * A session stays live, holding its input open, until its supervisor stops it:
+ * a closed session can't be reached (E9). Its brief is its first message; every
+ * later message and goal arrives through its program-mod (E13).
+ */
+export class LocalBackend implements SessionBackend {
+  private readonly running = new Map<string, Running>();
+  private readonly ws: Workspace;
+  private readonly mcpUrl: string;
+  private readonly reporter: Reporter;
+  private readonly claude: string;
+
+  constructor(ws: Workspace, mcpUrl: string, reporter: Reporter, claudePath: string) {
+    this.ws = ws;
+    this.mcpUrl = mcpUrl;
+    this.reporter = reporter;
+    this.claude = claudePath;
+  }
+
+  async start(spec: SessionSpec): Promise<void> {
+    const { agent } = spec;
+    const dirs = this.ws.prepare(agent);
+    const settings = this.ws.settings(dirs);
+    const log = join(dirs.root, '.session', 'sdk.log');
+    writeFileSync(join(dirs.root, '.session', 'settings.json'), JSON.stringify(settings, null, 2));
+
+    let closeInput!: () => void;
+    const closed = new Promise<void>((r) => (closeInput = r));
+    async function* input(): AsyncGenerator<SDKUserMessage> {
+      if (!spec.resume) {
+        yield { type: 'user', message: { role: 'user', content: agent.brief }, parent_tool_use_id: null, session_id: '' } as SDKUserMessage;
+      }
+      await closed;
+    }
+
+    const q = query({
+      prompt: input(),
+      options: {
+        pathToClaudeCodeExecutable: this.claude,
+        cwd: dirs.cwd,
+        additionalDirectories: dirs.extra,
+        model: agent.model,
+        env: this.ws.env(dirs),
+        settingSources: ['project'],
+        systemPrompt: { type: 'preset', preset: 'claude_code' },
+        settings: settings as any,
+        sandbox: settings.sandbox as any,
+        permissionMode: 'dontAsk',
+        plugins: [{ type: 'local', path: MOD_DIR }],
+        mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` } } },
+        strictMcpConfig: true,
+        ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
+        stderr: (d: string) => appendFileSync(log, d),
+      },
+    });
+    const run: Running = { query: q, close: closeInput, sdkCost: 0 };
+    this.running.set(agent.id, run);
+
+    // The session id arrives with the first message; spawn returns once it has.
+    let started!: () => void;
+    let failed!: (e: unknown) => void;
+    const ready = new Promise<void>((res, rej) => { started = res; failed = rej; });
+    void (async () => {
+      try {
+        for await (const m of q) {
+          if (m.type === 'system' && m.subtype === 'init') {
+            this.reporter.session(agent.id, m.session_id, null);
+            started();
+          } else if (m.type === 'result') {
+            run.sdkCost = m.total_cost_usd;
+            appendFileSync(log, `[result] ${m.subtype} sdk_cost=${m.total_cost_usd}\n`);
+          }
+        }
+        if (this.running.get(agent.id) === run) this.reporter.ended(agent.id, 'its session ended');
+      } catch (err) {
+        failed(err);
+        if (this.running.get(agent.id) === run) this.reporter.ended(agent.id, `its session failed: ${String(err)}`);
+      } finally {
+        if (this.running.get(agent.id) === run) this.running.delete(agent.id);
+      }
+    })();
+    // A resumed session sends nothing until its mod delivers something, so don't wait for init.
+    if (!spec.resume) await ready;
+  }
+
+  async stop(agent: Agent): Promise<void> {
+    const run = this.running.get(agent.id);
+    if (!run) return;
+    this.running.delete(agent.id);
+    run.close();
+    await run.query.interrupt().catch(() => {});
+    run.query.close?.();
+  }
+
+  async detach(): Promise<void> {
+    for (const [id, run] of this.running) {
+      this.running.delete(id);
+      run.close();
+      run.query.close?.();
+    }
+  }
+
+  /** The SDK's notional cost for a session, the cross-check for the mod's metering (E1). */
+  sdkCost(agent: Agent): number | undefined {
+    return this.running.get(agent.id)?.sdkCost;
+  }
+}
