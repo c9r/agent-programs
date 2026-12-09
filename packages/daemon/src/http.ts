@@ -6,8 +6,10 @@ import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Refusal, programServer } from '@ap/mcp';
-import type { ProgramEvent, ProgramState } from '@ap/shared';
+import { LIVE, type ProgramEvent, type ProgramState } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
+import type { Workspace } from './workspace.ts';
+import { gitHttp } from './githttp.ts';
 import { repoFile, repoNames, repoView, transcript } from './views.ts';
 
 /** What the owner's read API serves from: a live daemon's store, or a recorded run. */
@@ -43,20 +45,55 @@ async function op(c: Context, fn: () => unknown): Promise<Response> {
   }
 }
 
+/** The tools a stopped agent's session may still call: enough to learn it is stopped. */
+const STOPPED_MAY = new Set(['inbox', 'meter', 'whoami', 'guide']);
+
 /**
- * The agents' port: the `program` MCP server, one stateless request at a
- * time, with the caller identified by its token.
+ * The agents' port: the `program` MCP server, one stateless request at a time,
+ * and the program's repositories over git's HTTP protocol. A local agent is
+ * identified by its token; a cloud agent by its session's id, which its
+ * repository's `.mcp.json` and its git config send as `X-Agent-Session`. The
+ * relay forwards cloud agents' requests here unchanged.
  */
-export function agentApp(daemon: Daemon): Hono {
+export function agentApp(daemon: Daemon, ws: Workspace): Hono {
   const app = new Hono();
+  const caller = (c: Context) => {
+    const token = bearer(c);
+    if (token) return daemon.store.agentForToken(token);
+    const session = c.req.header('x-agent-session');
+    return session ? daemon.agentForCloudSession(session) : undefined;
+  };
   app.all('/mcp', async (c) => {
-    const agent = daemon.store.agentForToken(bearer(c));
-    if (!agent) return c.json({ error: 'unknown agent token' }, 401);
+    const agent = caller(c);
+    if (!agent) return c.json({ error: 'unknown agent' }, 401);
+    // A stopped session may still be running, in the cloud: it keeps only what lets its mod stand down.
+    if (!LIVE.has(daemon.state.agents[agent]!.state) && c.req.method === 'POST') {
+      const rpc = await c.req.raw.clone().json().catch(() => null) as { method?: string; params?: { name?: string } } | null;
+      if (rpc?.method === 'tools/call' && !STOPPED_MAY.has(rpc.params?.name ?? '')) {
+        return c.json({ error: `${daemon.state.agents[agent]!.name} is ${daemon.state.agents[agent]!.state}` }, 403);
+      }
+    }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     // A caller that gives up closes its connection, which aborts the request's signal:
     // a wait held for it then ends, taking nothing.
     await programServer(daemon, agent, c.req.raw.signal).connect(transport);
     return transport.handleRequest(c.req.raw);
+  });
+  // What a cloud session's setup script needs before it can do anything else: who it is,
+  // and which repositories to clone. Plain text, for a shell to read.
+  app.get('/agent', (c) => {
+    const agent = caller(c);
+    if (!agent) return c.text('unknown agent\n', 401);
+    const a = daemon.state.agents[agent]!;
+    return c.text(`${a.name}\n${ws.deliverables().join(' ')}\n`);
+  });
+  app.all('/git/*', async (c) => {
+    const agent = caller(c);
+    // Git asks again with credentials only after a 401 that names a scheme; ours never will.
+    if (!agent) return c.text('unknown agent\n', 403);
+    const a = daemon.state.agents[agent]!;
+    if (!LIVE.has(a.state)) return c.text(`${a.name} is ${a.state}\n`, 403);
+    return gitHttp(c.req.raw, ws.repos, c.req.path.slice('/git'.length), a.name);
   });
   return app;
 }

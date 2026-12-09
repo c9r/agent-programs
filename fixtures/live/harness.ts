@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index.ts';
+import { startDaemon, type RelayConfig, type RunningDaemon } from '../../packages/daemon/src/index.ts';
 import { agentByName, branchOf, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
 
@@ -21,12 +21,12 @@ export interface Run {
   until(fn: () => boolean, ms: number): Promise<boolean>;
 }
 
-export async function begin(milestone: string, settings = FIXTURE_SETTINGS): Promise<Run> {
+export async function begin(milestone: string, settings = FIXTURE_SETTINGS, relay: RelayConfig | null = null): Promise<Run> {
   const name = `${milestone}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
   const root = join(homedir(), '.agent-programs', 'runs', name);
   mkdirSync(root, { recursive: true });
   createFixture(root);
-  const d = await startDaemon({ root });
+  const d = await startDaemon({ root, relay });
   const t0 = Date.now();
   const name_ = (id: string) => d.daemon.state.agents[id]?.name ?? id;
   d.daemon.store.subscribe((e) => {
@@ -48,14 +48,20 @@ export async function begin(milestone: string, settings = FIXTURE_SETTINGS): Pro
   };
 }
 
-/** Every agent's whoami, asked through MCP with its own token, against the spawn records. */
+/**
+ * Every agent's whoami, against the spawn records, asked as the agent would: with its
+ * token for a local agent, and through the relay by its session id for a cloud agent.
+ */
 export async function checkWhoami(run: Run): Promise<{ allCorrect: boolean; wrong: string[] }> {
   const { d } = run;
   const store = d.daemon.store;
   const wrong: string[] = [];
   for (const a of Object.values(d.daemon.state.agents)) {
     const client = new Client({ name: 'check', version: '0' });
-    await client.connect(new StreamableHTTPClientTransport(new URL(d.mcpUrl), { requestInit: { headers: { Authorization: `Bearer ${store.tokenFor(a.id)}` } } }));
+    const cloud = a.backend === 'cloud' && d.relayUrl && a.sessionId;
+    const url = cloud ? `${d.relayUrl}/mcp` : d.mcpUrl;
+    const headers: Record<string, string> = cloud ? { 'X-Agent-Session': `cse_${a.sessionId!.slice(a.sessionId!.indexOf('_') + 1)}` } : { Authorization: `Bearer ${store.tokenFor(a.id)}` };
+    await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
     const ans = JSON.parse(((await client.callTool({ name: 'whoami', arguments: {} })) as any).content[0].text);
     await client.close();
     const current = d.daemon.state.agents[a.id]!;
@@ -72,7 +78,7 @@ export async function finish(run: Run, summary: Record<string, unknown>, ok: boo
   const s = run.d.daemon.state;
   const full = {
     run: run.name, root: run.root, finished: ok, minutes: Math.round((Date.now() - run.t0) / 600) / 100,
-    agents: Object.values(s.agents).map((a) => `${a.name} (${a.role}, ${a.model}${a.project ? `, ${a.project}` : ''}) under ${a.supervisor === 'owner' ? 'owner' : run.name_(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`),
+    agents: Object.values(s.agents).map((a) => `${a.name} (${a.role}, ${a.model}, ${a.backend}${a.project ? `, ${a.project}` : ''}) under ${a.supervisor === 'owner' ? 'owner' : run.name_(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`),
     messagesToOwner: s.messages.filter((m) => m.to.includes('owner')).map((m) => `${m.from}: ${m.text}`),
     ownerActions: run.events().filter((e) => e.actor === 'owner').map((e) => e.type),
     totalSpend: Math.round(Object.values(s.agents).reduce((t, a) => t + a.spent, 0) * 1000) / 1000,

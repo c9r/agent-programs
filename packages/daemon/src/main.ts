@@ -2,11 +2,12 @@
 // Starts the daemon for one program and prints the owner's login link.
 //   node packages/daemon/src/main.ts --root ~/.agent-programs/<program> [--fixture] [--agent-port N] [--owner-port N]
 // --fixture seeds an empty root with the test program: its repositories and settings.
+// With ~/.agent-programs/relay.json present, the program can run cloud agents.
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { startDaemon } from './index.ts';
+import { readRelayConfig, startDaemon } from './index.ts';
 
 const { values } = parseArgs({
   options: {
@@ -22,12 +23,12 @@ if (values.fixture && fresh) {
   const { createFixture } = await import('../../../fixtures/setup.ts');
   createFixture(root);
 }
-const d = await startDaemon({ root, agentPort: Number(values['agent-port']), ownerPort: Number(values['owner-port']) });
+const d = await startDaemon({ root, agentPort: Number(values['agent-port']), ownerPort: Number(values['owner-port']), relay: readRelayConfig() });
 if (values.fixture && fresh) {
   const { FIXTURE_SETTINGS } = await import('../../../fixtures/setup.ts');
   d.daemon.createProgram(FIXTURE_SETTINGS);
 }
-console.log(`program at ${root}\nowner UI: ${d.loginUrl()}\n(the link works once; run the daemon again for another)`);
+console.log(`program at ${root}${d.relayUrl ? `\ncloud agents reach it at ${d.relayUrl}` : ''}\nowner UI: ${d.loginUrl()}\n(the link works once; run the daemon again for another)`);
 
 let closing = false;
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {

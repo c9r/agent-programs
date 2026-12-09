@@ -13,7 +13,15 @@
     "@ap/mcp": "workspace:*",
     "@ap/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",
-    "hono": "^5.0.0",
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  },
+  "scripts": {
+    "relay:types": "cd relay && wrangler types",
+    "relay:check": "cd relay && wrangler types && tsc -p .",
+    "relay:deploy": "cd relay && wrangler deploy"
   }
 }

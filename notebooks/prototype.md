@@ -83,7 +83,8 @@ An agent's brief names its supervisor and gives it a goal. Claude Code's `/goal`
 - The daemon starts a session with `claude --cloud "<brief>"`. That command needs an interactive terminal, so the daemon runs it under a pseudo-terminal. To choose the model, `--model` must come before `--cloud`.
 - A cloud agent reaches the daemon's tools, `send` included, through the MCP server.
 - A cloud container knows its own session id from `CLAUDE_CODE_REMOTE_SESSION_ID`.
-- The default network blocks unknown hosts. The MCP server's host, a named Cloudflare Tunnel on the owner's domain, is added to the environment's allowed domains. A program token is stored as a network secret, which every session in the environment shares. The daemon identifies each cloud agent by its session id. That id is an assertion, not a proof: a signed session token, `CLAUDE_CODE_SESSION_ACCESS_TOKEN`, exists only in self-hosted environments, which require a Team or Enterprise plan. Both settings can only be made in the claude.ai environment editor, so this is a manual setup step per environment.
+- The default network blocks unknown hosts, so the environment's network must reach the relay, a Worker on `workers.dev` that the daemon connects out to (E19–E21). The relay carries the MCP server and git, and holds no credential.
+- The daemon identifies each cloud agent by its session id, which the container sends as a header. That id is an assertion, not a proof: a signed session token, `CLAUDE_CODE_SESSION_ACCESS_TOKEN`, exists only in self-hosted environments, which require a Team or Enterprise plan. It works as a bearer capability instead: unguessable, known only to the owner's account and the daemon, scoped to one agent of one program, and dead once the daemon stops that agent.
 - Claude Code doesn't report a cloud session's usage to the daemon (E5). The agent's `program-mod` reports it instead, from every model request.
 
 ### Projects
@@ -148,7 +149,6 @@ Every live run is also checked for autonomy with oversight and steering:
 | Area | Question |
 | :- | :- |
 | Cloud | Does `.mcp.json` env expansion work in a cloud container? |
-| Cloud | Is the network secret applied to MCP traffic? |
-| Cloud | How do cloud sessions reach the deliverable repositories: attached at creation, or cloned through the GitHub proxy? |
+| Cloud | How do cloud sessions reach the deliverable repositories? *Cloned over HTTP through the relay by the setup script (E21).* |
 | Cloud | How is the cloud environment selected for a new session? |
-| Cloud | In a cloud session, does the `program-mod` reach the `program` server through the tunnel, set a goal, add its system prompt section, and report usage? |
+| Cloud | In a cloud session, does the `program-mod` reach the `program` server through the relay, set a goal, add its system prompt section, and report usage? |

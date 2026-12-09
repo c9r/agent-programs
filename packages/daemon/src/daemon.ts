@@ -80,6 +80,19 @@ export class Daemon implements Platform {
     throw new Refusal(`Refused (${limit}): ${detail}`);
   }
 
+  /**
+   * The cloud agent a request comes from, by the id its session sees for itself.
+   * Inside the container that id reads `cse_<x>`; `claude --cloud` printed
+   * `session_<x>` for the same session, so they're matched on `<x>`. A stopped
+   * agent still resolves, so its program-mod can learn it may not call the model.
+   */
+  agentForCloudSession(remoteId: string): AgentId | undefined {
+    const key = remoteId.slice(remoteId.indexOf('_') + 1);
+    if (key.length < 16) return undefined;
+    const a = Object.values(this.state.agents).find((x) => x.backend === 'cloud' && x.sessionId && x.sessionId.slice(x.sessionId.indexOf('_') + 1) === key);
+    return a?.id;
+  }
+
   private backendFor(kind: Backend): SessionBackend {
     const b = this.backends[this.forceBackend ?? kind];
     if (!b) throw new Refusal(`The ${kind} backend isn't available in this daemon.`);
@@ -382,9 +395,10 @@ export class Daemon implements Platform {
     if (arriving) return 'A message is arriving now; it follows.';
     if (seconds <= 0) return 'Nothing is waiting for you.';
     // Claude Code abandons an MCP call that answers nothing for 300 s, and an interactive
-    // session (the program lead's) moves one past 120 s to the background, where its
-    // answer no longer reaches the turn. So a wait answers within those limits.
-    const limit = self.backend === 'lead' ? 110 : 240;
+    // session (the program lead's, and a cloud agent's) moves one past 120 s to the
+    // background, where its answer no longer reaches the turn (E17). So a wait answers
+    // within those limits.
+    const limit = self.backend === 'local' ? 240 : 110;
     const ms = Math.min(seconds, limit) * 1000;
     // Only the newest wait takes messages: an older one, abandoned or backgrounded, ends now.
     this.waiters.get(caller)?.();
@@ -439,7 +453,8 @@ export class Daemon implements Platform {
     const handed = this.handed.get(caller) ?? new Map<string, number>();
     for (const i of items) if (i.kind === 'message') handed.set(i.id, Date.now());
     this.handed.set(caller, handed);
-    return { items, exhausted: headroom(a) <= 0 && a.spent > 0 };
+    // A session the platform has stopped answers without the model: a cloud session can't be ended from here.
+    return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0) };
   }
 
   guide(caller: AgentId): string {

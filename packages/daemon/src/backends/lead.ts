@@ -125,7 +125,7 @@ function isTrusted(dir: string): boolean {
 }
 
 /** Answers Claude Code's trust prompt for `dir` in a throwaway interactive session, under expect. */
-function ensureTrusted(claude: string, dir: string, env: Record<string, string>): void {
+export function ensureTrusted(claude: string, dir: string, env: Record<string, string>): void {
   if (isTrusted(dir)) return;
   const script = `
     set timeout 20

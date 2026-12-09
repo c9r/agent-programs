@@ -1,6 +1,16 @@
 {
-  "enabledPlugins": { "program-mod@agent-programs": true },
-  "permissions": { "deny": ["SendMessage", "ListAgents"] },
+  "enabledPlugins": {
+    "program-mod@agent-programs": true
+  },
+  "permissions": {
+    "deny": [
+      "SendMessage",
+      "ListAgents"
+    ],
+    "allow": [
+      "mcp__program"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -8,7 +18,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"$CLAUDE_CODE_REMOTE_SESSION_ID\" ]; then claude plugin marketplace add \"$CLAUDE_PROJECT_DIR\" >/dev/null 2>&1 || true; fi"
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/cloud.sh\"",
+            "timeout": 180
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__program__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"The program platform'\"'\"'s own tools.\"}}'"
           }
         ]
       }

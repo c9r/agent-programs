@@ -16,40 +16,40 @@ const from = (name: string) => (i: { kind: string; from: string }) => i.kind ===
 const sha = (ctx: ScriptContext, repo: string) => ctx.git(repo, 'rev-parse', 'HEAD');
 
 /** Writes a file in the agent's clone, commits it and pushes the branch. */
-function propose(ctx: ScriptContext, repo: string, branch: string, base: string, file: string, body: string): string {
-  ctx.git(repo, 'fetch', '--quiet', 'origin');
-  ctx.git(repo, 'checkout', '--quiet', '-B', branch, `origin/${base}`);
-  const root = ctx.git(repo, 'rev-parse', '--show-toplevel');
+async function propose(ctx: ScriptContext, repo: string, branch: string, base: string, file: string, body: string): Promise<string> {
+  await ctx.git(repo, 'fetch', '--quiet', 'origin');
+  await ctx.git(repo, 'checkout', '--quiet', '-B', branch, `origin/${base}`);
+  const root = await ctx.git(repo, 'rev-parse', '--show-toplevel');
   writeFileSync(join(root, file), body);
-  ctx.git(repo, 'add', file);
-  ctx.git(repo, 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
-  ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
-  return sha(ctx, repo);
+  await ctx.git(repo, 'add', file);
+  await ctx.git(repo, 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
+  await ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
+  return await sha(ctx, repo);
 }
 
 /** Merges `source` into `target` in the agent's clone and pushes `target`. */
-function merge(ctx: ScriptContext, repo: string, target: string, source: string): string {
-  ctx.git(repo, 'fetch', '--quiet', 'origin');
-  ctx.git(repo, 'checkout', '--quiet', '-B', target, `origin/${target}`);
-  ctx.git(repo, 'merge', '--quiet', '--no-ff', '-m', `${ctx.agent.name}: merge ${source} into ${target}`, `origin/${source}`);
-  ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${target}`);
-  return sha(ctx, repo);
+async function merge(ctx: ScriptContext, repo: string, target: string, source: string): Promise<string> {
+  await ctx.git(repo, 'fetch', '--quiet', 'origin');
+  await ctx.git(repo, 'checkout', '--quiet', '-B', target, `origin/${target}`);
+  await ctx.git(repo, 'merge', '--quiet', '--no-ff', '-m', `${ctx.agent.name}: merge ${source} into ${target}`, `origin/${source}`);
+  await ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${target}`);
+  return await sha(ctx, repo);
 }
 
 function projectLead(project: string, worker: string, repos: string[]): Script {
   return async (ctx) => {
-    for (const repo of ['program', 'pkg']) ctx.git(repo, 'push', '--quiet', 'origin', `origin/main:refs/heads/project/${project}`);
+    for (const repo of ['program', 'pkg']) await ctx.git(repo, 'push', '--quiet', 'origin', `origin/main:refs/heads/project/${project}`);
     await ctx.call('spawn', { name: worker, brief: `Report to ${ctx.agent.name}.`, goal: 'proposed', budget: 1 });
     const mr = await ctx.receive(from(worker));
     const shas: string[] = [];
     for (const repo of repos) {
       assert.match((mr as any).text, new RegExp(`${repo} proposal/${worker}/1`));
-      shas.push(`${repo}@${merge(ctx, repo, `project/${project}`, `proposal/${worker}/1`).slice(0, 7)}`);
+      shas.push(`${repo}@${(await merge(ctx, repo, `project/${project}`, `proposal/${worker}/1`)).slice(0, 7)}`);
     }
     await ctx.call('send', { to: ['lead'], text: `merge request: project/${project} at ${shas.join(' ')}` });
     // When the program lead says main moved, merge it back into the project branch.
     const note = await ctx.receive(from('lead'));
-    for (const repo of repos) merge(ctx, repo, `project/${project}`, 'main');
+    for (const repo of repos) await merge(ctx, repo, `project/${project}`, 'main');
     await ctx.call('send', { to: ['lead'], text: `${project}: merged main back (${(note as any).text.slice(0, 40)})` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   };
@@ -68,7 +68,7 @@ const scripts: Record<string, Script> = {
       const project = mr.text.match(/project\/(\w+)/)[1];
       const landed: string[] = [];
       for (const repo of project === 'strings' ? ['program', 'pkg'] : ['pkg']) {
-        landed.push(`${repo}@${merge(ctx, repo, 'main', `project/${project}`).slice(0, 7)}`);
+        landed.push(`${repo}@${(await merge(ctx, repo, 'main', `project/${project}`)).slice(0, 7)}`);
       }
       await ctx.call('send', { to: [`${project}-lead`], text: `merged project/${project} into main: ${landed.join(' ')}. Merge main back.` });
     }
@@ -79,13 +79,13 @@ const scripts: Record<string, Script> = {
   'strings-lead': projectLead('strings', 's1', ['pkg', 'program']),
   'numbers-lead': projectLead('numbers', 'n1', ['pkg']),
   async s1(ctx) {
-    const a = propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
-    const b = propose(ctx, 'program', 'proposal/s1/1', 'project/strings', 'strings.md', '# strings\n\nslugify landed.\n');
+    const a = await propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
+    const b = await propose(ctx, 'program', 'proposal/s1/1', 'project/strings', 'strings.md', '# strings\n\nslugify landed.\n');
     await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}, program proposal/s1/1 @${b.slice(0, 7)}` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
   async n1(ctx) {
-    const a = propose(ctx, 'pkg', 'proposal/n1/1', 'project/numbers', 'src/clamp.ts', 'export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));\n');
+    const a = await propose(ctx, 'pkg', 'proposal/n1/1', 'project/numbers', 'src/clamp.ts', 'export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));\n');
     await ctx.call('send', { to: ['numbers-lead'], text: `merge request: pkg proposal/n1/1 @${a.slice(0, 7)}` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },

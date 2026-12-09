@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Agent, Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
+import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
 import { LocalBackend } from './backends/local.ts';
 import { ScriptedBackend, type Script } from './backends/scripted.ts';
 import { Daemon } from './daemon.ts';
 import { agentApp, listen, ownerApp } from './http.ts';
+import { linkRelay, type RelayConfig, type RelayLink } from './relay.ts';
 import { Store } from './store.ts';
 import { watchPushes } from './pushes.ts';
 import { Workspace, type Reach } from './workspace.ts';
@@ -15,6 +18,7 @@ import { Workspace, type Reach } from './workspace.ts';
 export { Daemon } from './daemon.ts';
 export { Store } from './store.ts';
 export { Workspace, git, type Reach } from './workspace.ts';
+export { readRelayConfig, type RelayConfig } from './relay.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
 export interface DaemonOptions {
@@ -30,6 +34,11 @@ export interface DaemonOptions {
   reach?: Reach;
   /** Whether the program lead's session takes Remote Control: on, unless no owner will use it. */
   remoteControl?: boolean;
+  /**
+   * The relay cloud agents reach the daemon through, such as `readRelayConfig()`
+   * reads from ~/.agent-programs/relay.json. Without one there are no cloud agents.
+   */
+  relay?: RelayConfig | null;
 }
 
 export interface RunningDaemon {
@@ -37,6 +46,8 @@ export interface RunningDaemon {
   ownerToken: string;
   ownerUrl: string;
   mcpUrl: string;
+  /** Where cloud agents reach the daemon, when it has a relay. */
+  relayUrl: string | null;
   loginUrl(): string;
   scripted?: ScriptedBackend;
   close(): Promise<void>;
@@ -52,19 +63,37 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const backends: Partial<Record<Backend, SessionBackend>> = {};
   const daemon = new Daemon(store, backends, opts.scripts ? 'scripted' : undefined);
 
-  const agents = await listen(agentApp(daemon), opts.agentPort ?? 0);
+  const agentsApp = agentApp(daemon, ws);
+  const agents = await listen(agentsApp, opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
   const owner = ownerApp(store, opts.root, daemon, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
 
+  // Cloud agents reach the agents' port through the relay, on a channel this program keeps.
+  let relay: RelayLink | null = null;
+  if (opts.relay) {
+    relay = linkRelay(opts.relay, channelOf(opts.root), (req) => Promise.resolve(agentsApp.fetch(req)));
+    try {
+      await relay.ready;
+      ws.connectCloud(relay.base);
+    } catch (err) {
+      relay.close();
+      agents.close();
+      ownerServer.close();
+      store.close();
+      throw err;
+    }
+  }
+
   let scripted: ScriptedBackend | undefined;
   if (opts.scripts) {
-    scripted = new ScriptedBackend(opts.scripts, mcpUrl, daemon.reporter, ws);
+    scripted = new ScriptedBackend(opts.scripts, mcpUrl, daemon.reporter, ws, relay?.base ?? null);
     backends.scripted = scripted;
   } else {
     backends.local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
     backends.lead = new LeadBackend(ws, mcpUrl, daemon.reporter, claude, () => daemon.state.settings?.name ?? 'program', opts.remoteControl ?? true);
+    if (relay) backends.cloud = new CloudBackend(ws, daemon.reporter, claude);
   }
 
   ws.installHooks();
@@ -72,14 +101,27 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   await daemon.resumeAll();
 
   return {
-    daemon, ownerToken, ownerUrl, mcpUrl, scripted,
+    daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
     loginUrl: () => `${ownerUrl}/login/${owner.loginCode()}`,
     async close() {
       stopWatching();
+      relay?.close();
       for (const b of Object.values(backends)) await b.detach?.();
-      agents.close();
-      ownerServer.close();
+      for (const server of [agents, ownerServer]) {
+        server.close();
+        // A held request, such as a wait or the UI's event stream, would keep the port open.
+        (server as { closeAllConnections?: () => void }).closeAllConnections?.();
+      }
       store.close();
     },
   };
+}
+
+/** The program's relay channel: random, made once, kept with the program. */
+function channelOf(root: string): string {
+  const file = join(root, 'relay-channel');
+  if (existsSync(file)) return readFileSync(file, 'utf8').trim();
+  const channel = 'p-' + randomBytes(12).toString('hex');
+  writeFileSync(file, channel + '\n');
+  return channel;
 }

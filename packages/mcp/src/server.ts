@@ -53,6 +53,7 @@ export function programServer(platform: Platform, caller: AgentId, request?: Abo
       project: z.string().optional().describe('Program lead only: the approved project whose lead this is.'),
       model: z.string().optional().describe('Model alias, such as haiku or opus. Defaults to the program\'s default.'),
       budget: z.number().positive().optional().describe('Notional USD from your headroom. Required except for a project lead.'),
+      backend: z.enum(['local', 'cloud']).optional().describe('Where its session runs: `local` (the default), on the owner\'s machine, or `cloud`, in a Claude Code cloud session. The program caps each.'),
     },
   }, (a) => run(() => platform.spawn(caller, a)));
 
