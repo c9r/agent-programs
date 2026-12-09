@@ -140,7 +140,9 @@ async function battery(final = false): Promise<void> {
     say('battery', sha.slice(0, 7), `${card.passed}/${card.total}`, card.served ? 'served' : 'not served', `$${spent().toFixed(2)}`);
     // The owner tells the lead what the battery found, when it changed.
     const failing = card.checks.filter((c) => !c.ok);
-    const changed = !last || last.passed !== card.passed || last.served !== card.served;
+    // A change is any change in what fails, not only in how many.
+    const failingNames = (c: Scorecard) => c.checks.filter((x) => !x.ok).map((x) => x.name).sort().join('\n');
+    const changed = !last || last.served !== card.served || failingNames(last) !== failingNames(card);
     const lead = programLead(daemon.state);
     if (changed && !final && lead && LIVE.has(lead.state)) {
       const lines = [
