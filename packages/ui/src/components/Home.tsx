@@ -32,6 +32,45 @@ function Approve({ p, live, by }: { p: Project; live: boolean; by: string }) {
   );
 }
 
+/** The owner's first act: brief the program lead and give it a goal. */
+function StartLead() {
+  const [brief, setBrief] = useState('');
+  const [goal, setGoal] = useState('');
+  const [model, setModel] = useState('opus');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const field = { width: '100%', border: '1px solid var(--line-strong)', borderRadius: '8px', padding: '10px 12px', font: 'inherit', background: 'var(--surface)', resize: 'vertical' as const };
+  return (
+    <div class="section card card-pad" style={{ marginTop: 0 }}>
+      <h2>Start the program lead</h2>
+      <div class="ink2" style={{ marginTop: '4px' }}>It works for you from here: it proposes projects for you to approve, and brings you only what the charter reserves to you.</div>
+      <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <label class="small muted">Brief: what you want, in your own words
+          <textarea rows={5} style={{ ...field, marginTop: '4px' }} value={brief} onInput={(e) => setBrief((e.target as HTMLTextAreaElement).value)} />
+        </label>
+        <label class="small muted">Goal: the condition it works toward until it holds
+          <textarea rows={2} style={{ ...field, marginTop: '4px' }} value={goal} onInput={(e) => setGoal((e.target as HTMLTextAreaElement).value)} />
+        </label>
+        <div class="row">
+          <label class="small muted row">Model
+            <select value={model} onChange={(e) => setModel((e.target as HTMLSelectElement).value)} style={{ ...field, width: 'auto', padding: '6px 8px' }}>
+              <option value="opus">Opus</option><option value="fable">Fable</option><option value="haiku">Haiku</option>
+            </select>
+          </label>
+          <span class="grow" />
+          {err && <span class="small" style={{ color: 'var(--bad)' }}>{err}</span>}
+          <button class="btn primary" disabled={busy || !brief.trim() || !goal.trim()} onClick={async () => {
+            setBusy(true);
+            const r = await post('/lead', { name: 'lead', brief, goal, model });
+            if (!r.ok) setErr(r.error ?? 'Failed');
+            setBusy(false);
+          }}>{busy ? 'Starting…' : 'Start'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProjectCard({ v, p }: { v: View; p: Project }) {
   const s = v.state;
   const agents = Object.values(s.agents).filter((a) => a.project === p.name);
@@ -81,6 +120,8 @@ export function Home({ v }: { v: View }) {
           {purpose && <div class="lede prose" style={{ fontSize: '16px' }}><Rich text={purpose} /></div>}
         </div>
       </div>
+
+      {v.live && s.settings && !lead && <StartLead />}
 
       {pending.length > 0 && (
         <div class="section" style={{ marginTop: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>

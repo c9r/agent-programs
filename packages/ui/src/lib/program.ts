@@ -87,6 +87,7 @@ export async function post(path: string, body: unknown): Promise<{ ok: boolean; 
 export function money(n: number): string {
   if (n === 0) return '$0';
   if (n < 0.01) return '<$0.01';
+  if (Number.isInteger(n)) return `$${n}`;
   return `$${n < 10 ? n.toFixed(2) : n.toFixed(1)}`;
 }
 
@@ -116,7 +117,7 @@ export const STATE_WORD: Record<Agent['state'], string> = {
 /** Which way a message went in the org chart: up to a supervisor, down to a report, or across. */
 export function direction(s: ProgramState, from: string, to: string): 'up' | 'down' | 'across' {
   if (to === 'owner') return 'up';
-  if (from === 'owner') return 'down';
+  if (from === 'owner' || from === 'platform') return 'down';
   const a = Object.values(s.agents).find((x) => x.name === from);
   const b = Object.values(s.agents).find((x) => x.name === to);
   if (!a || !b) return 'across';
