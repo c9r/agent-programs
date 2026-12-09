@@ -70,6 +70,18 @@ The building of the prototype, in the order it happened: what each session set o
 - **Scoring is sandboxed:** the harness builds agent-written code, build scripts included, under `sandbox-exec` with no network and writes only to the scoring folder and the cargo cache, and runs the engine the same way.
 - **A usage guard:** the harness reads the account's weekly window every 10 minutes and stops every arm at 85%. The window stood at 62% before the capstone. `PLAN.md` records that usage isn't the constraint, and the guard leaves the owner's other work room.
 
+### Milestone 6: the pilot ends the capstone as planned
+
+*Run `~/.agent-programs/capstone/runs/pilot-2026-12-09T03-52`: three arms, $3 each, 25-minute cap. Its harness log and checkpoints are there; the arms' event logs are kept in `fixtures/runs/capstone-pilot-2026-12-09T03-52/`.*
+
+- **What happened:** every arm's Opus lead read the charter, the runner and the suite, then wrote the engine itself in a git worktree, without starting a single agent. The flat and program arms could have, and judged that $3 didn't warrant it. Each ran out of budget, $3.10–$3.73 because a last turn can overshoot, before landing anything on `main`, so every checkpoint scored 0%. The harness did its part: checkpoints, the midway steer to MySQL, and the usage readings (64%, then 66%).
+- **What they built,** scored afterwards on the hidden files with `fixtures/capstone/score-dir.ts`, built in the same sandbox:
+  - The single arm: 3,201 lines of Rust with no dependencies and no process or file access, a hand-written parser, executor and value model. Written in one pass in nine minutes, 177,000 output tokens. It passes **99.93% of all 268,750 hidden records** as SQLite, and 99.93% as MySQL.
+  - The flat arm: 96.02% as SQLite, 97.59% as MySQL.
+  - The program arm: 99.92% as SQLite, 93.79% as MySQL. Its steer arrived as it ran out.
+- **What it means:** sqllogictest can't tell the arms apart. One Opus 5.5 session all but saturates it in a single pass for about $3, so a comparison of one session, a flat team and a program on this benchmark would measure the ceiling, not the mechanism. This is the measurement the plan should have been ready to be ended by, and it ends this version of the capstone: the question stands, and the benchmark has to change to one no single session can saturate. The groundwork carries over: the hidden-split harness, the arms as depth settings, sandboxed scoring and the usage guard.
+- **Also learned:** only `main` is scored, and an agent stopped at its budget lands nothing, so a capstone brief has to say to land working increments early.
+
 ### Robustness
 
 - **Daemon restart** (`fixtures/live/resume-smoke.ts`): a Haiku worker reported and sat in `wait`. The daemon shut down, ending the worker's SDK session, and a new daemon started on the same root. It replayed the log, resumed the session by its id, and the worker answered a question sent after the restart 6 s later, quoting the number it had written before the restart. Its state after replay still read `waiting` until its mod reported again: the log can't know a session ended with its daemon.
