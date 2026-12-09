@@ -190,7 +190,7 @@ while (true) {
       arm.d.daemon.steer(STEER);
       arm.ownerWords += STEER.split(/\s+/).length;
       arm.ownerActs++;
-      say(arm.name, 'steered to MySQL', `$${spentOf(arm).toFixed(2)}`);
+      say(arm.name, JS ? 'steered to promises, async and generators' : 'steered to MySQL', `$${spentOf(arm).toFixed(2)}`);
     }
     const live = Object.values(s.agents).filter((a) => LIVE.has(a.state));
     if (!live.length || spentOf(arm) >= BUDGET * 0.995) {

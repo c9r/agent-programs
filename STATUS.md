@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6 (the capstone) moved from sqllogictest to test262 after its first pilot showed one session saturates sqllogictest. Its harness is built, and its test262 pilot is in flight.
+Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6 (the capstone) is built and piloted on test262; its full run waits on the owner's say about usage.
 
 ## Established
 
@@ -9,13 +9,10 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 - **Milestone 3** (`fixtures/runs/m3-2026-12-09T03-35-24.*`). A worker's request to publish rose through its project lead and the program lead to the owner, with each level's recommendation. The owner's decision came back down. A second project's lead waited on the owner's approval. A lead funding a worker without escalating is shown only in the scripted run: no live worker ran short.
 - **Milestone 5** (`fixtures/runs/m5-2026-12-09T03-36-14.*`, with screenshots). The owner ran milestone 3's scenario entirely from the UI in a real browser: the login link, Approve buttons, steering and answering the escalation in the program lead chat.
 - **The capstone's first benchmark is ended** (`fixtures/runs/capstone-pilot-2026-12-09T03-52/`). One Opus 5.5 session wrote a 3,201-line Rust SQL engine in nine minutes, for about $3, that passes 99.93% of the hidden sqllogictest slice. A benchmark one session saturates can't tell the arms apart.
-- **Scripted runs** (`pnpm test`, 6 tests): milestones 1–3, every gate refusal, funding, stopping and reassignment, steering, metering, overlapping waits, the repository loop, escalation, and the budget stop with the platform's notice to the supervisor.
+- **The test262 pilot** (`fixtures/runs/capstone-jspilot-2026-12-09T04-20/`). The single session landed an 8,488-line engine passing 52.6% of the hidden tests that should run, for $2.19, by handing most of the code-writing to Haiku subagents. The flat and program arms' leads started no agents, wrote the engine themselves on Opus, spent their $5, and landed nothing. test262 isn't saturated, so it can measure a curve. One run per arm at $5 is a pilot, not a verdict.
+- **Scripted runs** (`pnpm test`, 7 tests): milestones 1–3, every gate refusal, funding, stopping and reassignment, steering, metering, overlapping and cancelled waits, the repository loop, escalation, and the budget stop with the platform's notice to the supervisor.
 - **Robustness:** a daemon restart resumes sessions with their memory (`fixtures/live/resume-smoke.ts`); the owner's login works once and the API refuses anyone without it (`fixtures/live/ui-smoke.ts`).
 - **Validation:** E1–E18. E15: the program lead is a background session with Remote Control. E16: agents wait with `wait`, because `/goal` sends a waiting agent back. E17: Claude Code cuts long MCP calls short. E18: a background session gets its environment from Claude Code's service, so an agent's settings carry its variables, and pushes name their agent in a push option.
-
-## In flight
-
-- The test262 pilot: `node fixtures/capstone/run.ts --bench js --name jspilot --budget 5 --minutes 30`, in `~/.agent-programs/capstone/runs/jspilot-2026-12-09T04-20/` (`harness.log`, `checkpoints.jsonl`). It checks the harness on test262 and that one session doesn't saturate it.
 
 ## Built
 
@@ -24,7 +21,7 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 ## Next
 
 1. **Milestone 4 (cloud)** needs the owner for two steps, and nothing else blocks it. One is logging `cloudflared` in (`cloudflared tunnel login`, in a browser). The other is creating the cloud environment in claude.ai's environment editor: limited network, the tunnel's hostname allowed, and the program token as a network secret for that hostname. After that, the cloud backend, the tunnel and the private GitHub copies are development work.
-2. **Milestone 6's full run** needs usage. A scale that can tell the arms apart, tens of dollars of notional budget an arm, takes more than what's left of this week's window (about a third, resetting Saturday at 21:00). It runs after the reset, or sooner if the owner says so.
+2. **Milestone 6's full run** needs usage: `node fixtures/capstone/run.ts --bench js --budget <dollars> --minutes <cap>`. A scale that can tell the arms apart, $25 or more an arm, would push this week's usage window to its limit. The window went from 56% to 70% this evening, mostly outside the capstone, and resets Saturday at 21:00. It runs when the owner says so: after the reset, or sooner.
 
 ## Unverified
 

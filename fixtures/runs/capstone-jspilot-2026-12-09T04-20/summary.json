@@ -1,0 +1,46 @@
+{
+  "stopReason": "the wall-clock cap",
+  "minutes": 31.246883333333333,
+  "budget": 5,
+  "arms": [
+    {
+      "arm": "single",
+      "depth": 0,
+      "spent": 2.1858603499999996,
+      "tokens": 10615537,
+      "agents": [
+        "lead (program-lead, opus) $2.19 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 0,
+      "mainUpdates": 2
+    },
+    {
+      "arm": "flat",
+      "depth": 1,
+      "spent": 5.263993,
+      "tokens": 2135627,
+      "agents": [
+        "lead (program-lead, opus) $5.26 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 1,
+      "mainUpdates": 0
+    },
+    {
+      "arm": "program",
+      "depth": 2,
+      "spent": 5.3911372,
+      "tokens": 1736492,
+      "agents": [
+        "lead (program-lead, opus) $5.39 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 190,
+      "messagesToOwner": 1,
+      "mainUpdates": 0
+    }
+  ]
+}
