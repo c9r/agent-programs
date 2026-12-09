@@ -1,8 +1,8 @@
 // The capstone: one program builds a git host for agents, on Cloudflare. The
 // harness plays only the owner's standing role: it approves projects, and runs
 // the battery on every move of `githost`'s main, telling the program lead what
-// changed. Reserved calls and the lead's questions wait for the real owner, in
-// the UI or over Remote Control.
+// it found. Reserved calls and the lead's questions are the real owner's to
+// take up, in the UI or over Remote Control, when the owner chooses.
 //
 //   node fixtures/capstone/githost/run.ts [--budget 150] [--hours 12] [--name run]
 //   node fixtures/capstone/githost/run.ts --resume <root> [--note "owner message"]
@@ -138,13 +138,17 @@ async function battery(final = false): Promise<void> {
     cards.push({ minutes: (Date.now() - t0) / 60000, spent: spent(), sha, passed: card.passed, total: card.total, served: card.served, timings: card.timings });
     appendFileSync(join(root, 'battery.jsonl'), JSON.stringify(cards.at(-1)) + '\n');
     say('battery', sha.slice(0, 7), `${card.passed}/${card.total}`, card.served ? 'served' : 'not served', `$${spent().toFixed(2)}`);
-    // The owner tells the lead what the battery found, when it changed.
+    // The owner tells the lead what the battery found on every move of main,
+    // in full when what fails changed, in a line when it didn't: the brief
+    // promises a result, and silence reads as one still to come.
     const failing = card.checks.filter((c) => !c.ok);
     // A change is any change in what fails, not only in how many.
     const failingNames = (c: Scorecard) => c.checks.filter((x) => !x.ok).map((x) => x.name).sort().join('\n');
     const changed = !last || last.served !== card.served || failingNames(last) !== failingNames(card);
     const lead = programLead(daemon.state);
-    if (changed && !final && lead && LIVE.has(lead.state)) {
+    if (!final && lead && LIVE.has(lead.state) && !changed) {
+      daemon.say(`My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`);
+    } else if (!final && lead && LIVE.has(lead.state)) {
       const lines = [
         `My battery on githost main ${sha.slice(0, 7)}: ${card.passed} of ${card.total} checks pass${card.served ? '' : '; the host did not serve'}.`,
         ...failing.slice(0, 12).map((c) => `- fails: ${c.name}${c.detail ? ` (${c.detail.replace(/\s+/g, ' ').slice(0, 160)})` : ''}`),
