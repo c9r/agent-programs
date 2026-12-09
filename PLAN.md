@@ -75,7 +75,7 @@ It comes before the commerce rung for three reasons:
 - **Measured material for the hardest part** (December 9). The owner's `gitworker` is a dead end: it hits Workers' subrequest limits. gitoxide (the `gix` crates, Rust, MIT or Apache-2.0) is the candidate. Checked on this machine at `gix-pack` 0.78:
   - `gix-hash`, `gix-object`, `gix-ref`, `gix-packetline` (git's wire framing) and `gix-pack` build for `wasm32-unknown-unknown`. `gix-pack` builds with pack generation on (object counting, delta compression, writing the pack a fetch needs), using its `wasm` feature and no threads.
   - `gix-protocol` doesn't build for `wasm32`: its client transports pull in Unix-only code. Its crate docs list the server side of upload-pack and receive-pack only as in-process plumbing, so a server is the program's to write.
-  - Pack generation reads objects through `gix_object::Find`, one synchronous `try_find(id, buffer)`. A Durable Object's SQLite storage is synchronous, and its storage calls aren't subrequests, so objects can live there. R2 is asynchronous, which suits large objects or work in Containers. `git-hydrate`, the owner's tool for keeping large files in an object store, is also on offer.
+  - Pack generation reads objects through `gix_object::Find`, one synchronous `try_find(id, buffer)`. Whatever reads from asynchronous storage, such as R2, has to load what it needs before generating a pack, or do the work in a Container. `git-hydrate`, the owner's tool for keeping large files in an object store, is also on offer.
   
   These are findings for the lead to weigh, not a design. `gitworker` isn't used at all.
 - **The owner's constraints**, which go in that program's charter:
