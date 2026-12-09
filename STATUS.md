@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6 (the capstone) is built and piloted on test262; its full run waits on the owner's say about usage.
+Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows it end to end, kept in `fixtures/runs/` and written up in `notebooks/build.md`. Milestone 4 (cloud) waits on two setup steps only the owner can take. Milestone 6 (the capstone) is built and piloted on test262; its full run is in flight.
 
 ## Established
 
@@ -14,6 +14,10 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 - **Robustness:** a daemon restart resumes sessions with their memory (`fixtures/live/resume-smoke.ts`); the owner's login works once and the API refuses anyone without it (`fixtures/live/ui-smoke.ts`).
 - **Validation:** E1–E18. E15: the program lead is a background session with Remote Control. E16: agents wait with `wait`, because `/goal` sends a waiting agent back. E17: Claude Code cuts long MCP calls short. E18: a background session gets its environment from Claude Code's service, so an agent's settings carry its variables, and pushes name their agent in a push option.
 
+## In flight
+
+- **Milestone 6's full run**, started at 21:02 on December 8: `node fixtures/capstone/run.ts --bench js --name full --budget 40 --minutes 240`. Its folder is `~/.agent-programs/capstone/runs/full-2026-12-09T05-02/`; it logs to `harness.log` and `checkpoints.jsonl` there. When it ends: score the arms' curves, read how each lead organized its work, and write the comparison in `notebooks/build.md`.
+
 ## Built
 
 `shared`, `mcp` (the `program` server and the `program-mod`), `daemon` (store, gate, owner API, local, lead and scripted backends, workspace with configurable reach, sandbox, push hooks, transcript and repository views, a replay server, `pnpm daemon --fixture`), `ui` (decisions in `notebooks/ui.md`), the fixture with scripted and live runs, and the capstone (`fixtures/capstone/`): sqllogictest and test262 runners checked against SQLite and V8, hidden splits, engine skeletons, and a harness that runs the arms as depth settings, scores in a sandbox, and stops at 85% of the weekly usage window.
@@ -21,8 +25,6 @@ Milestones 1, 2, 3 and 5 are done: each has a live run on the fixture that shows
 ## Next
 
 1. **Milestone 4 (cloud)** needs the owner for two steps, and nothing else blocks it. One is logging `cloudflared` in (`cloudflared tunnel login`, in a browser). The other is creating the cloud environment in claude.ai's environment editor: limited network, the tunnel's hostname allowed, and the program token as a network secret for that hostname. After that, the cloud backend, the tunnel and the private GitHub copies are development work.
-2. **Milestone 6's full run** needs usage: `node fixtures/capstone/run.ts --bench js --budget <dollars> --minutes <cap>`. A scale that can tell the arms apart, $25 or more an arm, would push this week's usage window to its limit. The window went from 56% to 70% this evening, mostly outside the capstone, and resets Saturday at 21:00. It runs when the owner says so: after the reset, or sooner.
-
 ## Unverified
 
 - A cloud agent past its budget: the mod's `turn.step` answer without the model has never fired.
