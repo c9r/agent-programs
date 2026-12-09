@@ -290,3 +290,16 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - An agent waiting with a goal set mustn't end its turn: with `/goal` armed that costs about ten requests per wait, every wait. Leads wait most of the time.
 - The `program` server has a `wait` tool. It returns the messages themselves, at once if any are queued, or as soon as one arrives, for up to ten minutes. While a wait is open, `inbox` leaves messages for it, so each reaches the session once. Goals still go to the mod, which runs them as `/goal`. A tool call the mod has already submitted a message behind doesn't block: the mod's `tool.call` hook turns a `wait` into a zero-second one while its prompt is in flight.
 - The mod's metering undercounts by the goal evaluator's calls, about a quarter of a small session's cost. For local agents, the SDK's cost is the cross-check.
+
+## E17. Claude Code cuts a long MCP call short: at 300 s in an SDK session, at 120 s in a background session
+
+*December 9, 2026. Observed in milestone 2's first live run (`fixtures/runs/m2-2026-12-09T03-04-10.stalled.jsonl`), not set up as an experiment.*
+
+**Happened:**
+- **Agent SDK session:** a worker's `wait`, called with no `seconds` (then 300 by default), returned "MCP server "program" tool "wait" sent no response or progress for 300s; aborting." `MCP_TOOL_TIMEOUT` was 15 minutes in its environment. The message advises a per-server setting, and the SDK's `McpHttpServerConfig` has a `timeout`, which its documentation calls a hard wall-clock limit that progress notifications don't extend.
+- **Background session (the program lead):** a `wait` still open after 120 s came back as "MCP tool "program/wait" is still running after 120s. It was moved to the background as task … you'll receive a notification with the result when it completes." The turn went on, the lead ended it, and the goal's Stop hook sent it back. The call kept running in the daemon. The lead then called `wait` again, so two were open. When a merge request arrived, the older, backgrounded one took it, and its result went to a task notification that hadn't reached the lead four minutes later. The newer one answered that nothing had arrived. The lead was left waiting for a request it had already been sent, and the run stalled.
+
+**Means:**
+- `wait` answers within 240 s for SDK sessions, and within 110 s for the program lead's background session. A long wait is a series of calls, one model request each.
+- Only the newest `wait` of an agent takes messages. A new call ends the previous one at once with nothing, so a backgrounded or abandoned call can never swallow a message.
+- The `program` server is configured with a 15-minute per-server timeout as well.

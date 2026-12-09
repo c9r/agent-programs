@@ -34,8 +34,9 @@ function money(n: number): number {
 export class Daemon implements Platform {
   /** Agents to stop when their current turn ends, because their budget is spent. */
   private readonly stopAtIdle = new Set<AgentId>();
-  /** Agents with a `wait` call open. */
+  /** Agents with a `wait` call open, and how to end each one. */
   private readonly waiting = new Set<AgentId>();
+  private readonly waiters = new Map<AgentId, () => void>();
   /** Messages the mod has taken that haven't entered the session yet, with when they were taken. */
   private readonly handed = new Map<AgentId, Map<string, number>>();
 
@@ -354,7 +355,7 @@ export class Daemon implements Platform {
    * it, so each reaches the session once: as the tool's result here, or from
    * the mod. Goals always go to the mod, which runs them as /goal.
    */
-  async wait(caller: AgentId, seconds = 300): Promise<string> {
+  async wait(caller: AgentId, seconds = 240): Promise<string> {
     const self = this.agent(caller);
     const ready = this.takeMessages(caller);
     if (ready) return ready;
@@ -362,28 +363,36 @@ export class Daemon implements Platform {
     const arriving = [...(this.handed.get(caller)?.values() ?? [])].some((t) => Date.now() - t < 60_000);
     if (arriving) return 'A message is arriving now; it follows.';
     if (seconds <= 0) return 'Nothing is waiting for you.';
-    const ms = Math.min(seconds, 600) * 1000;
+    // Claude Code abandons an MCP call that answers nothing for 300 s, and an interactive
+    // session (the program lead's) moves one past 120 s to the background, where its
+    // answer no longer reaches the turn. So a wait answers within those limits.
+    const limit = self.backend === 'lead' ? 110 : 240;
+    const ms = Math.min(seconds, limit) * 1000;
+    // Only the newest wait takes messages: an older one, abandoned or backgrounded, ends now.
+    this.waiters.get(caller)?.();
+    const started = Date.now();
     this.waiting.add(caller);
     this.setState(caller, 'waiting');
-    try {
-      const goal = await new Promise<string | null>((resolve) => {
-        const done = (why: string | null) => { off(); clearTimeout(timer); resolve(why); };
-        const timer = setTimeout(() => done(null), ms);
-        const off = this.store.subscribe((e) => {
-          if (e.type === 'message.sent' && e.data.to.includes(self.name)) done(null);
-          else if (e.type === 'goal.set' && e.data.id === caller) done(e.data.condition);
-          else if ((e.type === 'agent.stopped' || e.type === 'agent.retired') && e.data.id === caller) done(null);
-        });
+    let superseded = false;
+    const goal = await new Promise<string | null>((resolve) => {
+      const done = (why: string | null) => { off(); clearTimeout(timer); if (this.waiters.get(caller) === cancel) this.waiters.delete(caller); resolve(why); };
+      const cancel = () => { superseded = true; done(null); };
+      this.waiters.set(caller, cancel);
+      const timer = setTimeout(() => done(null), ms);
+      const off = this.store.subscribe((e) => {
+        if (e.type === 'message.sent' && e.data.to.includes(self.name)) done(null);
+        else if (e.type === 'goal.set' && e.data.id === caller) done(e.data.condition);
+        else if ((e.type === 'agent.stopped' || e.type === 'agent.retired') && e.data.id === caller) done(null);
       });
-      // Take what arrived once the event that woke us has been fully applied.
-      await new Promise((r) => setImmediate(r));
-      const messages = this.takeMessages(caller);
-      const parts = [goal !== null ? `Your goal is now: ${goal}` : '', messages].filter(Boolean);
-      return parts.length ? parts.join('\n\n---\n\n') : `Nothing arrived in ${Math.round(ms / 1000)} s. Call wait again to keep waiting.`;
-    } finally {
-      this.waiting.delete(caller);
-      if (LIVE.has(this.agent(caller).state)) this.setState(caller, 'working');
-    }
+    });
+    if (superseded) return 'A newer wait replaced this one.';
+    // Take what arrived once the event that woke us has been fully applied.
+    await new Promise((r) => setImmediate(r));
+    this.waiting.delete(caller);
+    if (LIVE.has(this.agent(caller).state)) this.setState(caller, 'working');
+    const messages = this.takeMessages(caller);
+    const parts = [goal !== null ? `Your goal is now: ${goal}` : '', messages].filter(Boolean);
+    return parts.length ? parts.join('\n\n---\n\n') : `Nothing arrived in ${Math.round((Date.now() - started) / 1000)} s. Call wait again to keep waiting.`;
   }
 
   /** Takes the caller's queued messages, leaving its goals, and renders them as the session would read them. */

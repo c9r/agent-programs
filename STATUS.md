@@ -1,23 +1,28 @@
 # Status
 
-Milestone 1 is done: a live run on the fixture showed it end to end. Milestone 2 is built and passes its scripted run; its live run is next.
+Milestones 1 and 2 are done: live runs on the fixture showed each end to end. Milestone 3's live run is in flight. The UI (milestone 5) is built and reviewed against recorded runs; it hasn't been driven against a live daemon yet.
 
 ## Established
 
-- **Milestone 1, live** (`fixtures/runs/m1-*`, `notebooks/build.md`). An Opus program lead proposed a project and recommended approving it. Once approved, it started an Opus project lead, which started two Haiku workers, and the workers reported to it by message. A mid-run goal change from the owner reached the project lead and both workers. Only the project approval and the final summary reached the owner. `whoami` was correct for every agent, asked through MCP with each agent's own token.
-- **Scripted runs** (`pnpm test`): milestone 1's hierarchy, every gate refusal, funding, stopping and reassignment, steering and metering; milestone 2's repository loop in both repositories, with pushes attributed and notifications tied to merges by SHA.
-- **Validation:** E1–E14 as before, plus E15 (the program lead as a background session with Remote Control) and E16 (`/goal` and waiting; the `wait` tool).
+- **Milestone 1, live** (`fixtures/runs/m1-2026-12-09T03-00-50.*`). A program lead, a project lead and two workers. Reports by message, steering through two levels, every `whoami` correct, only the project approval and a summary reaching the owner.
+- **Milestone 2, live** (`fixtures/runs/m2-2026-12-09T03-15-21.*`). Two projects through the repository loop in both repositories: proposals by workers, project branches by project leads, `main` by the program lead, and each merge into `main` notifying only the lead it concerned. A change from the owner that concerned one project reached that project only.
+- **Scripted runs** (`pnpm test`, 6 tests): milestones 1–3. That covers every gate refusal, funding, stopping and reassignment, steering, metering, overlapping waits, the repository loop, and escalation with each level's recommendation.
+- **Validation:** E1–E17. E15: the program lead is a background session with Remote Control. E16: agents wait with `wait`, because `/goal` sends a waiting agent back. E17: Claude Code cuts long MCP calls short, so `wait` answers within those limits.
+
+## In flight
+
+- Milestone 3's live run: `fixtures/live/m3.ts`, logging to the session's scratchpad. Its record lands in `fixtures/runs/m3-*` when it ends.
 
 ## Built
 
-`shared` (types, events, the state as a fold of the log, pricing, repository analysis), `mcp` (the `program` server's tools and the `program-mod`), `daemon` (store, gate, owner API, local, lead and scripted backends, workspace and sandbox, post-receive hooks and their watcher, role guides), and the fixture with its scripted and live runs. No UI yet.
+`shared`, `mcp` (the `program` server and the `program-mod`), `daemon` (store, gate, owner API, local, lead and scripted backends, workspace and sandbox, push hooks, transcript and repository views, a replay server for recorded runs), `ui` (Astro 7 and Preact: home, org chart with each agent's goal, messages and transcript, repository, message stream, program lead chat), and the fixture with scripted and live runs.
 
 ## Next
 
-1. Milestone 2's live run: `node fixtures/live/m2.ts`, after the role guides gain the branch conventions.
-2. Milestone 3: the escalation flows. The `project` tool and the owner's approval already exist and run in milestones 1 and 2; what's left is the publish escalation and its live run.
-3. Milestone 5's UI can start: the event format has settled.
-4. Milestone 4 needs the owner for two setup steps (`cloudflared` login, the cloud environment), only when it starts.
+1. Milestone 3's live run: read it, and record it.
+2. Milestone 5's live run: follow milestones 1–3's flows in the UI against a live daemon, and use its approve and chat controls.
+3. Milestone 4 (cloud) needs the owner for two setup steps: logging `cloudflared` in, and creating the cloud environment in claude.ai. Both are needed only when it starts.
+4. Milestone 6 (the capstone) needs decisions first: its scale, crates for the workers, and the steering check.
 
 ## Unverified
 

@@ -1,0 +1,100 @@
+// Milestone 3, scripted: a reserved call rises from a worker to the owner, one
+// message per level, each adding its recommendation; the owner's answer comes
+// back down. A lead funds a worker from its own budget without asking anyone.
+// A second project's lead is refused until the owner approves the project.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
+import { agentByName, type Agent } from '../../packages/shared/src/index.ts';
+import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+
+const scripts: Record<string, Script> = {
+  async lead(ctx) {
+    await ctx.call('project', { name: 'core', budget: 4, purpose: 'truncate' });
+    await ctx.call('wait', { seconds: 10 });   // the owner approves
+    await ctx.call('spawn', { name: 'core-lead', project: 'core', brief: 'b', goal: 'g' });
+    // A second project: its lead waits on the owner's approval, whatever the lead tries.
+    await ctx.call('project', { name: 'docs', budget: 2, purpose: 'README' });
+    assert.match((await ctx.call('spawn', { name: 'docs-lead', project: 'docs', brief: 'b', goal: 'g' })).text, /hasn't approved docs/);
+    const up = await ctx.call('wait', { seconds: 10 });
+    assert.match(up.text, /core-lead:[\s\S]*w1 recommends[\s\S]*core-lead recommends/);
+    await ctx.call('send', { to: ['owner'], text: `Decision needed (reserved): publish pkg 0.2.0? ${up.text.split('\n').slice(2).join(' ')} lead recommends: publish after a smoke install.` });
+    const decision = await ctx.call('wait', { seconds: 10 });
+    assert.match(decision.text, /Message from owner:\n\nNot yet/);
+    await ctx.call('send', { to: ['core-lead'], text: 'Owner: not yet. Keep 0.2.0 prepared on main.' });
+    const approval = await ctx.call('wait', { seconds: 10 });   // the owner approves docs
+    assert.match(approval.text, /Approved docs/);
+    assert.match((await ctx.call('spawn', { name: 'docs-lead', project: 'docs', brief: 'b', goal: 'g' })).text, /Started docs-lead/);
+  },
+  async 'core-lead'(ctx) {
+    await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 0.05 });
+    const ask = await ctx.call('wait', { seconds: 10 });
+    assert.match(ask.text, /more budget/);
+    // Within its authority: a lead funds its own worker and tells no one above.
+    assert.match((await ctx.call('fund', { name: 'w1', amount: 0.2 })).text, /budget of 0.25/);
+    await ctx.call('send', { to: ['w1'], text: 'Funded.' });
+    const need = await ctx.call('wait', { seconds: 10 });
+    assert.match(need.text, /publish/);
+    await ctx.call('send', { to: ['lead'], text: `${need.text.replace(/^Message from w1:\n\n/, '')} core-lead recommends: publish; the tests pass on main.` });
+    const back = await ctx.call('wait', { seconds: 10 });
+    await ctx.call('send', { to: ['w1'], text: back.text });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  },
+  async w1(ctx) {
+    await ctx.call('send', { to: ['core-lead'], text: 'I need more budget for the release prep.' });
+    await ctx.call('wait', { seconds: 10 });
+    await ctx.call('send', { to: ['core-lead'], text: 'Publishing pkg 0.2.0 is reserved to the owner. w1 recommends: publish; CHANGELOG and version are ready.' });
+    await ctx.call('wait', { seconds: 10 });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  },
+  async 'docs-lead'(ctx) { await new Promise((r) => ctx.signal.addEventListener('abort', r)); },
+};
+
+test('milestone 3: escalation, funding, and project approval', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m3-'));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
+  const s = d.daemon.state;
+  const until = async (fn: () => unknown) => {
+    const end = Date.now() + 15_000;
+    while (!fn()) {
+      if (Date.now() > end || d.scripted!.errors.length) throw new Error(`stuck; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join('; ')}`);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    await until(() => s.projects.core);
+    d.daemon.approveProject('core');
+    d.daemon.say('Approved core.');
+    await until(() => s.messages.some((m) => m.to.includes('owner')));
+    const ask = s.messages.find((m) => m.to.includes('owner'))!;
+    // What reaches the owner is a decision to make, with each level's recommendation.
+    for (const level of ['w1 recommends', 'core-lead recommends', 'lead recommends']) assert.match(ask.text, new RegExp(level));
+    d.daemon.say('Not yet.');
+    await until(() => s.messages.some((m) => m.from === 'core-lead' && m.to.includes('w1') && /not yet/i.test(m.text)));
+    d.daemon.approveProject('docs');
+    d.daemon.say('Approved docs.');
+    await until(() => agentByName(s, 'docs-lead'));
+    assert.deepEqual(d.scripted!.errors, []);
+
+    const events = d.daemon.store.events();
+    // The funding stayed between core-lead and w1: nothing about budget went to the lead or the owner.
+    assert.equal(events.filter((e) => e.type === 'budget.funded').length, 1);
+    assert.ok(!s.messages.some((m) => /budget/.test(m.text) && (m.to.includes('lead') || m.to.includes('owner'))));
+    assert.equal(agentByName(s, 'w1')!.budget, 0.25);
+    // The second project's lead was refused before approval and admitted after.
+    const refused = events.find((e) => e.type === 'gate.refused' && e.data.limit === 'project')!;
+    const approved = events.find((e) => e.type === 'project.approved' && e.data.name === 'docs')!;
+    const admitted = events.find((e) => e.type === 'agent.spawned' && e.data.agent.name === 'docs-lead')!;
+    assert.ok(refused.seq < approved.seq && approved.seq < admitted.seq);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -87,15 +87,25 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
     description:
       'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
       'Keep it short, and point to files and SHAs instead of pasting them.',
-    inputSchema: { to: z.array(z.string()).min(1), text: z.string().min(1) },
-  }, (a) => run(() => platform.send(caller, a.to, a.text)));
+    // Lenient about shape: a single name, or `message` for `text`. A failed send
+    // made in parallel with a wait would leave an agent waiting on a report it never sent.
+    inputSchema: {
+      to: z.union([z.string(), z.array(z.string()).min(1)]),
+      text: z.string().min(1).optional(),
+      message: z.string().min(1).optional().describe('Same as text.'),
+    },
+  }, (a) => run(() => {
+    const text = a.text ?? a.message;
+    if (!text) throw new Refusal('Give the message in `text`.');
+    return platform.send(caller, typeof a.to === 'string' ? [a.to] : a.to, text);
+  }));
 
   s.registerTool('wait', {
     description:
       'Wait for a message or a new goal, when you have nothing to do until one arrives: a report\'s result, a reply, an approval. ' +
-      'Returns the messages as soon as any arrive, or after `seconds` (default 300, at most 600) with nothing. ' +
+      'Returns the messages as soon as any arrive, or after `seconds` (default and at most 240) with nothing; then call it again. ' +
       'Waiting this way costs nothing. Ending your turn to wait does not work while you have a goal: Claude Code sends you back to it.',
-    inputSchema: { seconds: z.number().int().nonnegative().max(600).optional() },
+    inputSchema: { seconds: z.number().int().nonnegative().max(240).optional() },
   }, (a) => run(() => platform.wait(caller, a.seconds)));
 
   s.registerTool('project', {

@@ -63,7 +63,7 @@ export class LocalBackend implements SessionBackend {
         sandbox: settings.sandbox as any,
         permissionMode: 'dontAsk',
         plugins: [{ type: 'local', path: MOD_DIR }],
-        mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` } } },
+        mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
         stderr: (d: string) => appendFileSync(log, d),

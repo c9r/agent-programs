@@ -42,7 +42,7 @@ export class LeadBackend implements SessionBackend {
     const mcpFile = join(session, 'mcp.json');
     writeFileSync(settingsFile, JSON.stringify(this.ws.settings(dirs), null, 2));
     writeFileSync(mcpFile, JSON.stringify({
-      mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` } } },
+      mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
     }), { mode: 0o600 });
     const env = { ...this.ws.env(dirs) };
     for (const dir of [dirs.cwd, ...dirs.extra]) ensureTrusted(this.claude, dir, env);
