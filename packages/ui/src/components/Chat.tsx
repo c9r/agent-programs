@@ -48,11 +48,15 @@ export function Chat({ v }: { v: View }) {
       <div style={{ flex: 1, overflowY: 'auto' }}>
         <div style={{ maxWidth: '780px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {turns.map((t) => t.goal ? (
-            <div class="small muted" style={{ textAlign: 'center', padding: '4px 0' }}>
-              <span class="pill warn">Goal</span> <span class="ink2">{t.text}</span> · {clock(t.ts)}
+            <div class="row small" style={{ alignItems: 'baseline', gap: '8px', padding: '4px 0' }}>
+              <span class="pill warn" style={{ flex: 'none' }}>Goal</span>
+              <div>
+                <div class="ink2">{t.text}</div>
+                <div class="muted" style={{ marginTop: '2px' }}>{clock(t.ts)}</div>
+              </div>
             </div>
           ) : t.mine ? (
-            <div style={{ alignSelf: 'flex-end', maxWidth: '78%', background: 'var(--sunk)', borderRadius: '14px', padding: '10px 14px' }}>
+            <div style={{ alignSelf: 'flex-end', maxWidth: '78%', background: 'var(--bubble)', borderRadius: '14px', padding: '10px 14px' }}>
               <div class="text">{t.text}</div>
               <div class="small muted" style={{ marginTop: '4px', textAlign: 'right' }}>{clock(t.ts)}</div>
             </div>
@@ -67,7 +71,7 @@ export function Chat({ v }: { v: View }) {
         </div>
       </div>
       <div style={{ padding: '0 24px 24px' }}>
-        <div class="card" style={{ maxWidth: '780px', margin: '0 auto', padding: '10px 12px', borderRadius: '16px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+        <div class="card" style={{ maxWidth: '780px', margin: '0 auto', padding: '10px 12px', borderRadius: '16px', boxShadow: '0 1px 2px var(--shadow)' }}>
           <textarea
             value={text} disabled={!v.live}
             onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}

@@ -35,7 +35,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
           </div>
         </div>
         <div class="row">
-          {names.map((n) => <a href={`#/repo/${n}`} class="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', background: n === current ? 'var(--ink)' : undefined, color: n === current ? '#fbfaf6' : undefined, borderColor: n === current ? 'var(--ink)' : undefined }}>{n}</a>)}
+          {names.map((n) => <a href={`#/repo/${n}`} class="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', background: n === current ? 'var(--ink)' : undefined, color: n === current ? 'var(--on-ink)' : undefined, borderColor: n === current ? 'var(--ink)' : undefined }}>{n}</a>)}
         </div>
       </div>
 

@@ -1,31 +1,49 @@
 /* The program UI's system: warm paper, a serif for the program's own words,
-   a sans for the interface, and one accent. Matched to claude.ai by eye; none
-   of its assets. */
+   a sans for the interface, and one accent, in light and dark. Matched to
+   claude.ai by eye; none of its assets. */
 :root {
-  --paper: #f6f4ee;
-  --sidebar: #efece4;
-  --surface: #fdfcf9;
-  --sunk: #f1eee6;
-  --line: #e3ddd0;
-  --line-strong: #d3cbbb;
-  --ink: #2a2925;
-  --ink-2: #57544c;
-  --muted: #8a857a;
-  --accent: #b5562f;
-  --accent-soft: #f3e4da;
-  --working: #c26a2d;
-  --waiting: #5f7894;
-  --idle: #a19c90;
-  --ok: #4f7a4b;
-  --ok-soft: #e4ecdf;
-  --bad: #b3362a;
-  --bad-soft: #f6e0dc;
+  /* Each color is its light and dark value; color-scheme picks one. It follows
+     the system, unless the owner chose Light or Dark (data-theme). */
+  color-scheme: light dark;
+  --paper: light-dark(#f6f4ee, #262624);
+  --sidebar: light-dark(#efece4, #1f1e1c);
+  --surface: light-dark(#fdfcf9, #30302d);
+  --sunk: light-dark(#f1eee6, #1c1b19);
+  --bubble: light-dark(#ece8de, #353430);
+  --line: light-dark(#e3ddd0, #3d3b37);
+  --line-strong: light-dark(#d3cbbb, #4d4a44);
+  --ink: light-dark(#2a2925, #ece9e1);
+  --ink-2: light-dark(#57544c, #c3beb3);
+  --muted: light-dark(#8a857a, #8f8a7f);
+  --accent: light-dark(#b5562f, #e08a62);
+  --accent-soft: light-dark(#f3e4da, #3c2c24);
+  --working: light-dark(#c26a2d, #e0884a);
+  --waiting: light-dark(#5f7894, #8aa3bf);
+  --idle: light-dark(#a19c90, #7c776c);
+  --ok: light-dark(#4f7a4b, #8fbb88);
+  --ok-soft: light-dark(#e4ecdf, #26321f);
+  --bad: light-dark(#b3362a, #ee7a6c);
+  --bad-soft: light-dark(#f6e0dc, #3d2420);
+  --accent-line: light-dark(#ecd3c3, #5a3d2f);
+  --held: light-dark(#e2c4b2, #7a5644);
+  --hover: light-dark(rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.05));
+  --btn-hover: light-dark(#ffffff, #383834);
+  --on-ink: light-dark(#fbfaf6, #1f1e1c);
+  --ink-hover: light-dark(#3b3a35, #d8d4ca);
+  --shadow: light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.3));
+  --opus-bg: light-dark(#efe3f0, #3a2c3d);
+  --opus-fg: light-dark(#6d3f73, #d6b2dc);
+  --haiku-bg: light-dark(#e2ecef, #24333a);
+  --haiku-fg: light-dark(#3c6370, #9cc4d1);
+  --fable-bg: light-dark(#f3e7d3, #3a3020);
+  --fable-fg: light-dark(#7a5420, #ddb77c);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --r: 10px;
-  color-scheme: light;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -61,14 +79,14 @@ h3 { font-size: 16px; line-height: 1.35; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 7px 10px; border-radius: 8px; text-decoration: none; color: var(--ink-2);
 }
-.nav a:hover { background: rgba(0,0,0,0.035); }
+.nav a:hover { background: var(--hover); }
 .nav a.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .nav .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .side-label { font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
 .needs { display: flex; flex-direction: column; gap: 6px; }
 .need {
   display: block; text-decoration: none; padding: 9px 10px; border-radius: 8px;
-  background: var(--accent-soft); border: 1px solid #ecd3c3;
+  background: var(--accent-soft); border: 1px solid var(--accent-line);
 }
 .need .k { font-size: 11.5px; color: var(--accent); font-weight: 600; }
 .need .t { font-size: 13px; line-height: 1.35; margin-top: 1px; }
@@ -108,9 +126,9 @@ h3 { font-size: 16px; line-height: 1.35; }
   display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px;
   border-radius: 10px; font-size: 11.5px; background: var(--sunk); color: var(--ink-2); white-space: nowrap;
 }
-.pill.opus { background: #efe3f0; color: #6d3f73; }
-.pill.haiku { background: #e2ecef; color: #3c6370; }
-.pill.fable { background: #f3e7d3; color: #7a5420; }
+.pill.opus { background: var(--opus-bg); color: var(--opus-fg); }
+.pill.haiku { background: var(--haiku-bg); color: var(--haiku-fg); }
+.pill.fable { background: var(--fable-bg); color: var(--fable-fg); }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--accent-soft); color: var(--accent); }
 
@@ -119,15 +137,15 @@ h3 { font-size: 16px; line-height: 1.35; }
   height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-strong);
   background: var(--surface); cursor: pointer; font-size: 13.5px;
 }
-.btn:hover { background: #fff; }
-.btn.primary { background: var(--ink); color: #fbfaf6; border-color: var(--ink); }
-.btn.primary:hover { background: #3b3a35; }
+.btn:hover { background: var(--btn-hover); }
+.btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.btn.primary:hover { background: var(--ink-hover); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
 .bar { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: flex; }
 .bar > i { display: block; height: 100%; }
 .bar .spent { background: var(--accent); }
-.bar .held { background: #e2c4b2; }
+.bar .held { background: var(--held); }
 
 .empty { color: var(--muted); padding: 28px; text-align: center; font-size: 13.5px; }
 
@@ -139,3 +157,12 @@ h3 { font-size: 16px; line-height: 1.35; }
 .kv dd { margin: 0; }
 .prose { font-family: var(--serif); font-size: 15.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---- Theme switch ---- */
+.theme { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--sunk); }
+.theme button {
+  flex: 1; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); font-size: 12px; cursor: pointer;
+}
+.theme button:hover { color: var(--ink); }
+.theme button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }

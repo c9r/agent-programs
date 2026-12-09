@@ -21,7 +21,7 @@ export function Messages({ v }: { v: View }) {
         </div>
         <div class="row">
           {(['all', 'up', 'down', 'across'] as const).map((f) => (
-            <button class="btn" style={{ background: filter === f ? 'var(--ink)' : undefined, color: filter === f ? '#fbfaf6' : undefined, borderColor: filter === f ? 'var(--ink)' : undefined }} onClick={() => setFilter(f)}>
+            <button class="btn" style={{ background: filter === f ? 'var(--ink)' : undefined, color: filter === f ? 'var(--on-ink)' : undefined, borderColor: filter === f ? 'var(--ink)' : undefined }} onClick={() => setFilter(f)}>
               {f === 'all' ? `All ${rows.length}` : `${ARROW[f]} ${WORD[f]} ${count(f)}`}
             </button>
           ))}

@@ -7,6 +7,7 @@ import { Org } from './Org.tsx';
 import { Repo } from './Repo.tsx';
 import { Messages } from './Messages.tsx';
 import { Chat } from './Chat.tsx';
+import { ThemeSwitch } from './Theme.tsx';
 
 type Route = { view: 'home' | 'org' | 'repo' | 'messages' | 'chat'; arg?: string; tab?: string };
 
@@ -93,6 +94,7 @@ export default function App() {
           <div class="row"><span>Spent</span><span class="num">{money(spent)} of {money(budget)}</span></div>
           <div class="bar"><i class="spent" style={{ width: `${budget ? Math.min(100, (spent / budget) * 100) : 0}%` }} /></div>
           {!v.connected && s.seq > 0 && <div class="small muted">Reconnecting…</div>}
+          <ThemeSwitch />
         </div>
       </aside>
       <main class="main">

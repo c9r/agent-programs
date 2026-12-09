@@ -15,7 +15,7 @@ function Approve({ p, live, by }: { p: Project; live: boolean; by: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
-    <div class="card card-pad row" style={{ alignItems: 'flex-start', gap: '16px', borderColor: '#ecd3c3' }}>
+    <div class="card card-pad row" style={{ alignItems: 'flex-start', gap: '16px', borderColor: 'var(--accent-line)' }}>
       <div class="grow">
         <div class="row"><h3>{p.name}</h3><span class="pill warn">Awaiting your approval</span></div>
         <div class="ink2" style={{ marginTop: '6px' }}><Rich text={p.purpose} /></div>
