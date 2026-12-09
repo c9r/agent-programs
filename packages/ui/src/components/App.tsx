@@ -7,7 +7,6 @@ import { Org } from './Org.tsx';
 import { Repo } from './Repo.tsx';
 import { Messages } from './Messages.tsx';
 import { Chat } from './Chat.tsx';
-import { ThemeMenu } from './Theme.tsx';
 
 type Route = { view: 'home' | 'org' | 'repo' | 'messages' | 'chat'; arg?: string; tab?: string };
 
@@ -128,8 +127,6 @@ export default function App() {
 
           <footer class="sidebar__foot">
             <Meter label="Spent" value={<>{money(spent)} <span class="t-meta">of {money(budget)}</span></>} spent={spent} given={budget} />
-            <div class="sidebar__rule" />
-            <ThemeMenu />
           </footer>
         </aside>
         <main class="main">
