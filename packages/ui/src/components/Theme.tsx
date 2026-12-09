@@ -1,34 +1,50 @@
 import { useState } from 'preact/hooks';
+import { ChoiceMenu, Icon, type MenuChoice } from '../design/index.ts';
 
 type Choice = 'system' | 'light' | 'dark';
 const KEY = 'theme';
+const CHOICES: Array<MenuChoice<Choice>> = [
+  { key: 'system', label: 'System', icon: 'system' },
+  { key: 'light', label: 'Light', icon: 'light' },
+  { key: 'dark', label: 'Dark', icon: 'dark' },
+];
 
-/** Reads the owner's choice; the page's head applies it before the first paint. */
+/**
+ * Reads the owner's choice; the page's head applies it before the first paint.
+ */
 function stored(): Choice {
   const v = localStorage.getItem(KEY);
   return v === 'light' || v === 'dark' ? v : 'system';
 }
 
-/** System, Light or Dark: the page follows the system unless the owner chose. */
-export function ThemeSwitch() {
+function apply(c: Choice): void {
+  if (c === 'system') {
+    localStorage.removeItem(KEY);
+    delete document.documentElement.dataset.theme;
+  } else {
+    localStorage.setItem(KEY, c);
+    document.documentElement.dataset.theme = c;
+  }
+}
+
+/**
+ * The theme, chosen once per device: a quiet labeled row at the foot of the
+ * sidebar, naming the current choice, that opens a menu of the three.
+ */
+export function ThemeMenu() {
   const [choice, setChoice] = useState<Choice>(stored);
-  const pick = (c: Choice) => {
-    setChoice(c);
-    if (c === 'system') {
-      localStorage.removeItem(KEY);
-      delete document.documentElement.dataset.theme;
-    } else {
-      localStorage.setItem(KEY, c);
-      document.documentElement.dataset.theme = c;
-    }
-  };
+  const current = CHOICES.find((c) => c.key === choice)!;
   return (
-    <div class="theme" role="group" aria-label="Theme">
-      {(['system', 'light', 'dark'] as const).map((c) => (
-        <button key={c} type="button" aria-pressed={choice === c} onClick={() => pick(c)}>
-          {c[0]!.toUpperCase() + c.slice(1)}
-        </button>
-      ))}
-    </div>
+    <ChoiceMenu
+      title="Theme"
+      choices={CHOICES}
+      value={choice}
+      onChange={(c) => { setChoice(c); apply(c); }}
+      trigger={<>
+        <Icon name="theme" />
+        <span>Theme</span>
+        <span class="sidebar__value">{current.label}</span>
+      </>}
+    />
   );
 }

@@ -1,0 +1,366 @@
+/* The system's components, built on the tokens alone. Each has one state
+   vocabulary: hover, active (pressed), focus-visible, disabled, and selected
+   where a choice is shown. The Preact components in this folder render these
+   classes; views compose the components and never restyle them. */
+@layer components {
+  /* ---- Button ----
+     secondary (the default) for most actions, primary for the one act a view
+     exists for, ghost for actions that sit in chrome or among content. */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5);
+    flex: none;
+    block-size: var(--size-control-md);
+    padding-inline: var(--space-3);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .btn:hover:not(:disabled) { background: var(--color-surface-overlay); border-color: var(--color-border-hover); }
+  .btn:active:not(:disabled) { background: var(--color-surface-sunken); }
+  .btn:disabled { cursor: not-allowed; color: var(--color-text-disabled); background: transparent; border-color: var(--color-border); }
+
+  .btn--primary { background: var(--color-inverse); border-color: var(--color-inverse); color: var(--color-text-on-inverse); }
+  .btn--primary:hover:not(:disabled) { background: var(--color-inverse-hover); border-color: var(--color-inverse-hover); }
+  .btn--primary:active:not(:disabled) { background: var(--color-inverse); }
+  .btn--primary:disabled { background: var(--color-surface-sunken); border-color: transparent; }
+
+  .btn--ghost { background: transparent; border-color: transparent; color: var(--color-text-secondary); }
+  .btn--ghost:hover:not(:disabled) { background: var(--color-surface-hover); border-color: transparent; color: var(--color-text); }
+  .btn--ghost:active:not(:disabled) { background: var(--color-surface-pressed); }
+  .btn--ghost[aria-expanded="true"] { background: var(--color-surface-pressed); color: var(--color-text); }
+
+  /* text: an action inside running content, aligned to the text's edge. */
+  .btn--text { block-size: auto; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font-size: var(--text-sm); }
+  .btn--text:hover:not(:disabled) { background: none; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-border-hover); text-underline-offset: var(--underline-offset); }
+  .btn--text:active:not(:disabled) { background: none; }
+
+  .btn--sm { block-size: var(--size-control-sm); padding-inline: var(--space-2-5); font-size: var(--text-sm); border-radius: var(--radius-sm); }
+  .btn--icon { inline-size: var(--size-control-md); padding-inline: 0; }
+  .btn--icon.btn--sm { inline-size: var(--size-control-sm); }
+  .btn--block { inline-size: 100%; justify-content: flex-start; }
+  /* row: a full-width ghost button that sits among navigation, in its
+     weight. */
+  .btn--row { font-weight: var(--weight-normal); padding-inline: var(--space-2-5); gap: var(--space-2); }
+
+  /* ---- Icon ---- */
+  .icon {
+    inline-size: var(--size-icon); block-size: var(--size-icon); flex: none;
+    fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon--sm { inline-size: var(--size-icon-sm); block-size: var(--size-icon-sm); }
+
+  /* ---- Link ----
+     An agent's name links to its place in the org chart; it reads as a name,
+     underlined only on hover. Other links are underlined. */
+  .link { color: var(--color-text-secondary); text-decoration: underline; text-decoration-color: var(--color-border-hover); }
+  .link:hover { color: var(--color-text); text-decoration-color: currentColor; }
+  .agent { font-weight: var(--weight-strong); color: var(--color-text); text-decoration: none; }
+  a.agent:hover { text-decoration: underline; text-decoration-color: var(--color-border-hover); }
+
+  /* ---- Badge ---- */
+  .badge {
+    display: inline-flex; align-items: center; gap: var(--space-1); flex: none;
+    block-size: var(--size-badge);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-full);
+    border: var(--border-width) solid transparent;
+    background: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .badge--outline { background: transparent; border-color: var(--color-border-strong); color: var(--color-text-tertiary); }
+  .badge--accent { background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .badge--success { background: var(--color-success-soft); color: var(--color-success); }
+  .badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }
+  .badge--opus { background: var(--color-opus-bg); color: var(--color-opus-fg); }
+  .badge--haiku { background: var(--color-haiku-bg); color: var(--color-haiku-fg); }
+  .badge--fable { background: var(--color-fable-bg); color: var(--color-fable-fg); }
+  .badge--count { min-inline-size: var(--size-badge); justify-content: center; padding-inline: var(--space-1-5); }
+
+  /* ---- Status dot: the five agent states ----
+     working pulses, waiting is a ring (a turn held open, spending nothing),
+     idle is filled grey, stopped and retired a faint ring, failed red. */
+  .dot {
+    display: inline-block; flex: none;
+    inline-size: var(--size-dot); block-size: var(--size-dot);
+    border-radius: var(--radius-full);
+    background: var(--color-state-idle);
+  }
+  .dot--working { background: var(--color-state-working); animation: dot-pulse var(--duration-pulse) ease-in-out infinite; }
+  .dot--starting { background: var(--color-state-working); opacity: var(--opacity-faint); }
+  .dot--waiting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--color-state-waiting); }
+  .dot--idle { background: var(--color-state-idle); }
+  .dot--stopped, .dot--retired { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--color-state-ended); }
+  .dot--failed { background: var(--color-state-failed); }
+  .dot--owner { background: var(--color-owner); }
+  @keyframes dot-pulse { 50% { opacity: var(--opacity-pulse); } }
+
+  /* ---- Card ---- */
+  .card {
+    background: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-raised);
+    min-inline-size: 0;
+    /* Clip without becoming a scroll container, so sticky parts inside work. */
+    overflow: clip;
+  }
+  .card--accent { border-color: var(--color-accent-border); }
+  .card__body { padding: var(--space-4) var(--space-5); }
+  .card__body + .card__body { border-block-start: var(--border-width) solid var(--color-border); }
+
+  /* ---- List: rows divided by hairlines, inside a card or on their own ---- */
+  .list { display: flex; flex-direction: column; list-style: none; }
+  .list__row { padding: var(--space-3) var(--space-5); min-inline-size: 0; }
+  .list__row + .list__row { border-block-start: var(--border-width) solid var(--color-border); }
+  .list--dense .list__row { padding-block: var(--space-2); }
+  .list__row.list__day { padding-block: var(--space-2) var(--space-1-5); background: var(--color-surface-sunken); }
+  .list__foot { padding: var(--space-2-5) var(--space-5); border-block-start: var(--border-width) solid var(--color-border); }
+
+  /* ---- Tabs: views of one thing (a repository, an agent's record) ---- */
+  .tabs {
+    display: flex; gap: var(--space-5);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .tab {
+    position: relative;
+    display: inline-flex; align-items: center; gap: var(--space-1-5);
+    block-size: var(--size-tab);
+    padding: 0; border: 0; background: none;
+    color: var(--color-text-tertiary);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--ease-standard);
+  }
+  .tab:hover { color: var(--color-text); }
+  .tab::after {
+    content: ""; position: absolute; inset-inline: 0; inset-block-end: calc(-1 * var(--border-width));
+    block-size: var(--border-width-strong); background: transparent;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--color-text); }
+  .tab[aria-selected="true"]::after, .tab[aria-current="page"]::after { background: var(--color-text); }
+  .tab:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+  .tab .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
+
+  /* ---- Segmented control: one choice among a few, in place ---- */
+  .segmented {
+    display: inline-flex; gap: var(--space-0-5); flex: none;
+    padding: var(--space-0-5);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    border: var(--border-width) solid var(--color-border);
+  }
+  .segmented__item {
+    display: inline-flex; align-items: center; gap: var(--space-1-5);
+    block-size: calc(var(--size-control-md) - 3 * var(--space-0-5));
+    padding-inline: var(--space-2-5);
+    border: 0; border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  }
+  .segmented__item:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover); }
+  .segmented__item[aria-checked="true"] {
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-raised);
+  }
+  .segmented__item:disabled { cursor: not-allowed; color: var(--color-text-disabled); }
+  .segmented__item .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
+  .segmented__item:disabled .t-num { color: inherit; }
+  .segmented--sm .segmented__item { block-size: calc(var(--size-control-sm) - 3 * var(--space-0-5)); padding-inline: var(--space-2); }
+
+  /* ---- Menu: a popover of choices, opened from a button ---- */
+  .menu-anchor { position: relative; }
+  .menu {
+    position: absolute; z-index: var(--z-overlay);
+    inset-inline: 0;
+    min-inline-size: var(--size-menu);
+    padding: var(--space-1);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-overlay);
+    box-shadow: var(--shadow-overlay);
+    transform-origin: bottom center;
+    animation: menu-in var(--duration-moderate) var(--ease-out);
+  }
+  .menu--up { inset-block-end: calc(100% + var(--space-1-5)); }
+  .menu--down { inset-block-start: calc(100% + var(--space-1-5)); transform-origin: top center; }
+  .menu__label { padding: var(--space-2) var(--space-2-5) var(--space-1); }
+  .menu__item {
+    display: flex; align-items: center; gap: var(--space-2-5);
+    inline-size: 100%;
+    block-size: var(--size-control-md);
+    padding-inline: var(--space-2-5);
+    border: 0; border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    text-align: start;
+  }
+  .menu__item:hover, .menu__item:focus-visible { background: var(--color-surface-hover); outline: none; }
+  .menu__item:active { background: var(--color-surface-pressed); }
+  .menu__item .icon { color: var(--color-text-secondary); }
+  .menu__check { margin-inline-start: auto; color: var(--color-text); visibility: hidden; }
+  .menu__item[aria-checked="true"] .menu__check { visibility: visible; }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(var(--space-1)) scale(var(--scale-enter)); } }
+
+  /* ---- Text input ---- */
+  .field { display: flex; flex-direction: column; gap: var(--space-1-5); }
+  .field__label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-secondary); }
+  .field__hint { font-weight: var(--weight-normal); color: var(--color-text-tertiary); }
+  .input {
+    inline-size: 100%;
+    min-block-size: var(--size-control-md);
+    padding: var(--space-1-5) var(--space-3);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    line-height: var(--leading-normal);
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  textarea.input { resize: vertical; padding-block: var(--space-2); }
+  .input::placeholder { color: var(--color-text-tertiary); }
+  .input:hover:not(:disabled) { border-color: var(--color-border-hover); }
+  .input:focus-visible { border-color: var(--color-focus); outline-offset: 0; outline-width: var(--border-width); }
+  .input:disabled { background: var(--color-surface-sunken); color: var(--color-text-disabled); cursor: not-allowed; }
+  select.input { inline-size: auto; padding-inline-end: var(--space-8); }
+
+  /* ---- Composer: the box the owner writes to the program lead in ---- */
+  .composer {
+    display: flex; flex-direction: column; gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-2-5) var(--space-4);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-composer);
+    transition: border-color var(--duration-fast) var(--ease-standard);
+  }
+  .composer:hover { border-color: var(--color-border-hover); }
+  .composer:focus-within { border-color: var(--color-focus); }
+  .composer__input {
+    inline-size: 100%;
+    min-block-size: calc(2lh);
+    max-block-size: 40vh;
+    padding: var(--space-1) 0;
+    border: 0; outline: none; resize: none;
+    background: transparent;
+    font-size: var(--text-lg);
+    line-height: var(--leading-normal);
+    field-sizing: content;
+  }
+  .composer__input::placeholder { color: var(--color-text-tertiary); }
+  .composer__bar { display: flex; align-items: center; gap: var(--space-3); }
+  .composer__note { flex: 1; min-inline-size: 0; }
+
+  /* ---- Callout: a condition the owner should know, in place ---- */
+  .callout {
+    display: flex; gap: var(--space-2-5); align-items: flex-start;
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+    font-size: var(--text-md);
+  }
+  .callout > .icon { margin-block-start: var(--space-0-5); color: var(--color-text-tertiary); }
+  .callout__body { flex: 1; min-inline-size: 0; }
+  .callout__title { color: var(--color-text); font-weight: var(--weight-strong); }
+  .callout--accent { background: var(--color-accent-soft); border-color: var(--color-accent-border); }
+  .callout--accent > .icon { color: var(--color-accent); }
+  .callout--danger { background: var(--color-danger-soft); border-color: var(--color-danger-border); }
+  .callout--danger > .icon { color: var(--color-danger); }
+
+  /* ---- Empty state: said plainly, where the content would be ---- */
+  .empty { padding: var(--space-4) var(--space-5); color: var(--color-text-tertiary); }
+  .empty__title { color: var(--color-text-secondary); font-weight: var(--weight-medium); }
+
+  /* ---- Meter: spend against what was given ---- */
+  .meter { display: flex; flex-direction: column; gap: var(--space-1-5); }
+  .meter__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); }
+  .meter__label { color: var(--color-text-secondary); }
+  .meter__value { color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .meter__value .t-meta { font-size: inherit; }
+  .meter__track {
+    display: flex; overflow: hidden;
+    block-size: var(--size-meter);
+    border-radius: var(--radius-full);
+    background: var(--color-meter-track);
+  }
+  .meter__fill, .meter__reserve { flex: none; block-size: 100%; inline-size: calc(var(--share) * 1%); }
+  .meter__fill { background: var(--color-meter-fill); }
+  .meter__reserve { background: var(--color-meter-reserve); }
+  .meter__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); color: var(--color-text-tertiary); }
+  .meter__key { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+  .meter__key::before { content: ""; inline-size: var(--size-swatch); block-size: var(--size-swatch); border-radius: var(--radius-xs); background: var(--color-meter-fill); }
+  .meter__key--reserve::before { background: var(--color-meter-reserve); }
+
+  /* ---- Disclosure: long text the owner opens when they want it ---- */
+  .disclosure > summary {
+    display: flex; align-items: baseline; gap: var(--space-1-5);
+    list-style: none; cursor: pointer;
+    color: var(--color-text-secondary);
+  }
+  .disclosure > summary::-webkit-details-marker { display: none; }
+  .disclosure > summary:hover { color: var(--color-text); }
+  .disclosure > summary .icon { align-self: center; transition: transform var(--duration-fast) var(--ease-standard); color: var(--color-text-tertiary); }
+  .disclosure[open] > summary .icon { transform: rotate(90deg); }
+  .disclosure__body { margin-block-start: var(--space-2); }
+
+  /* ---- Expandable: a long message, cut to a few lines until opened ---- */
+  .expandable__clip { max-block-size: var(--clip); overflow: hidden; }
+  .expandable__clip[data-long] { mask-image: linear-gradient(to bottom, #000 calc(100% - 3lh), transparent); }
+  .expandable__toggle { margin-block-start: var(--space-1-5); }
+
+  /* ---- Rich text: an agent's words, with its lists and code kept ---- */
+  .rich { overflow-wrap: anywhere; }
+  .rich > * + * { margin-block-start: var(--flow-block); }
+  .rich ul, .rich ol { padding-inline-start: var(--flow-indent); }
+  .rich ul { list-style: disc; }
+  .rich ol { list-style: decimal; }
+  .rich li + li { margin-block-start: var(--flow-item); }
+  .rich li::marker { color: var(--color-text-tertiary); }
+  .rich code {
+    padding: var(--code-pad);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-sunken);
+    font-size: var(--code-scale);
+    overflow-wrap: anywhere;
+  }
+  .rich--plain code { padding: 0; background: none; }
+  .t-prose .rich code, .rich.t-prose code { font-size: var(--code-scale-prose); }
+
+  /* ---- Time ---- */
+  .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---- Agent row: an agent as one line, wherever agents are listed ---- */
+  .agent-row {
+    display: grid;
+    grid-template-columns: var(--size-dot) minmax(0, 1fr) auto var(--size-spend-column);
+    align-items: baseline;
+    column-gap: var(--space-2-5);
+    min-block-size: var(--size-control-sm);
+  }
+  /* The dot sits on the baseline, so it lines up with the name's x-height. */
+  .agent-row > .dot { align-self: baseline; }
+  .agent-row__name { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; }
+  .agent-row__spend { text-align: end; font-size: var(--text-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+}

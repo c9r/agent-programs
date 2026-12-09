@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { apply, emptyState, type Agent, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { apply, emptyState, LIVE, type Agent, type ProgramEvent, type ProgramState } from '@ap/shared';
 
 /**
  * The program as the UI sees it: the same fold of the event log the daemon
@@ -85,26 +85,40 @@ export async function post(path: string, body: unknown): Promise<{ ok: boolean; 
 
 // ---- Words and numbers, as the owner reads them ----
 
+/**
+ * Dollars. Budgets are whole dollars and read as "$30"; spend reads to the
+ * cent, "$14.30", so a column of it lines up.
+ */
 export function money(n: number): string {
   if (n === 0) return '$0';
   if (n < 0.01) return '<$0.01';
   if (Number.isInteger(n)) return `$${n}`;
-  return `$${n < 10 ? n.toFixed(2) : n.toFixed(1)}`;
+  return `$${n.toFixed(2)}`;
 }
 
-export function ago(ts: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - Date.parse(ts)) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+/**
+ * When the page reads time from: now in a live program, the last event in a
+ * recorded run.
+ */
+export function clockOf(v: View, now: number): { live: boolean; now: number } {
+  if (v.live) return { live: true, now };
+  const last = v.events[v.events.length - 1];
+  return { live: false, now: last ? Date.parse(last.ts) : now };
 }
 
-export function clock(ts: string): string {
-  return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+/**
+ * The live agents by state, the zeros left out: "3 live: 1 working, 2 waiting".
+ */
+export function liveSummary(agents: Agent[]): string | null {
+  const live = agents.filter((a) => LIVE.has(a.state));
+  if (!live.length) return null;
+  const order: Array<Agent['state']> = ['working', 'waiting', 'idle', 'starting'];
+  const parts = order.map((st) => [st, live.filter((a) => a.state === st).length] as const).filter(([, n]) => n > 0);
+  if (parts.length === 1) return live.length === 1 ? `1 live, ${parts[0]![0]}` : `${live.length} live, all ${parts[0]![0]}`;
+  return `${live.length} live: ${parts.map(([st, n]) => `${n} ${st}`).join(', ')}`;
 }
 
-/** A model's family, for its pill: opus, haiku, fable. */
+/** A model's family, for its badge: opus, haiku, fable. */
 export function family(model: string): string {
   return /fable|mythos/.test(model) ? 'fable' : /haiku/.test(model) ? 'haiku' : /opus/.test(model) ? 'opus' : 'other';
 }
@@ -115,7 +129,10 @@ export const STATE_WORD: Record<Agent['state'], string> = {
   starting: 'Starting', working: 'Working', waiting: 'Waiting', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed',
 };
 
-/** Which way a message went in the org chart: up to a supervisor, down to a report, or across. */
+/**
+ * Which way a message went in the org chart: up to a supervisor, down to a
+ * report, or across.
+ */
 export function direction(s: ProgramState, from: string, to: string): 'up' | 'down' | 'across' {
   if (to === 'owner') return 'up';
   if (from === 'owner' || from === 'platform') return 'down';
@@ -127,7 +144,10 @@ export function direction(s: ProgramState, from: string, to: string): 'up' | 'do
   return 'across';
 }
 
-/** What an agent was given: its starting budget plus what its supervisor funded since. */
+/**
+ * What an agent was given: its starting budget plus what its supervisor funded
+ * since.
+ */
 export function given(v: View, id: string): number {
   let total = 0;
   for (const e of v.events) {

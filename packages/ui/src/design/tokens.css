@@ -1,0 +1,192 @@
+/* The design system's tokens: every raw value the UI uses, named for its role.
+   Nothing outside this file names a color, size, duration or shadow. A color
+   that differs by scheme is a light-dark() pair; color-scheme picks one, and
+   follows the system unless the owner chose Light or Dark (data-theme). */
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* ---- Surfaces, from the page up ---- */
+    --color-bg: light-dark(#f6f4ee, #262624);
+    --color-bg-chrome: light-dark(#efece4, #1f1e1c);
+    --color-surface: light-dark(#fdfcf9, #30302d);
+    --color-surface-overlay: light-dark(#ffffff, #383835);
+    --color-surface-sunken: light-dark(#f2efe7, #292826);
+    --color-surface-owner: light-dark(#ebe6db, #3b3a36);
+    --color-surface-selected: light-dark(#fdfcf9, #353431);
+    --color-surface-hover: light-dark(rgb(40 30 20 / 0.045), rgb(255 250 240 / 0.05));
+    --color-surface-pressed: light-dark(rgb(40 30 20 / 0.08), rgb(255 250 240 / 0.09));
+
+    /* ---- Text, by emphasis ---- */
+    --color-text: light-dark(#2a2925, #ece9e1);
+    --color-text-secondary: light-dark(#57544c, #c3beb3);
+    --color-text-tertiary: light-dark(#6b665c, #a29d92);
+    --color-text-disabled: light-dark(#aaa496, #6c6860);
+
+    /* ---- Lines ---- */
+    --color-border: light-dark(#e3ddd0, #3d3b37);
+    --color-border-strong: light-dark(#d1c9b9, #4f4c46);
+    --color-border-hover: light-dark(#bfb6a4, #625e57);
+
+    /* ---- Inverse: the primary action, and a chosen segment ---- */
+    --color-inverse: light-dark(#2a2925, #ece9e1);
+    --color-inverse-hover: light-dark(#3d3b36, #d9d5cb);
+    --color-text-on-inverse: light-dark(#fbfaf6, #1f1e1c);
+
+    /* ---- The one accent: what needs the owner, and spend ---- */
+    --color-accent: light-dark(#b5562f, #e08a62);
+    --color-accent-text: light-dark(#9c4422, #eba07c);
+    --color-accent-soft: light-dark(#f4e5da, #3c2c24);
+    --color-accent-border: light-dark(#e9cdbb, #5d3f30);
+
+    /* ---- Feedback ---- */
+    --color-success: light-dark(#3f6a3b, #8fbb88);
+    --color-success-soft: light-dark(#e6ede0, #27321f);
+    --color-danger: light-dark(#b3362a, #ee7a6c);
+    --color-danger-soft: light-dark(#f7e2dd, #3d2420);
+    --color-danger-border: light-dark(#ecc5bd, #5e3029);
+    --color-focus: light-dark(#3a6fc0, #86ade8);
+
+    /* ---- Agent states: the platform's own words, one mark each ---- */
+    --color-state-working: light-dark(#c8662a, #e8894a);
+    --color-state-waiting: light-dark(#56708c, #8aa3bf);
+    --color-state-idle: light-dark(#a19c90, #7c776c);
+    --color-state-ended: light-dark(#c2b9a7, #625e57);
+    --color-state-failed: var(--color-danger);
+    --color-owner: var(--color-text);
+
+    /* ---- Model families ---- */
+    --color-opus-bg: light-dark(#efe3f0, #3a2c3d);
+    --color-opus-fg: light-dark(#6d3f73, #d6b2dc);
+    --color-haiku-bg: light-dark(#e2ecef, #24333a);
+    --color-haiku-fg: light-dark(#3c6370, #9cc4d1);
+    --color-fable-bg: light-dark(#f3e7d3, #3a3020);
+    --color-fable-fg: light-dark(#7a5420, #ddb77c);
+
+    /* ---- Meter ---- */
+    --color-meter-track: light-dark(#e9e4d9, #3d3c38);
+    --color-meter-fill: var(--color-accent);
+    --color-meter-reserve: light-dark(#e3c5b2, #7a5644);
+
+    /* ---- Elevation: a surface's border and shadow together ---- */
+    --shadow-raised: 0 1px 2px light-dark(rgb(60 40 20 / 0.04), rgb(0 0 0 / 0.25));
+    --shadow-overlay:
+      0 1px 2px light-dark(rgb(60 40 20 / 0.06), rgb(0 0 0 / 0.3)),
+      0 10px 28px -6px light-dark(rgb(60 40 20 / 0.16), rgb(0 0 0 / 0.55));
+    --shadow-composer: 0 2px 10px -2px light-dark(rgb(60 40 20 / 0.08), rgb(0 0 0 / 0.35));
+
+    /* ---- Type ---- */
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --text-xs: 11.5px;
+    --text-sm: 12.5px;
+    --text-md: 14px;
+    --text-lg: 15.5px;
+    --text-xl: 18px;
+    --text-2xl: 21px;
+    --text-3xl: 30px;
+    --leading-tight: 1.25;
+    --leading-snug: 1.4;
+    --leading-normal: 1.5;
+    --leading-prose: 1.6;
+    --weight-normal: 400;
+    --weight-medium: 500;
+    --weight-strong: 590;
+    --tracking-label: 0.045em;
+    --tracking-heading: -0.005em;
+    /* Mono reads larger than the text around it; set inline, it shrinks. */
+    --mono-scale: 0.9em;
+    --code-scale: 0.86em;
+    --code-scale-prose: 0.82em;
+    --code-pad: 0.05em 0.25em;
+    --underline-offset: 0.18em;
+    /* Rich text's rhythm, in ems so it follows the text it sets. */
+    --flow-block: 0.6em;
+    --flow-item: 0.15em;
+    --flow-indent: 1.25em;
+
+    /* ---- Space: a 4 px grid ---- */
+    --space-0-5: 2px;
+    --space-1: 4px;
+    --space-1-5: 6px;
+    --space-2: 8px;
+    --space-2-5: 10px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* ---- Shape ---- */
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 18px;
+    --radius-full: 999px;
+    --border-width: 1px;
+    --border-width-strong: 2px;
+    --ring-thin: 1.5px;
+    --ring: 2px;
+
+    /* ---- Sizes ---- */
+    --size-control-sm: 28px;
+    --size-control-md: 32px;
+    --size-badge: 20px;
+    --size-icon: 16px;
+    --size-icon-sm: 14px;
+    --size-swatch: 8px;
+    --size-tab: 36px;
+    --size-menu: 200px;
+    --size-card-min: 340px;
+    --size-chat-head: 56px;
+    --size-code-block: 260px;
+    --size-time-column: 72px;
+    --size-spend-column: 56px;
+    --size-dot: 8px;
+    --size-meter: 6px;
+    --size-sidebar: 256px;
+    --size-page: 1040px;
+    --size-page-wide: 1240px;
+    --size-chat: 760px;
+    --size-measure: 72ch;
+    --size-bubble: 85%;
+
+    --icon-stroke: 1.4;
+
+    /* ---- Emphasis by opacity ---- */
+    --opacity-dim: 0.6;
+    --opacity-faint: 0.5;
+    --opacity-pulse: 0.3;
+
+    /* ---- Focus ---- */
+    --focus-width: 2px;
+    --focus-offset: 2px;
+
+    /* ---- Motion ---- */
+    --duration-fast: 120ms;
+    --duration-moderate: 200ms;
+    --duration-pulse: 1.6s;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-out: cubic-bezier(0, 0, 0.2, 1);
+    --scale-enter: 0.98;
+
+    /* ---- Stacking ---- */
+    --z-sticky: 10;
+    --z-overlay: 40;
+  }
+
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-moderate: 0ms;
+    }
+  }
+}
