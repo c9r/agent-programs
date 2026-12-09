@@ -151,6 +151,19 @@ Scores are on the 1,816 hidden tests that should run. All three arms' final engi
 - **What it shows: the platform functions on real work for hours.** Across the three arms it ran 21 agents. Nothing failed, and none of the arms' agents sent the owner anything but the single lead's one message. The program and flat leads set 38 goals for their reports, allocated budgets from their own headroom, stopped workers whose slices had landed, and took the steer without the owner directing anyone below the lead. The harness checkpointed every move of each `main` (85 in all), and the guard stopped everything cleanly at its limit.
 - **What it doesn't show:** which depth is better. The arms finished within 2.3 points of each other, one run each, on a benchmark they nearly saturated. The flat arm's lead is within noise. The depth-2 lead's choice not to use projects is the telling result: for one deliverable with one test suite, a lead with project-level authority judged that projects add nothing, and that is the correct call. Depth earns its keep only where the work has separately coordinated parts, which is what the capstone, the git host, is for.
 
+### The capstone: the git host program
+
+*Started 06:28 on December 9 (14:28 UTC): `node fixtures/capstone/githost/run.ts --name capstone`, in `~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`.*
+
+- **The battery was checked before it judged anything.** A reference host, stock `git http-backend` behind the acceptance interface (`fixtures/capstone/githost/ref-host/`), passes all 32 checks. The same host with seven deliberate faults (no authentication, everyone allowed everything, attribution taken from the commit's author) fails exactly those seven. Native timings for the large history, as a baseline: push 0.8 s, full clone 0.6 s, shallow 0.4 s, blobless 0.4 s, fetch of one change 0.15 s.
+- **The battery runs the program's code under a sandbox of its own,** because it runs as the owner, outside the agents' sandbox. No file in the owner's home can be read but the Rust toolchain and the battery's caches, and the keychain is out of reach. The first version also denied *metadata* under home, so cargo couldn't resolve its own cache's path, and the battery reported the program's first two commits as not serving. The fault was the battery's. Metadata is allowed now; contents, the keychain and `~/.ssh` stay out of reach.
+- **Applying that fix meant restarting the harness,** which had loaded the battery at start. Three changes came of it, each right on its own:
+  - The harness runs the battery as a process of its own, so a battery fix applies to the next run without touching the program.
+  - `run.ts --resume <root>` picks up a program the harness started, and `--note` sends the lead a message from the owner; a signal now detaches the sessions instead of killing them.
+  - The platform tells each resumed agent it was restarted. Before, a resumed session sat idle until someone messaged it, which would have stalled every worker.
+  - Also, a lead's background session outlives the daemon, and resuming used to start a second one on the same conversation. The lead backend now reattaches to a session still running.
+- **The restart, at 26 minutes:** four Opus and Haiku workers mid-turn and the lead. The workers resumed with their memory and went back to work on the platform's notice; the lead was reattached, still one session. The owner's note corrected the two false battery results.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.

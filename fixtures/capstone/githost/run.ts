@@ -5,26 +5,36 @@
 // the UI or over Remote Control.
 //
 //   node fixtures/capstone/githost/run.ts [--budget 150] [--hours 12] [--name run]
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+//   node fixtures/capstone/githost/run.ts --resume <root> [--note "owner message"]
+//
+// --resume picks up a program this harness started, after the harness itself
+// had to restart: the daemon resumes its sessions, and the clock and the
+// battery's history carry on. --note sends the lead a message from the owner.
+import { execFile } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { git, startDaemon } from '../../../packages/daemon/src/index.ts';
 import { LIVE, programLead, type ProgramEvent } from '../../../packages/shared/src/index.ts';
-import { runBattery, type Scorecard } from './battery.ts';
+import type { Scorecard } from './battery.ts';
 import { GITHOST, createGithost, githostReach } from './setup.ts';
 
 const { values } = parseArgs({ options: {
   budget: { type: 'string', default: '150' },
   hours: { type: 'string', default: '12' },
   name: { type: 'string', default: 'run' },
+  resume: { type: 'string' },
+  note: { type: 'string' },
 } });
 const BUDGET = Number(values.budget);
 const HOURS = Number(values.hours);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
-const root = join(GITHOST, 'runs', `${values.name}-${stamp}`);
+const RESUME = values.resume !== undefined;
+const root = values.resume ?? join(GITHOST, 'runs', `${values.name}-${stamp}`);
 mkdirSync(join(root, 'battery'), { recursive: true });
-const t0 = Date.now();
+let t0 = Date.now();
 const clock = () => `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m`;
 const say = (...a: unknown[]) => {
   const line = [clock(), ...a].join(' ');
@@ -53,7 +63,7 @@ async function weeklyUsage(): Promise<number | null> {
   return null;
 }
 
-createGithost(root);
+if (!RESUME) createGithost(root);
 const d = await startDaemon({ root, reach: githostReach(root), remoteControl: true, ownerPort: 7712, agentPort: 7711 });
 const { daemon } = d;
 const store = daemon.store;
@@ -77,20 +87,44 @@ store.subscribe((e: ProgramEvent) => {
   if (e.type === 'gate.refused') say('refused', name(e.actor), e.data.request, `(${e.data.limit})`);
 });
 
-daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'haiku' });
-await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+if (RESUME) {
+  // The run's clock starts when the program did.
+  const first = store.events()[0];
+  if (first) t0 = Date.parse(first.ts);
+  say('resumed:', root);
+} else {
+  daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'haiku' });
+  await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+  say('started:', root);
+}
+if (values.note) {
+  daemon.say(values.note);
+  say('owner note:', values.note);
+}
 writeFileSync(join(root, 'owner.txt'), `UI login (works once): ${d.loginUrl()}\nRemote Control: ${programLead(daemon.state)?.url ?? 'see the UI'}\n`);
-say('started:', root);
 say('owner UI login:', d.loginUrl());
 
 // The battery, on every move of githost's main, one run at a time.
 const bare = join(root, 'repos', 'githost.git');
 // The seed commit is empty: there is nothing to check until the program lands
-// something.
-let tested: string | null = git(bare, 'rev-parse', 'main');
+// something. A resumed run checks main again, in case the battery changed.
+let tested: string | null = RESUME ? null : git(bare, 'rev-parse', 'main');
 let last: Scorecard | null = null;
 let running = false;
-const cards: Array<{ minutes: number; spent: number; sha: string; passed: number; total: number; served: boolean; timings: Record<string, number> }> = [];
+type Card = { minutes: number; spent: number; sha: string; passed: number; total: number; served: boolean; timings: Record<string, number> };
+const history = join(root, 'battery.jsonl');
+const cards: Card[] = existsSync(history) ? readFileSync(history, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+const exec = promisify(execFile);
+const BATTERY = new URL('./battery.ts', import.meta.url).pathname;
+
+// The battery runs as a process of its own, so a fix to it applies to the next
+// run without restarting the program.
+async function runBattery(sha: string, n: number): Promise<Scorecard> {
+  const out = join(root, 'battery', `${n}-${sha.slice(0, 7)}.json`);
+  const log = join(root, 'battery', `${n}-${sha.slice(0, 7)}.server.log`);
+  await exec('node', [BATTERY, bare, sha, '--out', out, '--log', log], { maxBuffer: 64 << 20, timeout: 60 * 60_000 });
+  return JSON.parse(readFileSync(out, 'utf8')) as Scorecard;
+}
 const spent = () => Object.values(daemon.state.agents).reduce((t, a) => t + a.spent, 0);
 
 async function battery(final = false): Promise<void> {
@@ -99,9 +133,8 @@ async function battery(final = false): Promise<void> {
   if (sha === tested && !final) return;
   running = true;
   try {
-    const card = await runBattery(bare, sha, join(root, 'battery', `${cards.length}-${sha.slice(0, 7)}.server.log`));
+    const card = await runBattery(sha, cards.length);
     tested = sha;
-    writeFileSync(join(root, 'battery', `${cards.length}-${sha.slice(0, 7)}.json`), JSON.stringify(card, null, 2));
     cards.push({ minutes: (Date.now() - t0) / 60000, spent: spent(), sha, passed: card.passed, total: card.total, served: card.served, timings: card.timings });
     appendFileSync(join(root, 'battery.jsonl'), JSON.stringify(cards.at(-1)) + '\n');
     say('battery', sha.slice(0, 7), `${card.passed}/${card.total}`, card.served ? 'served' : 'not served', `$${spent().toFixed(2)}`);
@@ -123,6 +156,16 @@ async function battery(final = false): Promise<void> {
   } finally {
     running = false;
   }
+}
+
+// A signal ends the harness, not the program: sessions detach, resumable with
+// --resume.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, async () => {
+    say('harness stopping on', sig, '; the program can be resumed with --resume', root);
+    await d.close();
+    process.exit(0);
+  });
 }
 
 let stopReason = 'the program lead finished';

@@ -165,9 +165,13 @@ export class Daemon implements Platform {
     for (const a of live) {
       try {
         await this.launch(a, a.sessionId !== null);
-        // A resumed session sits idle until its mod delivers something;
-        // whatever it was doing ended with the old daemon.
-        if (a.sessionId !== null) this.setState(a.id, 'idle');
+        // A resumed session sits idle until its mod delivers something, and
+        // whatever it was doing ended with the old daemon. So the platform says
+        // what happened, and the agent carries on toward its goal.
+        if (a.sessionId !== null) {
+          this.setState(a.id, 'idle');
+          this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'The platform restarted. Your session resumed with its memory, but a tool call in flight may have failed. Carry on toward your goal.' } });
+        }
       } catch (err) {
         this.store.append('daemon', { type: 'agent.state', data: { id: a.id, state: 'failed', reason: `resume failed: ${String(err)}` } });
       }

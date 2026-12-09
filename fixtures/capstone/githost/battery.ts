@@ -2,7 +2,7 @@
 // checkout of `githost`, served locally through the charter's acceptance
 // interface. Independent of anything the program builds to test itself.
 //
-//   node fixtures/capstone/githost/battery.ts <githost bare repository or clone> [sha] [--out file.json]
+//   node fixtures/capstone/githost/battery.ts <githost bare repository or clone> [sha] [--out file.json] [--log server.log]
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,8 +31,8 @@ const CACHE = join(GITHOST, 'battery-cache');
 
 /**
  * The program's code runs here as the owner's user, outside the agents'
- * sandbox, so it runs under one of its own: the owner's home is unreadable but
- * for the Rust toolchain and the battery's caches, the keychain is out of
+ * sandbox, so it runs under one of its own: no file in the owner's home can be
+ * read but the Rust toolchain and the battery's caches, the keychain is out of
  * reach, and writes go only to the battery's folders. The network stays open
  * for installing, with nothing secret left to send.
  */
@@ -41,7 +41,9 @@ export function batteryProfile(work: string): string {
   return [
     '(version 1)(allow default)',
     `(deny file-read* (subpath ${q(HOME)}))`,
-    `(allow file-read* (subpath ${q(join(HOME, '.rustup'))}) (subpath ${q(join(HOME, '.cargo', 'bin'))}) (subpath ${q(CACHE)}) (subpath ${q(work)}) (literal ${q(HOME)}))`,
+    `(allow file-read* (subpath ${q(join(HOME, '.rustup'))}) (subpath ${q(join(HOME, '.cargo', 'bin'))}) (subpath ${q(CACHE)}) (subpath ${q(work)}))`,
+    // Resolving a path stats each folder above it; names and sizes, never contents.
+    `(allow file-read-metadata (subpath ${q(HOME)}))`,
     '(deny mach-lookup (global-name-regex #"^com\\.apple\\.(SecurityServer|securityd|security\\.)"))',
     '(deny file-write*)',
     `(allow file-write* (subpath ${q(work)}) (subpath ${q(CACHE)}) (subpath "/private/var/folders") (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty"))`,
@@ -319,7 +321,8 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [source, sha] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const outAt = process.argv.indexOf('--out');
-  const card = await runBattery(source!, sha ?? 'main');
+  const logAt = process.argv.indexOf('--log');
+  const card = await runBattery(source!, sha ?? 'main', logAt > 0 ? process.argv[logAt + 1] : undefined);
   const text = JSON.stringify(card, null, 2);
   if (outAt > 0) writeFileSync(process.argv[outAt + 1]!, text);
   console.log(text);
