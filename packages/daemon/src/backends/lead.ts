@@ -38,7 +38,7 @@ export class LeadBackend implements SessionBackend {
 
   async start(spec: SessionSpec): Promise<void> {
     const { agent } = spec;
-    const dirs = this.ws.prepare(agent);
+    const dirs = this.ws.prepare(agent, spec.token);
     const session = join(dirs.root, '.session');
     const settingsFile = join(session, 'settings.json');
     const mcpFile = join(session, 'mcp.json');
@@ -64,7 +64,9 @@ export class LeadBackend implements SessionBackend {
       '--bg', '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
       '--model', agent.model,
       '--permission-mode', 'dontAsk',
-      '--setting-sources', 'project,local',
+      // Nothing from the clone, as for every session on this machine: see
+      // LocalBackend.
+      '--setting-sources', '',
       '--settings', settingsFile,
       '--mcp-config', mcpFile, '--strict-mcp-config',
       '--plugin-dir', MOD_DIR,

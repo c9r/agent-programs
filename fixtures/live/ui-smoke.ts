@@ -1,7 +1,8 @@
 // A smoke test of the owner's way in, with no model calls: a daemon on a fresh
 // fixture, its one-time login link opened in a real browser, the home view
-// offering to start the program lead, the API refusing a browser without the
-// cookie, and the used link refusing a second use.
+// offering to start the program lead, the API refusing a request without the
+// token and a change from another origin, the used link refusing a second use,
+// and a login link refusing to send the browser anywhere else.
 //
 //   node fixtures/live/ui-smoke.ts [screenshot.png]
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -29,8 +30,17 @@ try {
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
   const stranger = await browser.createBrowserContext();
   const other = await stranger.newPage();
-  checks.apiRefusesWithoutCookie = (await other.goto(`${d.ownerUrl}/api/state`))!.status() === 401;
+  checks.apiRefusesWithoutToken = (await other.goto(`${d.ownerUrl}/api/state`))!.status() === 401;
   checks.linkWorksOnce = (await other.goto(link))!.status() === 403;
+  // A page on another origin holding the token still can't make a change.
+  const crossOrigin = await fetch(`${d.ownerUrl}/api/lead/say`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${d.ownerToken}`, origin: 'http://127.0.0.1:1', 'content-type': 'application/json' },
+    body: JSON.stringify({ text: 'hi' }),
+  });
+  checks.refusesCrossOriginChange = crossOrigin.status === 403;
+  const elsewhere = await other.goto(`${d.ownerUrl}/login/${d.loginUrl().split('/login/')[1]}?next=//example.com/`);
+  checks.loginStaysOnOrigin = new URL(elsewhere!.url()).host === new URL(d.ownerUrl).host && new URL(other.url()).host === new URL(d.ownerUrl).host;
 } finally {
   await browser.close();
   await d.close();

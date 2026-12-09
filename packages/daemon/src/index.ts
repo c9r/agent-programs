@@ -68,6 +68,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const agentsApp = agentApp(daemon, ws);
   const agents = await listen(agentsApp, opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
+  ws.gitBase = `http://127.0.0.1:${agents.port}/git`;
   const owner = ownerApp(store, opts.root, daemon, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
@@ -99,8 +100,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     if (relay) backends.cloud = new CloudBackend(ws, daemon.reporter, claude);
   }
 
+  daemon.programContext = () => ws.programContext();
   ws.installHooks();
-  const stopWatching = watchPushes(store, ws.pushLog, ws.agents);
+  const stopWatching = watchPushes(store, ws.pushLog);
   await daemon.resumeAll();
   // Sessions that lose their connection to the platform are restarted: a
   // program-mod polls every few seconds, so two quiet minutes mean it's gone.

@@ -36,7 +36,7 @@ export class CloudBackend implements SessionBackend {
     // reconnects through the relay.
     if (spec.resume) return;
     const { agent } = spec;
-    const dirs = this.ws.prepare(agent);
+    const dirs = this.ws.prepare(agent, spec.token);
     const env = scrubbed();
     ensureTrusted(this.claude, dirs.cwd, env);
     // --model goes before --cloud, or it is read as part of the description

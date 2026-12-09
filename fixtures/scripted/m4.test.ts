@@ -47,9 +47,10 @@ const scripts: Record<string, Script> = {
     const root = await ctx.git('pkg', 'rev-parse', '--show-toplevel');
     writeFileSync(join(root, 'shout.js'), 'export const shout = (s) => s.toUpperCase() + "!";\n');
     await ctx.git('pkg', 'add', 'shout.js');
-    await ctx.git('pkg', 'commit', '--quiet', '-m', 'cw: shout');
-    // A push that claims to be someone else's is still the identified agent's.
-    await ctx.git('pkg', 'push', '--quiet', '-o', 'agent=lead', 'origin', 'HEAD:refs/heads/proposal/cw/1');
+    // A commit that claims to be someone else's is still pushed as the agent
+    // the daemon authenticated.
+    await ctx.git('pkg', '-c', 'user.name=lead', '-c', 'user.email=lead@agents.invalid', 'commit', '--quiet', '-m', 'cw: shout');
+    await ctx.git('pkg', 'push', '--quiet', 'origin', 'HEAD:refs/heads/proposal/cw/1');
     await ctx.call('send', { to: ['lead'], text: 'pkg proposal/cw/1 adds shout().' });
     // Once stopped, the session id opens nothing but the inbox, which says not
     // to call the model.
@@ -91,8 +92,13 @@ test('milestone 4: a cloud agent reaches the program through the relay, by its s
     afterStop.inbox = JSON.parse(inbox.result.content[0].text);
     assert.equal(afterStop.inbox!.exhausted, true);
     // Nor can it do anything else through the program.
-    const send = await mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'send', arguments: { to: ['lead'], text: 'still here' } } });
-    assert.equal(send.status, 403);
+    const send = await mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'send', arguments: { to: ['lead'], text: 'still here' } } }).then((r) => r.json()) as any;
+    assert.equal(send.result?.isError, true);
+    assert.match(send.result.content[0].text, /stopped/);
+    // Nor by sending its calls as a batch.
+    const batch = await mcp([{ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'send', arguments: { to: ['lead'], text: 'batched' } } }]).then((r) => r.json()) as any;
+    assert.equal([batch].flat()[0]?.result?.isError, true);
+    assert.ok(!d.daemon.state.messages.some((m) => /still here|batched/.test(m.text)), 'no message from a stopped agent was carried');
     const refs = await fetch(`${d.relayUrl}/git/pkg.git/info/refs?service=git-upload-pack`, { headers: { 'x-agent-session': cloudHeader } });
     assert.equal(refs.status, 403);
 

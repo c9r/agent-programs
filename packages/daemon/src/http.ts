@@ -1,7 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { serve, type ServerType } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
 import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -45,9 +44,6 @@ async function op(c: Context, fn: () => unknown): Promise<Response> {
   }
 }
 
-/** The tools a stopped agent's session may still call: enough to learn it is stopped. */
-const STOPPED_MAY = new Set(['inbox', 'meter', 'whoami', 'guide']);
-
 /**
  * The agents' port: the `program` MCP server, one stateless request at a time,
  * and the program's repositories over git's HTTP protocol. A local agent is
@@ -67,14 +63,6 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
     const agent = caller(c);
     if (!agent) return c.json({ error: 'unknown agent' }, 401);
     daemon.touch(agent);
-    // A stopped session may still be running, in the cloud: it keeps only what
-    // lets its mod stand down.
-    if (!LIVE.has(daemon.state.agents[agent]!.state) && c.req.method === 'POST') {
-      const rpc = await c.req.raw.clone().json().catch(() => null) as { method?: string; params?: { name?: string } } | null;
-      if (rpc?.method === 'tools/call' && !STOPPED_MAY.has(rpc.params?.name ?? '')) {
-        return c.json({ error: `${daemon.state.agents[agent]!.name} is ${daemon.state.agents[agent]!.state}` }, 403);
-      }
-    }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     // A caller that gives up closes its connection, which aborts the request's
     // signal: a wait held for it then ends, taking nothing.
@@ -112,17 +100,26 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
   const app = new Hono();
   const codes = new Set<string>();
 
+  // The token goes to the page, which keeps it in this origin's localStorage
+  // and sends it as a header. Not a cookie: a browser sends a cookie to every
+  // port on the host, agents' dev servers included, and storage is per origin.
   app.get('/login/:code', (c) => {
     const code = c.req.param('code');
     if (!token || !codes.delete(code)) return c.text('This login link has been used or never existed.', 403);
-    setCookie(c, 'ap_owner', token, { httpOnly: true, sameSite: 'Strict', path: '/' });
-    return c.redirect(c.req.query('next') ?? '/');
+    // Only a path on this origin: a login link is never a redirect elsewhere.
+    const asked = c.req.query('next') ?? '/';
+    const next = asked.startsWith('/') && !asked.startsWith('//') && !asked.includes('\\') ? asked : '/';
+    c.header('Cache-Control', 'no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    return c.html(`<!doctype html><meta charset="utf-8"><title>Signing in</title><script>localStorage.setItem('ap_owner', ${JSON.stringify(token)}); location.replace(${JSON.stringify(next).replace(/</g, '\\u003c')});</script>`);
   });
 
   app.use('/api/*', async (c, next) => {
-    if (token) {
-      const presented = bearer(c) || getCookie(c, 'ap_owner') || '';
-      if (!same(presented, token)) return c.json({ error: 'owner token required' }, 401);
+    if (token && !same(bearer(c), token)) return c.json({ error: 'owner token required' }, 401);
+    // A change comes only from this origin's own pages.
+    const origin = c.req.header('origin');
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && origin && origin !== new URL(c.req.url).origin) {
+      return c.json({ error: 'cross-origin request refused' }, 403);
     }
     await next();
   });
