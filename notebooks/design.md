@@ -21,7 +21,7 @@ Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI 
 type AgentId = string;                       // "ag_…"
 type Principal = AgentId | 'owner';
 type Role = 'program-lead' | 'project-lead' | 'worker';
-type AgentState = 'starting' | 'working' | 'waiting' | 'idle' | 'stopped' | 'retired' | 'failed';   // waiting: a turn held open in `wait`
+type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';   // idle: between turns, until a message starts the next
 
 interface Agent {
   id: AgentId; name: string;                 // name is also its messaging name, unique in the program for good
@@ -40,19 +40,18 @@ interface Project { name: string; budget: number; purpose: string; createdBy: Ag
 | Tool | Does |
 | :- | :- |
 | `whoami` | name, role, project, supervisor, and direct reports with their states |
-| `spawn(name, brief, goal, project?, model?, budget?, backend?)` | checks the hard limits and starts a direct report with its brief. Its `program-mod` then runs the goal as `/goal` (E10, E13). Returns its name |
-| `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` runs it as `/goal` (E13) |
+| `spawn(name, brief, goal, project?, model?, budget?, backend?)` | checks the hard limits and starts a direct report with its brief. Its `program-mod` then delivers the goal (E13, E22). Returns its name |
+| `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` delivers it (E13, E22) |
 | `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
 | `fund(name, amount)` | gives a direct report more of the caller's remaining budget |
 | `retire(name, successor?)` | retires a direct report and reassigns its reports, to `successor` or to the caller |
 | `send(to, text)` | sends a message to one or more agents by name, or to `owner`. The daemon queues it for each recipient and logs it |
-| `wait(seconds?)` | holds the caller's turn open until a message or goal arrives, for up to ten minutes, and returns the messages themselves. While it is open, `inbox` leaves messages for it, so each reaches the session once (E16) |
-| `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, and says whether its budget is spent. `guide` returns the caller's role guide. `meter` records one model request's token usage |
+| `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, says whether its budget is spent, and gives its current goal. `guide` returns the caller's role guide. `meter` records one model request's token usage |
 | `project(name, budget)` | program lead only: creates a project with a budget from the program's remainder, as `spawn` creates an agent |
 
 A project needs the owner's approval before its lead can start. Approval is out of band: the owner gives it through the owner API, never through an agent's tools or session, and may change the budget in doing so. Nothing about it passes through the program lead, so no agent can approve a project. How the owner and the program lead reach the decision is up to them.
 
-Every agent works toward a goal, and Claude Code's `/goal` keeps it working until the goal holds (E10). An agent with nothing to do until a message arrives calls `wait` rather than ending its turn: with a goal armed, ending the turn sends it straight back, about ten times per wait (E16). The owner sets the program lead's goal by typing `/goal` in its Remote Control session, or the program lead proposes one when the program is founded. Each lead gives its reports their goals. Steering means changing a goal.
+Every agent works toward a goal: the condition it keeps working on until it holds. The platform holds each agent's goal. The `program-mod` delivers a new goal into the session as a message from whoever set it, and puts the current goal in the context the session opens with and gets again after each compaction. An agent with nothing to do until a message arrives ends its turn, and the next message starts its next turn. Goals are not Claude Code's `/goal` (E10): its check sends a waiting agent back about ten times per wait, and no wording of the condition makes it reliably accept waiting (E16, E22). The owner sets the program lead's goal from the UI. Each lead gives its reports their goals. Steering means changing a goal.
 
 Agents message each other with `send`. A child reports its result to its supervisor by message. Escalations carry each level's recommendation in the message text.
 
@@ -96,7 +95,7 @@ interface SessionBackend {
 }
 ```
 
-**Local:** an Agent SDK session named after its agent, loading the `program-mod`. The mod polls the `program` server's `inbox` tool through the session's own MCP connection, submits each message into the session, and runs each goal as `/goal` from inside it (E13). The session gets the mod through the SDK's `plugins` option. Each local session gets:
+**Local:** an Agent SDK session named after its agent, loading the `program-mod`. The mod polls the `program` server's `inbox` tool through the session's own MCP connection, submits each message and goal into the session (E13), and adds the current goal to its context (E22). The session gets the mod through the SDK's `plugins` option. Each local session gets:
 - **Working directory:** a clone of the program repository, so `CLAUDE.md`, the charter and the repository's `.claude/settings.json` apply. Clones of the deliverable repositories are added as extra directories.
 - **System prompt:** the `program-mod` adds the role's guide (see Role guides). The brief, which names the supervisor, is the session's first message.
 - **MCP:** the `program` server over HTTP, with the agent's token (E3).

@@ -42,7 +42,7 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
    - **The program:** build a JavaScript engine in Rust, scored against test262, TC39's official ECMAScript conformance suite. The engine is the deliverable, in its own repository. *Changed December 9:* the first choice, a SQL engine scored against sqllogictest, was ended by its pilot. One Opus 5.5 session wrote a 3,200-line engine passing 99.93% of the hidden slice in nine minutes for about $3. A benchmark one session saturates can't tell the arms apart (`notebooks/build.md`, "the pilot ends the capstone as planned"). test262's surface is a parser, an interpreter and dozens of largely independent built-ins, far beyond what one session holds. That is the shape of work a hierarchy should parallelize. DuckDB's broader SQL suite was the alternative that would have kept a SQL engine.
    - **Scoring:** a random slice of the suite is held out from every agent and scored only by the harness. The result is the hidden slice's pass rate against tokens spent, as a curve.
    - **Arms:** the same task, models and token budget, run three ways, which differ only in the daemon's depth limit:
-     - depth 0: one long session with `/goal` and its own subagents
+     - depth 0: one long session working to its goal, with its own subagents
      - depth 1: one lead and its workers
      - depth 2: the full program
    - **Measured:** the hidden slice's pass rate against tokens; the owner-facing events and how much the owner wrote; wall-clock time; regressions that reached `main`; and how often the leads compacted.

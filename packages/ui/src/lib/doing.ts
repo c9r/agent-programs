@@ -62,8 +62,6 @@ export function fromTranscript(entries: Entry[]): Doing | null {
     if (e.kind === 'tool') {
       const running = e.result === null && i === entries.length - 1;
       const call = toolCall(e.name, e.input);
-      // An agent in the program's wait is waiting for news, not running a tool.
-      if (call.tool === 'program.wait') return { verb: running ? 'waiting' : 'waited', text: 'for a message or an event', ts: e.ts, source: 'transcript', running };
       return { verb: running ? 'running' : 'ran', tool: call.tool, text: call.what, ts: e.ts, source: 'transcript', running };
     }
     if (e.kind === 'assistant' && e.text.trim()) return { verb: 'said', text: sentence(e.text), ts: e.ts, source: 'transcript', running: false };

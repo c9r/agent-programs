@@ -38,7 +38,7 @@ log(await d.daemon.spawn(lead.id, {
   goal: "You have answered probe-lead's question.",
 }));
 log('reported:', await until(() => d.daemon.state.messages.some((m) => m.from === 'w1'), 120_000));
-log('waiting:', await until(() => agentByName(d.daemon.state, 'w1')!.state === 'waiting', 60_000));
+log('idle:', await until(() => agentByName(d.daemon.state, 'w1')!.state === 'idle', 60_000));
 const before = agentByName(d.daemon.state, 'w1')!.sessionId;
 
 await d.close();

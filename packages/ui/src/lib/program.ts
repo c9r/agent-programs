@@ -185,12 +185,12 @@ export function clockOf(v: View, now: number): { live: boolean; now: number } {
 }
 
 /**
- * The live agents by state, the zeros left out: "3 live: 1 working, 2 waiting".
+ * The live agents by state, the zeros left out: "3 live: 1 working, 2 idle".
  */
 export function liveSummary(agents: Agent[]): string | null {
   const live = agents.filter((a) => LIVE.has(a.state));
   if (!live.length) return null;
-  const order: Array<Agent['state']> = ['working', 'waiting', 'idle', 'starting'];
+  const order: Array<Agent['state']> = ['working', 'idle', 'starting'];
   const parts = order.map((st) => [st, live.filter((a) => a.state === st).length] as const).filter(([, n]) => n > 0);
   if (parts.length === 1) return live.length === 1 ? `1 live, ${parts[0]![0]}` : `${live.length} live, all ${parts[0]![0]}`;
   return `${live.length} live: ${parts.map(([st, n]) => `${n} ${st}`).join(', ')}`;
@@ -204,7 +204,7 @@ export function family(model: string): string {
 export const ROLE: Record<Agent['role'], string> = { 'program-lead': 'Program lead', 'project-lead': 'Project lead', worker: 'Worker' };
 
 export const STATE_WORD: Record<Agent['state'], string> = {
-  starting: 'Starting', working: 'Working', waiting: 'Waiting', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed',
+  starting: 'Starting', working: 'Working', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed',
 };
 
 /**

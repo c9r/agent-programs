@@ -80,10 +80,6 @@ export class ScriptedBackend implements SessionBackend {
         if (Date.now() > deadline) throw new Error(`${spec.agent.name}: nothing matching arrived within ${timeoutMs} ms; held ${JSON.stringify(held)}`);
         const items: InboxItem[] = (await call('inbox')).json().items;
         held.push(...items);
-        // A script takes in what it pulls at once, as the mod reports a message
-        // entering the session.
-        const entered = items.filter((i) => i.kind === 'message').map((i) => i.id);
-        if (entered.length) await call('meter', { entered });
         await new Promise((r) => setTimeout(r, 20));
       }
     };

@@ -12,6 +12,12 @@ import { startDaemon, git, type Script, type ScriptContext } from '../../package
 import { agentByName, branchOf, notifiedOf, updatesTo, type Agent, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
 
+/** The next message, as the session reads it. */
+async function next(ctx: ScriptContext): Promise<{ text: string }> {
+  const i = await ctx.receive((i) => i.kind === 'message') as { from: string; text: string };
+  return { text: `Message from ${i.from}:\n\n${i.text}` };
+}
+
 const from = (name: string) => (i: { kind: string; from: string }) => i.kind === 'message' && i.from === name;
 const sha = (ctx: ScriptContext, repo: string) => ctx.git(repo, 'rev-parse', 'HEAD');
 
@@ -59,7 +65,7 @@ function projectLead(project: string, worker: string, repos: string[]): Script {
 const scripts: Record<string, Script> = {
   async lead(ctx) {
     for (const p of ['strings', 'numbers']) await ctx.call('project', { name: p, budget: 4, purpose: p });
-    await ctx.call('wait', { seconds: 10 });
+    await next(ctx);
     for (const p of ['strings', 'numbers']) {
       assert.match((await ctx.call('spawn', { name: `${p}-lead`, project: p, brief: 'b', goal: 'g' })).text, /Started/);
     }

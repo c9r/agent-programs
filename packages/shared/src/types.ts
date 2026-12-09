@@ -6,8 +6,8 @@ export type Principal = AgentId | 'owner' | 'daemon';
 
 export type Role = 'program-lead' | 'project-lead' | 'worker';
 
-/** `waiting` is a turn held open in the `wait` tool: live, and spending nothing. */
-export type AgentState = 'starting' | 'working' | 'waiting' | 'idle' | 'stopped' | 'retired' | 'failed';
+/** `idle` is a session between turns: live, and spending nothing until a message starts its next turn. */
+export type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';
 
 /** Where an agent's session runs. */
 export type Backend = 'local' | 'lead' | 'cloud' | 'scripted';

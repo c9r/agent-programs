@@ -1,7 +1,7 @@
 import type { AgentState } from '@ap/shared';
 
 const LABEL: Record<AgentState | 'owner', string> = {
-  starting: 'Starting', working: 'Working', waiting: 'Waiting', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed', owner: 'Owner',
+  starting: 'Starting', working: 'Working', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed', owner: 'Owner',
 };
 
 /**

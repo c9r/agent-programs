@@ -24,7 +24,7 @@ d.daemon.store.subscribe((e) => {
 d.daemon.createProgram(FIXTURE_SETTINGS);
 await d.daemon.startLead({
   name: 'lead', model: 'haiku',
-  brief: 'This is a smoke test of your session. Call the program tool whoami, then run `echo GCG=$GIT_CONFIG_GLOBAL` with Bash, and send the owner one message with your supervisor and that output. Then wait for my next message with the wait tool and do what it says.',
+  brief: 'This is a smoke test of your session. Call the program tool whoami, then run `echo GCG=$GIT_CONFIG_GLOBAL` with Bash, and send the owner one message with your supervisor and that output. Then end your turn, and do what my next message says.',
   goal: 'You have sent the owner a message containing the word MANGO.',
 });
 const until = async (fn: () => boolean, ms: number) => {
@@ -34,7 +34,7 @@ const until = async (fn: () => boolean, ms: number) => {
 };
 const lead = () => agentByName(d.daemon.state, 'lead')!;
 console.log(clock(), 'whoami:', await until(() => d.daemon.store.events().some((e) => e.type === 'whoami'), 120_000));
-console.log(clock(), 'waiting:', await until(() => lead().state === 'waiting', 120_000));
+console.log(clock(), 'idle:', await until(() => lead().state === 'idle', 120_000));
 d.daemon.say('Send me, the owner, a message with the program tool send that contains the word MANGO.');
 const ok = await until(() => d.daemon.state.messages.some((m) => m.to.includes('owner') && /MANGO/.test(m.text)), 120_000);
 console.log(clock(), 'owner got MANGO:', ok);

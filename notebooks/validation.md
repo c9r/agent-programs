@@ -290,6 +290,7 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - An agent waiting with a goal set mustn't end its turn: with `/goal` armed that costs about ten requests per wait, every wait. Leads wait most of the time.
 - The `program` server has a `wait` tool. It returns the messages themselves, at once if any are queued, or as soon as one arrives, for up to ten minutes. While a wait is open, `inbox` leaves messages for it, so each reaches the session once. Goals still go to the mod, which runs them as `/goal`. A tool call the mod has already submitted a message behind doesn't block: the mod's `tool.call` hook turns a `wait` into a zero-second one while its prompt is in flight.
 - The mod's metering undercounts by the goal evaluator's calls, about a quarter of a small session's cost. For local agents, the SDK's cost is the cross-check.
+- *Later: E22 removed `wait`, because it made a waiting agent unreachable, and with it `/goal`.*
 
 ## E17. Claude Code cuts a long MCP call short: at 300 s in an SDK session, at 120 s in a background session
 
@@ -365,3 +366,28 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - A cloud agent is identified by its session id, matched on the part after the prefix. The repository's `.mcp.json` sends it as `X-Agent-Session`, from `${CLAUDE_CODE_REMOTE_SESSION_ID}`, and so does git. No token or secret enters the container.
 - Git reaches the program's bare repositories through the same relay, served by `git http-backend`. The daemon names the identified agent as `REMOTE_USER`, so a push's pusher can't be spoofed. No GitHub copies are needed.
 - A `wait` can be held through the relay as long as the session's own tool-call limit allows.
+
+## E22. With `wait` gone, `/goal` still sends a waiting agent back, and no wording of the goal fixes that
+
+*December 9, 2026. Claude Code 2.1.340.*
+
+**Why:** the owner found the capstone's program lead unreachable: 24 minutes into a `wait`, a message the owner typed into its session sat queued behind the open call. `wait` (E16) held every agent's turn open so that `/goal` wouldn't send it back, and in doing so kept anyone from reaching it. An ended turn is the waiting state; the question was what `/goal` costs once agents end their turns again, and whether it can be made to accept waiting.
+
+**Ran:** `fixtures/live/smoke.ts`, a Haiku worker on the local backend that reports, then waits for codewords from a stand-in lead, with `wait` removed from the platform. The goal checks were read from the session's transcript (`goal_status` entries).
+1. `/goal` armed with the goal as given (`smoke-2026-12-09T19-05-48`, one 90 s wait; `smoke-2026-12-09T19-07-41`, one 30 s wait).
+2. The goal armed with a clause: "Until then, this goal also holds whenever you have done all you can for now and are waiting for a message." Once with one wait (`goalprobe-2026-12-09T19-07-59`), once with two (`smoke-2026-12-09T19-14-49`), where the mod also armed the goal again whenever a message woke the agent.
+3. No `/goal`: the mod delivers the goal as a message and puts it in the session's opening context (`smoke-2026-12-09T19-19-35`, two 60 s waits).
+
+**Happened:**
+- **As given:** the worker reported, said it was waiting and ended its turn. The check judged the goal unmet and sent it back nine times in 18 s, until Claude Code overrode it ("A hook blocked the turn from ending 9 consecutive times"). The goal stayed armed. 10 and 11 model requests went to each wait. In the second run, one of the turns the check forced produced a message to the lead: "I have not received a codeword from you. Please resend it."
+- **With the clause, one wait:** the first check judged the goal met, because the waiting clause applied. The wait took 2 requests. But a goal judged met is cleared: after the codeword arrived, the turn ended with no check at all.
+- **With the clause, two waits:** the check judged the same clause the other way, all nine times: "The second part, that the goal holds while waiting for a message after doing all one can, does apply... Since the first clause is unsatisfied, the condition is not met." The first wait took 10 requests. Arming the goal again on the first codeword armed it on top of a goal the override had left armed, and the second wait took 18. $0.031 for the session.
+- **No `/goal`:** no goal checks. The waits took 2 and 1 requests, the turns already running when each began. The goal was in the session's context, the push over HTTP worked, both codewords came back. $0.0069 for the session.
+- **A regression, found here:** in the first run the worker's push failed: "Failed to connect to 127.0.0.1 port 50127." Since agents push over HTTP to the daemon (`f105e7d`), every local agent needs loopback, and the sandbox refuses loopback connections unless `allowLocalBinding` is set. The scripted suite missed it: scripts run git outside the sandbox.
+
+**Means:**
+- Goals are not `/goal`. The platform holds each agent's goal; the mod delivers a new one as a message from whoever set it, and adds the current one to the context a session opens with and gets again after each compaction. Agents end their turns to wait, and the next message starts the next turn. No `wait`, no reprompts, and anyone can reach an agent at any time.
+- The goal's check was the one thing `/goal` added, and it can't tell waiting from stopping short: its judgment of the same clause flips between runs, and a goal it judges met is gone. Keeping an agent at its goal is the agent's judgment, with its supervisor watching its reports.
+- Every agent's sandbox allows local binding, which is what admits loopback connections.
+- *Reverse if:* Claude Code's goal check learns to pause while a session waits on input it can't produce, in every kind of session. (A `PauseGoal` tool exists, but only in interactive local sessions.)
+

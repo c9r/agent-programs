@@ -28,9 +28,8 @@ const scripts: Record<string, Script> = {
     // headroom.
     assert.match((await ctx.call('project', { name: 'huge', budget: 1000, purpose: 'x' })).text, /budget/);
 
-    // The owner says it approved. A wait returns the message itself, whether it
-    // was already queued or not.
-    assert.match((await ctx.call('wait', { seconds: 10 })).text, /Message from owner:\n\nApproved core\./);
+    // The owner says it approved.
+    assert.equal((await ctx.receive((i) => i.kind === 'message' && i.from === 'owner') as any).text, 'Approved core.');
     assert.match((await ctx.call('spawn', {
       name: 'core-lead', project: 'core', brief: 'You lead core. Report to lead.', goal: 'two workers reported',
     })).text, /Started core-lead \(project-lead/);
@@ -95,8 +94,6 @@ const scripts: Record<string, Script> = {
 
   async w2(ctx) {
     assert.equal((await ctx.call('whoami')).json().supervisor, 'core-lead');
-    // A wait returns messages, not goals, which the mod sets with /goal.
-    assert.match((await ctx.call('wait', { seconds: 1 })).text, /Nothing arrived in 1 s/);
     await ctx.receive(goal);
     await ctx.call('send', { to: ['core-lead'], text: 'w2: added clamp at pkg@2222222.' });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
@@ -199,76 +196,6 @@ test('the gate refuses past the concurrency limit, and admits again once a sessi
     d.daemon.createProgram({ ...FIXTURE_SETTINGS, maxLocal: 2 });
     await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
     await waitFor(() => d.daemon.state.messages.some((m) => m.to.includes('owner')) || d.scripted!.errors.length > 0);
-    assert.deepEqual(d.scripted!.errors, []);
-  } finally {
-    await d.daemon.stopAll('test over');
-    await d.close();
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('a newer wait replaces an older one, and only the newest gets the message', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'ap-m1w-'));
-  createFixture(root);
-  const lead: Script = async (ctx) => {
-    const older = ctx.call('wait', { seconds: 30 });
-    await new Promise((r) => setTimeout(r, 100));
-    const newer = ctx.call('wait', { seconds: 30 });
-    assert.match((await older).text, /newer wait replaced/);
-    assert.match((await newer).text, /Message from owner:\n\nping/);
-    await ctx.call('send', { to: 'owner', message: 'pong' });   // a lenient send: one name, `message`
-  };
-  const d = await startDaemon({ root, scripts: () => lead });
-  try {
-    d.daemon.createProgram(FIXTURE_SETTINGS);
-    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
-    await new Promise((r) => setTimeout(r, 400));
-    d.daemon.say('ping');
-    await waitFor(() => d.daemon.state.messages.some((m) => m.to.includes('owner')) || d.scripted!.errors.length > 0);
-    assert.deepEqual(d.scripted!.errors, []);
-  } finally {
-    await d.daemon.stopAll('test over');
-    await d.close();
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test('a cancelled wait leaves its messages for the next one', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'ap-m1x-'));
-  createFixture(root);
-  const lead: Script = async (ctx) => {
-    // A raw call whose connection really closes, as a client that gives up
-    // would close it.
-    const abort = new AbortController();
-    const first = fetch(mcpUrl, {
-      method: 'POST', signal: abort.signal,
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${tokenOf()}` },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'wait', arguments: { seconds: 30 } } }),
-    }).catch(() => null);
-    await new Promise((r) => setTimeout(r, 300));
-    abort.abort();
-    await first;
-    await new Promise((r) => setTimeout(r, 100));
-    await ctx.call('send', { to: ['owner'], text: 'cancelled' });
-    // The owner speaks after the cancelled wait. Through the inbox, the mod's
-    // path: a wait still registered for the cancelled call would hold the
-    // message back, or take it into a call no one hears.
-    const got = await ctx.receive((i) => i.kind === 'message' && i.from === 'owner', 5000);
-    assert.equal((got as any).text, 'still here');
-    await ctx.call('send', { to: ['owner'], text: 'done' });
-  };
-  let mcpUrl = '';
-  let tokenOf = () => '';
-  const d = await startDaemon({ root, scripts: () => lead });
-  mcpUrl = d.mcpUrl;
-  tokenOf = () => d.daemon.store.tokenFor(agentByName(d.daemon.state, 'lead')!.id)!;
-  try {
-    d.daemon.createProgram(FIXTURE_SETTINGS);
-    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
-    await waitFor(() => d.daemon.state.messages.some((m) => m.text === 'cancelled') || d.scripted!.errors.length > 0);
-    await new Promise((r) => setTimeout(r, 200));
-    d.daemon.say('still here');
-    await waitFor(() => d.daemon.state.messages.some((m) => m.text === 'done') || d.scripted!.errors.length > 0);
     assert.deepEqual(d.scripted!.errors, []);
   } finally {
     await d.daemon.stopAll('test over');

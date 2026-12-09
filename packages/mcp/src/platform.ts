@@ -26,6 +26,8 @@ export interface InboxReply {
   items: InboxItem[];
   /** The agent's own budget is spent: the mod stops calling the model. */
   exhausted: boolean;
+  /** The agent's current goal, which the mod keeps armed. */
+  goal: string | null;
 }
 
 /** A refusal or an error the calling agent should read and act on. */
@@ -46,9 +48,7 @@ export interface Platform {
   retire(caller: AgentId, name: string, successor?: string): Promise<string>;
   send(caller: AgentId, to: string[], text: string): string;
   project(caller: AgentId, name: string, budget: number, purpose: string): string;
-  /** Holds the caller's turn open until a message or goal arrives for it, or `seconds` pass. */
-  wait(caller: AgentId, seconds?: number, signal?: AbortSignal): Promise<string>;
   inbox(caller: AgentId): InboxReply;
   guide(caller: AgentId): string;
-  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle'; entered?: string[] }): void;
+  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void;
 }

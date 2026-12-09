@@ -34,17 +34,12 @@ function money(n: number): number {
 export class Daemon implements Platform {
   /** Agents to stop when their current turn ends, because their budget is spent. */
   private readonly stopAtIdle = new Set<AgentId>();
-  /** Agents with a `wait` call open, and how to end each one. */
-  private readonly waiting = new Set<AgentId>();
-  private readonly waiters = new Map<AgentId, () => void>();
   /**
    * When each agent last reached the platform. Its program-mod polls every few
    * seconds, so a live session that has gone quiet has lost its connection.
    */
   private readonly contact = new Map<AgentId, number>();
   private readonly reviving = new Set<AgentId>();
-  /** Messages the mod has taken that haven't entered the session yet, with when they were taken. */
-  private readonly handed = new Map<AgentId, Map<string, number>>();
 
   readonly store: Store;
   private readonly backends: Partial<Record<Backend, SessionBackend>>;
@@ -223,7 +218,7 @@ export class Daemon implements Platform {
     }
   }
 
-  setState(agentId: AgentId, state: 'working' | 'waiting' | 'idle' | 'failed', reason?: string): void {
+  setState(agentId: AgentId, state: 'working' | 'idle' | 'failed', reason?: string): void {
     const a = this.state.agents[agentId];
     if (!a || !LIVE.has(a.state) || a.state === state) return;
     this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state, ...(reason ? { reason } : {}) } });
@@ -256,7 +251,7 @@ export class Daemon implements Platform {
   /** What backends report through. (Reporter's `state` would collide with the `state` getter.) */
   readonly reporter: Reporter = {
     session: (i, s, u) => this.session(i, s, u),
-    state: (i, s, r) => { if (s === 'working' || s === 'waiting' || s === 'idle' || s === 'failed') this.setState(i, s, r); },
+    state: (i, s, r) => { if (s === 'working' || s === 'idle' || s === 'failed') this.setState(i, s, r); },
     ended: (i, r) => this.ended(i, r),
   };
 
@@ -444,86 +439,13 @@ export class Daemon implements Platform {
     return `Proposed ${name}. The owner approves it out of band; spawn its lead once status shows it approved.`;
   }
 
-  /**
-   * Holds the caller's turn open until a message or goal arrives, and returns
-   * the messages themselves. While a wait is open, `inbox` leaves messages for
-   * it, so each reaches the session once: as the tool's result here, or from
-   * the mod. Goals always go to the mod, which runs them as /goal.
-   */
-  async wait(caller: AgentId, seconds = 240, signal?: AbortSignal): Promise<string> {
-    this.live(caller);
-    const self = this.agent(caller);
-    const ready = this.takeMessages(caller);
-    if (ready) return ready;
-    // A message the mod is putting into the session enters after this call;
-    // don't hold it up.
-    const arriving = [...(this.handed.get(caller)?.values() ?? [])].some((t) => Date.now() - t < 60_000);
-    if (arriving) return 'A message is arriving now; it follows.';
-    if (seconds <= 0) return 'Nothing is waiting for you.';
-    // Claude Code abandons an MCP call that answers nothing for 300 s, and an
-    // interactive session (the program lead's, and a cloud agent's) moves one
-    // past 120 s to the background, where its answer no longer reaches the turn
-    // (E17). So a wait answers within those limits.
-    const limit = self.backend === 'local' ? 240 : 110;
-    const ms = Math.min(seconds, limit) * 1000;
-    // Only the newest wait takes messages: an older one, abandoned or
-    // backgrounded, ends now.
-    this.waiters.get(caller)?.();
-    const started = Date.now();
-    this.waiting.add(caller);
-    this.setState(caller, 'waiting');
-    let superseded = false;
-    let gone = false;
-    const goal = await new Promise<string | null>((resolve) => {
-      const done = (why: string | null) => { off(); clearTimeout(timer); signal?.removeEventListener('abort', leave); if (this.waiters.get(caller) === cancel) this.waiters.delete(caller); resolve(why); };
-      // The caller went away: the messages stay queued for its next wait or its
-      // mod.
-      const leave = () => { gone = true; done(null); };
-      if (signal?.aborted) { gone = true; resolve(null); return; }
-      signal?.addEventListener('abort', leave);
-      const cancel = () => { superseded = true; done(null); };
-      this.waiters.set(caller, cancel);
-      const timer = setTimeout(() => done(null), ms);
-      const off = this.store.subscribe((e) => {
-        if (e.type === 'message.sent' && e.data.to.includes(self.name)) done(null);
-        else if (e.type === 'goal.set' && e.data.id === caller) done(e.data.condition);
-        else if ((e.type === 'agent.stopped' || e.type === 'agent.retired') && e.data.id === caller) done(null);
-      });
-    });
-    if (superseded) return 'A newer wait replaced this one.';
-    if (gone) {
-      this.waiting.delete(caller);
-      if (LIVE.has(this.agent(caller).state)) this.setState(caller, 'working');
-      return 'The wait was cancelled.';
-    }
-    // Take what arrived once the event that woke us has been fully applied.
-    await new Promise((r) => setImmediate(r));
-    this.waiting.delete(caller);
-    if (LIVE.has(this.agent(caller).state)) this.setState(caller, 'working');
-    const messages = this.takeMessages(caller);
-    const parts = [goal !== null ? `Your goal is now: ${goal}` : '', messages].filter(Boolean);
-    return parts.length ? parts.join('\n\n---\n\n') : `Nothing arrived in ${Math.round((Date.now() - started) / 1000)} s. Call wait again to keep waiting.`;
-  }
-
-  /** Takes the caller's queued messages, leaving its goals, and renders them as the session would read them. */
-  private takeMessages(caller: AgentId): string {
-    const items = (this.state.inbox[caller] ?? []).filter((i) => i.kind === 'message');
-    if (!items.length) return '';
-    this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: items.map((i) => i.id) } });
-    return items.map((i) => `Message from ${i.from}:\n\n${i.kind === 'message' ? i.text : ''}`).join('\n\n---\n\n');
-  }
-
   inbox(caller: AgentId): InboxReply {
     const a = this.agent(caller);
-    // An open wait takes the messages; the mod still sets goals.
-    const items = (this.state.inbox[caller] ?? []).filter((i) => !this.waiting.has(caller) || i.kind === 'goal');
+    const items = this.state.inbox[caller] ?? [];
     if (items.length) this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: items.map((i) => i.id) } });
-    const handed = this.handed.get(caller) ?? new Map<string, number>();
-    for (const i of items) if (i.kind === 'message') handed.set(i.id, Date.now());
-    this.handed.set(caller, handed);
     // A session the platform has stopped answers without the model: a cloud
     // session can't be ended from here.
-    return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0) };
+    return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0), goal: a.goal };
   }
 
   /**
@@ -542,9 +464,8 @@ export class Daemon implements Platform {
     return program ? `${role}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : role;
   }
 
-  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle'; entered?: string[] }): void {
+  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void {
     const a = this.agent(caller);
-    for (const id of report.entered ?? []) this.handed.get(caller)?.delete(id);
     if (report.usage) {
       const counts = [report.usage.input_tokens, report.usage.output_tokens, report.usage.cache_read_input_tokens, report.usage.cache_creation_input_tokens, report.usage.ephemeral_5m_input_tokens ?? 0, report.usage.ephemeral_1h_input_tokens ?? 0];
       if (!counts.every((n) => Number.isInteger(n) && n >= 0)) throw new Refusal('Usage counts are whole numbers of tokens, never negative.');
