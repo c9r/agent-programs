@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Starts the daemon for one program and prints the owner's login link.
 //   node packages/daemon/src/main.ts --root ~/.agent-programs/<program> [--fixture] [--agent-port N] [--owner-port N]
-// --fixture seeds an empty root with the test program: its repositories and settings.
-// With ~/.agent-programs/relay.json present, the program can run cloud agents.
+// --fixture seeds an empty root with the test program: its repositories and
+// settings. With ~/.agent-programs/relay.json present, the program can run
+// cloud agents.
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';

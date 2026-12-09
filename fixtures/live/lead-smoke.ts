@@ -1,6 +1,6 @@
 // A live smoke test of the program lead's backend: a Claude Code background
-// session with Remote Control, the program-mod and the program MCP server.
-// The lead (on Haiku, to keep it cheap) must call whoami, wait, and answer the
+// session with Remote Control, the program-mod and the program MCP server. The
+// lead (on Haiku, to keep it cheap) must call whoami, wait, and answer the
 // owner's message by messaging the owner.
 //
 //   node fixtures/live/lead-smoke.ts

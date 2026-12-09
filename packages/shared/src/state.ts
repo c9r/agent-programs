@@ -6,10 +6,10 @@ import type { Agent, AgentId, AgentState, InboxItem, Message, Project, Settings 
  * with `apply`, so they can never disagree about what the log means.
  *
  * Budgets reserve downward. An agent's `delegated` is the sum of its direct
- * reports' budgets, and for the program lead also its projects' budgets; its own
- * headroom is `budget − spent − delegated`. A project's budget is reserved
- * from the program lead when the project is created, and its leads draw on
- * the project rather than on the program lead.
+ * reports' budgets, and for the program lead also its projects' budgets; its
+ * own headroom is `budget − spent − delegated`. A project's budget is reserved
+ * from the program lead when the project is created, and its leads draw on the
+ * project rather than on the program lead.
  */
 export interface ProgramState {
   seq: number;
@@ -123,8 +123,9 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a = s.agents[e.data.id];
       if (!a) break;
       a.state = e.type === 'agent.stopped' ? 'stopped' : 'retired';
-      // Its unspent allowance goes back up; it keeps what it used and what its reports hold.
-      // A project lead's goes back to its project, for the project's next lead.
+      // Its unspent allowance goes back up; it keeps what it used and what its
+      // reports hold. A project lead's goes back to its project, for the
+      // project's next lead.
       const unspent = Math.max(0, a.budget - a.spent - a.delegated);
       a.budget -= unspent;
       if (!(a.role === 'project-lead' && a.project)) {
@@ -139,9 +140,10 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       if (!a) break;
       const from = e.data.from === 'owner' ? undefined : s.agents[e.data.from];
       const to = e.data.to === 'owner' ? undefined : s.agents[e.data.to];
-      // The report's reservation moves from its old supervisor's chain to its new one's,
-      // up to where the two chains meet, so nothing above that point changes.
-      // A project lead's reservation is its project's, which doesn't move.
+      // The report's reservation moves from its old supervisor's chain to its
+      // new one's, up to where the two chains meet, so nothing above that point
+      // changes. A project lead's reservation is its project's, which doesn't
+      // move.
       if (from && to && !(a.role === 'project-lead' && a.project)) {
         const meet = commonAncestor(s, from, to);
         shift(s, from, -a.budget, meet);
@@ -159,8 +161,8 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       break;
     }
     case 'budget.funded': {
-      // The funder's headroom becomes the report's: the report and its project grow,
-      // and the funder's reservation grows with them.
+      // The funder's headroom becomes the report's: the report and its project
+      // grow, and the funder's reservation grows with them.
       const a = s.agents[e.data.id];
       if (!a) break;
       a.budget += e.data.amount;

@@ -35,8 +35,9 @@ export interface DaemonOptions {
   /** Whether the program lead's session takes Remote Control: on, unless no owner will use it. */
   remoteControl?: boolean;
   /**
-   * The relay cloud agents reach the daemon through, such as `readRelayConfig()`
-   * reads from ~/.agent-programs/relay.json. Without one there are no cloud agents.
+   * The relay cloud agents reach the daemon through, such as
+   * `readRelayConfig()` reads from ~/.agent-programs/relay.json. Without one
+   * there are no cloud agents.
    */
   relay?: RelayConfig | null;
 }
@@ -59,7 +60,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
   const claude = opts.claude ?? execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
 
-  // The daemon and its backends refer to each other: backends report into the daemon.
+  // The daemon and its backends refer to each other: backends report into the
+  // daemon.
   const backends: Partial<Record<Backend, SessionBackend>> = {};
   const daemon = new Daemon(store, backends, opts.scripts ? 'scripted' : undefined);
 
@@ -70,7 +72,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
 
-  // Cloud agents reach the agents' port through the relay, on a channel this program keeps.
+  // Cloud agents reach the agents' port through the relay, on a channel this
+  // program keeps.
   let relay: RelayLink | null = null;
   if (opts.relay) {
     relay = linkRelay(opts.relay, channelOf(opts.root), (req) => Promise.resolve(agentsApp.fetch(req)));
@@ -109,7 +112,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {
         server.close();
-        // A held request, such as a wait or the UI's event stream, would keep the port open.
+        // A held request, such as a wait or the UI's event stream, would keep
+        // the port open.
         (server as { closeAllConnections?: () => void }).closeAllConnections?.();
       }
       store.close();

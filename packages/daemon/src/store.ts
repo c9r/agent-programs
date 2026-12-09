@@ -7,8 +7,8 @@ type Listener = (e: ProgramEvent) => void;
 /**
  * The event log, in SQLite, and the state it folds to. Every change to the
  * program goes through `append`; the state is never written any other way.
- * Agent tokens live beside the log, never in it, because the log is read by
- * the owner's UI and kept in the repository's run records.
+ * Agent tokens live beside the log, never in it, because the log is read by the
+ * owner's UI and kept in the repository's run records.
  */
 export class Store {
   readonly state: ProgramState = emptyState();

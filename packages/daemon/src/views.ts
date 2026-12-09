@@ -39,8 +39,9 @@ function textOf(content: unknown): string {
 }
 
 /**
- * A local agent's transcript, read from Claude Code's own record of the session.
- * The event log never holds transcripts; this is the owner's window into one.
+ * A local agent's transcript, read from Claude Code's own record of the
+ * session. The event log never holds transcripts; this is the owner's window
+ * into one.
  */
 export function transcript(root: string, agent: Agent): TranscriptEntry[] {
   if (!agent.sessionId || agent.backend === 'cloud' || agent.backend === 'scripted') return [];

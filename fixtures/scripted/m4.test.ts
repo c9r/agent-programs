@@ -1,8 +1,8 @@
 // Milestone 4, scripted: a cloud agent's path to the program. A scripted agent
 // with the cloud backend stands where a container does: it holds no token and
 // can't reach the daemon's disk. It reaches the `program` server and the
-// repositories only through the relay, identified by its session's id alone,
-// as a real cloud session is (E21). Needs the relay: ~/.agent-programs/relay.json.
+// repositories only through the relay, identified by its session's id alone, as
+// a real cloud session is (E21). Needs the relay: ~/.agent-programs/relay.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,7 +40,8 @@ const scripts: Record<string, Script> = {
     const me = (await ctx.call('whoami')).json();
     assert.equal(me.name, 'cw');
     assert.equal(me.supervisor, 'lead');
-    // The platform's cloud connection is on main for every cloud agent to clone.
+    // The platform's cloud connection is on main for every cloud agent to
+    // clone.
     assert.match(await ctx.git('program', 'show', 'HEAD:.mcp.json'), /X-Agent-Session/);
     await ctx.git('pkg', 'checkout', '--quiet', '-b', 'proposal/cw/1');
     const root = await ctx.git('pkg', 'rev-parse', '--show-toplevel');
@@ -50,7 +51,8 @@ const scripts: Record<string, Script> = {
     // A push that claims to be someone else's is still the identified agent's.
     await ctx.git('pkg', 'push', '--quiet', '-o', 'agent=lead', 'origin', 'HEAD:refs/heads/proposal/cw/1');
     await ctx.call('send', { to: ['lead'], text: 'pkg proposal/cw/1 adds shout().' });
-    // Once stopped, the session id opens nothing but the inbox, which says not to call the model.
+    // Once stopped, the session id opens nothing but the inbox, which says not
+    // to call the model.
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
 };
@@ -73,12 +75,13 @@ test('milestone 4: a cloud agent reaches the program through the relay, by its s
     assert.match(cw.sessionId!, /^session_[0-9a-f]{24}$/);
     cloudHeader = `cse_${cw.sessionId!.slice('session_'.length)}`;
 
-    // The push came through the relay and is cw's, whatever its push option said.
-    // The daemon reads its repositories' hooks on a poll.
+    // The push came through the relay and is cw's, whatever its push option
+    // said. The daemon reads its repositories' hooks on a poll.
     const push = await waitFor(() => d.daemon.store.events().find((e) => e.type === 'repo.updated' && e.data.repo === 'pkg' && e.data.ref === 'refs/heads/proposal/cw/1'), 10_000);
     assert.equal((push as any).data.pusher, 'cw');
 
-    // After the stop: the inbox answers, and says not to call the model; git refuses.
+    // After the stop: the inbox answers, and says not to call the model; git
+    // refuses.
     const mcp = (body: unknown, header = cloudHeader) => fetch(`${d.relayUrl}/mcp`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-agent-session': header },

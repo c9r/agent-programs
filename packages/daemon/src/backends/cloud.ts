@@ -11,10 +11,10 @@ const run = promisify(execFile);
  * Agents in Claude Code cloud sessions. `claude --cloud` starts one from the
  * agent's clone of the program repository, which it uploads, and needs a
  * terminal, so it runs under expect (E5, E8). The session then lives in its
- * container: the repository's SessionStart hook loads the program-mod (E14)
- * and points git at the daemon, and `.mcp.json` points the `program` server
- * at it, both through the relay. The agent is identified by its session's id,
- * so the container holds no credential at all (E21).
+ * container: the repository's SessionStart hook loads the program-mod (E14) and
+ * points git at the daemon, and `.mcp.json` points the `program` server at it,
+ * both through the relay. The agent is identified by its session's id, so the
+ * container holds no credential at all (E21).
  *
  * Nothing on this machine can end a cloud session. Stopping one is the
  * platform's: its session id stops opening anything but the inbox, and the
@@ -32,13 +32,15 @@ export class CloudBackend implements SessionBackend {
   }
 
   async start(spec: SessionSpec): Promise<void> {
-    // A cloud session outlives the daemon; on resume it is still there, and reconnects through the relay.
+    // A cloud session outlives the daemon; on resume it is still there, and
+    // reconnects through the relay.
     if (spec.resume) return;
     const { agent } = spec;
     const dirs = this.ws.prepare(agent);
     const env = scrubbed();
     ensureTrusted(this.claude, dirs.cwd, env);
-    // --model goes before --cloud, or it is read as part of the description (E8).
+    // --model goes before --cloud, or it is read as part of the description
+    // (E8).
     const script = `
       set timeout 150
       cd {${dirs.cwd}}
@@ -62,6 +64,7 @@ export class CloudBackend implements SessionBackend {
   }
 
   async stop(_agent: Agent): Promise<void> {
-    // The daemon's own record of the stop is what ends it: see the class comment.
+    // The daemon's own record of the stop is what ends it: see the class
+    // comment.
   }
 }

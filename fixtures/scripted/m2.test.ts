@@ -47,7 +47,8 @@ function projectLead(project: string, worker: string, repos: string[]): Script {
       shas.push(`${repo}@${(await merge(ctx, repo, `project/${project}`, `proposal/${worker}/1`)).slice(0, 7)}`);
     }
     await ctx.call('send', { to: ['lead'], text: `merge request: project/${project} at ${shas.join(' ')}` });
-    // When the program lead says main moved, merge it back into the project branch.
+    // When the program lead says main moved, merge it back into the project
+    // branch.
     const note = await ctx.receive(from('lead'));
     for (const repo of repos) await merge(ctx, repo, `project/${project}`, 'main');
     await ctx.call('send', { to: ['lead'], text: `${project}: merged main back (${(note as any).text.slice(0, 40)})` });
@@ -62,7 +63,8 @@ const scripts: Record<string, Script> = {
     for (const p of ['strings', 'numbers']) {
       assert.match((await ctx.call('spawn', { name: `${p}-lead`, project: p, brief: 'b', goal: 'g' })).text, /Started/);
     }
-    // Curate main as each merge request arrives, and tell only the project it concerns.
+    // Curate main as each merge request arrives, and tell only the project it
+    // concerns.
     for (let i = 0; i < 2; i++) {
       const mr = (await ctx.receive((m) => m.kind === 'message' && /merge request/.test((m as any).text))) as any;
       const project = mr.text.match(/project\/(\w+)/)[1];
@@ -117,7 +119,8 @@ test('milestone 2: the repository loop', async () => {
     const events = d.daemon.store.events() as ProgramEvent[];
     const name = (id: string) => s.agents[id]?.name ?? id;
 
-    // Every push was seen by the hooks and attributed to the agent that made it.
+    // Every push was seen by the hooks and attributed to the agent that made
+    // it.
     const pushes = events.filter((e) => e.type === 'repo.updated').map((e: any) => `${e.data.repo}:${branchOf(e.data.ref)}:${e.data.pusher}`);
     for (const p of ['pkg:proposal/s1/1:s1', 'program:proposal/s1/1:s1', 'pkg:proposal/n1/1:n1',
       'pkg:project/strings:strings-lead', 'program:project/strings:strings-lead', 'pkg:project/numbers:numbers-lead',

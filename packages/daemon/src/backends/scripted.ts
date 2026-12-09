@@ -14,9 +14,9 @@ export interface ScriptContext {
   /** Waits until an inbox item matches, and returns it. Everything pulled before it is kept for later waits. */
   receive(match?: (item: InboxItem) => boolean, timeoutMs?: number): Promise<InboxItem>;
   /**
-   * Runs git in the agent's clone of `repo`, as the agent: its pushes are attributed to it.
-   * Asynchronous: scripts run in the daemon's process, and a cloud agent's git goes through
-   * the relay back into it.
+   * Runs git in the agent's clone of `repo`, as the agent: its pushes are
+   * attributed to it. Asynchronous: scripts run in the daemon's process, and a
+   * cloud agent's git goes through the relay back into it.
    */
   git(repo: string, ...args: string[]): Promise<string>;
   /** Set when the agent is stopped; long scripts check it. */
@@ -26,9 +26,9 @@ export interface ScriptContext {
 export type Script = (ctx: ScriptContext) => Promise<void>;
 
 /**
- * Agents played by scripts instead of models, through the same MCP server,
- * gate and repositories as live agents. A scripted run is the regression
- * suite: it drives every flow at no cost.
+ * Agents played by scripts instead of models, through the same MCP server, gate
+ * and repositories as live agents. A scripted run is the regression suite: it
+ * drives every flow at no cost.
  */
 export class ScriptedBackend implements SessionBackend {
   private readonly runs = new Map<string, AbortController>();
@@ -54,8 +54,8 @@ export class ScriptedBackend implements SessionBackend {
     if (!script) throw new Error(`no script for ${spec.agent.name}`);
     const abort = new AbortController();
     this.runs.set(spec.agent.id, abort);
-    // A scripted cloud agent stands where a container does: it has a session id and the
-    // relay's address, no token and no path to the daemon's disk.
+    // A scripted cloud agent stands where a container does: it has a session id
+    // and the relay's address, no token and no path to the daemon's disk.
     const cloud = spec.agent.backend === 'cloud' && this.relay !== null;
     const key = randomBytes(12).toString('hex');
     const identity: Record<string, string> = cloud ? { 'X-Agent-Session': `cse_${key}` } : { Authorization: `Bearer ${spec.token}` };
@@ -80,7 +80,8 @@ export class ScriptedBackend implements SessionBackend {
         if (Date.now() > deadline) throw new Error(`${spec.agent.name}: nothing matching arrived within ${timeoutMs} ms; held ${JSON.stringify(held)}`);
         const items: InboxItem[] = (await call('inbox')).json().items;
         held.push(...items);
-        // A script takes in what it pulls at once, as the mod reports a message entering the session.
+        // A script takes in what it pulls at once, as the mod reports a message
+        // entering the session.
         const entered = items.filter((i) => i.kind === 'message').map((i) => i.id);
         if (entered.length) await call('meter', { entered });
         await new Promise((r) => setTimeout(r, 20));
@@ -88,7 +89,8 @@ export class ScriptedBackend implements SessionBackend {
     };
     let inRepo: ScriptContext['git'];
     if (cloud) {
-      // As the cloud setup script does: clone over HTTP through the relay, the session id as a header.
+      // As the cloud setup script does: clone over HTTP through the relay, the
+      // session id as a header.
       const root = join(this.ws.agents, spec.agent.name);
       mkdirSync(root, { recursive: true });
       const env = { PATH: process.env.PATH ?? '', HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(root, 'gitconfig'), GIT_TERMINAL_PROMPT: '0' };

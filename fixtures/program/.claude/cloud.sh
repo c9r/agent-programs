@@ -15,7 +15,8 @@ base=$(node -e 'const u = require(process.argv[1]).mcpServers.program.url; conso
 [ -n "$base" ] || { echo "This program has no cloud connection (.mcp.json)."; exit 0; }
 header="X-Agent-Session: $CLAUDE_CODE_REMOTE_SESSION_ID"
 
-# The daemon learns this session's id once the session is created, so ask until it knows.
+# The daemon learns this session's id once the session is created, so ask until
+# it knows.
 me=""
 i=0
 while [ $i -lt 45 ]; do

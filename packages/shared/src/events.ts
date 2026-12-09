@@ -1,8 +1,8 @@
 import type { Agent, AgentId, AgentState, Principal, Project, RefUpdate, Settings, Usage } from './types.ts';
 
 /**
- * Everything the platform does, one variant per kind of state change.
- * The log is the audit log, and the daemon's state is a fold over it.
+ * Everything the platform does, one variant per kind of state change. The log
+ * is the audit log, and the daemon's state is a fold over it.
  */
 export type EventBody =
   | { type: 'program.created'; data: { settings: Settings } }

@@ -6,7 +6,8 @@
 //
 // The protocol: the engine reads one JSON request per line on stdin,
 //   {"sql": "SELECT 1"}
-// and answers each on one line of stdout, with its rows' values in column order,
+// and answers each on one line of stdout, with its rows' values in column
+// order,
 //   {"ok": true, "rows": [[1]]}        or        {"ok": false, "error": "…"}
 // Values are JSON numbers, strings, booleans or null. Each test file runs
 // against a fresh engine process: a fresh database.
@@ -192,7 +193,8 @@ export async function runFile(file: string, cmd: string, as: string, opts: { cwd
     for (const r of records) {
       if (!applies(r, as)) { if (r.kind !== 'halt') result.skipped++; continue; }
       if (r.kind === 'halt') break;
-      // A fixed prefix of each file, so a checkpoint scores in minutes and always on the same records.
+      // A fixed prefix of each file, so a checkpoint scores in minutes and
+      // always on the same records.
       if (opts.limit !== undefined && result.passed + result.failed >= opts.limit) break;
       const answer = await engine.ask(r.sql, opts.timeoutMs ?? 10_000);
       if (!answer) { fail(r, engine.dead ? 'engine hung or died' : 'no answer'); continue; }

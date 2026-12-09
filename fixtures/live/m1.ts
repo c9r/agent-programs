@@ -1,8 +1,8 @@
 // Milestone 1, live: a program lead starts a project lead, which starts two
 // workers; the workers report to the project lead by message. The script plays
 // the owner. It approves the project the lead proposes and, once both workers
-// are running, steers the lead's goal. Then it checks the event log against
-// the success criteria and keeps it in fixtures/runs/.
+// are running, steers the lead's goal. Then it checks the event log against the
+// success criteria and keeps it in fixtures/runs/.
 //
 //   node fixtures/live/m1.ts
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -74,8 +74,8 @@ console.log(clock(), finished ? 'finished' : 'did not finish');
 await new Promise((r) => setTimeout(r, 5000));
 const before = store.events();
 
-// Every agent's whoami, asked through the MCP server with the agent's own token,
-// against the org chart the spawn records give.
+// Every agent's whoami, asked through the MCP server with the agent's own
+// token, against the org chart the spawn records give.
 const asked: Array<{ agent: string; supervisor: boolean; reports: boolean }> = [];
 for (const a of Object.values(daemon.state.agents)) {
   const client = new Client({ name: 'm1-check', version: '0' });

@@ -1,8 +1,8 @@
 // Milestone 5, live: the owner runs the program from the UI. The script plays
 // the owner through a real browser on the owner's port, logged in by the
 // one-time link: it approves projects with the Approve button, steers and
-// answers the escalation in the program lead chat, and photographs each view
-// as the run goes. The scenario is milestone 3's: a release that only the owner
+// answers the escalation in the program lead chat, and photographs each view as
+// the run goes. The scenario is milestone 3's: a release that only the owner
 // may approve, workers funded by their leads, and a second project whose lead
 // waits on the owner.
 //
@@ -85,7 +85,8 @@ store.subscribe((e) => {
       await say(STEER, true);
     });
   }
-  // Only a request made once the work is on pkg's main: a project proposal mentioning publication isn't one.
+  // Only a request made once the work is on pkg's main: a project proposal
+  // mentioning publication isn't one.
   const onMain = store.events().some((x) => x.type === 'repo.updated' && x.data.repo === 'pkg' && x.data.ref === 'refs/heads/main');
   if (e.type === 'message.sent' && e.data.to.includes('owner') && /publish/i.test(e.data.text) && onMain && !answered) {
     answered = true;

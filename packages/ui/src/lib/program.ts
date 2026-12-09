@@ -32,7 +32,8 @@ function start(): void {
   if (started) return;
   started = true;
   fetch('/api/state').then((r) => r.json()).then((s) => { view.live = Boolean(s.live); notify(); }).catch(() => {});
-  // ?static loads the log once, for screenshots and for reading a recorded run without a stream.
+  // ?static loads the log once, for screenshots and for reading a recorded run
+  // without a stream.
   if (new URLSearchParams(location.search).has('static')) {
     fetch('/api/events').then((r) => r.json()).then((events: ProgramEvent[]) => {
       for (const e of events) { apply(view.state, e); view.events.push(e); }

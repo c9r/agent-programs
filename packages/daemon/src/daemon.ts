@@ -27,9 +27,9 @@ function money(n: number): number {
 
 /**
  * The platform stand-in. It enforces the hard limits (depth, concurrency,
- * budget, project approval, credentials) and records everything it does in
- * the event log. It makes no other decision: what agents do with the tools
- * is their judgment.
+ * budget, project approval, credentials) and records everything it does in the
+ * event log. It makes no other decision: what agents do with the tools is their
+ * judgment.
  */
 export class Daemon implements Platform {
   /** Agents to stop when their current turn ends, because their budget is spent. */
@@ -81,10 +81,11 @@ export class Daemon implements Platform {
   }
 
   /**
-   * The cloud agent a request comes from, by the id its session sees for itself.
-   * Inside the container that id reads `cse_<x>`; `claude --cloud` printed
-   * `session_<x>` for the same session, so they're matched on `<x>`. A stopped
-   * agent still resolves, so its program-mod can learn it may not call the model.
+   * The cloud agent a request comes from, by the id its session sees for
+   * itself. Inside the container that id reads `cse_<x>`; `claude --cloud`
+   * printed `session_<x>` for the same session, so they're matched on `<x>`. A
+   * stopped agent still resolves, so its program-mod can learn it may not call
+   * the model.
    */
   agentForCloudSession(remoteId: string): AgentId | undefined {
     const key = remoteId.slice(remoteId.indexOf('_') + 1);
@@ -164,7 +165,8 @@ export class Daemon implements Platform {
     for (const a of live) {
       try {
         await this.launch(a, a.sessionId !== null);
-        // A resumed session sits idle until its mod delivers something; whatever it was doing ended with the old daemon.
+        // A resumed session sits idle until its mod delivers something;
+        // whatever it was doing ended with the old daemon.
         if (a.sessionId !== null) this.setState(a.id, 'idle');
       } catch (err) {
         this.store.append('daemon', { type: 'agent.state', data: { id: a.id, state: 'failed', reason: `resume failed: ${String(err)}` } });
@@ -390,17 +392,19 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     const ready = this.takeMessages(caller);
     if (ready) return ready;
-    // A message the mod is putting into the session enters after this call; don't hold it up.
+    // A message the mod is putting into the session enters after this call;
+    // don't hold it up.
     const arriving = [...(this.handed.get(caller)?.values() ?? [])].some((t) => Date.now() - t < 60_000);
     if (arriving) return 'A message is arriving now; it follows.';
     if (seconds <= 0) return 'Nothing is waiting for you.';
-    // Claude Code abandons an MCP call that answers nothing for 300 s, and an interactive
-    // session (the program lead's, and a cloud agent's) moves one past 120 s to the
-    // background, where its answer no longer reaches the turn (E17). So a wait answers
-    // within those limits.
+    // Claude Code abandons an MCP call that answers nothing for 300 s, and an
+    // interactive session (the program lead's, and a cloud agent's) moves one
+    // past 120 s to the background, where its answer no longer reaches the turn
+    // (E17). So a wait answers within those limits.
     const limit = self.backend === 'local' ? 240 : 110;
     const ms = Math.min(seconds, limit) * 1000;
-    // Only the newest wait takes messages: an older one, abandoned or backgrounded, ends now.
+    // Only the newest wait takes messages: an older one, abandoned or
+    // backgrounded, ends now.
     this.waiters.get(caller)?.();
     const started = Date.now();
     this.waiting.add(caller);
@@ -409,7 +413,8 @@ export class Daemon implements Platform {
     let gone = false;
     const goal = await new Promise<string | null>((resolve) => {
       const done = (why: string | null) => { off(); clearTimeout(timer); signal?.removeEventListener('abort', leave); if (this.waiters.get(caller) === cancel) this.waiters.delete(caller); resolve(why); };
-      // The caller went away: the messages stay queued for its next wait or its mod.
+      // The caller went away: the messages stay queued for its next wait or its
+      // mod.
       const leave = () => { gone = true; done(null); };
       if (signal?.aborted) { gone = true; resolve(null); return; }
       signal?.addEventListener('abort', leave);
@@ -453,7 +458,8 @@ export class Daemon implements Platform {
     const handed = this.handed.get(caller) ?? new Map<string, number>();
     for (const i of items) if (i.kind === 'message') handed.set(i.id, Date.now());
     this.handed.set(caller, handed);
-    // A session the platform has stopped answers without the model: a cloud session can't be ended from here.
+    // A session the platform has stopped answers without the model: a cloud
+    // session can't be ended from here.
     return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0) };
   }
 

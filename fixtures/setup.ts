@@ -1,5 +1,5 @@
-// Creates the test fixture's repositories for a program rooted at `root`:
-// a program repository carrying the files the platform provides, and the
+// Creates the test fixture's repositories for a program rooted at `root`: a
+// program repository carrying the files the platform provides, and the
 // deliverable, `pkg`. Each starts as a bare repository with one commit on main.
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +37,8 @@ export function createFixture(root: string): Workspace {
   const ws = new Workspace(root);
   seed(join(ws.repos, 'program.git'), (dir) => {
     cpSync(join(HERE, 'program'), dir, { recursive: true });
-    // The platform ships the program-mod in the repository, for cloud agents (E14).
+    // The platform ships the program-mod in the repository, for cloud agents
+    // (E14).
     cpSync(MOD, join(dir, 'plugins', 'program-mod'), { recursive: true, filter: (src) => !src.includes('/.claude-plugin/types') && !src.endsWith('/tsconfig.json') });
   }, 'program: founded');
   seed(join(ws.repos, 'pkg.git'), (dir) => cpSync(join(HERE, 'pkg'), dir, { recursive: true }), 'pkg: capitalize');

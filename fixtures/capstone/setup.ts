@@ -1,6 +1,6 @@
-// The capstone's program: the engine program's repository and the engine's,
-// the suite split into a hidden part only the harness reads and a visible part
-// the agents read, and what agents may reach to build Rust.
+// The capstone's program: the engine program's repository and the engine's, the
+// suite split into a hidden part only the harness reads and a visible part the
+// agents read, and what agents may reach to build Rust.
 import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -31,7 +31,8 @@ function rng(seed: number): () => number {
 
 /**
  * The hidden files: a fixed, stratified random sample that no agent can read,
- * made once and kept, so every arm and every checkpoint is scored on the same files.
+ * made once and kept, so every arm and every checkpoint is scored on the same
+ * files.
  */
 export function hiddenFiles(): string[] {
   if (existsSync(HIDDEN_FILE)) return JSON.parse(readFileSync(HIDDEN_FILE, 'utf8'));
