@@ -1,0 +1,20 @@
+relay channel: https://agent-programs-relay.vizmodeai.workers.dev/p-f965f029219a4f58c26ad644
+    0s program.created  owner      {"settings":{"name":"pkg-program","budget":20,"maxDepth":2,"maxLocal":6,"maxCloud":1,"defaultModel":"haiku"}}
+    0s agent.spawned    owner      {"agent":{"id":"ag_697e9de5d582","name":"lead","role":"program-lead","project":null,"supervisor":"owner","depth":0,"backend":"lead","sessionId":null,"url":null,"model":"haiku","brief":"I'm the owner. Start exactly one worker for me with spawn: name \"cw\", backend \"cloud\", model \"haiku\", budget 
+    0s goal.set         owner      {"id":"ag_697e9de5d582","condition":"cw has reported its proposal and you have told the owner what it said.","item":"g_5e944204e029"}
+   26s agent.session    daemon     {"id":"ag_697e9de5d582","sessionId":"e3f0233b-401c-4042-8ff2-1729e2131bea","url":null}
+   32s agent.spawned    lead       {"agent":{"id":"ag_e45d1bb34ba2","name":"cw","role":"worker","project":null,"supervisor":"ag_697e9de5d582","depth":1,"backend":"cloud","sessionId":null,"url":null,"model":"haiku","brief":"You report to lead. In your clone of pkg, add a function shout(s), which returns s in upper case followed by \"!
+   32s goal.set         lead       {"id":"ag_e45d1bb34ba2","condition":"pkg's proposal/cw/1 branch has shout() with a passing test, and lead has been told","item":"g_9bfdd2f82842"}
+   52s agent.session    daemon     {"id":"ag_e45d1bb34ba2","sessionId":"session_01JNVfinihA4uGwHGePRg8jP","url":"https://claude.ai/code/session_01JNVfinihA4uGwHGePRg8jP"}
+   53s agent.state      daemon     {"id":"ag_697e9de5d582","state":"waiting"}
+   55s agent.state      daemon     {"id":"ag_e45d1bb34ba2","state":"working"}
+   65s repo.updated     cw         pkg proposal/cw/1 a99a553 by cw: pkg: add shout
+  163s agent.state      daemon     {"id":"ag_697e9de5d582","state":"working"}
+  164s agent.state      daemon     {"id":"ag_697e9de5d582","state":"waiting"}
+  274s agent.state      daemon     {"id":"ag_697e9de5d582","state":"working"}
+  276s agent.state      daemon     {"id":"ag_697e9de5d582","state":"waiting"}
+  386s agent.state      daemon     {"id":"ag_697e9de5d582","state":"working"}
+  387s agent.state      daemon     {"id":"ag_697e9de5d582","state":"waiting"}
+  402s agent.state      daemon     {"id":"ag_e45d1bb34ba2","state":"idle"}
+  497s agent.state      daemon     {"id":"ag_697e9de5d582","state":"working"}
+  498s agent.state      daemon     {"id":"ag_697e9de5d582","state":"waiting"}

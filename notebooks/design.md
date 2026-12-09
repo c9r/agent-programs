@@ -102,11 +102,12 @@ interface SessionBackend {
 - **MCP:** the `program` server over HTTP, with the agent's token (E3).
 - **Environment:** built from an allowlist, with Bash running in the SDK sandbox, so the owner's credentials stay out of reach (E6).
 
-**Cloud:** `claude --model <m> --cloud "<brief>"`, run under a pseudo-terminal, starts the session (E5, E8). Its `program-mod` loads from the program repository's marketplace (E14) and delivers its messages and goals, as a local agent's does.
-- **Reaching the daemon:** a cloud agent reaches the daemon's tools through the MCP server, published by a named Cloudflare Tunnel on the owner's domain.
-- **Credentials:** the environment's network secret holds the program token.
-- **Identity:** the repository's `.mcp.json` sends `CLAUDE_CODE_REMOTE_SESSION_ID` as a header, and the daemon maps it to the agent it spawned.
-- **What the container holds:** no credential.
+**Cloud:** `claude --model <m> --cloud "<brief>"`, run under expect from the agent's clone of the program repository, starts the session (E5, E8). It uploads the clone's committed state, and the daemon reads the session's id from its output. In the container, the repository's `SessionStart` hook runs `.claude/cloud.sh`, which loads the `program-mod` from the repository's marketplace (E14), asks the daemon who the session is, and points git at the daemon. The mod then delivers messages and goals as it does locally.
+- **Reaching the daemon:** through the relay (E21), a Worker and one Durable Object per program channel at `https://<relay>/<channel>`. The daemon holds a WebSocket open to the channel with the relay's key, and every request arriving there runs against the agents' port. The repository's `.mcp.json` points the `program` server at the channel, and git reaches the bare repositories at `<channel>/git/<repo>.git`, served by `git http-backend`.
+- **Identity:** the session's own id, `${CLAUDE_CODE_REMOTE_SESSION_ID}`, sent as `X-Agent-Session` by `.mcp.json` and by git. The daemon matches it to the agent it started, on the part after the prefix (`cse_` inside, `session_` outside). The relay's key stays with the daemon, in `~/.agent-programs/relay.json`.
+- **What the container holds:** no credential. Local agents and the lead use strict MCP config, so the repository's `.mcp.json` is the cloud's alone.
+- **Stopping:** nothing on the owner's machine can end a cloud session. When the platform stops a cloud agent, git refuses its id, and its inbox tells its mod to answer in the model's place.
+- **Clones:** the program repository is the session's working directory. The setup script clones the deliverables beside it, at `../<repo>`, and tells the agent where they are.
 
 **Program lead:** a Claude Code background session with Remote Control (E15): `claude --bg --remote-control <name>`, with the agent's settings file, the program's MCP config, the `program-mod` through `--plugin-dir`, the deliverables' clones through `--add-dir`, and its brief as the prompt. The daemon needs no terminal: the owner reaches the lead over Remote Control or with `claude attach`. An Agent SDK session refuses Remote Control, so the lead can't share the local backend. Before the first start, the daemon accepts Claude Code's trust prompt for each of the lead's clones, under `expect`, because `--bg` refuses an untrusted folder. It reads the session's id from `claude --bg`'s output, since `--bg` ignores `--session-id`.
 
@@ -155,13 +156,8 @@ The event log records what the platform does, and nothing else.
 
 ## Cloud setup for development
 
-Needed only from milestone 4, when cloud agents have to reach the daemon on the owner's machine. Two steps need the repository owner, because they need the owner's own login or device:
-1. Log `cloudflared` in, in the browser.
-2. In the claude.ai environment editor, create an environment:
-   - **Network access:** Limited.
-   - **Allowed domains:** the tunnel's hostname.
-   - **Network secret:** the program token, sent to that hostname.
-
-   This is UI-only. If the Chrome extension is connected, the developing session does it.
-
-Everything else is development work: creating the named tunnel to the daemon's cloud port, and the private GitHub copies of the test fixture's program and deliverable repositories.
+Needed only for cloud agents.
+- **The owner's one step:** the cloud environment's network must reach `workers.dev`. The owner set the default environment to Full (E19–E21).
+- **Everything else is development work:**
+  - Deploy the relay with wrangler (`pnpm --filter @ap/daemon relay:deploy`). It uses the wrangler login already on this machine.
+  - Set its key with `wrangler secret put RELAY_KEY`, and write the same key and the relay's URL to `~/.agent-programs/relay.json`.

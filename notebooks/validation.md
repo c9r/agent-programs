@@ -346,3 +346,22 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Ran:** a private repository, `c9r/agent-programs-relay-probe`, and a cloud session started on it with `claude --cloud` (session `session_01JNVfinNHKNA44eYtawvgkR`). It had no `origin`: the session was seeded from a local bundle. So `fetch` and `push` failed, and `api.github.com` answered 403 for the repository. GitHub reaches a cloud session only for repositories the Claude GitHub App is installed on, and installing it is a GitHub settings step.
 
 **Means:** every route to the daemon needs exactly one owner setting. One of: an allowed domain in an environment, a connector, the GitHub App on a repository, or a self-hosted environment. The allowed domain is the smallest of these, so milestone 4 stays as E19 has it.
+
+## E21. With full network, a cloud session reaches a Worker, holds requests for minutes, and knows its own id
+
+*December 9, 2026. The owner set the default cloud environment's network to Full.*
+
+**Ran:** a probe Worker on `workers.dev` that echoed each request's headers and could hold a request open for a set time. A cloud session (`claude --model haiku --cloud`, session `session_01JNVfioTJxwtgbgkjwb1qwW`) ran a script that listed its environment's names, sent a request with a custom header, and posted the results back to the Worker. A follow-up through `claude -p --cloud` then held requests for 60, 110, 170 and 250 s. Afterwards, the relay itself was tested from this machine: a 3 MB body each way, a held request whose caller hung up, and a connection with the wrong key.
+
+**Happened:**
+- **Reach:** the Worker and `example.com` both answered. The container's traffic goes through a proxy (`HTTPS_PROXY` is set), which passed the custom header through untouched.
+- **Identity:** inside the container, `CLAUDE_CODE_REMOTE_SESSION_ID` is `cse_01JNVfioTJxwtgbgkjwb1qwW`. The CLI printed `session_01JNVfioTJxwtgbgkjwb1qwW` for the same session: same suffix, different prefix.
+- **Held requests:** all four came back 200 after their full time, the longest at 250 s.
+- **The relay:** the 3 MB bodies came back byte for byte, and a caller hanging up aborted the request at the daemon. A connection with the wrong key was refused.
+- **Toolchain in the container:** git 2.43 and Node 22.
+
+**Means:**
+- The daemon's public endpoint is the relay: a Worker plus one Durable Object per program channel. The daemon holds a WebSocket open to it, and agents' requests travel over that socket to the agents' port. The relay holds no credential and decides nothing.
+- A cloud agent is identified by its session id, matched on the part after the prefix. The repository's `.mcp.json` sends it as `X-Agent-Session`, from `${CLAUDE_CODE_REMOTE_SESSION_ID}`, and so does git. No token or secret enters the container.
+- Git reaches the program's bare repositories through the same relay, served by `git http-backend`. The daemon names the identified agent as `REMOTE_USER`, so a push's pusher can't be spoofed. No GitHub copies are needed.
+- A `wait` can be held through the relay as long as the session's own tool-call limit allows.

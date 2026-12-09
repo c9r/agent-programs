@@ -1,6 +1,7 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { Agent } from '@ap/shared';
 
@@ -73,6 +74,8 @@ while [ "$i" -lt "\${GIT_PUSH_OPTION_COUNT:-0}" ]; do
   case "$opt" in agent=*) pusher="\${opt#agent=}" ;; esac
   i=$((i + 1))
 done
+# Over HTTP the daemon has identified the agent itself; that outranks anything the push says.
+[ -n "\${REMOTE_USER:-}" ] && pusher="$REMOTE_USER"
 while read old new ref; do
   subject=$(git log -1 --format=%s "$new" 2>/dev/null | tr '\\t' ' ')
   printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$repo" "$ref" "$old" "$new" "$pusher" "$subject" >> '${this.pushLog}'
@@ -82,6 +85,32 @@ done
       if (!f.endsWith('.git')) continue;
       writeFileSync(join(this.repos, f, 'hooks', 'post-receive'), hook, { mode: 0o755 });
       git(join(this.repos, f), 'config', 'receive.advertisePushOptions', 'true');
+    }
+  }
+
+  /**
+   * Points the program repository's cloud agents at the daemon: its `.mcp.json`
+   * names the relay channel, and the session's id identifies the agent (E21).
+   * Local agents and the lead use their own MCP config only, so it doesn't touch
+   * them. Committed to `main` by the platform when it changes.
+   */
+  connectCloud(base: string): void {
+    const mcp = JSON.stringify({
+      mcpServers: { program: { type: 'http', url: `${base}/mcp`, headers: { 'X-Agent-Session': '${CLAUDE_CODE_REMOTE_SESSION_ID}' } } },
+    }, null, 2) + '\n';
+    const bare = join(this.repos, 'program.git');
+    const there = git(bare, 'ls-tree', '--name-only', 'main', '.mcp.json') !== '';
+    const current = there ? git(bare, 'show', 'main:.mcp.json') : '';
+    if (current.trim() === mcp.trim()) return;
+    const work = mkdtempSync(join(tmpdir(), 'ap-connect-'));
+    try {
+      git(work, 'clone', '--quiet', bare, '.');
+      writeFileSync(join(work, '.mcp.json'), mcp);
+      git(work, 'add', '.mcp.json');
+      git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', 'platform: connect cloud agents to the program');
+      git(work, 'push', '--quiet', 'origin', 'main');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
     }
   }
 
@@ -178,4 +207,14 @@ export function git(cwd: string, ...args: Array<string | { env: Record<string, s
   const env = typeof last === 'object' ? last.env : { ...process.env, GIT_CONFIG_NOSYSTEM: '1' };
   const argv = args.filter((a): a is string => typeof a === 'string');
   return execFileSync('git', argv, { cwd, encoding: 'utf8', env }).trim();
+}
+
+const execFileAsync = promisify(execFile);
+
+/** `git`, without blocking the process: for anything that may call back into the daemon. */
+export async function gitAsync(cwd: string, ...args: Array<string | { env: Record<string, string> }>): Promise<string> {
+  const last = args[args.length - 1];
+  const env = typeof last === 'object' ? last.env : { ...process.env, GIT_CONFIG_NOSYSTEM: '1' };
+  const argv = args.filter((a): a is string => typeof a === 'string');
+  return (await execFileAsync('git', argv, { cwd, encoding: 'utf8', env, maxBuffer: 64 << 20 })).stdout.trim();
 }
