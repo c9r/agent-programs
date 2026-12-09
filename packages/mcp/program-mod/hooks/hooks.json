@@ -1,0 +1,1 @@
+{ "description": "program-mod", "modules": ["./register.ts"] }

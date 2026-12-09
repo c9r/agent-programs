@@ -1,0 +1,150 @@
+// Milestone 2, scripted: the repository loop. Workers propose on proposal
+// branches, project leads merge into project branches and send merge requests
+// up, the program lead curates main and notifies only the leads a merge
+// concerns, and projects merge main back. In both the program repository and
+// the deliverable, through real bare repositories and their post-receive hooks.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startDaemon, git, type Script, type ScriptContext } from '../../packages/daemon/src/index.ts';
+import { agentByName, branchOf, notifiedOf, updatesTo, type Agent, type ProgramEvent } from '../../packages/shared/src/index.ts';
+import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+
+const from = (name: string) => (i: { kind: string; from: string }) => i.kind === 'message' && i.from === name;
+const sha = (ctx: ScriptContext, repo: string) => ctx.git(repo, 'rev-parse', 'HEAD');
+
+/** Writes a file in the agent's clone, commits it and pushes the branch. */
+function propose(ctx: ScriptContext, repo: string, branch: string, base: string, file: string, body: string): string {
+  ctx.git(repo, 'fetch', '--quiet', 'origin');
+  ctx.git(repo, 'checkout', '--quiet', '-B', branch, `origin/${base}`);
+  const root = ctx.git(repo, 'rev-parse', '--show-toplevel');
+  writeFileSync(join(root, file), body);
+  ctx.git(repo, 'add', file);
+  ctx.git(repo, 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
+  ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
+  return sha(ctx, repo);
+}
+
+/** Merges `source` into `target` in the agent's clone and pushes `target`. */
+function merge(ctx: ScriptContext, repo: string, target: string, source: string): string {
+  ctx.git(repo, 'fetch', '--quiet', 'origin');
+  ctx.git(repo, 'checkout', '--quiet', '-B', target, `origin/${target}`);
+  ctx.git(repo, 'merge', '--quiet', '--no-ff', '-m', `${ctx.agent.name}: merge ${source} into ${target}`, `origin/${source}`);
+  ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${target}`);
+  return sha(ctx, repo);
+}
+
+function projectLead(project: string, worker: string, repos: string[]): Script {
+  return async (ctx) => {
+    for (const repo of ['program', 'pkg']) ctx.git(repo, 'push', '--quiet', 'origin', `origin/main:refs/heads/project/${project}`);
+    await ctx.call('spawn', { name: worker, brief: `Report to ${ctx.agent.name}.`, goal: 'proposed', budget: 1 });
+    const mr = await ctx.receive(from(worker));
+    const shas: string[] = [];
+    for (const repo of repos) {
+      assert.match((mr as any).text, new RegExp(`${repo} proposal/${worker}/1`));
+      shas.push(`${repo}@${merge(ctx, repo, `project/${project}`, `proposal/${worker}/1`).slice(0, 7)}`);
+    }
+    await ctx.call('send', { to: ['lead'], text: `merge request: project/${project} at ${shas.join(' ')}` });
+    // When the program lead says main moved, merge it back into the project branch.
+    const note = await ctx.receive(from('lead'));
+    for (const repo of repos) merge(ctx, repo, `project/${project}`, 'main');
+    await ctx.call('send', { to: ['lead'], text: `${project}: merged main back (${(note as any).text.slice(0, 40)})` });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  };
+}
+
+const scripts: Record<string, Script> = {
+  async lead(ctx) {
+    for (const p of ['strings', 'numbers']) await ctx.call('project', { name: p, budget: 4, purpose: p });
+    await ctx.call('wait', { seconds: 10 });
+    for (const p of ['strings', 'numbers']) {
+      assert.match((await ctx.call('spawn', { name: `${p}-lead`, project: p, brief: 'b', goal: 'g' })).text, /Started/);
+    }
+    // Curate main as each merge request arrives, and tell only the project it concerns.
+    for (let i = 0; i < 2; i++) {
+      const mr = (await ctx.receive((m) => m.kind === 'message' && /merge request/.test((m as any).text))) as any;
+      const project = mr.text.match(/project\/(\w+)/)[1];
+      const landed: string[] = [];
+      for (const repo of project === 'strings' ? ['program', 'pkg'] : ['pkg']) {
+        landed.push(`${repo}@${merge(ctx, repo, 'main', `project/${project}`).slice(0, 7)}`);
+      }
+      await ctx.call('send', { to: [`${project}-lead`], text: `merged project/${project} into main: ${landed.join(' ')}. Merge main back.` });
+    }
+    await ctx.receive(from('strings-lead'));
+    await ctx.receive(from('numbers-lead'));
+    await ctx.call('send', { to: ['owner'], text: 'Both projects are on main.' });
+  },
+  'strings-lead': projectLead('strings', 's1', ['pkg', 'program']),
+  'numbers-lead': projectLead('numbers', 'n1', ['pkg']),
+  async s1(ctx) {
+    const a = propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
+    const b = propose(ctx, 'program', 'proposal/s1/1', 'project/strings', 'strings.md', '# strings\n\nslugify landed.\n');
+    await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}, program proposal/s1/1 @${b.slice(0, 7)}` });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  },
+  async n1(ctx) {
+    const a = propose(ctx, 'pkg', 'proposal/n1/1', 'project/numbers', 'src/clamp.ts', 'export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));\n');
+    await ctx.call('send', { to: ['numbers-lead'], text: `merge request: pkg proposal/n1/1 @${a.slice(0, 7)}` });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  },
+};
+
+test('milestone 2: the repository loop', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m2-'));
+  const ws = createFixture(root);
+  const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
+  const s = d.daemon.state;
+  const until = async (fn: () => unknown, ms = 15_000) => {
+    const end = Date.now() + ms;
+    while (!fn()) {
+      if (Date.now() > end) throw new Error(`timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join('; ')}`);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  };
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    await until(() => s.projects.strings && s.projects.numbers);
+    d.daemon.approveProject('strings');
+    d.daemon.approveProject('numbers');
+    d.daemon.say('Approved both.');
+    await until(() => s.messages.some((m) => m.to.includes('owner')));
+    await new Promise((r) => setTimeout(r, 700));   // the last pushes reach the log
+    assert.deepEqual(d.scripted!.errors, []);
+
+    const events = d.daemon.store.events() as ProgramEvent[];
+    const name = (id: string) => s.agents[id]?.name ?? id;
+
+    // Every push was seen by the hooks and attributed to the agent that made it.
+    const pushes = events.filter((e) => e.type === 'repo.updated').map((e: any) => `${e.data.repo}:${branchOf(e.data.ref)}:${e.data.pusher}`);
+    for (const p of ['pkg:proposal/s1/1:s1', 'program:proposal/s1/1:s1', 'pkg:proposal/n1/1:n1',
+      'pkg:project/strings:strings-lead', 'program:project/strings:strings-lead', 'pkg:project/numbers:numbers-lead',
+      'pkg:main:lead', 'program:main:lead']) {
+      assert.ok(pushes.includes(p), `missing push ${p}; saw ${pushes.join(', ')}`);
+    }
+    for (const e of events) if (e.type === 'repo.updated') assert.equal(name(e.actor), e.data.pusher);
+
+    // Each merge into main notified exactly the project it concerned.
+    const mainMerges = updatesTo(events, 'pkg', 'main');
+    assert.equal(mainMerges.length, 2);
+    for (const u of mainMerges) {
+      const project = u.data.subject!.match(/project\/(\w+)/)![1];
+      assert.deepEqual(notifiedOf(events, u), [`${project}-lead`]);
+    }
+    assert.deepEqual(notifiedOf(events, updatesTo(events, 'program', 'main')[0]!), ['strings-lead']);
+
+    // main holds both projects' work; each project branch merged main back.
+    const files = (repo: string, ref: string) => git(join(ws.repos, `${repo}.git`), 'ls-tree', '-r', '--name-only', ref).split('\n');
+    assert.ok(files('pkg', 'main').includes('src/slugify.ts') && files('pkg', 'main').includes('src/clamp.ts'));
+    assert.ok(files('program', 'main').includes('strings.md'));
+    assert.ok(!files('program', 'main').includes('src/slugify.ts'), 'the deliverable stays out of the program repository');
+    await until(() => files('pkg', 'project/strings').includes('src/clamp.ts') || files('pkg', 'project/numbers').includes('src/slugify.ts'));
+    assert.ok(agentByName(s, 's1')!.supervisor === agentByName(s, 'strings-lead')!.id);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

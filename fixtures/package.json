@@ -1,0 +1,10 @@
+{
+  "name": "@ap/fixtures",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ap/daemon": "workspace:*",
+    "@ap/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": { "program-mod@agent-programs": true },
+  "permissions": { "deny": ["SendMessage", "ListAgents"] },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -n \"$CLAUDE_CODE_REMOTE_SESSION_ID\" ]; then claude plugin marketplace add \"$CLAUDE_PROJECT_DIR\" >/dev/null 2>&1 || true; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
