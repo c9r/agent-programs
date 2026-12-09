@@ -102,12 +102,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   ws.installHooks();
   const stopWatching = watchPushes(store, ws.pushLog, ws.agents);
   await daemon.resumeAll();
+  // Sessions that lose their connection to the platform are restarted: a
+  // program-mod polls every few seconds, so two quiet minutes mean it's gone.
+  const watchedSince = Date.now();
+  const liveness = setInterval(() => void daemon.reviveQuiet(120_000, watchedSince), 30_000);
 
   return {
     daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
     loginUrl: () => `${ownerUrl}/login/${owner.loginCode()}`,
     async close() {
       stopWatching();
+      clearInterval(liveness);
       relay?.close();
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {

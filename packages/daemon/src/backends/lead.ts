@@ -119,6 +119,22 @@ export class LeadBackend implements SessionBackend {
     }
   }
 
+  /**
+   * A background session keeps running when the daemon goes away, but Claude
+   * Code doesn't reconnect an MCP server that refused it, so the session is cut
+   * off from the program for good. Stopping it and resuming its conversation in
+   * a new session restores the connection with its memory.
+   */
+  async revive(spec: SessionSpec): Promise<void> {
+    const { agent } = spec;
+    if (agent.sessionId) {
+      await run(this.claude, ['stop', agent.sessionId.slice(0, 8)], { env: scrubbed() }).catch(() => {});
+      const env = scrubbed();
+      for (let i = 0; i < 20 && (await this.running(agent.sessionId, env)); i++) await new Promise((r) => setTimeout(r, 500));
+    }
+    await this.start({ ...spec, resume: true });
+  }
+
   async stop(agent: Agent): Promise<void> {
     if (!agent.sessionId) return;
     await run(this.claude, ['stop', agent.sessionId.slice(0, 8)], { env: scrubbed() }).catch(() => {});

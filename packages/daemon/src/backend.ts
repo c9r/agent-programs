@@ -22,4 +22,10 @@ export interface SessionBackend {
   stop(agent: Agent): Promise<void>;
   /** Ends every session this backend runs, for daemon shutdown, leaving them resumable. */
   detach?(): Promise<void>;
+  /**
+   * Restarts a session that is running but has lost its connection to the
+   * platform, resuming it with its memory. A backend whose sessions can't
+   * outlive their connection leaves this out.
+   */
+  revive?(spec: SessionSpec): Promise<void>;
 }

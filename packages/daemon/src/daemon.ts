@@ -37,6 +37,12 @@ export class Daemon implements Platform {
   /** Agents with a `wait` call open, and how to end each one. */
   private readonly waiting = new Set<AgentId>();
   private readonly waiters = new Map<AgentId, () => void>();
+  /**
+   * When each agent last reached the platform. Its program-mod polls every few
+   * seconds, so a live session that has gone quiet has lost its connection.
+   */
+  private readonly contact = new Map<AgentId, number>();
+  private readonly reviving = new Set<AgentId>();
   /** Messages the mod has taken that haven't entered the session yet, with when they were taken. */
   private readonly handed = new Map<AgentId, Map<string, number>>();
 
@@ -92,6 +98,36 @@ export class Daemon implements Platform {
     if (key.length < 16) return undefined;
     const a = Object.values(this.state.agents).find((x) => x.backend === 'cloud' && x.sessionId && x.sessionId.slice(x.sessionId.indexOf('_') + 1) === key);
     return a?.id;
+  }
+
+  /** Records that an agent reached the platform. */
+  touch(agent: AgentId): void {
+    this.contact.set(agent, Date.now());
+  }
+
+  /**
+   * Restarts any live session that has not reached the platform for `quietMs`
+   * and whose backend can revive it, and tells the agent what happened. An
+   * agent never heard from counts from when the daemon started watching.
+   */
+  async reviveQuiet(quietMs: number, since: number): Promise<void> {
+    for (const a of Object.values(this.state.agents)) {
+      if (!LIVE.has(a.state) || a.state === 'starting' || this.reviving.has(a.id)) continue;
+      const backend = this.backends[this.forceBackend ?? a.backend];
+      if (!backend?.revive) continue;
+      if (Date.now() - (this.contact.get(a.id) ?? since) < quietMs) continue;
+      this.reviving.add(a.id);
+      try {
+        const token = this.store.tokenFor(a.id) ?? this.store.mintToken(a.id);
+        await backend.revive({ agent: a, token, resume: true });
+        this.contact.set(a.id, Date.now());
+        this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
+      } catch (err) {
+        console.error(`reviving ${a.name} failed`, err);
+      } finally {
+        this.reviving.delete(a.id);
+      }
+    }
   }
 
   private backendFor(kind: Backend): SessionBackend {

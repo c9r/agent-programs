@@ -66,6 +66,7 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
   app.all('/mcp', async (c) => {
     const agent = caller(c);
     if (!agent) return c.json({ error: 'unknown agent' }, 401);
+    daemon.touch(agent);
     // A stopped session may still be running, in the cloud: it keeps only what
     // lets its mod stand down.
     if (!LIVE.has(daemon.state.agents[agent]!.state) && c.req.method === 'POST') {
