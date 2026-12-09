@@ -39,23 +39,16 @@ Live runs are automated. The run's test script plays the fixture's owner: it tal
    - **Builds:** the UI's five views.
    - **Live run:** milestones 1–3's flows, followed in the UI as they happen.
 6. **Capstone.** Milestones 1–5 prove the mechanism on a fixture built to be cheap. The capstone tests whether the mechanism is worth having, on a substantial program whose result a harness can verify.
-   - **The program:** build a SQL database engine in Rust and score it against sqllogictest, SQLite's public correctness suite. The engine is the deliverable, in its own repository.
+   - **The program:** build a JavaScript engine in Rust, scored against test262, TC39's official ECMAScript conformance suite. The engine is the deliverable, in its own repository. *Changed December 9:* the first choice, a SQL engine scored against sqllogictest, was ended by its pilot. One Opus 5.5 session wrote a 3,200-line engine passing 99.93% of the hidden slice in nine minutes for about $3. A benchmark one session saturates can't tell the arms apart (`notebooks/build.md`, "the pilot ends the capstone as planned"). test262's surface is a parser, an interpreter and dozens of largely independent built-ins, far beyond what one session holds. That is the shape of work a hierarchy should parallelize. DuckDB's broader SQL suite was the alternative that would have kept a SQL engine.
    - **Scoring:** a random slice of the suite is held out from every agent and scored only by the harness. The result is the hidden slice's pass rate against tokens spent, as a curve.
-   - **Arms:** the same task, models and token budget, run three ways:
-     - one long session with `/goal` and its own subagents
-     - the daemon with its depth limit set to 1: one lead and its workers
-     - the full program
+   - **Arms:** the same task, models and token budget, run three ways, which differ only in the daemon's depth limit:
+     - depth 0: one long session with `/goal` and its own subagents
+     - depth 1: one lead and its workers
+     - depth 2: the full program
    - **Measured:** the hidden slice's pass rate against tokens; the owner-facing events and how much the owner wrote; wall-clock time; regressions that reached `main`; and how often the leads compacted.
-   - **Steering:** midway through, the goal changes from matching SQLite to matching MySQL where the suite's records differ. The suite has no PostgreSQL-specific records: 264,534 `skipif postgresql` and no `onlyif postgresql`, so a switch to PostgreSQL would only drop records. It has about 1.47 million `onlyif mysql` records paired with `skipif mysql` alternatives, such as MySQL's `DIV` beside `/`. The change should reach only the projects it concerns, and the effect shows in the MySQL-conditional records.
-   - **How it's built:**
-     - **The engine's interface:** a binary that reads one JSON request per line, `{"sql": …}`, and answers each with its typed rows or an error. The harness owns the sqllogictest format: parsing, conditions, value formatting, sorting, hashing. So no engine scores itself. A reference engine on `node:sqlite` checks the runner.
-     - **The suite:** 622 files, 7.4 million records, in `~/.agent-programs/capstone/suite` (the public mirror `gregrahn/sqllogictest`). A fixed random set of files is held out from every agent, capped at about 50,000 records so a checkpoint scores in minutes. The rest is visible to the agents, with the runner, in the program repository.
-     - **The arms are one setting:** the same daemon, brief, goal and model, with `maxDepth` 0, 1 and 2. At depth 0 the program lead can't spawn, so it is one long session with `/goal` and its own subagents.
-     - **Scale:** each arm gets the same notional budget, a wall-clock cap, and a stop if the account's weekly usage window passes 85%, so the owner's other work keeps headroom. A small pilot calibrates the budget before the full run.
-     - **Checkpoints:** whenever an arm's engine `main` moves, the harness builds it and scores the hidden slice twice, as SQLite and as MySQL, recording tokens spent and wall-clock against pass rate. A drop between checkpoints is a regression that reached `main`.
-     - **Crates:** the capstone's sandbox allows crates.io, and the Rust toolchain is readable; `CARGO_HOME` is shared under the program's root.
-   - **Needs first:**
-     - Settled: the scale (above); crates (above); the steering check (MySQL, above).
+   - **Steering:** midway through, the goal narrows or shifts to a part of the language that concerns some projects and not others: for example, from breadth across the built-ins to strict-mode and `async` semantics. The change should reach only the projects it concerns, and the effect shows in that subset of tests.
+   - **How it's built:** the harness from the first choice carries over (`fixtures/capstone/`): arms as depth settings, a fixed hidden split, checkpoints whenever an arm's `main` moves, scoring in a sandbox with no network, and a stop at 85% of the account's weekly usage. The engine speaks a JSON line protocol: the harness sends each test's composed source and judges the outcome, so no engine scores itself. A reference run through Node checks the runner.
+   - **Needs first:** usage. A scale that can tell the arms apart costs far more than the pilot's $3 an arm, and more than this week's remaining usage window. The full run waits for the window to reset, or for the owner to say otherwise.
    - **Verified by:** each arm's event log, and a notebook entry comparing them. If the program doesn't beat the flat arm, that is the finding.
 
 The UI can start once the event format settles at the end of milestone 1, working against scripted runs.

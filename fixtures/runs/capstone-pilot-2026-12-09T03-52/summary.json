@@ -1,0 +1,46 @@
+{
+  "stopReason": "every arm finished",
+  "minutes": 16.251083333333334,
+  "budget": 3,
+  "arms": [
+    {
+      "arm": "single",
+      "depth": 0,
+      "spent": 3.0954479999999993,
+      "tokens": 2414361,
+      "agents": [
+        "lead (program-lead, opus) $3.10 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 183,
+      "messagesToOwner": 1,
+      "mainUpdates": 0
+    },
+    {
+      "arm": "flat",
+      "depth": 1,
+      "spent": 3.5489274,
+      "tokens": 1478459,
+      "agents": [
+        "lead (program-lead, opus) $3.55 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 183,
+      "messagesToOwner": 1,
+      "mainUpdates": 0
+    },
+    {
+      "arm": "program",
+      "depth": 2,
+      "spent": 3.7319352000000006,
+      "tokens": 1223809,
+      "agents": [
+        "lead (program-lead, opus) $3.73 stopped"
+      ],
+      "ownerActs": 1,
+      "ownerWords": 183,
+      "messagesToOwner": 1,
+      "mainUpdates": 0
+    }
+  ]
+}
