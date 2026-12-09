@@ -30,7 +30,8 @@ export function Chat({ v }: { v: View }) {
   const send = async () => {
     if (!text.trim()) return;
     const r = asGoal ? await post('/lead/goal', { condition: text }) : await post('/lead/say', { text });
-    if (r.ok) { setText(''); setErr(null); } else setErr(r.error ?? 'Failed');
+    // Setting a goal is a deliberate act: the box clears after each send, so the next message is a message.
+    if (r.ok) { setText(''); setErr(null); setAsGoal(false); } else setErr(r.error ?? 'Failed');
   };
 
   return (

@@ -64,7 +64,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   }
 
   ws.installHooks();
-  const stopWatching = watchPushes(store, ws.pushLog);
+  const stopWatching = watchPushes(store, ws.pushLog, ws.agents);
   await daemon.resumeAll();
 
   return {

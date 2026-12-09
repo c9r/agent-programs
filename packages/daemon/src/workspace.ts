@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Agent } from '@ap/shared';
 
 /** The program-mod's plugin directory, which local sessions load directly. */
@@ -51,7 +51,14 @@ export class Workspace {
     const hook = `#!/bin/sh
 # Installed by the agent-programs daemon: reports each updated ref.
 repo=$(basename "$PWD" .git)
+# The pusher: the agent its clone names in a push option, else its git config's folder.
 pusher=$(basename "$(dirname "$(dirname "\${GIT_CONFIG_GLOBAL:-/unknown/x/y}")")")
+i=0
+while [ "$i" -lt "\${GIT_PUSH_OPTION_COUNT:-0}" ]; do
+  eval "opt=\\$GIT_PUSH_OPTION_$i"
+  case "$opt" in agent=*) pusher="\${opt#agent=}" ;; esac
+  i=$((i + 1))
+done
 while read old new ref; do
   subject=$(git log -1 --format=%s "$new" 2>/dev/null | tr '\\t' ' ')
   printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$repo" "$ref" "$old" "$new" "$pusher" "$subject" >> '${this.pushLog}'
@@ -60,6 +67,7 @@ done
     for (const f of readdirSync(this.repos)) {
       if (!f.endsWith('.git')) continue;
       writeFileSync(join(this.repos, f, 'hooks', 'post-receive'), hook, { mode: 0o755 });
+      git(join(this.repos, f), 'config', 'receive.advertisePushOptions', 'true');
     }
   }
 
@@ -78,6 +86,8 @@ done
         git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
         git(dir, 'config', 'user.name', agent.name);
         git(dir, 'config', 'user.email', `${agent.name}@agents.invalid`);
+        // Every push names its agent; the sandbox keeps the agent from rewriting .git/config.
+        git(dir, 'config', 'push.pushOption', `agent=${agent.name}`);
       }
       return dir;
     };
@@ -92,13 +102,21 @@ done
     const keep = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR'];
     const env: Record<string, string> = {};
     for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
-    env.GIT_CONFIG_GLOBAL = join(dirs.root, '.session', 'gitconfig');
-    env.GIT_CONFIG_NOSYSTEM = '1';
-    // `wait` holds a tool call open for up to four minutes.
-    env.MCP_TOOL_TIMEOUT = String(15 * 60 * 1000);
-    env.XDG_CONFIG_HOME = join(dirs.root, '.session', 'config');
-    if (!existsSync(env.GIT_CONFIG_GLOBAL)) writeFileSync(env.GIT_CONFIG_GLOBAL, '');
-    return env;
+    return { ...env, ...this.sessionEnv(dirs) };
+  }
+
+  /** The variables that are the agent's own: its git config, and the MCP timeout. */
+  sessionEnv(dirs: AgentDirs): Record<string, string> {
+    const gitconfig = join(dirs.root, '.session', 'gitconfig');
+    // Clones the agent makes itself name it in their pushes too.
+    if (!existsSync(gitconfig)) writeFileSync(gitconfig, `[push]\n\tpushOption = agent=${basename(dirs.root)}\n`);
+    return {
+      GIT_CONFIG_GLOBAL: gitconfig,
+      GIT_CONFIG_NOSYSTEM: '1',
+      XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
+      // `wait` holds a tool call open for up to four minutes.
+      MCP_TOOL_TIMEOUT: String(15 * 60 * 1000),
+    };
   }
 
   /**
@@ -110,6 +128,9 @@ done
   settings(dirs: AgentDirs): Record<string, unknown> {
     const own = `/${dirs.root}/**`;
     return {
+      // Also here, not only in the process environment: a background session (the
+      // program lead's) runs in Claude Code's service, whose environment is its own (E18).
+      env: this.sessionEnv(dirs),
       permissions: {
         defaultMode: 'dontAsk',
         allow: [

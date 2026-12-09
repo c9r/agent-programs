@@ -24,7 +24,7 @@ d.daemon.store.subscribe((e) => {
 d.daemon.createProgram(FIXTURE_SETTINGS);
 await d.daemon.startLead({
   name: 'lead', model: 'haiku',
-  brief: 'This is a smoke test of your session. Call the program tool whoami, then tell me in one line who your supervisor is. Then wait for my next message with the wait tool and do what it says.',
+  brief: 'This is a smoke test of your session. Call the program tool whoami, then run `echo GCG=$GIT_CONFIG_GLOBAL` with Bash, and send the owner one message with your supervisor and that output. Then wait for my next message with the wait tool and do what it says.',
   goal: 'You have sent the owner a message containing the word MANGO.',
 });
 const until = async (fn: () => boolean, ms: number) => {
@@ -40,6 +40,9 @@ const ok = await until(() => d.daemon.state.messages.some((m) => m.to.includes('
 console.log(clock(), 'owner got MANGO:', ok);
 console.log(clock(), 'url:', await until(() => lead().url !== null, 60_000), lead().url);
 console.log(JSON.stringify({ state: lead().state, spent: lead().spent, sessionId: lead().sessionId }));
+const reported = d.daemon.state.messages.find((m) => m.to.includes('owner') && /GCG=/.test(m.text))?.text ?? '';
+const own = join(root, 'agents', 'lead', '.session', 'gitconfig');
+console.log('git config is its own:', reported.includes(own), '|', reported.match(/GCG=\S*/)?.[0]);
 writeFileSync(join(root, 'events.jsonl'), d.daemon.store.events().map((e) => JSON.stringify(e)).join('\n') + '\n');
 await d.daemon.stopAll('lead smoke finished');
 await d.close();
