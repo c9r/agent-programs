@@ -26,6 +26,8 @@ export interface Scorecard {
 }
 
 const ZERO = '0'.repeat(40);
+/** Pushes in the long-history check: enough that per-pack work shows. */
+const PUSHES = 150;
 const HOME = homedir();
 const CACHE = join(GITHOST, 'battery-cache');
 
@@ -295,6 +297,37 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
     l = await log('alpha');
     const races = l?.filter((e) => /race\d$/.test(e.ref)) ?? [];
     check('the log records each race once, by its winner', races.length === 5, `${races.length} entries`);
+
+    // A long history of small pushes. Each push stores its own pack, so a host
+    // whose clone or fetch reads every pack makes work, and subrequests, that
+    // grow with the history; the charter has it fail past a fixed budget. The
+    // repository is then cloned whole and fetched.
+    const hurl = await makeRepo('history', ['alice'], ['bob']);
+    if (hurl) {
+      await git(work, 'clone', '--quiet', as(hurl, 'alice'), dir('history'));
+      await git(dir('history'), 'checkout', '--quiet', '-B', 'main');
+      let pushed = 0;
+      t = Date.now();
+      for (let i = 0; i < PUSHES; i++) {
+        writeFileSync(join(dir('history'), `n${i % 20}.txt`), `push ${i}\n`);
+        await git(dir('history'), 'add', '-A');
+        await git(dir('history'), 'commit', '--quiet', '-m', `push ${i}`);
+        if ((await git(dir('history'), 'push', '--quiet', 'origin', 'main')).ok) pushed++;
+      }
+      timings.historyPushes = Date.now() - t;
+      check(`accepts ${PUSHES} pushes in a row`, pushed === PUSHES, `${pushed} of ${PUSHES} landed`, timings.historyPushes);
+      const tip = (await git(dir('history'), 'rev-parse', 'HEAD')).out;
+      t = Date.now(); r = await git(work, 'clone', '--quiet', as(hurl, 'bob'), dir('history-clone')); timings.historyClone = Date.now() - t;
+      const whole = r.ok && (await git(dir('history-clone'), 'rev-parse', 'HEAD')).out === tip && (await git(dir('history-clone'), 'fsck', '--no-progress')).ok;
+      check(`clones a history of ${PUSHES} pushes`, whole, r.ok ? 'the clone is not the pushed history' : r.out, timings.historyClone);
+      writeFileSync(join(dir('history'), 'last.txt'), 'last\n');
+      await git(dir('history'), 'add', '-A');
+      await git(dir('history'), 'commit', '--quiet', '-m', 'last');
+      await git(dir('history'), 'push', '--quiet', 'origin', 'main');
+      const last = (await git(dir('history'), 'rev-parse', 'HEAD')).out;
+      t = Date.now(); r = await git(dir('history-clone'), 'fetch', '--quiet', 'origin'); timings.historyFetch = Date.now() - t;
+      check(`fetches after ${PUSHES} pushes`, r.ok && (await git(dir('history-clone'), 'rev-parse', 'origin/main')).out === last, r.out, timings.historyFetch);
+    }
 
     // A large repository: push its history, clone it whole, shallow and
     // blobless, and fetch a change.
