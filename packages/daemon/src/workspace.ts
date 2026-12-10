@@ -188,9 +188,14 @@ done
     mkdirSync(join(root, '.session'), { recursive: true });
     mkdirSync(join(root, 'tmp'), { recursive: true });
     // Claude Code's sandbox gives every command the machine's shared temporary
-    // folder, whatever the environment says; the file it sources before each
-    // command is how the agent's own reaches its commands.
-    writeFileSync(join(root, '.session', 'env.sh'), `export TMPDIR=${JSON.stringify(join(root, 'tmp'))}\n`);
+    // folder, whatever the environment says, and zsh a TMPPREFIX for its
+    // heredocs inside it, which is closed to agents; the file it sources before
+    // each command is how the agent's own reaches its commands.
+    writeFileSync(join(root, '.session', 'env.sh'), [
+      `export TMPDIR=${JSON.stringify(join(root, 'tmp'))}`,
+      `export TMPPREFIX=${JSON.stringify(join(root, 'tmp', 'zsh'))}`,
+      '',
+    ].join('\n'));
     // The agent's own git config: its identity for every repository it
     // commits in, its own clones and worktrees included, and its credential
     // for the daemon's git server.
@@ -302,6 +307,13 @@ done
         // Beyond loopback, the common registries and GitHub, and whatever the
         // program adds.
         network: { allowedDomains: [...new Set(['127.0.0.1', ...COMMON_DOMAINS, ...(this.reach.domains ?? [])])], allowLocalBinding: true },
+        // macOS's trust service, for commands that check TLS with it rather
+        // than with roots of their own: pnpm 12 fails every registry fetch
+        // without it ("invalid peer certificate: OSStatus -26276"). It fetches
+        // whatever a certificate names, so it reaches past the domains above,
+        // which a program that reaches the web already does through WebFetch.
+        // Without the web, installs come from the program's store only.
+        ...((this.reach.web ?? true) ? { enableWeakerNetworkIsolation: true } : {}),
       },
     };
   }
