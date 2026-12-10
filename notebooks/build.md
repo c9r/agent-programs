@@ -227,6 +227,18 @@ That first pass over-mechanized it, and the owner reversed it the same evening. 
 
 **What disproves it:** few commits, findings that live only in messages, merge requests for the program repository, or a successor that starts over.
 
+### Taking over from agent-programs-4
+
+*December 10, 04:27 UTC, session agent-programs-5 (`5bd5bc18`).* The owner retired agent-programs-4 (`eceaceed`) and asked for its work to be revalidated and the program kept going. I read its transcript's dialogue and its tail.
+
+**What the record said that was wrong:** `STATUS.md` pointed the revalidation at session `3dba3124` (agent-programs-3). The work it lists, the program browser, the program plugin, `revive` and the rewritten guides, was done in `eceaceed`, a continuation of `3dba3124` that ran from 06:14 on December 9 to 04:27 on December 10. Both transcripts matter. The harness is not "under launchd": it was orphaned by its parent's exit and reparented to pid 1, so nothing restarts it after a reboot.
+
+**The restart at 04:20 dropped messages.** agent-programs-4 restarted the harness as it left. Every agent mid-tool-call lost its turn, and on resume Claude Code wrote a synthetic "No response requested." and a stale task notice into each such session. The platform's restart notice, delivered to the mod at the same moment, never entered the transcript. `code-lead`, `code-browse` and `code-releases` took no turn for twelve minutes, until I told the lead and it messaged them. Two earlier messages, from the lead and from `code-lead`, sat in `code-browse`'s queue behind a long foreground command and died with the old process. The mechanism: the inbox clears an item when the mod reads it, not when the session takes it in, so anything between those two moments is lost. Sessions idle at the restart woke normally.
+
+**The disk filled.** By 04:31 the data volume had 1.8 GiB free, and two leads escalated it. The program's folder held 55 GB, 54 GB of it in agents' folders. Each agent keeps its own pnpm store (about 0.65 GB) and `node_modules`, and a Rust `target` (1–3 GB), because the sandbox confines writes to the agent's folder. Freed: the stopped agents' build output (16 GB), build output under the finished December 8 capstone runs (7.6 GB), the browser bisection's copies of Chrome (2.6 GB), and the program's temp directories under `/tmp/claude-501`. Free space rose to 43 GiB. **My error:** my test for temp directories untouched in the last hour never ran, because `find` here is bfs, which rejects `-newermt '-60 minutes'`, and I had silenced its stderr. Only the check for open files guarded them, so I deleted directories that running tests were using between 04:39 and 04:44 UTC. I told the lead to read missing-file failures in that window as mine.
+
+**Metrics.** The owner asked whether agents started and tokens used are captured. They are, event by event (`agent.spawned`, `usage.metered`), but nothing totals them. githost at 04:42: 29 agents (1 program lead, 6 project leads, 22 workers), 3,637 model requests, 2.81 M output tokens, 605 M cache reads, 8.1 M cache writes, $235.85. Unverified: whether a session's own subagents are metered.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
