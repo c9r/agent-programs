@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Agent, Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
+import { ProgramBrowser } from './browser.ts';
 import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
 import { LocalBackend } from './backends/local.ts';
@@ -56,6 +57,12 @@ export interface RunningDaemon {
 
 export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const ws = new Workspace(opts.root, opts.reach);
+  // The program's browser, before any session starts, so each gets its
+  // endpoint. Scripted runs play agents without one.
+  const browser = !opts.scripts && (opts.reach?.browser ?? true) && ProgramBrowser.available()
+    ? new ProgramBrowser(opts.root, { readable: [ws.agents], web: Boolean(opts.reach?.web) })
+    : null;
+  ws.browser = (await browser?.start()) ?? null;
   const store = new Store(join(opts.root, 'daemon.db'));
   const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
   const claude = opts.claude ?? execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
@@ -86,6 +93,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       agents.close();
       ownerServer.close();
       owner.close();
+      browser?.close();
       store.close();
       throw err;
     }
@@ -125,6 +133,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
         (server as { closeAllConnections?: () => void }).closeAllConnections?.();
       }
       owner.close();
+      browser?.close();
       store.close();
     },
   };

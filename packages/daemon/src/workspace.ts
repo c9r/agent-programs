@@ -37,6 +37,8 @@ export interface Reach {
   env?: Record<string, string>;
   /** Whether agents may read the web, through WebFetch and WebSearch: documentation, for work on fast-moving platforms. */
   web?: boolean;
+  /** Whether the program has a browser its agents drive (`browser.ts`): on wherever Chrome is installed, unless this says no. */
+  browser?: boolean;
 }
 
 export class Workspace {
@@ -44,6 +46,8 @@ export class Workspace {
   readonly repos: string;
   readonly agents: string;
   readonly reach: Reach;
+  /** The program's browser's DevTools endpoint, when it has one running. */
+  browser: string | null = null;
 
   constructor(root: string, reach: Reach = {}) {
     this.root = root;
@@ -202,6 +206,7 @@ done
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
+      ...(this.browser ? { PROGRAM_BROWSER: this.browser } : {}),
     };
   }
 
