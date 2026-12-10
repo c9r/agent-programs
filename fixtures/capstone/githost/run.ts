@@ -4,7 +4,7 @@
 // it found. Reserved calls and the lead's questions are the real owner's to
 // take up, in the UI or over Remote Control, when the owner chooses.
 //
-//   node fixtures/capstone/githost/run.ts [--budget 150] [--hours 12] [--name run]
+//   node fixtures/capstone/githost/run.ts [--budget 150] [--name run]
 //   node fixtures/capstone/githost/run.ts --resume <root> [--note "owner message"]
 //
 // --resume picks up a program this harness started, after the harness itself
@@ -15,7 +15,6 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { query } from '@anthropic-ai/claude-agent-sdk';
 import { git, startDaemon } from '../../../packages/daemon/src/index.ts';
 import { LIVE, programLead, type ProgramEvent } from '../../../packages/shared/src/index.ts';
 import type { Scorecard } from './battery.ts';
@@ -23,13 +22,11 @@ import { GITHOST, createGithost, githostReach } from './setup.ts';
 
 const { values } = parseArgs({ options: {
   budget: { type: 'string', default: '150' },
-  hours: { type: 'string', default: '12' },
   name: { type: 'string', default: 'run' },
   resume: { type: 'string' },
   note: { type: 'string' },
 } });
 const BUDGET = Number(values.budget);
-const HOURS = Number(values.hours);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
 const RESUME = values.resume !== undefined;
 const root = values.resume ?? join(GITHOST, 'runs', `${values.name}-${stamp}`);
@@ -51,17 +48,6 @@ const BRIEF = [
   "Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.",
 ].join(' ');
 const GOAL = "githost's main serves the host locally through the charter's acceptance interface and passes the owner's battery; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
-
-/** The account's weekly usage, from the rate-limit event a one-word Haiku request returns. */
-async function weeklyUsage(): Promise<number | null> {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CLAUDE_CODE_') && k !== 'CLAUDECODE' && k !== 'AI_AGENT')) as Record<string, string>;
-  try {
-    for await (const m of query({ prompt: 'Reply: ok', options: { model: 'haiku', env, settingSources: [], persistSession: false } })) {
-      if (m.type === 'rate_limit_event') return (m as any).rate_limit_info?.unifiedWindows?.seven_day?.utilization ?? null;
-    }
-  } catch { /* unknown */ }
-  return null;
-}
 
 if (!RESUME) createGithost(root);
 const d = await startDaemon({ root, reach: githostReach(root), remoteControl: true, ownerPort: 7712, agentPort: 7711 });
@@ -174,22 +160,17 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
+// The program runs until its lead has no live agents left. Nothing here ends
+// it on a clock or on its budget: the platform holds each agent to its own
+// budget, and a program that has spent the budget it was given waits, live,
+// for the owner to give it more.
 let stopReason = 'the program lead finished';
-let lastUsage = 0;
 while (true) {
   await new Promise((r) => setTimeout(r, 60_000));
   void battery();
   const lead = programLead(daemon.state);
   const live = Object.values(daemon.state.agents).filter((a) => LIVE.has(a.state));
   if (!lead || !LIVE.has(lead.state) || !live.length) { stopReason = 'no live agents'; break; }
-  if (spent() >= BUDGET * 0.995) { stopReason = 'the budget is spent'; break; }
-  if (Date.now() - t0 >= HOURS * 3600_000) { stopReason = 'the time cap'; break; }
-  if (Date.now() - lastUsage >= 15 * 60_000) {
-    lastUsage = Date.now();
-    const u = await weeklyUsage();
-    say('weekly usage', u === null ? 'unknown' : `${(u * 100).toFixed(0)}%`, `· spent $${spent().toFixed(2)}`);
-    if (u !== null && u >= 0.97) { stopReason = 'the weekly usage guard (97%)'; break; }
-  }
 }
 say('stopping:', stopReason);
 await daemon.stopAll(`program over: ${stopReason}`);

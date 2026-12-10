@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startDaemon, type Script, type ScriptContext } from '../../packages/daemon/src/index.ts';
-import { agentByName, type Agent } from '../../packages/shared/src/index.ts';
+import { LIVE, agentByName, type Agent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
 
 /** The next message, as the session reads it. */
@@ -108,14 +108,17 @@ test('milestone 3: escalation, funding, and project approval', async () => {
   }
 });
 
-test('the platform stops an agent at the end of the turn that spends its budget, and tells its supervisor', async () => {
+test('an agent whose turn spends its budget is paused, its supervisor told, and funding lets it carry on', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ap-m3b-'));
   createFixture(root);
   const big = { model: 'claude-opus-5-5', input_tokens: 10_000, output_tokens: 1_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const lead: Script = async (ctx) => {
     await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 0.02 });
     const notice = await next(ctx);
-    assert.match(notice.text, /Message from platform:\n\nw1 was stopped: it spent \$0\.06 of its \$0\.02/);
+    assert.match(notice.text, /Message from platform:\n\nw1 has spent its budget \(\$0\.06 of \$0\.02\) and is paused/);
+    assert.match((await ctx.call('fund', { name: 'w1', amount: 0.5 })).text, /budget of 0.52/);
+    await ctx.call('send', { to: ['w1'], text: 'Funded.' });
+    assert.match((await next(ctx)).text, /Message from w1:\n\ncarrying on/);
     await ctx.call('send', { to: ['owner'], text: 'done' });
   };
   const w1: Script = async (ctx) => {
@@ -123,6 +126,12 @@ test('the platform stops an agent at the end of the turn that spends its budget,
     // ends.
     await ctx.call('meter', { usage: big });
     assert.equal((await ctx.call('inbox')).json().exhausted, true);
+    // Its turn ends, as the mod reports one.
+    await ctx.call('meter', { state: 'idle' });
+    // Paused, not gone: once funded, it carries on.
+    await ctx.receive((i) => i.kind === 'message' && i.from === 'lead');
+    assert.equal((await ctx.call('inbox')).json().exhausted, false);
+    await ctx.call('send', { to: ['lead'], text: 'carrying on' });
   };
   const d = await startDaemon({ root, scripts: (a: Agent) => (a.name === 'lead' ? lead : w1) });
   try {
@@ -132,7 +141,7 @@ test('the platform stops an agent at the end of the turn that spends its budget,
     while (!d.daemon.state.messages.some((m) => m.to.includes('owner')) && !d.scripted!.errors.length && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(d.scripted!.errors, []);
     const w = agentByName(d.daemon.state, 'w1')!;
-    assert.equal(w.state, 'stopped');
+    assert.ok(LIVE.has(w.state), `w1 is ${w.state}`);
     assert.ok(d.daemon.store.events().some((e) => e.type === 'budget.exhausted' && e.data.id === w.id));
   } finally {
     await d.daemon.stopAll('test over');
