@@ -79,7 +79,9 @@ if (RESUME) {
   if (first) t0 = Date.parse(first.ts);
   say('resumed:', root);
 } else {
-  daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'opus' });
+  // 24 local sessions: what this machine (64 GB, 10 cores) carries with room
+  // for builds; sessions mostly wait on the model.
+  daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 24, maxCloud: 0, defaultModel: 'opus' });
   await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
   say('started:', root);
 }
