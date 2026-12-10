@@ -58,7 +58,7 @@ function sandboxEnv(work: string, extra: Record<string, string> = {}): Record<st
   return {
     PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: work, TMPDIR: process.env.TMPDIR ?? '/tmp', LANG: 'en_US.UTF-8', CI: '1',
     CARGO_HOME: join(CACHE, 'cargo'), RUSTUP_HOME: join(HOME, '.rustup'),
-    npm_config_store_dir: join(CACHE, 'pnpm-store'), npm_config_cache: join(CACHE, 'npm'), XDG_CACHE_HOME: join(CACHE, 'xdg'),
+    pnpm_config_store_dir: join(CACHE, 'pnpm-store'), npm_config_cache: join(CACHE, 'npm'), XDG_CACHE_HOME: join(CACHE, 'xdg'),
     WRANGLER_SEND_METRICS: 'false', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
     ...extra,
   };
