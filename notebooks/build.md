@@ -298,6 +298,10 @@ Still open, in STATUS: the browser's unauthenticated DevTools endpoint and its u
 
 **The disk, again (06:26–06:31 UTC).** The program told the owner the disk was filling (9.2 GiB free; battery import tests failing for space) and asked which folders are biggest, since no agent can see past its own. Measured: the run folder is 78 GB by `du`, overstated, since `node_modules` are APFS clones of the store. Real holders: Rust build folders, 23 GB across 20 agents; agents' `tmp`, 6.9 GB; the old per-agent pnpm stores. I removed the 13 old stores no longer in use and the retired `plat-events`' build output, freeing 9.6 GB (33.7 GB free), and gave the lead the numbers. Bringing the build folders down is the program's call; it is already serializing its large battery phases with a lock ref on githost.
 
+**Messages sent for the owner (06:40 UTC).** The earlier review found the harness's messages logged as the owner's. The battery is the owner's instrument by design, so its reports stay the owner's; what was missing was any way to tell them from what the owner typed. A message the owner's tools send now carries `via` (the battery's say `battery`; the owner API takes `via` from any client), the chat shows "Via battery" under it, and Home's "Your last message" is the owner's own, which had nearly always been a battery report. Checked by replaying githost's own log with `via` added and rendering the chat in headless Chrome.
+
+That replay turned up a false report: at 06:28 the battery told the lead `3df5655` "did not serve". The build had run out of disk (`rustc-LLVM ERROR: … No space left on device`), and the report's detail was the tail of a compiler command line, which said nothing. The lead didn't act on it, since search-lead had checked `3df5655` by hand; I corrected it with the lead. The battery now reports the build's error lines when the host doesn't serve.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.

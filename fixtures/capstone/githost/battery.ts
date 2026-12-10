@@ -38,6 +38,16 @@ const CACHE = join(GITHOST, 'battery-cache');
  * reach, and writes go only to the battery's folders. The network stays open
  * for installing, with nothing secret left to send.
  */
+/**
+ * Why the host didn't come up, from its build and serve output: the error
+ * lines where there are any, since the output's tail is usually the end of a
+ * compiler command line, and the tail otherwise.
+ */
+export function whyNotServing(log: string): string {
+  const errors = log.split('\n').filter((l) => /^error\b|^error\[|ERROR|No space left|panicked|^Error:/.test(l));
+  return errors.length ? [...new Set(errors)].slice(0, 6).join('\n') : log.slice(-600);
+}
+
 export function batteryProfile(work: string): string {
   const q = (p: string) => JSON.stringify(p);
   return [
@@ -166,7 +176,7 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
       server!.on('exit', () => { clearTimeout(timer); resolve(false); });
     });
     timings.serve = Date.now() - t;
-    check('serves', ready, ready ? '' : serverLog.slice(-600), timings.serve);
+    check('serves', ready, ready ? '' : whyNotServing(serverLog), timings.serve);
     if (!ready) return card(false, rev);
 
     const base = `http://127.0.0.1:${port}`;

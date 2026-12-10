@@ -70,6 +70,8 @@ export interface Message {
   to: string[];
   text: string;
   ts: string;
+  /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner wrote it. */
+  via?: string;
 }
 
 /** What the program-mod pulls from `inbox` and puts into its session. */

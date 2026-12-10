@@ -180,7 +180,8 @@ function Standing({ v, lead }: { v: View; lead: Agent }) {
   const programMain = v.events.filter((e) => e.type === 'repo.updated' && e.data.repo === 'program' && branchOf(e.data.ref) === 'main').length;
   const status = newestStatus(useFetch<string>(s.seq > 0 ? '/api/repos/program/file?path=STATUS.md' : null, programMain));
   const report = [...s.messages].reverse().find((m) => m.from === lead.name && m.to.includes('owner'));
-  const told = [...s.messages].reverse().find((m) => m.from === 'owner' && m.to.includes(lead.name));
+  // What the owner wrote, not what a tool sent for them.
+  const told = [...s.messages].reverse().find((m) => m.from === 'owner' && !m.via && m.to.includes(lead.name));
   return (
     <Card as="section" label="Where the program stands">
       {lead.goal && (
