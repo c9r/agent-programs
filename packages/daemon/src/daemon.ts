@@ -237,7 +237,7 @@ export class Daemon implements Platform {
     const a = this.state.agents[agentId];
     if (a && LIVE.has(a.state)) {
       this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state: 'failed', reason } });
-      this.tellSupervisor(a, `${a.name} failed: ${reason}. Stop it to return its budget, or start another.`);
+      this.tellSupervisor(a, `${a.name} failed: ${reason}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`);
     }
   }
 
@@ -317,7 +317,7 @@ export class Daemon implements Platform {
       if (args.budget === undefined) throw new Refusal('Give the new agent a budget from your headroom.');
       budget = args.budget;
       // Giving away all of it would leave nothing for the parent's own turns.
-      if (budget >= headroom(parent)) this.refuse(caller, request, 'budget', `${money(budget)} would leave you none of your headroom of ${money(headroom(parent))}`);
+      if (budget > headroom(parent)) this.refuse(caller, request, 'budget', `${money(budget)} is more than your headroom of ${money(headroom(parent))}`);
     }
 
     const agent: Agent = {
@@ -408,12 +408,49 @@ export class Daemon implements Platform {
     }
   }
 
+  /**
+   * Resumes a stopped, failed or retired report in a new session that
+   * continues its conversation, so it carries on with its memory, and funds it
+   * from the caller's headroom: stopping it returned its unspent budget.
+   */
+  async resume(caller: AgentId, name: string, amount = 0): Promise<string> {
+    this.live(caller);
+    const self = this.agent(caller);
+    const a = this.report(self, name, `resume ${name}`);
+    return this.revive(a, caller, self.name, amount);
+  }
+
+  /** The owner resumes the program lead, with the program's budget restored to it. */
+  async resumeLead(): Promise<string> {
+    const lead = programLead(this.state);
+    if (!lead) throw new Refusal('The program has no lead to resume.');
+    return this.revive(lead, 'owner', 'the owner', Math.max(0, this.settings().budget - lead.budget));
+  }
+
+  private async revive(a: Agent, by: AgentId | 'owner', byName: string, amount: number): Promise<string> {
+    if (LIVE.has(a.state)) return `${a.name} is ${a.state} already.`;
+    if (!a.sessionId) throw new Refusal(`${a.name} never had a session to resume; start another agent for its work.`);
+    const cloud = a.backend === 'cloud';
+    const settings = this.settings();
+    const limit = cloud ? settings.maxCloud : settings.maxLocal;
+    if (this.liveCount(cloud) >= limit) this.refuse(by, `resume ${a.name}`, 'concurrency', `${limit} ${cloud ? 'cloud' : 'local'} sessions are live, the program's limit`);
+    if (by !== 'owner' && amount > headroom(this.agent(by))) this.refuse(by, `resume ${a.name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(this.agent(by)))}`);
+    const was = a.state;
+    this.store.append(by, { type: 'agent.resumed', data: { id: a.id, by } });
+    if (amount > 0) this.store.append(by, { type: 'budget.funded', data: { id: a.id, amount } });
+    await this.launch(this.agent(a.id), true);
+    this.setState(a.id, 'idle');
+    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `You were ${was}, and ${byName} resumed your session with its memory. Carry on toward your goal.` } });
+    const now = this.agent(a.id);
+    return `Resumed ${a.name}, with $${money(headroom(now))} of headroom${headroom(now) > 0 ? '' : '; fund it before it can do anything'}.`;
+  }
+
   fund(caller: AgentId, name: string, amount: number): string {
     this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `fund ${name}`);
-    if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}, and a session can't be restarted; start another agent instead.`);
-    if (amount >= headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} would leave you none of your headroom of ${money(headroom(self))}`);
+    if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`);
+    if (amount > headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(self))}`);
     this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
     // Funded past what it spent, it is no longer due to stop.
     if (headroom(this.agent(a.id)) > 0) this.spentThisTurn.delete(a.id);
@@ -435,7 +472,7 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     if (self.role !== 'program-lead') this.refuse(caller, `project ${name}`, 'authority', 'only the program lead proposes projects');
     if (this.state.projects[name]) this.refuse(caller, `project ${name}`, 'name', `a project named ${name} exists`);
-    if (budget >= headroom(self)) this.refuse(caller, `project ${name}`, 'budget', `${money(budget)} would leave the program none of its headroom of ${money(headroom(self))}`);
+    if (budget > headroom(self)) this.refuse(caller, `project ${name}`, 'budget', `${money(budget)} is more than the program's headroom of ${money(headroom(self))}`);
     this.store.append(caller, {
       type: 'project.created',
       data: { project: { name, budget, purpose, createdBy: caller, createdAt: new Date().toISOString(), approvedAt: null } },

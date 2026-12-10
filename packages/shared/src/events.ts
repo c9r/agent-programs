@@ -12,6 +12,8 @@ export type EventBody =
   | { type: 'agent.state'; data: { id: AgentId; state: AgentState; reason?: string } }
   | { type: 'agent.stopped'; data: { id: AgentId; reason: string } }
   | { type: 'agent.retired'; data: { id: AgentId; successor: AgentId | 'owner' } }
+  /** A stopped, failed or retired agent's session resumed, with its memory, by its supervisor or the owner. */
+  | { type: 'agent.resumed'; data: { id: AgentId; by: AgentId | 'owner' } }
   | { type: 'agent.reassigned'; data: { id: AgentId; from: AgentId | 'owner'; to: AgentId | 'owner' } }
   | { type: 'goal.set'; data: { id: AgentId; condition: string; item: string } }
   | { type: 'budget.funded'; data: { id: AgentId; amount: number } }
