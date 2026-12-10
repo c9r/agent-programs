@@ -5,9 +5,9 @@
 // the deliverable, through real bare repositories and their post-receive hooks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { startDaemon, git, type Script, type ScriptContext } from '../../packages/daemon/src/index.ts';
 import { agentByName, branchOf, notifiedOf, updatesTo, type Agent, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
@@ -43,6 +43,7 @@ async function record(ctx: ScriptContext, branch: string, file: string, body: st
   await ctx.git('program', 'fetch', '--quiet', 'origin');
   await ctx.git('program', 'checkout', '--quiet', '-B', branch, `origin/${branch}`);
   const root = await ctx.git('program', 'rev-parse', '--show-toplevel');
+  mkdirSync(dirname(join(root, file)), { recursive: true });
   writeFileSync(join(root, file), body);
   await ctx.git('program', 'add', file);
   await ctx.git('program', 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
@@ -107,9 +108,9 @@ const scripts: Record<string, Script> = {
   'numbers-lead': projectLead('numbers', 'n1', ['pkg']),
   async s1(ctx) {
     // Notes on the project's branch as the work goes, before and after it.
-    await record(ctx, 'project/strings', 'strings.md', '# strings\n\nslugify: lowercase, trim, runs of anything else become one dash.\n');
+    await record(ctx, 'project/strings', 'projects/strings/notebooks/slugify.md', '# slugify\n\n## 2026-12-09, s1\n\nLowercase, trim, runs of anything else become one dash.\n');
     const a = await propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
-    await record(ctx, 'project/strings', 'strings.md', `# strings\n\nslugify: lowercase, trim, runs of anything else become one dash. Proposed as pkg ${a.slice(0, 7)}.\n`);
+    await record(ctx, 'project/strings', 'projects/strings/STATUS.md', `# strings\n\nslugify is proposed as pkg ${a.slice(0, 7)}, waiting on review.\n`);
     await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
@@ -168,7 +169,7 @@ test('milestone 2: the repository loop', async () => {
     // main holds both projects' work; each project branch merged main back.
     const files = (repo: string, ref: string) => git(join(ws.repos, `${repo}.git`), 'ls-tree', '-r', '--name-only', ref).split('\n');
     assert.ok(files('pkg', 'main').includes('src/slugify.ts') && files('pkg', 'main').includes('src/clamp.ts'));
-    assert.ok(files('program', 'main').includes('strings.md'));
+    assert.ok(files('program', 'main').includes('projects/strings/STATUS.md') && files('program', 'main').includes('projects/strings/notebooks/slugify.md'));
     assert.ok(!files('program', 'main').includes('src/slugify.ts'), 'the deliverable stays out of the program repository');
     await until(() => files('pkg', 'project/strings').includes('src/clamp.ts') || files('pkg', 'project/numbers').includes('src/slugify.ts'));
     assert.ok(agentByName(s, 's1')!.supervisor === agentByName(s, 'strings-lead')!.id);
