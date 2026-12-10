@@ -79,7 +79,7 @@ if (RESUME) {
   if (first) t0 = Date.parse(first.ts);
   say('resumed:', root);
 } else {
-  daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'haiku' });
+  daemon.createProgram({ name: 'githost', budget: BUDGET, maxDepth: 2, maxLocal: 8, maxCloud: 0, defaultModel: 'opus' });
   await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
   say('started:', root);
 }

@@ -203,6 +203,14 @@ Taken into the role guides, as default practice a program may change: the folder
 
 That first pass over-mechanized it, and the owner reversed it the same evening. The laboratory was designed to keep mechanisms to a minimum, for generality. I had copied its file names and rules (a first sentence that is the state, entries never rewritten, a checkpoint rule, an arrival procedure) and the owner's shorthand "constantly" into every guide. The guides now carry the intent in one paragraph: the repository is the program's memory; agents commit what's worth keeping as they work, written for whoever comes next, without asking or announcing it; supervisors pull; read what's there first. Leads lead by reading, not relaying. How a program organizes its repository is its own decision.
 
+### Defaults and caps nobody asked for
+
+*Same session, night.* Asked whether anything else was as wrong as the ban on Sonnet, I checked the code rather than my memory.
+- **The harnesses killed programs.** The githost harness stopped every agent for good twelve hours after it started, whatever they were doing, at 97% of the owner's weekly usage (spending a model request every quarter hour to read it), or at 99.5% of the budget. The platform also stopped any agent whose turn spent its budget, for good. Now the harness has none of these, and a spent agent is paused until it is funded (`f437c7e`).
+- **Haiku was the default model.** The test program's and both capstones' settings defaulted unnamed agents to Haiku, and every example charter told leads to "use Haiku for routine work... never use Sonnet". The pricing table charged Sonnet as the dearest model. githost's lead named Opus for all but its battery worker. Milestone 6's program arms ran about a dozen Haiku workers, so its results measured that guidance as much as the platform. Now a report defaults to its supervisor's model, the setting names only the program lead's, the fixtures set it to Opus, Sonnet is priced as Sonnet, and the charters say to fit the model to the work.
+- **Programs couldn't read the web** unless their reach turned it on. Now it is on unless a program turns it off.
+- **Left for the owner:** a program can't start a project lead until the owner approves the project, a gate that makes a program wait on its owner.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.

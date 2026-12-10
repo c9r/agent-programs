@@ -159,7 +159,7 @@ export class Daemon implements Platform {
     if (this.liveCount(false) >= settings.maxLocal) this.refuse('owner', `start lead ${args.name}`, 'concurrency', `${settings.maxLocal} local sessions are live`);
     const agent: Agent = {
       id: id('ag_'), name: args.name, role: 'program-lead', project: null, supervisor: 'owner', depth: 0,
-      backend: 'lead', sessionId: null, url: null, model: args.model ?? 'opus', brief: args.brief, goal: null,
+      backend: 'lead', sessionId: null, url: null, model: args.model ?? settings.defaultModel, brief: args.brief, goal: null,
       state: 'starting', budget: settings.budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
     };
     this.store.append('owner', { type: 'agent.spawned', data: { agent } });
@@ -322,7 +322,7 @@ export class Daemon implements Platform {
 
     const agent: Agent = {
       id: id('ag_'), name: args.name, role, project, supervisor: parent.id, depth, backend,
-      sessionId: null, url: null, model: args.model ?? settings.defaultModel, brief: args.brief, goal: null,
+      sessionId: null, url: null, model: args.model ?? parent.model, brief: args.brief, goal: null,
       state: 'starting', budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
     };
     this.store.append(caller, { type: 'agent.spawned', data: { agent } });

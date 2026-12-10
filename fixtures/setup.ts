@@ -16,7 +16,7 @@ export const FIXTURE_SETTINGS: Settings = {
   maxDepth: 2,
   maxLocal: 6,
   maxCloud: 0,
-  defaultModel: 'haiku',
+  defaultModel: 'opus',
 };
 
 function seed(bare: string, files: (dir: string) => void, message: string): void {
