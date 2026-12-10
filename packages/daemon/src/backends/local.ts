@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { query, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Agent } from '@ap/shared';
 import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
+import { programPlugin } from '../program-plugin.ts';
 import { MOD_DIR, type Workspace } from '../workspace.ts';
 
 interface Running {
@@ -37,6 +38,7 @@ export class LocalBackend implements SessionBackend {
     const { agent } = spec;
     const dirs = this.ws.prepare(agent, spec.token);
     const settings = this.ws.settings(dirs);
+    const program = programPlugin(dirs);
     const log = join(dirs.root, '.session', 'sdk.log');
     writeFileSync(join(dirs.root, '.session', 'settings.json'), JSON.stringify(settings, null, 2));
 
@@ -57,14 +59,15 @@ export class LocalBackend implements SessionBackend {
         additionalDirectories: dirs.extra,
         model: agent.model,
         env: this.ws.env(dirs),
-        // Nothing from the clone: its settings could carry hooks, which run
-        // outside the sandbox. The program's CLAUDE.md arrives with the guide.
+        // No settings from the clone: they could carry hooks, which run
+        // outside the sandbox. The program's CLAUDE.md arrives with the guide,
+        // and its skills, subagents and commands as a plugin without them.
         settingSources: [],
         systemPrompt: { type: 'preset', preset: 'claude_code' },
         settings: settings as any,
         sandbox: settings.sandbox as any,
         permissionMode: 'dontAsk',
-        plugins: [{ type: 'local', path: MOD_DIR }],
+        plugins: [{ type: 'local', path: MOD_DIR }, ...(program ? [{ type: 'local' as const, path: program }] : [])],
         mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
