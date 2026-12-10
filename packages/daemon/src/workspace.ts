@@ -78,9 +78,17 @@ export class Workspace {
   }
 
   /**
-   * Installs a post-receive hook in every bare repository. An agent's push runs
-   * in its sandbox, with no network, so the hook reports through a file the
-   * daemon reads. The pusher is the agent whose git config the push ran under.
+   * Installs the hooks of every bare repository. The post-receive hook
+   * reports each push through a file the daemon reads, with the agent the
+   * daemon authenticated as its pusher.
+   *
+   * Agents may rewrite and delete any branch but `main`: rewriting a proposal
+   * is ordinary work, and what a branch is for is the program's to decide. What
+   * the platform keeps is that nothing is lost. A reflog doesn't outlive its
+   * branch, so the tip a push rewinds or deletes is kept under
+   * `refs/archive/<ref>/<time>`, which agents can fetch and can't push to.
+   * `main` is never deleted or rewound. A commit's author is whatever its
+   * author's git said, as git has it everywhere; the push log says who pushed.
    */
   installHooks(): void {
     const receive = `#!/bin/sh
@@ -89,15 +97,26 @@ export class Workspace {
 # without one is the platform's own.
 repo=$(basename "$PWD" .git)
 pusher="\${REMOTE_USER:-platform}"
+zero=0000000000000000000000000000000000000000
+when=$(date -u +%Y%m%dT%H%M%SZ)
 while read old new ref; do
+  case "$ref" in refs/archive/*) continue ;; esac
+  if [ "$old" != "$zero" ] && { [ "$new" = "$zero" ] || ! git merge-base --is-ancestor "$old" "$new"; }; then
+    git update-ref "refs/archive/\${ref#refs/}/$when-$(echo "$old" | cut -c1-12)" "$old"
+  fi
   subject=$(git log -1 --format=%s "$new" 2>/dev/null | tr '\\t' ' ')
   printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$repo" "$ref" "$old" "$new" "$pusher" "$subject" >> '${this.pushLog}'
 done
 `;
     const guard = `#!/bin/sh
-# Installed by the agent-programs daemon: main is never deleted or rewound.
+# Installed by the agent-programs daemon: main is never deleted or rewound,
+# and the tips kept under refs/archive are the platform's alone.
 zero=0000000000000000000000000000000000000000
 while read old new ref; do
+  case "$ref" in refs/archive/*)
+    if [ -n "$REMOTE_USER" ]; then echo "refs/archive is the platform's record of rewritten branches; fetch from it, don't push to it" >&2; exit 1; fi
+    continue ;;
+  esac
   [ "$ref" = refs/heads/main ] || continue
   if [ "$new" = "$zero" ]; then echo "main can't be deleted" >&2; exit 1; fi
   if [ "$old" != "$zero" ] && ! git merge-base --is-ancestor "$old" "$new"; then
