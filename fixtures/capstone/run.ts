@@ -10,7 +10,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { query } from '@anthropic-ai/claude-agent-sdk';
 import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index.ts';
 import { LIVE, agentByName, programLead, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { CAPSTONE, SUITE, capstoneReach, createCapstone, hiddenFiles } from './setup.ts';
@@ -140,17 +139,6 @@ async function checkpoint(arm: Arm, final = false): Promise<void> {
   }
 }
 
-/** The account's weekly usage, from the rate-limit event a one-word Haiku request returns. */
-async function weeklyUsage(): Promise<number | null> {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('CLAUDE_CODE_') && k !== 'CLAUDECODE' && k !== 'AI_AGENT')) as Record<string, string>;
-  try {
-    for await (const m of query({ prompt: 'Reply: ok', options: { model: 'haiku', env, settingSources: [], persistSession: false } })) {
-      if (m.type === 'rate_limit_event') return (m as any).rate_limit_info?.unifiedWindows?.seven_day?.utilization ?? null;
-    }
-  } catch { /* unknown */ }
-  return null;
-}
-
 const all: Arm[] = [];
 for (const name of arms) {
   const root = join(RUN, name);
@@ -176,7 +164,6 @@ for (const name of arms) {
   say(name, `started at depth ${arm.depth}: ${root}`);
 }
 
-let lastUsage = 0;
 let stopReason = 'every arm finished';
 while (true) {
   await new Promise((r) => setTimeout(r, 60_000));
@@ -201,14 +188,6 @@ while (true) {
   }
   if (all.every((a) => a.done)) break;
   if (Date.now() - t0 >= MINUTES * 60_000) { stopReason = 'the wall-clock cap'; break; }
-  if (Date.now() - lastUsage >= 10 * 60_000) {
-    lastUsage = Date.now();
-    const u = await weeklyUsage();
-    say('weekly usage', u === null ? 'unknown' : `${(u * 100).toFixed(0)}%`);
-    // Stop cleanly before this account's window fills: a full window fails
-    // every session mid-run.
-    if (u !== null && u >= 0.97) { stopReason = 'the weekly usage guard (97%)'; break; }
-  }
 }
 say('stopping:', stopReason);
 for (const arm of all) await arm.d.daemon.stopAll(`capstone over: ${stopReason}`);

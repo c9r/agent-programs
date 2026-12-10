@@ -32,8 +32,13 @@ function money(n: number): number {
  * judgment.
  */
 export class Daemon implements Platform {
-  /** Agents to stop when their current turn ends, because their budget is spent. */
-  private readonly stopAtIdle = new Set<AgentId>();
+  /**
+   * Agents whose budget their current turn spent. When the turn ends, their
+   * supervisor hears they are paused: the mod answers for them without the
+   * model until they are funded, and funding lets them carry on with their
+   * memory.
+   */
+  private readonly spentThisTurn = new Set<AgentId>();
   /**
    * When each agent last reached the platform. Its program-mod polls every few
    * seconds, so a live session that has gone quiet has lost its connection.
@@ -222,10 +227,9 @@ export class Daemon implements Platform {
     const a = this.state.agents[agentId];
     if (!a || !LIVE.has(a.state) || a.state === state) return;
     this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state, ...(reason ? { reason } : {}) } });
-    if (state === 'idle' && this.stopAtIdle.has(agentId)) {
-      this.stopAtIdle.delete(agentId);
-      const given = a.budget;
-      void this.end(a, 'daemon', 'its budget is spent').then(() => this.tellSupervisor(a, `${a.name} was stopped: it spent $${money(a.spent)} of its $${money(given)}. Its work so far is in its clones and transcript.`));
+    if (state === 'idle' && this.spentThisTurn.has(agentId)) {
+      this.spentThisTurn.delete(agentId);
+      this.tellSupervisor(a, `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: it does nothing until you fund it, and then carries on with its memory.`);
     }
   }
 
@@ -412,7 +416,7 @@ export class Daemon implements Platform {
     if (amount >= headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} would leave you none of your headroom of ${money(headroom(self))}`);
     this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
     // Funded past what it spent, it is no longer due to stop.
-    if (headroom(this.agent(a.id)) > 0) this.stopAtIdle.delete(a.id);
+    if (headroom(this.agent(a.id)) > 0) this.spentThisTurn.delete(a.id);
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
 
@@ -474,7 +478,7 @@ export class Daemon implements Platform {
       const after = this.agent(caller);
       if (headroom(after) <= 0 && headroom(after) + cost > 0) {
         this.store.append('daemon', { type: 'budget.exhausted', data: { id: caller } });
-        if (after.backend !== 'cloud') this.stopAtIdle.add(caller);
+        this.spentThisTurn.add(caller);
       }
     }
     if (report.state) this.setState(a.id, report.state);
