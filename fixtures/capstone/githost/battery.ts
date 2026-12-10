@@ -168,14 +168,16 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
     const token = randomBytes(18).toString('base64url');
     t = Date.now();
     server = spawn('sandbox-exec', ['-p', profile, 'pnpm', 'acceptance:serve'], { cwd: app, env: sandboxEnv(work, { PORT: String(port), ACCEPTANCE_TOKEN: token }), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    // Serving means answering HTTP on the port, with any status, whatever the
-    // host prints: a line that says "ready" is the host's claim, not the fact.
+    // Serving means answering HTTP on the port with anything but a server
+    // error, whatever the host prints: a line that says "ready" is the host's
+    // claim, not the fact, and a front that answers 502 while the gateway
+    // behind it starts isn't serving yet.
     const ready = await new Promise<boolean>((resolve) => {
       let done = false;
       const finish = (ok: boolean) => { if (!done) { done = true; clearTimeout(timer); clearInterval(poll); resolve(ok); } };
       const timer = setTimeout(() => finish(false), 5 * 60_000);
       const poll = setInterval(() => {
-        fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) }).then((r) => { void r.body?.cancel(); finish(true); }, () => {});
+        fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) }).then((r) => { void r.body?.cancel(); if (r.status < 500) finish(true); }, () => {});
       }, 500);
       const on = (d: Buffer) => { serverLog += d; };
       server!.stdout!.on('data', on);
