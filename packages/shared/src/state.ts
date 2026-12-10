@@ -1,5 +1,5 @@
 import type { ProgramEvent } from './events.ts';
-import type { Agent, AgentId, AgentState, InboxItem, Message, Project, Settings } from './types.ts';
+import type { Agent, AgentId, AgentState, InboxItem, Message, Project, Role, Settings } from './types.ts';
 
 /**
  * The program as the event log leaves it. The daemon and the UI both build it
@@ -18,12 +18,30 @@ export interface ProgramState {
   projects: Record<string, Project>;
   inbox: Record<AgentId, InboxItem[]>;
   messages: Message[];
+  totals: Totals;
+}
+
+/** The scale of a program's work: the agents it started and what their model requests used. */
+export interface Totals {
+  /** Agents started, by role. Resuming an agent doesn't count it again. */
+  started: Record<Role, number>;
+  /** Model requests as the program-mod metered them, by model. */
+  models: Record<string, ModelTotals>;
+}
+
+export interface ModelTotals {
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  cost: number;
 }
 
 export const LIVE: ReadonlySet<AgentState> = new Set(['starting', 'working', 'idle']);
 
 export function emptyState(): ProgramState {
-  return { seq: 0, settings: null, agents: {}, projects: {}, inbox: {}, messages: [] };
+  return { seq: 0, settings: null, agents: {}, projects: {}, inbox: {}, messages: [], totals: { started: { 'program-lead': 0, 'project-lead': 0, worker: 0 }, models: {} } };
 }
 
 export function agentByName(s: ProgramState, name: string): Agent | undefined {
@@ -104,6 +122,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a: Agent = { ...e.data.agent };
       s.agents[a.id] = a;
       s.inbox[a.id] = [];
+      s.totals.started[a.role] += 1;
       if (a.role !== 'program-lead' && !(a.role === 'project-lead' && a.project)) {
         const parent = parentOf(s, a);
         if (parent) parent.delegated += a.budget;
@@ -186,6 +205,14 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     case 'usage.metered': {
       const a = s.agents[e.data.id];
       if (a) a.spent += e.data.cost;
+      const u = e.data.usage;
+      const m = (s.totals.models[u.model] ??= { requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, cost: 0 });
+      m.requests += 1;
+      m.inputTokens += u.input_tokens;
+      m.outputTokens += u.output_tokens;
+      m.cacheReadTokens += u.cache_read_input_tokens;
+      m.cacheWriteTokens += u.cache_creation_input_tokens;
+      m.cost += e.data.cost;
       break;
     }
     case 'project.created': {

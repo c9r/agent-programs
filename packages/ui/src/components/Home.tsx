@@ -1,5 +1,5 @@
 import { useContext, useState } from 'preact/hooks';
-import { LIVE, branchOf, programLead, type Agent, type Project } from '@ap/shared';
+import { LIVE, branchOf, programLead, type Agent, type Project, type Totals } from '@ap/shared';
 import { Badge, Button, Callout, Card, CardBody, ClockContext, Empty, Expandable, Field, InlineText, RichText, Select, StatusDot, TextArea, Time } from '../design/index.ts';
 import { liveSummary, money, nameOf, post, useFetch, type View } from '../lib/program.ts';
 import { useTranscripts } from '../lib/doing.ts';
@@ -8,6 +8,46 @@ import { Activity } from './activity.tsx';
 
 const spentBy = (agents: Agent[]) => agents.reduce((t, a) => t + a.spent, 0);
 const liveFirst = (a: Agent, b: Agent) => Number(LIVE.has(b.state)) - Number(LIVE.has(a.state)) || a.createdAt.localeCompare(b.createdAt);
+
+/** A count as people read it at a glance: 2.8M, 605M, 8.1K. */
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const count = (n: number) => compact.format(n);
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const modelName = (m: string) => m.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/^\w/, (c) => c.toUpperCase());
+
+/** How much work the program has done: the agents it started and what their model requests used. */
+function Scale({ totals }: { totals: Totals }) {
+  const { started, models } = totals;
+  const agents = started['program-lead'] + started['project-lead'] + started.worker;
+  const byModel = Object.entries(models).sort((a, b) => b[1].requests - a[1].requests);
+  const sum = (k: 'requests' | 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens') => byModel.reduce((t, [, m]) => t + m[k], 0);
+  const input = sum('inputTokens') + sum('cacheReadTokens') + sum('cacheWriteTokens');
+  return (
+    <dl class="scale" aria-label="Scale of the work">
+      <div class="scale__item">
+        <dt>Agents started</dt>
+        <dd class="scale__value t-num">{agents}</dd>
+        <dd class="scale__detail t-num">{[plural(started['program-lead'], 'program lead', 'program leads'), plural(started['project-lead'], 'project lead', 'project leads'), plural(started.worker, 'worker', 'workers')].join(' · ')}</dd>
+      </div>
+      <div class="scale__item">
+        <dt>Model requests</dt>
+        <dd class="scale__value t-num">{count(sum('requests'))}</dd>
+        <dd class="scale__detail t-num">{byModel.length ? byModel.map(([m, t]) => `${count(t.requests)} ${modelName(m)}`).join(' · ') : 'none yet'}</dd>
+      </div>
+      <div class="scale__item">
+        <dt>Output tokens</dt>
+        <dd class="scale__value t-num">{count(sum('outputTokens'))}</dd>
+        <dd class="scale__detail">what the agents wrote</dd>
+      </div>
+      <div class="scale__item">
+        <dt>Input tokens</dt>
+        <dd class="scale__value t-num">{count(input)}</dd>
+        <dd class="scale__detail t-num">{count(sum('cacheReadTokens'))} cache reads · {count(sum('cacheWriteTokens'))} cache writes · {count(sum('inputTokens'))} uncached</dd>
+      </div>
+    </dl>
+  );
+}
 
 /** A project the program lead proposed, ready for the owner to approve whenever they choose. */
 function Approval({ p, live, by }: { p: Project; live: boolean; by: string }) {
@@ -269,6 +309,7 @@ export function Home({ v }: { v: View }) {
             <span class="t-secondary t-num">{money(spent)} of {money(s.settings?.budget ?? 0)} spent</span>
           </p>
         )}
+        {s.totals.started['program-lead'] > 0 && <Scale totals={s.totals} />}
       </header>
 
       {v.live && s.settings && !lead && <section class="section"><StartLead /></section>}
