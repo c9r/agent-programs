@@ -464,6 +464,7 @@ export class Daemon implements Platform {
     const a = this.report(self, name, `retire ${name}`);
     const to = successor === undefined ? self : this.report(self, successor, `retire ${name} to ${successor}`);
     if (to.id === a.id) throw new Refusal('An agent cannot succeed itself.');
+    if (!LIVE.has(to.state)) throw new Refusal(`${to.name} is ${to.state}: a successor must be live to take ${name}'s reports.`);
     await this.end(a, caller, `retired by ${self.name}`, to);
     return `Retired ${name}; its reports now report to ${to.name}.`;
   }

@@ -10,8 +10,6 @@ interface Running {
   query: Query;
   /** Ends the session's input, which ends the session. */
   close(): void;
-  /** The SDK's own notional cost for the session so far, to cross-check the mod's metering. */
-  sdkCost: number;
 }
 
 /**
@@ -74,7 +72,7 @@ export class LocalBackend implements SessionBackend {
         stderr: (d: string) => appendFileSync(log, d),
       },
     });
-    const run: Running = { query: q, close: closeInput, sdkCost: 0 };
+    const run: Running = { query: q, close: closeInput };
     this.running.set(agent.id, run);
 
     // The session id arrives with the first message; spawn returns once it has.
@@ -88,10 +86,13 @@ export class LocalBackend implements SessionBackend {
             this.reporter.session(agent.id, m.session_id, null);
             started();
           } else if (m.type === 'result') {
-            run.sdkCost = m.total_cost_usd;
+            // The SDK's own cost, which the live smoke checks the mod's metering against.
             appendFileSync(log, `[result] ${m.subtype} sdk_cost=${m.total_cost_usd}\n`);
           }
         }
+        // A session that ends before it starts fails the start, not hangs it
+        // (a no-op once it started).
+        failed(new Error('the session ended before it started'));
         if (this.running.get(agent.id) === run) this.reporter.ended(agent.id, 'its session ended');
       } catch (err) {
         failed(err);
@@ -120,10 +121,5 @@ export class LocalBackend implements SessionBackend {
       run.close();
       run.query.close?.();
     }
-  }
-
-  /** The SDK's notional cost for a session, the cross-check for the mod's metering (E1). */
-  sdkCost(agent: Agent): number | undefined {
-    return this.running.get(agent.id)?.sdkCost;
   }
 }

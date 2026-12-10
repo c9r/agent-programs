@@ -50,6 +50,18 @@ export function agentByName(s: ProgramState, name: string): Agent | undefined {
 }
 
 /** The program lead: the live one, or else the latest, which the owner can resume. */
+/** Which way a message from one principal to another goes in the org chart as it stands. */
+function directionOf(s: ProgramState, from: string, to: string): Message['direction'] {
+  if (to === 'owner') return 'up';
+  if (from === 'owner' || from === 'platform') return 'down';
+  const a = agentByName(s, from);
+  const b = agentByName(s, to);
+  if (!a || !b) return 'across';
+  if (a.supervisor === b.id) return 'up';
+  if (b.supervisor === a.id) return 'down';
+  return 'across';
+}
+
 export function programLead(s: ProgramState): Agent | undefined {
   const leads = Object.values(s.agents).filter((a) => a.role === 'program-lead');
   return leads.find((a) => LIVE.has(a.state)) ?? leads.filter((a) => a.state !== 'retired').at(-1);
@@ -244,7 +256,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case 'message.sent': {
       const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
-      s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts, ...(e.data.via ? { via: e.data.via } : {}) });
+      s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts, ...(e.data.via ? { via: e.data.via } : {}), direction: directionOf(s, from, e.data.to[0] ?? '') });
       for (const name of e.data.to) {
         const r = agentByName(s, name);
         // A failed agent is resumed with its inbox: what arrived while it was

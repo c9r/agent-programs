@@ -207,21 +207,6 @@ export const STATE_WORD: Record<Agent['state'], string> = {
 };
 
 /**
- * Which way a message went in the org chart: up to a supervisor, down to a
- * report, or across.
- */
-export function direction(s: ProgramState, from: string, to: string): 'up' | 'down' | 'across' {
-  if (to === 'owner') return 'up';
-  if (from === 'owner' || from === 'platform') return 'down';
-  const a = Object.values(s.agents).find((x) => x.name === from);
-  const b = Object.values(s.agents).find((x) => x.name === to);
-  if (!a || !b) return 'across';
-  if (a.supervisor === b.id) return 'up';
-  if (b.supervisor === a.id) return 'down';
-  return 'across';
-}
-
-/**
  * What an agent was given: its starting budget plus what its supervisor funded
  * since.
  */

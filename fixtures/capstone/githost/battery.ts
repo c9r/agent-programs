@@ -168,12 +168,19 @@ export async function runBattery(source: string, sha = 'main', logTo?: string): 
     const token = randomBytes(18).toString('base64url');
     t = Date.now();
     server = spawn('sandbox-exec', ['-p', profile, 'pnpm', 'acceptance:serve'], { cwd: app, env: sandboxEnv(work, { PORT: String(port), ACCEPTANCE_TOKEN: token }), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    // Serving means answering HTTP on the port, with any status, whatever the
+    // host prints: a line that says "ready" is the host's claim, not the fact.
     const ready = await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), 5 * 60_000);
-      const on = (d: Buffer) => { serverLog += d; if (/ready/i.test(String(d))) { clearTimeout(timer); resolve(true); } };
+      let done = false;
+      const finish = (ok: boolean) => { if (!done) { done = true; clearTimeout(timer); clearInterval(poll); resolve(ok); } };
+      const timer = setTimeout(() => finish(false), 5 * 60_000);
+      const poll = setInterval(() => {
+        fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) }).then((r) => { void r.body?.cancel(); finish(true); }, () => {});
+      }, 500);
+      const on = (d: Buffer) => { serverLog += d; };
       server!.stdout!.on('data', on);
       server!.stderr!.on('data', on);
-      server!.on('exit', () => { clearTimeout(timer); resolve(false); });
+      server!.on('exit', () => finish(false));
     });
     timings.serve = Date.now() - t;
     check('serves', ready, ready ? '' : whyNotServing(serverLog), timings.serve);

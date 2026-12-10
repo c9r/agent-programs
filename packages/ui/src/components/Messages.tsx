@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Card, Empty, Expandable, Icon, List, ListRow, RichText, Segmented, Time } from '../design/index.ts';
-import { direction, type View } from '../lib/program.ts';
+import { type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
 
 type Dir = 'up' | 'down' | 'across';
@@ -14,7 +14,7 @@ const ICON = { up: 'up', down: 'down', across: 'across' } as const;
 export function Messages({ v }: { v: View }) {
   const s = v.state;
   const [filter, setFilter] = useState<'all' | Dir>('all');
-  const rows = s.messages.map((m) => ({ m, dir: direction(s, m.from, m.to[0] ?? '') as Dir }));
+  const rows = s.messages.map((m) => ({ m, dir: m.direction as Dir }));
   const shown = rows.filter((r) => filter === 'all' || r.dir === filter);
   const count = (d: Dir) => rows.filter((r) => r.dir === d).length;
   return (

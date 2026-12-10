@@ -5,8 +5,8 @@
 // So it connects out, holding one WebSocket to a Durable Object named for its
 // channel, and every request an agent sends to https://<relay>/<channel>/...
 // travels down that socket to the daemon and its answer comes back up. The
-// relay holds no credential and decides nothing: who an agent is, and what it
-// may do, is the daemon's call.
+// relay holds only the key that lets the daemon take a channel, and decides
+// nothing: who an agent is, and what it may do, is the daemon's call.
 //
 // Frames are JSON text. A request is `req`, then its body as `data` chunks,
 // then `end`; the answer is `res`, `data` chunks, `end`. Either side may send
