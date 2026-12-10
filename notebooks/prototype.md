@@ -96,12 +96,12 @@ The project level is Claude Code's Projects. They can't be created or driven pro
 
 The program repository is plain git:
 
-- Branches are `main`, `project/<name>` and `proposal/<agent>/<n>`.
-- A merge request is a message to your lead, with the proposal branch as the reference. There's no dependency on GitHub pull requests.
+- Branches are `main` and one per project, `project/<name>`. The project's agents commit to its branch constantly, as they work.
+- A project lead asks the program lead to merge its branch into `main` with a merge request: a message with the branch and SHA as the reference. There's no dependency on GitHub pull requests.
 - Locally, the program repository is a bare repo on disk. In the cloud, it's a GitHub repo.
 - When a lead merges, it messages the merge SHA to whoever is affected below it.
 
-The deliverable repositories follow the same pattern. Workers commit to proposal branches, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
+The deliverable repositories have a branch per project too, but code is reviewed on its way in: workers commit to proposal branches, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
 
 ## Talking to the program lead
 

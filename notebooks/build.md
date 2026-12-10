@@ -187,6 +187,13 @@ What the run does show is about the platform, and the entries below record it: a
 - **Rebuilding the UI signed the owner out of the running capstone.** The daemon served the UI from the working tree, so building `f105e7d`'s UI handed the old daemon pages that sign in a way it doesn't. The tree's build was restored to match it. Each daemon now serves a copy of the UI made when it started.
 - **The owner is not a gate.** The UI's sidebar said "Needs you" and Home said "Awaiting your approval", and the program lead's guide had it "bring the owner decisions". The program works for the owner, whose time is their own: the sidebar is "Ready for you", a proposed project is "Proposed", and the guide has the lead tell the owner once when something reserved is ready, then carry on, never presenting anything as blocked on the owner.
 
+### The program repository is the workers' to write
+
+*Same session, evening.*
+
+- **The capstone's workers almost never committed to the program repository,** and the platform told them not to. The concept had workers "propose" changes, and the worker's guide turned that into a rule: every change to the program repository on a `proposal/<name>/<n>` branch, then a merge request, and never a push to a project branch. Recording anything took a branch, a push and a message, so workers recorded nothing: in 11 hours the githost program's `main` got 15 commits, its status went 8 hours stale, and every finding lived only in messages. The owner's model is the opposite: one branch per project, which the project's agents commit to constantly as they work, and the supervisor merges into `main`. Workers don't concern themselves with `main`.
+- **Rewritten everywhere it was encoded:** the concept, design and prototype notebooks, the three role guides, the program template's `CLAUDE.md`, and the README. Code in a deliverable still comes in as a proposal its project lead reviews. The scripted milestone 2 run now has its worker record notes on `project/strings` as it goes, before and after proposing its code. The charter's success criterion 2 still says "a worker's proposal is merged into a project branch"; the charter is the owner's to change.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
