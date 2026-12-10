@@ -29,6 +29,8 @@ async function propose(ctx: ScriptContext, repo: string, branch: string, base: s
   writeFileSync(join(root, file), body);
   await ctx.git(repo, 'add', file);
   await ctx.git(repo, 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
+  // Under the agent's own name, from its own git config, as in any repository it makes.
+  assert.equal(await ctx.git(repo, 'log', '-1', '--format=%an <%ae>'), `${ctx.agent.name} <${ctx.agent.name}@agents.invalid>`);
   await ctx.git(repo, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
   return await sha(ctx, repo);
 }
