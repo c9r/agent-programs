@@ -239,6 +239,12 @@ That first pass over-mechanized it, and the owner reversed it the same evening. 
 
 **Metrics.** The owner asked whether agents started and tokens used are captured. They are, event by event (`agent.spawned`, `usage.metered`), but nothing totals them. githost at 04:42: 29 agents (1 program lead, 6 project leads, 22 workers), 3,637 model requests, 2.81 M output tokens, 605 M cache reads, 8.1 M cache writes, $235.85. Unverified: whether a session's own subagents are metered.
 
+**What I changed, and how it was checked.**
+- **Delivery** (`09a913d`, E23): inbox items stay until the session takes them in, and a relaunched session is handed whatever the last one didn't. A live run before and after, and a scripted test. The harness restarted onto it at 04:57 UTC: within 90 s all 20 live agents had taken turns and acknowledged what was waiting.
+- **Scale on Home** (`68aeae5`): agents started by role, and requests, tokens and cost by model, folded from the log, under Home's header. Checked on githost's log through the replay server at 1440 and 760 px.
+- **Milestone 2's scripted test** failed on the committed tree: under a load of 129 it needed 14.5 s of its 15 s deadline. Now 60 s, and a timeout names the last events (`651c858`).
+- **The shared pnpm store** (`1a93efb`): pnpm 12 reads `pnpm_config_store_dir` and ignores the `npm_config_store_dir` githost set, so each agent built a 650 MB store of its own. Running sessions keep the old variable until they restart; the next harness restart applies it.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
