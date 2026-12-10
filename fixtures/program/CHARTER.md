@@ -4,7 +4,7 @@
 
 Maintain `pkg`, a small TypeScript utility package, and grow it with the functions its owner asks for. Success: every function has a test, and `node --test` passes on `main` of `pkg`.
 
-This repository is the program repository. It holds whatever the program uses to organize its work: plans, status, notes, decisions, scripts. It never holds the deliverable. `pkg` lives in its own repository, cloned beside this one, and is referred to by commit SHA.
+This repository is the program repository: the program's memory, which every agent reads and writes. It holds whatever the program uses to organize and carry out its work: plans, status, notes, decisions, scripts. It never holds the deliverable. `pkg` lives in its own repository, cloned beside this one, and is referred to by commit SHA.
 
 ## Reserved calls
 
@@ -16,5 +16,7 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 
 ## Guidance
 
+What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
+
 - Keep changes small and tested.
-- Use Haiku for routine work and Opus where judgment matters. Never use Sonnet.
+- Fit each agent's model to its work: a cheaper model is often enough for routine work, and work that turns on judgment repays a stronger one. The budget is what a choice costs.

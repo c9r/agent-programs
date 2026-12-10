@@ -14,7 +14,7 @@ Agents are its main users. Programs like this one run dozens of them against sha
 
 The humans need to see who did what, why and with what result, and to steer: approve, reject, redirect. What to build, in what order, and how, is this program's to decide. Deciding it well is the most important work here.
 
-This repository is the program repository. It holds whatever the program uses to organize its work: plans, decisions, status, findings, tools. It never holds the host, which lives in `githost`, cloned beside this one, and is referred to by commit SHA.
+This repository is the program repository: the program's memory, which every agent reads and writes. It holds whatever the program uses to organize and carry out its work: plans, decisions, status, findings, tools. It never holds the host, which lives in `githost`, cloned beside this one, and is referred to by commit SHA.
 
 ## The owner's constraints
 
@@ -57,6 +57,8 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 
 ## Guidance
 
+What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
+
 - Land working increments on `githost`'s `main` early and often. Only `main` is checked, and an agent that runs out of budget lands nothing.
 - Keep `main` building and serving. Measure before and after a change lands.
-- Use Haiku for routine work and Opus where judgment matters. Never use Sonnet.
+- Fit each agent's model to its work: a cheaper model is often enough for routine work, and work that turns on judgment repays a stronger one. The budget is what a choice costs.

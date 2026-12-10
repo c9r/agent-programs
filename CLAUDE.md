@@ -17,6 +17,5 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 
 - Any `claude` process or Agent SDK session you start must have `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` removed from its environment. Otherwise it believes it is nested in your session.
 - Decide and keep working. When you make a call the owner would want to know about, tell them in one sentence: the decision, its reason, and what would reverse it. Ask only about the charter's reserved calls.
-- Never use Sonnet, for anything.
 - Write American English.
 - A milestone is done only when a live run on the test fixture shows it end to end. Its event log is kept in `fixtures/runs/`, and the run gets a notebook entry.
