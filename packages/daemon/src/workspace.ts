@@ -184,6 +184,11 @@ done
     if (!this.gitBase) throw new Error('the daemon is not listening for git yet');
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, '.session'), { recursive: true });
+    mkdirSync(join(root, 'tmp'), { recursive: true });
+    // Claude Code's sandbox gives every command the machine's shared temporary
+    // folder, whatever the environment says; the file it sources before each
+    // command is how the agent's own reaches its commands.
+    writeFileSync(join(root, '.session', 'env.sh'), `export TMPDIR=${JSON.stringify(join(root, 'tmp'))}\n`);
     // The agent's own git config: its identity for every repository it
     // commits in, its own clones and worktrees included, and its credential
     // for the daemon's git server.
@@ -212,11 +217,23 @@ done
     return { ...env, ...this.sessionEnv(dirs) };
   }
 
-  /** The variables that are the agent's own: its git config, and the program's reach. */
+  /**
+   * The variables that are the agent's own: its git config, its temporary
+   * folder, and the program's reach. A temporary folder shared with every
+   * other session on the machine lets agents collide on each other's runs, a
+   * cleanup of one session's leftovers reach another's, and an agent read the
+   * owner's own sessions' files. CLAUDE_CODE_TMPDIR moves Claude Code's own
+   * temporary files; CLAUDE_ENV_FILE, sourced before each command, gives the
+   * commands the agent's TMPDIR, which the sandbox would otherwise replace.
+   */
   sessionEnv(dirs: AgentDirs): Record<string, string> {
     const gitconfig = join(dirs.root, '.session', 'gitconfig');
+    const tmp = join(dirs.root, 'tmp');
     return {
       ...this.reach.env,
+      TMPDIR: tmp,
+      CLAUDE_CODE_TMPDIR: tmp,
+      CLAUDE_ENV_FILE: join(dirs.root, '.session', 'env.sh'),
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
@@ -236,7 +253,7 @@ done
     // The session's own controls, which the platform writes and the agent
     // only reads: Claude Code reloads a settings file it watches, so an agent
     // able to write one could add hooks that run outside the sandbox.
-    const controls = ['settings.json', 'mcp.json', 'gitconfig', 'program-plugin'].map((f) => join(dirs.root, '.session', f));
+    const controls = ['settings.json', 'mcp.json', 'gitconfig', 'env.sh', 'program-plugin'].map((f) => join(dirs.root, '.session', f));
     return {
       // Also here, not only in the process environment: a background session
       // (the program lead's) runs in Claude Code's service, whose environment
@@ -256,13 +273,22 @@ done
           ...controls.flatMap((c) => [`Edit(/${c})`, `Write(/${c})`, `Edit(/${c}/**)`, `Write(/${c}/**)`]),
         ],
       },
+      // Inline shell in skills and commands runs as they load; the program
+      // plugin strips it, and this is the second lock on the same door.
+      disableSkillShellExecution: true,
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
         autoAllowBashIfSandboxed: true,
         allowUnsandboxedCommands: false,
         filesystem: {
-          denyRead: [homedir()],
+          // Closed: the owner's home; the program's own folder, which holds
+          // every agent's token and the owner's (inside the home today, but
+          // nothing requires it); and the machine's shared Claude Code folder,
+          // which holds the owner's own sessions' outputs. Writing there stays
+          // open, since the sandbox's shell records its working directory there
+          // after every command.
+          denyRead: [homedir(), this.root, `/private/tmp/claude-${process.getuid!()}`],
           allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
           allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
           denyWrite: controls,

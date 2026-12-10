@@ -50,6 +50,9 @@ export function batteryProfile(work: string): string {
     '(deny mach-lookup (global-name-regex #"^com\\.apple\\.(SecurityServer|securityd|security\\.)"))',
     '(deny file-write*)',
     `(allow file-write* (subpath ${q(work)}) (subpath ${q(CACHE)}) (subpath "/private/var/folders") (subpath "/private/tmp") (literal "/dev/null") (literal "/dev/tty"))`,
+    // Never the owner's own Claude Code sessions' files, which those sessions
+    // read back: what the program's code writes there would reach them.
+    `(deny file-read* file-write* (subpath ${q(`/private/tmp/claude-${process.getuid!()}`)}))`,
   ].join('');
 }
 
