@@ -8,7 +8,7 @@ Build a SQL database engine in Rust that passes as much of sqllogictest as possi
 - **The measure:** `tools/slt.ts` in this repository runs test files against the engine and reports the pass rate. Run it with `node tools/slt.ts --engine-cmd <path to the engine's binary> <files>`. The visible part of the suite is in the folder `SUITE.md` names. The owner also scores `main` of `engine` on files no agent can see, so the engine has to work in general, not on particular files.
 - **Success:** the highest pass rate the program's budget can buy, with `main` of `engine` always building.
 
-This repository is the program repository. It holds whatever the program uses to organize its work: plans, status, findings, tools. It never holds the engine, which is referred to by commit SHA.
+This repository is the program repository: the program's memory, which every agent reads and writes. It holds whatever the program uses to organize and carry out its work: plans, status, findings, tools. It never holds the engine, which is referred to by commit SHA.
 
 ## Reserved calls
 
@@ -21,6 +21,8 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 
 ## Guidance
 
+What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
+
 - Keep `main` of `engine` building; measure before and after a change lands.
-- Use Haiku for routine work and Opus where judgment matters. Never use Sonnet.
+- Fit each agent's model to its work: a cheaper model is often enough for routine work, and work that turns on judgment repays a stronger one. The budget is what a choice costs.
 - Crates come from crates.io, which the sandbox allows.
