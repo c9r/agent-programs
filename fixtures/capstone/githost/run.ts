@@ -138,14 +138,14 @@ async function battery(final = false): Promise<void> {
     // it never received, while it was down, don't count.
     const told = !final && lead && LIVE.has(lead.state);
     if (told && !changed) {
-      daemon.say(`My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`);
+      daemon.say(`My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`, 'battery');
     } else if (told) {
       const lines = [
         `My battery on githost main ${sha.slice(0, 7)}: ${card.passed} of ${card.total} checks pass${card.served ? '' : '; the host did not serve'}.`,
         ...failing.slice(0, 12).map((c) => `- fails: ${c.name}${c.detail ? ` (${c.detail.replace(/\s+/g, ' ').slice(0, 160)})` : ''}`),
         ...(card.served && Object.keys(card.timings).length ? [`Timings, ms: ${Object.entries(card.timings).map(([k, v]) => `${k} ${v}`).join(', ')}.`] : []),
       ];
-      daemon.say(lines.join('\n'));
+      daemon.say(lines.join('\n'), 'battery');
     }
     if (told) last = card;
   } catch (err) {

@@ -188,10 +188,10 @@ export class Daemon implements Platform {
   }
 
   /** The owner's words to the program lead, delivered into its session as typed. */
-  say(text: string): void {
+  say(text: string, via?: string): void {
     const lead = programLead(this.state);
     if (!lead || !LIVE.has(lead.state)) throw new Refusal('The program lead is not running.');
-    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true } });
+    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true, ...(via ? { via } : {}) } });
   }
 
   /** The owner steers: a new goal for the program lead. */

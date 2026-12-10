@@ -22,7 +22,7 @@ export type EventBody =
   | { type: 'gate.refused'; data: { request: string; limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name'; detail: string } }
   | { type: 'project.created'; data: { project: Project } }
   | { type: 'project.approved'; data: { name: string; budget: number } }
-  | { type: 'message.sent'; data: { id: string; to: string[]; text: string; asUser?: boolean } }
+  | { type: 'message.sent'; data: { id: string; to: string[]; text: string; asUser?: boolean; via?: string } }
   | { type: 'inbox.delivered'; data: { to: AgentId; items: string[] } }
   | { type: 'whoami'; data: { id: AgentId; answer: unknown } }
   | { type: 'repo.updated'; data: RefUpdate & { subject: string | null; pusher: string | null } };

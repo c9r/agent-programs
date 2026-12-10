@@ -244,7 +244,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case 'message.sent': {
       const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
-      s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts });
+      s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts, ...(e.data.via ? { via: e.data.via } : {}) });
       for (const name of e.data.to) {
         const r = agentByName(s, name);
         // A failed agent is resumed with its inbox: what arrived while it was

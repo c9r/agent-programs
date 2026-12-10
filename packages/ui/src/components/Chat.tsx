@@ -4,7 +4,7 @@ import { Callout, Composer, Icon, LinkButton, RichText, Segmented, StatusDot, Ti
 import { post, type View } from '../lib/program.ts';
 import { ModelBadge } from './bits.tsx';
 
-type Turn = { ts: string; kind: 'brief' | 'owner' | 'lead' | 'goal'; text: string };
+type Turn = { ts: string; kind: 'brief' | 'owner' | 'lead' | 'goal'; text: string; via?: string };
 
 /**
  * The conversation the owner has with the program lead: the brief that started
@@ -25,7 +25,7 @@ export function Chat({ v }: { v: View }) {
   const turns: Turn[] = !lead ? [] : [
     ...(opening && opening.type === 'agent.spawned' ? [{ ts: opening.ts, kind: 'brief' as const, text: opening.data.agent.brief }] : []),
     ...s.messages.filter((m) => (m.from === 'owner' && m.to.includes(lead.name)) || (m.from === lead.name && m.to.includes('owner')))
-      .map((m) => ({ ts: m.ts, kind: m.from === 'owner' ? 'owner' as const : 'lead' as const, text: m.text })),
+      .map((m) => ({ ts: m.ts, kind: m.from === 'owner' ? 'owner' as const : 'lead' as const, text: m.text, ...(m.via ? { via: m.via } : {}) })),
     ...v.events.filter((e) => e.type === 'goal.set' && e.actor === 'owner' && e.data.id === lead.id)
       .map((e) => ({ ts: e.ts, kind: 'goal' as const, text: (e as Extract<typeof e, { type: 'goal.set' }>).data.condition })),
   ].sort((a, b) => a.ts.localeCompare(b.ts));
@@ -75,7 +75,7 @@ export function Chat({ v }: { v: View }) {
                     {t.kind === 'brief' && <p class="t-label">Brief</p>}
                     <RichText text={t.text} />
                   </div>
-                  <p class="t-meta"><Time ts={t.ts} format="clock" /></p>
+                  <p class="t-meta">{t.via && <>Via {t.via} · </>}<Time ts={t.ts} format="clock" /></p>
                 </>
               )}
             </li>

@@ -187,7 +187,12 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     app.post('/api/program', async (c) => op(c, async () => daemon.createProgram((await body(c)).settings)));
     app.patch('/api/settings', async (c) => op(c, async () => daemon.changeSettings(await body(c))));
     app.post('/api/lead', async (c) => op(c, async () => daemon.startLead(await body(c))));
-    app.post('/api/lead/say', async (c) => op(c, async () => daemon.say((await body(c)).text)));
+    // `via` names a tool sending on the owner's behalf, so the record tells it
+    // from what the owner wrote.
+    app.post('/api/lead/say', async (c) => op(c, async () => {
+      const b = await body(c);
+      return daemon.say(b.text, typeof b.via === 'string' && b.via.trim() ? b.via.trim().slice(0, 40) : undefined);
+    }));
     app.post('/api/lead/goal', async (c) => op(c, async () => daemon.steer((await body(c)).condition)));
     app.post('/api/lead/resume', async (c) => op(c, async () => ({ text: await daemon.resumeLead() })));
     app.post('/api/projects/:name/approve', async (c) => op(c, async () => daemon.approveProject(c.req.param('name'), (await body(c)).budget)));
