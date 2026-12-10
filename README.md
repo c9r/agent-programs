@@ -1,28 +1,30 @@
 # agent-programs
 
-Claude running a whole program, as an organization of Claude Code sessions. A program lead plans the work and starts project leads, who start workers. Each agent is its own Claude Code session, with its own budget. They report to each other by message and land work through reviewed merges. One human owner steers the program, and the program doesn't wait on the owner.
+agent-programs lets Claude run a whole program the way an organization does: many related projects carried on in parallel for months, such as building a product or running a research program, with people steering it.
 
-A program here means program management's sense of the word: many related projects carried on over weeks or months, such as building a product. agent-programs is a working proof of concept of what that could look like as a feature of Claude Code, with a daemon standing in for the platform.
+Claude staffs the program with agents organized like a team, and they share a program repository: the program's memory, where every agent records what it does and learns and reads everyone else's work. That is what lets many agents work as one organization, month after month.
 
-![The owner's Home for githost, the program building a git host: its goal and standing, what each agent is doing, and every decision as it was made](docs/screenshots/home.light.png)
+This is a working proof of concept of agent-programs as a feature of Claude Code.
+
+![The owner's Home for githost, the program cloning GitHub on Cloudflare: its goal and standing, what each agent is doing, and every decision as it was made](docs/screenshots/home.light.png)
 
 ## What it has built
 
-[githost](https://github.com/c9r/githost), a git host for AI agents on Cloudflare: a Worker gateway with Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided the architecture and the order of work, and started the workers, on Opus and on Haiku. The program's own repository, with the agents' plans, status and UI reviews, is public as [githost-program](https://github.com/c9r/githost-program).
-
-Most of githost's commits are under the name of the agent that made them. The owner's side made a few, under `owner`, and agents made a few under the owner's machine identity, before the platform gave every agent its own.
+[githost](https://github.com/c9r/githost), GitHub on Cloudflare, made for AI agents as much as for people: a Worker gateway with Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided what to build and how, and runs the project leads and workers building it. The program's own repository, where its agents record their plans, findings and decisions, is public as [githost-program](https://github.com/c9r/githost-program).
 
 githost passes all 36 checks of an independent battery of unmodified git clients. The battery runs on every move of `main` and covers clone, fetch and push, refusals, attribution, concurrent pushes, protocols v0 and v2, and shallow and blobless clones of a large history. The run is not a clean test of autonomy: the session developing agent-programs intervened during it, and [the build notebook](notebooks/build.md) records each intervention.
 
 ## What the platform does
 
-The daemon enforces a few hard limits and records everything. Every other decision is an agent's.
+A program's agents are organized like a team: a program lead, which works out what the owner's outcome means and how to get there, project leads, and workers, each a long-running Claude Code session. Here a daemon stands in for the platform. It enforces a few hard limits and records everything; every other decision is an agent's, and nothing waits on the owner.
 
+- **The program's memory.** Each project has a branch of the program repository, which its agents commit to as they work, without asking or announcing it, and the program lead pulls the branches and merges them into `main`. Code is reviewed on its way in: workers propose it on branches, and project leads merge it. Pushes are attributed to the agent the daemon authenticated, whatever its commits claim.
+- **Agents that last.** A session that loses its connection is restarted with its memory; an agent that spends its budget is paused until it's funded; and a stopped or failed agent can be resumed, by its supervisor or the owner, with its memory.
+- **What agents need to do the work:** the web, the package registries, a browser the platform runs for the program, and the program's own skills, subagents and commands, all inside a sandbox that keeps the owner's files and credentials out of reach.
 - **Agents start agents,** through the `spawn` tool of the `program` MCP server that every session mounts. The daemon holds the org chart, so `whoami` gives any agent its supervisor and reports, and compaction can't lose them.
 - **Real Claude Code sessions.** Workers and project leads are Agent SDK sessions. The program lead is a background session with Remote Control, so you can talk to it from the Claude app. Any agent can run in a Claude Code cloud session instead, and no credential enters the container.
 - **Hard limits, enforced:** depth, concurrency, and budgets that nest: what a lead gives its reports comes out of its own. The owner approves new projects and keeps the reserved calls the charter names.
 - **Messages and goals.** Agents message each other by name, and each works toward a goal its lead sets. Steering means changing a goal, and each lead passes a change on to the reports it concerns.
-- **A repository the program works in.** Each project has a branch of the program repository, which its agents commit to as they work, and the program lead merges the project branches into `main`. Code is reviewed on its way in: workers propose it on branches, and project leads merge it. Pushes are attributed to the agent the daemon authenticated, whatever its commits claim.
 - **An event log of everything,** in SQLite. The program's state is a fold over the log, and the owner's UI reads it live or replays a recorded run.
 
 ![The org chart for githost: the program lead, its six workers with their models and spend, and the selected agent's details](docs/screenshots/org.dark.png)
@@ -55,11 +57,10 @@ pnpm replay fixtures/runs/m2-2026-12-09T03-15-21.jsonl    # then open http://127
 
 ## Where it stands
 
-All six milestones of the plan have run live on the test program: the hierarchy, the repository loop, escalation, cloud agents, the owner's UI, and a functional test at scale. githost is the first program with genuinely separate parts. Known limits:
+All six milestones of the plan have run live on the test program: the hierarchy, the repository loop, escalation, cloud agents, the owner's UI, and a functional test at scale. githost, now working toward the whole of GitHub with six projects in parallel, is where the central claim is being tested: that the program repository works as its agents' long-term memory and the medium they work together through. Known limits:
 
 - **A program is set up in code,** not from the UI: `fixtures/setup.ts` for the test program, `fixtures/capstone/githost/setup.ts` for githost.
 - **What agents may do is fixed when the platform starts.** Network reach, readable folders and credentials can't yet be granted by the owner while a program runs, so a program can't publish to GitHub or deploy on its own. Owner-granted capabilities are the next piece of work.
-- **The owner is a single person on a single machine,** and the daemon holds the program's state locally.
 
 [`STATUS.md`](STATUS.md) says where everything stands. [`notebooks/concept.md`](notebooks/concept.md) has the concept, [`notebooks/design.md`](notebooks/design.md) the design, and [`notebooks/validation.md`](notebooks/validation.md) the measurements it rests on.
 
