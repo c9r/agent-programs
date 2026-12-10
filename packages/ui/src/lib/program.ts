@@ -170,8 +170,7 @@ export async function post(path: string, body: unknown, method: 'POST' | 'PATCH'
 export function money(n: number): string {
   if (n === 0) return '$0';
   if (n < 0.01) return '<$0.01';
-  if (Number.isInteger(n)) return `$${n}`;
-  return `$${n.toFixed(2)}`;
+  return `$${n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /**
