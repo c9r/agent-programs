@@ -93,7 +93,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       agents.close();
       ownerServer.close();
       owner.close();
-      browser?.close();
+      await browser?.close();
       store.close();
       throw err;
     }
@@ -133,7 +133,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
         (server as { closeAllConnections?: () => void }).closeAllConnections?.();
       }
       owner.close();
-      browser?.close();
+      await browser?.close();
       store.close();
     },
   };
