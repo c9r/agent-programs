@@ -26,7 +26,9 @@ export function githostReach(root: string): Reach {
     env: {
       CARGO_HOME: join(root, 'cache', 'cargo'),
       RUSTUP_HOME: join(homedir(), '.rustup'),
-      npm_config_store_dir: join(root, 'cache', 'pnpm-store'),
+      // pnpm 12 reads its settings from pnpm_config_*, not npm_config_*. Without
+      // this every agent falls back to a store of its own beside its clone.
+      pnpm_config_store_dir: join(root, 'cache', 'pnpm-store'),
       npm_config_cache: join(root, 'cache', 'npm'),
       XDG_CACHE_HOME: join(root, 'cache', 'xdg'),
       WRANGLER_SEND_METRICS: 'false',
