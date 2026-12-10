@@ -45,6 +45,7 @@ export interface Platform {
   status(caller: AgentId, name?: string): unknown;
   stop(caller: AgentId, name: string): Promise<string>;
   fund(caller: AgentId, name: string, amount: number): string;
+  resume(caller: AgentId, name: string, amount?: number): Promise<string>;
   retire(caller: AgentId, name: string, successor?: string): Promise<string>;
   send(caller: AgentId, to: string[], text: string): string;
   project(caller: AgentId, name: string, budget: number, purpose: string): string;

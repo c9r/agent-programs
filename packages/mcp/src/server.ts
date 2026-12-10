@@ -80,6 +80,13 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
     inputSchema: { name: z.string(), amount: z.number().positive() },
   }, (a) => run(() => platform.fund(caller, a.name, a.amount)));
 
+  s.registerTool('resume', {
+    description:
+      'Resume a direct report that was stopped, failed, or retired: a new session continues its conversation, so it carries on with its memory. ' +
+      '`budget` funds it from your headroom at the same time; stopping it returned its unspent budget to you.',
+    inputSchema: { name: z.string(), budget: z.number().nonnegative().optional().describe('Notional USD from your headroom.') },
+  }, (a) => run(() => platform.resume(caller, a.name, a.budget)));
+
   s.registerTool('retire', {
     description: 'Retire a direct report and hand its reports to `successor` (another of your reports) or to you.',
     inputSchema: { name: z.string(), successor: z.string().optional() },

@@ -149,3 +149,48 @@ test('an agent whose turn spends its budget is paused, its supervisor told, and 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a stopped report resumes with its memory, and the owner can resume a stopped lead', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-m3c-'));
+  createFixture(root);
+  let leadRuns = 0;
+  const lead: Script = async (ctx) => {
+    // A resumed lead's session starts again; the second time it only waits.
+    if (++leadRuns > 1) return new Promise<void>((r) => ctx.signal.addEventListener('abort', () => r()));
+    await ctx.call('spawn', { name: 'w1', brief: 'b', goal: 'g', budget: 1 });
+    assert.match((await ctx.call('stop', { name: 'w1' })).text, /Stopped w1/);
+    assert.match((await ctx.call('fund', { name: 'w1', amount: 0.5 })).text, /resume it/);
+    assert.match((await ctx.call('resume', { name: 'w1', budget: 0.5 })).text, /Resumed w1, with \$0\.5 of headroom/);
+    assert.match((await next(ctx)).text, /Message from w1:\n\nback/);
+    await ctx.call('send', { to: ['owner'], text: 'done' });
+    await new Promise((r) => ctx.signal.addEventListener('abort', r));
+  };
+  const w1: Script = async (ctx) => {
+    // Its first session waits to be stopped; the resumed one hears why it's back.
+    const m = await ctx.receive((i) => i.kind === 'message', 10_000) as { text: string };
+    assert.match(m.text, /You were stopped, and lead resumed your session with its memory/);
+    await ctx.call('send', { to: ['lead'], text: 'back' });
+  };
+  const d = await startDaemon({ root, scripts: (a: Agent) => (a.name === 'lead' ? lead : w1) });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    const end = Date.now() + 15_000;
+    while (!d.daemon.state.messages.some((m) => m.to.includes('owner')) && !d.scripted!.errors.length && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(d.scripted!.errors, []);
+    assert.ok(LIVE.has(agentByName(d.daemon.state, 'w1')!.state));
+
+    // The owner stops everything, then resumes the lead, with the program's
+    // budget restored to it.
+    await d.daemon.stopAll('a pause');
+    assert.equal(agentByName(d.daemon.state, 'lead')!.state, 'stopped');
+    assert.match(await d.daemon.resumeLead(), /Resumed lead/);
+    const lead2 = agentByName(d.daemon.state, 'lead')!;
+    assert.ok(LIVE.has(lead2.state));
+    assert.equal(lead2.budget, FIXTURE_SETTINGS.budget);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

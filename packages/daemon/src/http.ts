@@ -178,6 +178,7 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     app.post('/api/lead', async (c) => op(c, async () => daemon.startLead(await body(c))));
     app.post('/api/lead/say', async (c) => op(c, async () => daemon.say((await body(c)).text)));
     app.post('/api/lead/goal', async (c) => op(c, async () => daemon.steer((await body(c)).condition)));
+    app.post('/api/lead/resume', async (c) => op(c, async () => ({ text: await daemon.resumeLead() })));
     app.post('/api/projects/:name/approve', async (c) => op(c, async () => daemon.approveProject(c.req.param('name'), (await body(c)).budget)));
     app.post('/api/stop', async (c) => op(c, async () => daemon.stopAll('stopped by the owner')));
   }

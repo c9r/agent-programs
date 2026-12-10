@@ -31,8 +31,10 @@ export function agentByName(s: ProgramState, name: string): Agent | undefined {
   return undefined;
 }
 
+/** The program lead: the live one, or else the latest, which the owner can resume. */
 export function programLead(s: ProgramState): Agent | undefined {
-  return Object.values(s.agents).find((a) => a.role === 'program-lead' && a.state !== 'retired');
+  const leads = Object.values(s.agents).filter((a) => a.role === 'program-lead');
+  return leads.find((a) => LIVE.has(a.state)) ?? leads.filter((a) => a.state !== 'retired').at(-1);
 }
 
 export function reportsOf(s: ProgramState, id: AgentId): Agent[] {
@@ -118,6 +120,11 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       // Logs from before agents ended their turns to wait record a `waiting`
       // state, a turn held open in a tool: idle, as far as anyone can tell.
       if (a && LIVE.has(a.state)) a.state = (e.data.state as string) === 'waiting' ? 'idle' : e.data.state;
+      break;
+    }
+    case 'agent.resumed': {
+      const a = s.agents[e.data.id];
+      if (a && !LIVE.has(a.state)) a.state = 'starting';
       break;
     }
     case 'agent.stopped':

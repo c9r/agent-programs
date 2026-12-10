@@ -42,7 +42,7 @@ const say = (...a: unknown[]) => {
 const BRIEF = [
   "I'm the owner of this program. Build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
   'The charter says what agents need from it, the constraints I set, and how I check it. Read it, and `NOTES.md`.',
-  `You have $${BUDGET} of notional budget, the program's whole budget, and the platform stops agents that spend theirs.`,
+  `You have $${BUDGET} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
   'What to build, in what order, and how to organize the work are yours to decide; that decision matters more than any other.',
   'Land working increments on `main` of `githost` early: I run my battery of git clients against `main` whenever it moves, and tell you what it finds.',
   "Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.",
@@ -168,9 +168,9 @@ let stopReason = 'the program lead finished';
 while (true) {
   await new Promise((r) => setTimeout(r, 60_000));
   void battery();
-  const lead = programLead(daemon.state);
-  const live = Object.values(daemon.state.agents).filter((a) => LIVE.has(a.state));
-  if (!lead || !LIVE.has(lead.state) || !live.length) { stopReason = 'no live agents'; break; }
+  // A lead that stopped or failed can be resumed by the owner, so only a
+  // program with no live agent at all is over.
+  if (!Object.values(daemon.state.agents).some((a) => LIVE.has(a.state))) { stopReason = 'no live agents'; break; }
 }
 say('stopping:', stopReason);
 await daemon.stopAll(`program over: ${stopReason}`);
