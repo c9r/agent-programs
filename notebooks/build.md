@@ -201,6 +201,8 @@ What the run does show is about the platform, and the entries below record it: a
 
 Taken into the role guides, as default practice a program may change: the folder per project with that record shape; commits at checkpoints, never saved up; a fixed reading order on arrival, with the first entry saying what the record didn't; leads that read, decide what crosses, unblock idle work, and message only with something actionable; peers working directly. Also, the program lead keeps the program's own status and plan current. Left out as specific to MSL: its storage pointers, landing script, cadence and style gates, session indexes with transcript ids, and its writing doctrine.
 
+That first pass over-mechanized it, and the owner reversed it the same evening. The laboratory was designed to keep mechanisms to a minimum, for generality. I had copied its file names and rules (a first sentence that is the state, entries never rewritten, a checkpoint rule, an arrival procedure) and the owner's shorthand "constantly" into every guide. The guides now carry the intent in one paragraph: the repository is the program's memory; agents commit what's worth keeping as they work, written for whoever comes next, without asking or announcing it; supervisors pull; read what's there first. Leads lead by reading, not relaying. How a program organizes its repository is its own decision.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.

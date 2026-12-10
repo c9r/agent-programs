@@ -96,7 +96,7 @@ The project level is Claude Code's Projects. They can't be created or driven pro
 
 The program repository is plain git:
 
-- Branches are `main` and one per project, `project/<name>`. The project's agents commit to its branch constantly, as they work.
+- Branches are `main` and one per project, `project/<name>`. The project's agents commit to its branch as they work.
 - Nobody announces a commit or asks for a merge: the program lead pulls the project branches periodically and merges them into `main` when it chooses. There's no dependency on GitHub pull requests.
 - Locally, the program repository is a bare repo on disk. In the cloud, it's a GitHub repo.
 - When a lead merges, it messages the merge SHA to whoever is affected below it.
