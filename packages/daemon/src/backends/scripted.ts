@@ -71,7 +71,10 @@ export class ScriptedBackend implements SessionBackend {
       const text = r.content?.[0]?.text ?? '';
       return { text, isError: Boolean(r.isError), json: () => JSON.parse(text) };
     };
-    const receive: ScriptContext['receive'] = async (match = () => true, timeoutMs = 10_000) => {
+    // A deadline for a script that is already failing: one that passes is
+    // done long before it. Generous, because a loaded machine (a live program
+    // building beside the suite) stretches every step.
+    const receive: ScriptContext['receive'] = async (match = () => true, timeoutMs = 60_000) => {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         const i = held.findIndex(match);

@@ -167,7 +167,7 @@ test('a stopped report resumes with its memory, and the owner can resume a stopp
   };
   const w1: Script = async (ctx) => {
     // Its first session waits to be stopped; the resumed one hears why it's back.
-    const m = await ctx.receive((i) => i.kind === 'message', 10_000) as { text: string };
+    const m = await ctx.receive((i) => i.kind === 'message', 60_000) as { text: string };
     assert.match(m.text, /You were stopped, and lead resumed your session with its memory/);
     await ctx.call('send', { to: ['lead'], text: 'back' });
   };
