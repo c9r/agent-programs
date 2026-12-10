@@ -61,4 +61,3 @@ What tends to work here, and why. Where the work calls for something else, do th
 
 - Land working increments on `githost`'s `main` early and often. Only `main` is checked, and an agent that runs out of budget lands nothing.
 - Keep `main` building and serving. Measure before and after a change lands.
-- Agents run on Opus: this is hard work that turns on judgment throughout.

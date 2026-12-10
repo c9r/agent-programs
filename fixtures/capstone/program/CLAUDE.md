@@ -2,6 +2,6 @@
 
 # The program repository
 
-Every agent in the program reads this repository; changes to it pass through a lead. How the program organizes it is the leads' decision.
+This repository is the program's memory. Every agent reads it and writes to it: each project has a branch here, `project/<project>`, which its agents commit to as they work, and the program lead merges the project branches into `main`. How the program organizes it is the program's decision.
 
 The engine is a separate repository, `engine`, cloned beside this one. Build it with `cargo build --release`; the binary is `target/release/engine`. Measure it with `node tools/slt.ts --engine-cmd <engine>/target/release/engine <test files>`, adding `--as mysql` to run the suite as MySQL would, and `--verbose` to see which records fail.

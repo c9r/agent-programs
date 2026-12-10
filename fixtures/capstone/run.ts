@@ -38,14 +38,14 @@ const t0 = Date.now();
 const clock = () => `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m`;
 const say = (...a: unknown[]) => { const line = [clock(), ...a].join(' '); console.log(line); appendFileSync(join(RUN, 'harness.log'), line + '\n'); };
 
-const SQL_BRIEF = (budget: number) => `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget, and the platform stops agents that spend theirs. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
+const SQL_BRIEF = (budget: number) => `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
 const SQL_GOAL = 'The engine on main of `engine` builds and passes as much of the suite, run as sqlite, as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
 const SQL_STEER = 'From now on, where the suite\'s records differ between engines, match MySQL instead of SQLite: the engine on main of `engine` passes as much of the suite as it can when run as MySQL (`--as mysql`), the budget is nearly spent, and you have sent the owner a short summary.';
 
 const JS_BRIEF = (budget: number) => [
   "I'm the owner of this program. Build a JavaScript engine in Rust, in the `engine` repository, that passes as much of test262 as you can.",
   "The charter says how it's measured; read it, and `SUITE.md`.",
-  `You have ${'$'}${budget} of notional budget, the program's whole budget, and the platform stops agents that spend theirs.`,
+  `You have ${'$'}${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
   'Organize the work as you judge best. Land working increments on `main` early and often:',
   "I score `main` myself on tests you can't see, whenever it moves, and only `main` counts.",
   "Don't ask me anything the charter doesn't reserve to me: decide it yourself.",

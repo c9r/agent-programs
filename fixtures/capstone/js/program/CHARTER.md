@@ -26,5 +26,4 @@ What tends to work here, and why. Where the work calls for something else, do th
 
 - Land working increments on `main` of `engine` early and often: only `main` is scored, and an agent that runs out of budget lands nothing.
 - Keep `main` building; measure before and after a change lands.
-- Agents run on Opus: this is hard work that turns on judgment throughout.
 - Crates come from crates.io, which the sandbox allows; an engine that embeds another JavaScript engine isn't the program's work.
