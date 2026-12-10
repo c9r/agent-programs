@@ -302,6 +302,8 @@ Still open, in STATUS: the browser's unauthenticated DevTools endpoint and its u
 
 That replay turned up a false report: at 06:28 the battery told the lead `3df5655` "did not serve". The build had run out of disk (`rustc-LLVM ERROR: … No space left on device`), and the report's detail was the tail of a compiler command line, which said nothing. The lead didn't act on it, since search-lead had checked `3df5655` by hand; I corrected it with the lead. The battery now reports the build's error lines when the host doesn't serve.
 
+**`whoami`'s check (06:50 UTC).** The earlier review called `checkWhoami`, which milestones 3 and 4 rest their "every `whoami` correct" on, self-referential, and it was: it compared each answer with the platform's own state, which `whoami` answers from, so a platform that recorded the hierarchy wrong would pass it. It now derives each agent's supervisor from the raw event log, as whoever made the spawn call the daemon authenticated, moved by any reassignment, and checks name, supervisor and reports against that. With spawn broken to file every agent under the owner, the old check said all correct and the new one named both agents; on a correct run it passes. Scripted milestone 1 now runs it too. Milestones 3 and 4 were run with the old check, so their "every `whoami` correct" shows identity and transport, not the hierarchy; their scripted counterparts check the hierarchy from what each script knows.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
