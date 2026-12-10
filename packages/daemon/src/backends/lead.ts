@@ -49,12 +49,11 @@ export class LeadBackend implements SessionBackend {
     const env = { ...this.ws.env(dirs) };
     for (const dir of [dirs.cwd, ...dirs.extra]) ensureTrusted(this.claude, dir, env);
 
-    // A background session outlives the daemon: one still running is the lead,
-    // and gets no second session resuming the same conversation.
-    if (spec.resume && agent.sessionId && (await this.running(agent.sessionId, env))) {
-      this.reporter.session(agent.id, agent.sessionId, agent.url);
-      return;
-    }
+    // A background session outlives the daemon, but it is cut off from the new
+    // one for good: Claude Code doesn't reconnect an MCP server that went away,
+    // and its environment predates the daemon's. Stop it, and resume its
+    // conversation in a new session below, so it never runs twice.
+    if (spec.resume && agent.sessionId) await this.halt(agent.sessionId);
 
     const label = `${this.program()}-${agent.name}`;
     const resume = spec.resume && agent.sessionId;
@@ -128,13 +127,15 @@ export class LeadBackend implements SessionBackend {
    * a new session restores the connection with its memory.
    */
   async revive(spec: SessionSpec): Promise<void> {
-    const { agent } = spec;
-    if (agent.sessionId) {
-      await run(this.claude, ['stop', agent.sessionId.slice(0, 8)], { env: scrubbed() }).catch(() => {});
-      const env = scrubbed();
-      for (let i = 0; i < 20 && (await this.running(agent.sessionId, env)); i++) await new Promise((r) => setTimeout(r, 500));
-    }
     await this.start({ ...spec, resume: true });
+  }
+
+  /** Stops a background session, if it runs, and waits until it has. */
+  private async halt(sessionId: string): Promise<void> {
+    const env = scrubbed();
+    if (!(await this.running(sessionId, env))) return;
+    await run(this.claude, ['stop', sessionId.slice(0, 8)], { env }).catch(() => {});
+    for (let i = 0; i < 20 && (await this.running(sessionId, env)); i++) await new Promise((r) => setTimeout(r, 500));
   }
 
   async stop(agent: Agent): Promise<void> {

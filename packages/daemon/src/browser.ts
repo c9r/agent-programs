@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
@@ -49,7 +49,10 @@ export class ProgramBrowser {
   /** Starts the browser and resolves with its endpoint, or null if it didn't come up. */
   async start(): Promise<string | null> {
     const profile = join(this.dir, 'profile');
-    rmSync(profile, { recursive: true, force: true });
+    // A browser left from an earlier daemon of this program, one that didn't
+    // close, still holds the profile.
+    await stopUsing(profile);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     mkdirSync(profile, { recursive: true });
     const policy = join(this.dir, 'sandbox.sb');
     writeFileSync(policy, this.policy());
@@ -77,9 +80,14 @@ export class ProgramBrowser {
     return null;
   }
 
-  close(): void {
+  /** Stops the browser, and resolves once it has exited. */
+  async close(): Promise<void> {
     this.closing = true;
-    this.proc?.kill();
+    const proc = this.proc;
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
+    const exited = new Promise((r) => proc.once('exit', r));
+    proc.kill();
+    await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
   }
 
   private policy(): string {
@@ -130,4 +138,18 @@ function ancestors(paths: string[]): string[] {
     for (let d = dirname(p); d !== home && d.startsWith(home + '/'); d = dirname(d)) out.add(d);
   }
   return [...out];
+}
+
+/** Stops every process using a browser profile, and waits until none is left. */
+async function stopUsing(profile: string): Promise<void> {
+  const flag = `--user-data-dir=${profile}`;
+  const pids = (): number[] => {
+    try {
+      return execFileSync('pgrep', ['-f', '--', flag], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number);
+    } catch {
+      return [];   // pgrep exits 1 when nothing matches
+    }
+  };
+  for (const pid of pids()) try { process.kill(pid); } catch { /* gone already */ }
+  for (let i = 0; i < 50 && pids().length; i++) await new Promise((r) => setTimeout(r, 100));
 }
