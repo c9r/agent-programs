@@ -20,7 +20,7 @@ Milestones 1 through 5 are done: each has a live run on the fixture that shows i
 
 ## In flight
 
-- **The capstone is running,** resumed on the current platform after the owner's pause (`~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`: `harness.log`, `battery.jsonl`, `owner-token`, and each battery scorecard in `battery/`). About $111 of $150 spent; githost's `main` and the program's are published to GitHub by hand, through `publish/program.sh` for the program repository. Its running harness still has the twelve-hour clock and the budget stop, removed from the code since: restart it with `--resume` before either can trip. Supervise it through the event log, and message the lead with the owner token in its folder.
+- **The capstone is running,** resumed on the current platform after the owner's pause (`~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`: `harness.log`, `battery.jsonl`, `owner-token`, and each battery scorecard in `battery/`). About $111 of $150 spent; githost's `main` and the program's are published to GitHub by hand, through `publish/program.sh` for the program repository. It runs on the harness without a clock, usage reading or budget stop, since 02:05 UTC on December 10. Supervise it through the event log, and message the lead with the owner token in its folder.
 
 ## Built
 
