@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import {
-  LIVE, agentByName, costOf, headroom, programLead, projectRemainder, reportsOf,
+  LIVE, agentByName, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
   type Agent, type AgentId, type Backend, type Settings, type Usage,
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
@@ -26,19 +26,19 @@ function money(n: number): number {
 }
 
 /**
+ * How long a live session may go without reaching the platform before it
+ * counts as cut off. Its program-mod polls every few seconds, whatever the
+ * session is doing.
+ */
+export const QUIET_MS = 120_000;
+
+/**
  * The platform stand-in. It enforces the hard limits (depth, concurrency,
  * budget, project approval, credentials) and records everything it does in the
  * event log. It makes no other decision: what agents do with the tools is their
  * judgment.
  */
 export class Daemon implements Platform {
-  /**
-   * Agents whose budget their current turn spent. When the turn ends, their
-   * supervisor hears they are paused: the mod answers for them without the
-   * model until they are funded, and funding lets them carry on with their
-   * memory.
-   */
-  private readonly spentThisTurn = new Set<AgentId>();
   /**
    * When each agent last reached the platform. Its program-mod polls every few
    * seconds, so a live session that has gone quiet has lost its connection.
@@ -128,13 +128,18 @@ export class Daemon implements Platform {
       if (performance.now() - (this.contact.get(a.id) ?? since) < quietMs) continue;
       this.reviving.add(a.id);
       try {
-        const token = this.store.tokenFor(a.id) ?? this.store.mintToken(a.id);
+        // A new token, so the session being replaced can't take the agent's
+        // messages or act for it, even if it outlives this.
+        const token = this.store.mintToken(a.id);
         this.handed.delete(a.id);
+        this.touch(a.id);
         await backend.revive({ agent: a, token, resume: true });
-        this.contact.set(a.id, performance.now());
+        if (!(await this.settle(a.id))) continue;
         this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
       } catch (err) {
-        console.error(`reviving ${a.name} failed`, err);
+        // Retrying on every check would only repeat it. Failed, the agent can
+        // be resumed, and its supervisor hears so.
+        this.ended(a.id, `its session lost its connection, and restarting it failed: ${err instanceof Error ? err.message : String(err)}`);
       } finally {
         this.reviving.delete(a.id);
       }
@@ -159,7 +164,10 @@ export class Daemon implements Platform {
   }
 
   changeSettings(patch: Partial<Settings>): void {
+    const lead = programLead(this.state);
+    const was = lead ? paused(lead) : false;
     this.store.append('owner', { type: 'settings.changed', data: { settings: { ...this.settings(), ...patch } } });
+    if (lead) this.afterBudget(lead.id, was, 'The owner');
   }
 
   /** Starts the program lead, the one agent the owner starts. */
@@ -197,7 +205,10 @@ export class Daemon implements Platform {
     const p = this.state.projects[name];
     if (!p) throw new Refusal(`No project named ${name}.`);
     if (p.approvedAt) throw new Refusal(`${name} is already approved.`);
+    const lead = programLead(this.state);
+    const was = lead ? paused(lead) : false;
     this.store.append('owner', { type: 'project.approved', data: { name, budget: budget ?? p.budget } });
+    if (lead) this.afterBudget(lead.id, was, 'The owner');
   }
 
   /** Stops every live session, leaves to roots last. */
@@ -210,17 +221,22 @@ export class Daemon implements Platform {
   async resumeAll(): Promise<void> {
     const live = Object.values(this.state.agents).filter((a) => LIVE.has(a.state)).sort((a, b) => a.depth - b.depth);
     for (const a of live) {
+      const resumed = a.sessionId !== null;
+      // Whatever it was doing ended with the old daemon. Its new session's
+      // program-mod reports its turns from here.
+      if (resumed) this.setState(a.id, 'idle');
       try {
-        await this.launch(a, a.sessionId !== null);
-        // A resumed session sits idle until its mod delivers something, and
-        // whatever it was doing ended with the old daemon. So the platform says
-        // what happened, and the agent carries on toward its goal.
-        if (a.sessionId !== null) {
-          this.setState(a.id, 'idle');
+        await this.launch(a, resumed);
+        // A resumed session sits idle until its mod delivers something. So the
+        // platform says what happened, and the agent carries on toward its
+        // goal.
+        if (resumed) {
           this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'The platform restarted. Your session resumed with its memory, but a tool call in flight may have failed. Carry on toward your goal.' } });
         }
       } catch (err) {
-        this.store.append('daemon', { type: 'agent.state', data: { id: a.id, state: 'failed', reason: `resume failed: ${String(err)}` } });
+        // `launch` marked it failed. Nothing else would tell its supervisor,
+        // which would wait on it for good.
+        this.tellSupervisor(this.agent(a.id), `${a.name} failed to resume when the platform restarted: ${err instanceof Error ? err.message : String(err)}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`);
       }
     }
   }
@@ -229,6 +245,9 @@ export class Daemon implements Platform {
 
   private session(agentId: AgentId, sessionId: string, url: string | null): void {
     const a = this.state.agents[agentId];
+    // A link found late, for a session since replaced, says nothing about the
+    // current one.
+    if (url !== null && a?.sessionId !== sessionId) return;
     if (a && (a.sessionId !== sessionId || a.url !== url)) {
       this.store.append('daemon', { type: 'agent.session', data: { id: agentId, sessionId, url } });
     }
@@ -238,10 +257,35 @@ export class Daemon implements Platform {
     const a = this.state.agents[agentId];
     if (!a || !LIVE.has(a.state) || a.state === state) return;
     this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state, ...(reason ? { reason } : {}) } });
-    if (state === 'idle' && this.spentThisTurn.has(agentId)) {
-      this.spentThisTurn.delete(agentId);
-      this.tellSupervisor(a, `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: it does nothing until you fund it, and then carries on with its memory.`);
+  }
+
+  /**
+   * Says what a change to a live agent's budget means for it. One that pauses
+   * it is reported to its supervisor at once, in the log, so a restart loses
+   * nothing. One that lifts a pause wakes the agent: only a message starts its
+   * next turn.
+   */
+  private afterBudget(agentId: AgentId, was: boolean, by: string): void {
+    const a = this.state.agents[agentId];
+    if (!a || !LIVE.has(a.state)) return;
+    const now = paused(a);
+    if (now && !was) {
+      this.store.append('daemon', { type: 'budget.exhausted', data: { id: a.id } });
+      this.tellSupervisor(a, `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: the platform holds it back from the model until you fund it, and then it carries on with its memory.`);
+    } else if (was && !now) {
+      this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `${by} funded you: you have $${money(headroom(a))} of headroom. Carry on toward your goal.` } });
     }
+  }
+
+  /**
+   * Refuses a grant from an agent's headroom that it doesn't have, or that
+   * would leave it nothing: the platform would pause it, with nobody to fund
+   * it but its supervisor.
+   */
+  private grant(caller: AgentId, self: Agent, amount: number, request: string): void {
+    const room = headroom(self);
+    if (amount > room) this.refuse(caller, request, 'budget', `${money(amount)} is more than your headroom of ${money(room)}`);
+    if (Math.round((room - amount) * 100) <= 0) this.refuse(caller, request, 'budget', `${money(amount)} is all of your headroom, which would leave nothing for your own turns: the platform would pause you`);
   }
 
   private ended(agentId: AgentId, reason: string): void {
@@ -327,8 +371,7 @@ export class Daemon implements Platform {
     } else {
       if (args.budget === undefined) throw new Refusal('Give the new agent a budget from your headroom.');
       budget = args.budget;
-      // Giving away all of it would leave nothing for the parent's own turns.
-      if (budget > headroom(parent)) this.refuse(caller, request, 'budget', `${money(budget)} is more than your headroom of ${money(headroom(parent))}`);
+      this.grant(caller, parent, budget, request);
     }
 
     const agent: Agent = {
@@ -343,14 +386,37 @@ export class Daemon implements Platform {
   }
 
   private async launch(agent: Agent, resume: boolean): Promise<void> {
-    const token = this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id);
+    const kind = this.forceBackend ?? agent.backend;
+    // Every new session gets a token of its own, so one it replaces can't take
+    // the agent's messages or act for it. A resumed cloud session is the same
+    // session, still holding its token.
+    const token = kind === 'cloud' && resume ? this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id) : this.store.mintToken(agent.id);
     this.handed.delete(agent.id);
+    // A session starting now hasn't had the chance to reach the platform.
+    this.touch(agent.id);
     try {
       await this.backendFor(agent.backend).start({ agent: this.agent(agent.id), token, resume });
+      await this.settle(agent.id);
     } catch (err) {
       this.store.append('daemon', { type: 'agent.state', data: { id: agent.id, state: 'failed', reason: `start failed: ${err instanceof Error ? err.message : String(err)}` } });
       throw err instanceof Refusal ? err : new Refusal(`${agent.name} failed to start: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  /**
+   * Whether the agent is still live once its session has started. A stop that
+   * arrived while it started ended the session before; this one is ended here,
+   * or it would run on for an agent the platform no longer acts for.
+   */
+  private async settle(agentId: AgentId): Promise<boolean> {
+    const a = this.agent(agentId);
+    if (LIVE.has(a.state)) return true;
+    try {
+      await this.backends[this.forceBackend ?? a.backend]?.stop(a);
+    } catch (err) {
+      console.error(`stopping ${a.name} failed`, err);
+    }
+    return false;
   }
 
   goal(caller: AgentId, name: string | undefined, condition: string): string {
@@ -446,15 +512,38 @@ export class Daemon implements Platform {
     const settings = this.settings();
     const limit = cloud ? settings.maxCloud : settings.maxLocal;
     if (this.liveCount(cloud) >= limit) this.refuse(by, `resume ${a.name}`, 'concurrency', `${limit} ${cloud ? 'cloud' : 'local'} sessions are live, the program's limit`);
-    if (by !== 'owner' && amount > headroom(this.agent(by))) this.refuse(by, `resume ${a.name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(this.agent(by)))}`);
+    if (by !== 'owner' && amount > 0) this.grant(by, this.agent(by), amount, `resume ${a.name} ${amount}`);
+    if (cloud && performance.now() - (this.contact.get(a.id) ?? -Infinity) > QUIET_MS) {
+      // A cloud session can't be started again from here, and resuming one
+      // that no longer reaches the platform would leave an agent nobody runs.
+      throw new Refusal(`${a.name}'s cloud session no longer reaches the platform; start another agent for its work.`);
+    }
+    const lead = a.role === 'project-lead' && a.project ? a.project : null;
+    if (lead) {
+      const running = Object.values(this.state.agents).find((x) => x.id !== a.id && x.role === 'project-lead' && x.project === lead && LIVE.has(x.state));
+      if (running) this.refuse(by, `resume ${a.name}`, 'project', `${lead} already has a live lead, ${running.name}`);
+    }
     const was = a.state;
     this.store.append(by, { type: 'agent.resumed', data: { id: a.id, by } });
+    // Its old turn is over; its new session's program-mod reports from here.
+    this.setState(a.id, 'idle');
+    // A project lead takes up what its project hasn't committed, as a new lead
+    // would, before anything from the caller's own headroom.
+    const rest = lead ? projectRemainder(this.state, lead) : 0;
+    if (rest > 0) this.store.append(by, { type: 'budget.funded', data: { id: a.id, amount: rest, fromProject: true } });
     if (amount > 0) this.store.append(by, { type: 'budget.funded', data: { id: a.id, amount } });
     await this.launch(this.agent(a.id), true);
-    this.setState(a.id, 'idle');
-    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `You were ${was}, and ${byName} resumed your session with its memory. Carry on toward your goal.` } });
+    if (!LIVE.has(this.agent(a.id).state)) return `${a.name} was stopped while it resumed.`;
+    // Reports it had when it stopped went to its supervisor or a successor,
+    // and stay there; its memory still has them as its own.
+    const moved = new Set<AgentId>();
+    for (const e of this.store.events()) if (e.type === 'agent.reassigned' && e.data.from === a.id) moved.add(e.data.id);
+    const where = [...moved].map((r) => this.state.agents[r]).filter((r): r is Agent => !!r && LIVE.has(r.state) && r.supervisor !== a.id)
+      .map((r) => `${r.name} reports to ${r.supervisor === 'owner' ? 'the owner' : this.state.agents[r.supervisor]?.name ?? r.supervisor}`);
+    const reports = where.length ? ` Reports you had went elsewhere when you stopped: ${where.join(', ')}. \`whoami\` lists yours now.` : '';
+    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `You were ${was}, and ${byName} resumed your session with its memory. Carry on toward your goal.${reports}` } });
     const now = this.agent(a.id);
-    return `Resumed ${a.name}, with $${money(headroom(now))} of headroom${headroom(now) > 0 ? '' : '; fund it before it can do anything'}.`;
+    return `Resumed ${a.name}, with $${money(headroom(now))} of headroom${paused(now) || Math.round(headroom(now) * 100) <= 0 ? '; fund it before it can do anything' : ''}.`;
   }
 
   fund(caller: AgentId, name: string, amount: number): string {
@@ -462,10 +551,10 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     const a = this.report(self, name, `fund ${name}`);
     if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`);
-    if (amount > headroom(self)) this.refuse(caller, `fund ${name} ${amount}`, 'budget', `${money(amount)} is more than your headroom of ${money(headroom(self))}`);
+    this.grant(caller, self, amount, `fund ${name} ${amount}`);
+    const was = paused(a);
     this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
-    // Funded past what it spent, it is no longer due to stop.
-    if (headroom(this.agent(a.id)) > 0) this.spentThisTurn.delete(a.id);
+    this.afterBudget(a.id, was, self.name);
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
 
@@ -474,9 +563,15 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     const unknown = to.filter((n) => n !== 'owner' && !agentByName(this.state, n));
     if (unknown.length) throw new Refusal(`No agent named ${unknown.join(', ')}.`);
-    const notLive = to.filter((n) => n !== 'owner' && !LIVE.has(agentByName(this.state, n)!.state));
+    const state = (n: string) => agentByName(this.state, n)!.state;
+    const gone = to.filter((n) => n !== 'owner' && !LIVE.has(state(n)) && state(n) !== 'failed');
+    const failed = to.filter((n) => n !== 'owner' && state(n) === 'failed');
     this.store.append(self.id, { type: 'message.sent', data: { id: id('m_'), to, text } });
-    return notLive.length ? `Sent, but ${notLive.join(', ')} ${notLive.length > 1 ? 'are' : 'is'} not running and won't receive it.` : 'Sent.';
+    const notes = [
+      ...(gone.length ? [`${gone.join(', ')} ${gone.length > 1 ? 'are' : 'is'} not running and won't receive it`] : []),
+      ...(failed.length ? [`${failed.join(', ')} failed, and ${failed.length > 1 ? 'get' : 'gets'} it if resumed`] : []),
+    ];
+    return notes.length ? `Sent, but ${notes.join('; ')}.` : 'Sent.';
   }
 
   project(caller: AgentId, name: string, budget: number, purpose: string): string {
@@ -484,7 +579,7 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     if (self.role !== 'program-lead') this.refuse(caller, `project ${name}`, 'authority', 'only the program lead proposes projects');
     if (this.state.projects[name]) this.refuse(caller, `project ${name}`, 'name', `a project named ${name} exists`);
-    if (budget > headroom(self)) this.refuse(caller, `project ${name}`, 'budget', `${money(budget)} is more than the program's headroom of ${money(headroom(self))}`);
+    this.grant(caller, self, budget, `project ${name}`);
     this.store.append(caller, {
       type: 'project.created',
       data: { project: { name, budget, purpose, createdBy: caller, createdAt: new Date().toISOString(), approvedAt: null } },
@@ -505,7 +600,7 @@ export class Daemon implements Platform {
     for (const i of items) handed.add(i.id);
     // A session the platform has stopped answers without the model: a cloud
     // session can't be ended from here.
-    return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0), goal: a.goal };
+    return { items, exhausted: !LIVE.has(a.state) || paused(a), goal: a.goal };
   }
 
   /** The session has taken these items in: they leave the inbox. */
@@ -537,12 +632,9 @@ export class Daemon implements Platform {
       const counts = [report.usage.input_tokens, report.usage.output_tokens, report.usage.cache_read_input_tokens, report.usage.cache_creation_input_tokens, report.usage.ephemeral_5m_input_tokens ?? 0, report.usage.ephemeral_1h_input_tokens ?? 0];
       if (!counts.every((n) => Number.isInteger(n) && n >= 0)) throw new Refusal('Usage counts are whole numbers of tokens, never negative.');
       const cost = costOf(report.usage);
+      const was = paused(a);
       this.store.append(caller, { type: 'usage.metered', data: { id: caller, usage: report.usage, cost } });
-      const after = this.agent(caller);
-      if (headroom(after) <= 0 && headroom(after) + cost > 0) {
-        this.store.append('daemon', { type: 'budget.exhausted', data: { id: caller } });
-        this.spentThisTurn.add(caller);
-      }
+      this.afterBudget(caller, was, 'The platform');
     }
     if (report.state) this.setState(a.id, report.state);
   }

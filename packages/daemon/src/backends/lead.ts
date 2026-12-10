@@ -79,19 +79,26 @@ export class LeadBackend implements SessionBackend {
     // its short id is the prefix.
     const short = (stdout + stderr).match(/backgrounded · ([0-9a-f]{8})/)?.[1];
     if (!short) throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
-    const sessionId = await this.sessionIdOf(short, env);
+    let sessionId: string;
+    try {
+      sessionId = await this.sessionIdOf(short, env);
+    } catch (err) {
+      // Unrecorded, the session would run on with nobody to stop it.
+      await run(this.claude, ['stop', short], { env }).catch(() => {});
+      throw err;
+    }
     this.reporter.session(agent.id, sessionId, null);
     if (this.remoteControl) void this.findUrl(agent.id, sessionId, env);
   }
 
-  /** Whether a background session is still running, by `claude agents`. */
-  private async running(sessionId: string, env: Record<string, string>): Promise<boolean> {
+  /** Whether a background session is still running, by `claude agents`; undefined when that can't say. */
+  private async running(sessionId: string, env: Record<string, string>): Promise<boolean | undefined> {
     try {
       const { stdout } = await run(this.claude, ['agents', '--json'], { env });
       const found = (JSON.parse(stdout) as Array<{ sessionId: string; status?: string | null }>).find((a) => a.sessionId === sessionId);
       return !!found?.status;
     } catch {
-      return false;
+      return undefined;
     }
   }
 
@@ -132,12 +139,20 @@ export class LeadBackend implements SessionBackend {
     await this.start({ ...spec, resume: true });
   }
 
-  /** Stops a background session, if it runs, and waits until it has. */
+  /**
+   * Stops a background session, if it runs, and waits until it has. Throws if
+   * it can't be seen to stop: starting another would run the conversation
+   * twice.
+   */
   private async halt(sessionId: string): Promise<void> {
     const env = scrubbed();
-    if (!(await this.running(sessionId, env))) return;
+    if ((await this.running(sessionId, env)) === false) return;
     await run(this.claude, ['stop', sessionId.slice(0, 8)], { env }).catch(() => {});
-    for (let i = 0; i < 20 && (await this.running(sessionId, env)); i++) await new Promise((r) => setTimeout(r, 500));
+    for (let i = 0; i < 20; i++) {
+      if ((await this.running(sessionId, env)) === false) return;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error(`session ${sessionId.slice(0, 8)} is still running after claude stop`);
   }
 
   async stop(agent: Agent): Promise<void> {

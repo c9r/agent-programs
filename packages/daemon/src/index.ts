@@ -9,7 +9,7 @@ import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
 import { LocalBackend } from './backends/local.ts';
 import { ScriptedBackend, type Script } from './backends/scripted.ts';
-import { Daemon } from './daemon.ts';
+import { Daemon, QUIET_MS } from './daemon.ts';
 import { agentApp, listen, ownerApp } from './http.ts';
 import { linkRelay, type RelayConfig, type RelayLink } from './relay.ts';
 import { Store } from './store.ts';
@@ -121,7 +121,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // Sessions that lose their connection to the platform are restarted: a
   // program-mod polls every few seconds, so two quiet minutes mean it's gone.
   const watchedSince = performance.now();
-  const liveness = setInterval(() => void daemon.reviveQuiet(120_000, watchedSince), 30_000);
+  const liveness = setInterval(() => void daemon.reviveQuiet(QUIET_MS, watchedSince), 30_000);
 
   return {
     daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
