@@ -120,9 +120,9 @@ Every agent's `program-mod` reads its role's guide with `guide` and adds it to t
 
 ## Repositories
 
-- **Program repository:** branches are `main`, `project/<name>` and `proposal/<agent>/<n>`. Agents push and merge with plain git. A merge request is a message to the lead, referencing the proposal branch.
+- **Program repository:** branches are `main` and one per project, `project/<name>`. The project's agents commit to its branch directly and constantly: it is the project's working record. The program lead merges project branches into `main` when their project leads ask, with a merge request, a message referencing the branch and SHA. Agents push and merge with plain git.
 - **What the platform puts in a program repository:** `CHARTER.md`, a `CLAUDE.md` that pulls it in, and the `program-mod` as a plugin marketplace. Its `.claude/settings.json` enables the mod, denies Claude Code's own `SendMessage` and `ListAgents` so every message takes the one path, and has a `SessionStart` hook that adds the marketplace from the clone (E14). The hook acts only in cloud sessions, so local agents, which get the mod through the SDK, leave the owner's user settings alone. Everything else in the repository is the program's own.
-- **Deliverable repositories:** the same pattern. Workers commit to proposal branches, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
+- **Deliverable repositories:** one branch per project as well, but code is reviewed on its way in. Workers commit to proposal branches, `proposal/<agent>/<n>`, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
 - **Locally:** every repository is a bare repo on disk. A post-receive hook reports each push and merge to the daemon.
 - **In the cloud:** every repository has a private GitHub copy. The daemon pushes local changes to it and fetches cloud agents' branches back.
 

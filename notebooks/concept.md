@@ -24,7 +24,7 @@ Design principles:
 - **The platform enforces only hard limits:** depth, concurrency, budget, reserved calls and credentials. Everything else is agent judgment. Conventions live in the charter as guidance, not as mechanisms.
 - **Pull, don't push.** Agents ask for what they need when they need it. Messages point to changes instead of carrying them, and nothing an agent can know or ask for becomes a mechanism.
 - **Keep messages small and specific.** A message is a short note plus references, pinned to git SHAs when precision matters.
-- **Reads are free, writes are reviewed.** Every agent can read the program repository. Every change to it passes through a lead.
+- **Everyone writes, leads curate.** Every agent reads the program repository and commits to its project's branch, constantly. What reaches `main` passes through the program lead.
 
 ## Structure
 
@@ -68,10 +68,10 @@ The charter isn't configuration. The program's hard limits, such as depth, concu
 
 **How a program uses its repository is its own decision,** made by its leads with judgment and guided by its charter. One program might track its issues there, another keep experiment logs, another build tools nobody planned. Agents given a repository like this invent their own systems and methods, and every program is different, so beyond the branches that carry review up the hierarchy, the platform prescribes no layout and no workflow inside it. Because the repository is versioned, everything in it is reversible, issues included, unlike in an external tracker. That is what lets agents act without asking: as long as history can't be destroyed, there's little in a git repository that can't be undone.
 
-Every agent can read it. Writes are reviewed, and the review follows the hierarchy. Each project gets its own branch:
+Every agent can read it, and every agent writes to it. Each project gets its own branch, and the hierarchy decides what reaches `main`:
 
-1. **Workers propose.** Any worker can submit a change as a proposal.
-2. **Project leads merge into their branch.** The project lead reviews proposals and merges them into the project's branch, as often and as finely as it likes.
+1. **Agents commit to their project's branch, constantly.** Workers are its main writers: they commit as they go, whatever the work produces, notes, findings, measurements, decisions and their reasons, dead ends, tools. The branch is the project's working record, and it's how understanding moves up without anyone having to write a report.
+2. **Project leads read their branch and keep it.** The branch is how a lead stays accountable for understanding its project. It commits to it too.
 3. **Project leads report when there's something worth merging.** The report is a merge request to the program lead: a short summary that references files and SHAs. When to report is the lead's judgment, not a timer.
 4. **The program lead curates `main`.** It decides what reaches `main`, and never has to sift through tiny status changes from individual workers.
 5. **Projects merge `main` back.** After the program lead merges, each project branch merges `main` back in, so projects see each other's work at the reporting cadence.

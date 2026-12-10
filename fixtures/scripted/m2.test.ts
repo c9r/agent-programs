@@ -35,6 +35,22 @@ async function propose(ctx: ScriptContext, repo: string, branch: string, base: s
   return await sha(ctx, repo);
 }
 
+/**
+ * Records a note on the agent's project branch of the program repository, as
+ * workers do as they go: committed and pushed straight to the branch.
+ */
+async function record(ctx: ScriptContext, branch: string, file: string, body: string): Promise<string> {
+  await ctx.git('program', 'fetch', '--quiet', 'origin');
+  await ctx.git('program', 'checkout', '--quiet', '-B', branch, `origin/${branch}`);
+  const root = await ctx.git('program', 'rev-parse', '--show-toplevel');
+  writeFileSync(join(root, file), body);
+  await ctx.git('program', 'add', file);
+  await ctx.git('program', 'commit', '--quiet', '-m', `${ctx.agent.name}: ${file}`);
+  assert.equal(await ctx.git('program', 'log', '-1', '--format=%an'), ctx.agent.name);
+  await ctx.git('program', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
+  return await sha(ctx, 'program');
+}
+
 /** Merges `source` into `target` in the agent's clone and pushes `target`. */
 async function merge(ctx: ScriptContext, repo: string, target: string, source: string): Promise<string> {
   await ctx.git(repo, 'fetch', '--quiet', 'origin');
@@ -47,13 +63,13 @@ async function merge(ctx: ScriptContext, repo: string, target: string, source: s
 function projectLead(project: string, worker: string, repos: string[]): Script {
   return async (ctx) => {
     for (const repo of ['program', 'pkg']) await ctx.git(repo, 'push', '--quiet', 'origin', `origin/main:refs/heads/project/${project}`);
-    await ctx.call('spawn', { name: worker, brief: `Report to ${ctx.agent.name}.`, goal: 'proposed', budget: 1 });
+    await ctx.call('spawn', { name: worker, brief: `Report to ${ctx.agent.name}. Record your work on project/${project} of the program repository as you go.`, goal: 'proposed', budget: 1 });
     const mr = await ctx.receive(from(worker));
-    const shas: string[] = [];
-    for (const repo of repos) {
-      assert.match((mr as any).text, new RegExp(`${repo} proposal/${worker}/1`));
-      shas.push(`${repo}@${(await merge(ctx, repo, `project/${project}`, `proposal/${worker}/1`)).slice(0, 7)}`);
-    }
+    // The worker's code comes as a proposal to review; its notes are already
+    // on the project's branch of the program repository.
+    assert.match((mr as any).text, new RegExp(`pkg proposal/${worker}/1`));
+    const shas = [`pkg@${(await merge(ctx, 'pkg', `project/${project}`, `proposal/${worker}/1`)).slice(0, 7)}`];
+    if (repos.includes('program')) shas.push(`program@${(await sha(ctx, 'program')).slice(0, 7)}`);
     await ctx.call('send', { to: ['lead'], text: `merge request: project/${project} at ${shas.join(' ')}` });
     // When the program lead says main moved, merge it back into the project
     // branch.
@@ -89,9 +105,11 @@ const scripts: Record<string, Script> = {
   'strings-lead': projectLead('strings', 's1', ['pkg', 'program']),
   'numbers-lead': projectLead('numbers', 'n1', ['pkg']),
   async s1(ctx) {
+    // Notes on the project's branch as the work goes, before and after it.
+    await record(ctx, 'project/strings', 'strings.md', '# strings\n\nslugify: lowercase, trim, runs of anything else become one dash.\n');
     const a = await propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
-    const b = await propose(ctx, 'program', 'proposal/s1/1', 'project/strings', 'strings.md', '# strings\n\nslugify landed.\n');
-    await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}, program proposal/s1/1 @${b.slice(0, 7)}` });
+    await record(ctx, 'project/strings', 'strings.md', `# strings\n\nslugify: lowercase, trim, runs of anything else become one dash. Proposed as pkg ${a.slice(0, 7)}.\n`);
+    await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}; notes on project/strings` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
   async n1(ctx) {
@@ -130,7 +148,7 @@ test('milestone 2: the repository loop', async () => {
     // Every push was seen by the hooks and attributed to the agent that made
     // it.
     const pushes = events.filter((e) => e.type === 'repo.updated').map((e: any) => `${e.data.repo}:${branchOf(e.data.ref)}:${e.data.pusher}`);
-    for (const p of ['pkg:proposal/s1/1:s1', 'program:proposal/s1/1:s1', 'pkg:proposal/n1/1:n1',
+    for (const p of ['pkg:proposal/s1/1:s1', 'program:project/strings:s1', 'pkg:proposal/n1/1:n1',
       'pkg:project/strings:strings-lead', 'program:project/strings:strings-lead', 'pkg:project/numbers:numbers-lead',
       'pkg:main:lead', 'program:main:lead']) {
       assert.ok(pushes.includes(p), `missing push ${p}; saw ${pushes.join(', ')}`);
