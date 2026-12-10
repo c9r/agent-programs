@@ -46,7 +46,11 @@ export function jsReach(root: string): Reach {
   return {
     readable: [join(root, 'suite'), join(homedir(), '.rustup'), join(homedir(), '.cargo', 'bin')],
     writable: [join(root, 'cargo')],
+    // crates.io and nothing else: test262 is public, on GitHub, so the web and
+    // the common hosts would hand agents the hidden tests.
     domains: ['crates.io', 'index.crates.io', 'static.crates.io'],
+    common: false,
+    web: false,
     env: { CARGO_HOME: join(root, 'cargo'), RUSTUP_HOME: join(homedir(), '.rustup'), TEST262: join(root, 'suite') },
   };
 }

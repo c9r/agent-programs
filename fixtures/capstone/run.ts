@@ -6,7 +6,7 @@
 // hidden files whenever it moves.
 //
 //   node fixtures/capstone/run.ts [--arms single,flat,program] [--budget 30] [--minutes 180] [--name pilot]
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -15,6 +15,7 @@ import { LIVE, agentByName, programLead, type ProgramEvent } from '../../package
 import { CAPSTONE, SUITE, capstoneReach, createCapstone, hiddenFiles } from './setup.ts';
 import { runFile } from './slt.ts';
 import { SUITE262, createJsCapstone, hiddenTests, jsReach, steeredSubset } from './js/setup.ts';
+import { buildEngine } from './sealed.ts';
 import { runTests } from './t262.ts';
 
 const { values } = parseArgs({ options: {
@@ -62,24 +63,17 @@ interface Arm {
   ownerWords: number; ownerActs: number;
 }
 
-/** Builds and scores an engine commit on the hidden files, inside a sandbox with no network. */
-function score(arm: Arm, sha: string): Record<string, unknown> | null {
+/** Builds an engine commit, sealed off from the hidden tests (`sealed.ts`). */
+async function build(arm: Arm, sha: string): Promise<{ cmd: string } | { error: string }> {
   const dir = join(arm.root, 'score');
-  const env = { ...process.env, CARGO_HOME: join(arm.root, 'cargo') } as Record<string, string>;
   if (!existsSync(dir)) execFileSync('git', ['clone', '-q', join(arm.root, 'repos', 'engine.git'), dir]);
   execFileSync('git', ['fetch', '-q', 'origin'], { cwd: dir });
   execFileSync('git', ['checkout', '-q', '--force', sha], { cwd: dir });
-  // Agents wrote this code, build scripts included: build it with no network
-  // and writes only to its own folders.
-  const profile = `(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath "${dir}") (subpath "${join(arm.root, 'cargo')}") (subpath "/private/var/folders") (subpath "/private/tmp") (literal "/dev/null"))`;
-  const built = spawnSync('sandbox-exec', ['-p', profile, 'cargo', 'build', '--release', '--offline', '-q'], { cwd: dir, env, encoding: 'utf8', timeout: 15 * 60_000 });
-  if (built.status !== 0) return { sha, builds: false, error: (built.stderr ?? '').slice(-400) };
-  return { sha, builds: true, binary: join(dir, 'target', 'release', 'engine'), profile };
+  return buildEngine(dir, join(arm.root, 'cargo'));
 }
 
-async function runHidden(binary: string, profile: string, as: string) {
+async function runHidden(cmd: string, as: string) {
   let passed = 0, failed = 0, cPassed = 0, cFailed = 0;
-  const cmd = `sandbox-exec -p '${profile}' '${binary}'`;
   for (const f of hiddenFiles()) {
     const r = await runFile(join(SUITE, f), cmd, as, { limit: LIMIT, timeoutMs: 10_000, keepFailures: 0 });
     passed += r.passed; failed += r.failed; cPassed += r.conditional.passed; cFailed += r.conditional.failed;
@@ -88,8 +82,7 @@ async function runHidden(binary: string, profile: string, as: string) {
 }
 
 /** Scores a JavaScript engine on the hidden tests: the tests that should run, the steered subset, and all. */
-async function runHiddenJs(binary: string, profile: string) {
-  const cmd = `sandbox-exec -p '${profile}' '${binary}'`;
+async function runHiddenJs(cmd: string) {
   const rate = (p: number, t: number) => ({ passed: p, total: t, rate: p / Math.max(1, t) });
   const hidden = hiddenTests();
   const all = await runTests(hidden.map((t) => join(SUITE262, 'test', t)), cmd, { timeoutMs: 10_000, keepFailures: 0 });
@@ -117,15 +110,11 @@ async function checkpoint(arm: Arm, final = false): Promise<void> {
   arm.scoring = true;
   const at = { arm: arm.name, minutes: (Date.now() - t0) / 60000, spent: spentOf(arm), tokens: tokensOf(arm), steered: arm.steered, final };
   try {
-    const built = score(arm, sha);
-    let result: Record<string, unknown> = { ...at, ...built };
-    if (built?.builds && JS) {
-      result = { ...at, sha, builds: true, ...(await runHiddenJs(built.binary as string, built.profile as string)) };
-    } else if (built?.builds) {
-      const sqlite = await runHidden(built.binary as string, built.profile as string, 'sqlite');
-      const mysql = await runHidden(built.binary as string, built.profile as string, 'mysql');
-      result = { ...at, sha, builds: true, sqlite, mysql };
-    }
+    const built = await build(arm, sha);
+    let result: Record<string, unknown>;
+    if ('error' in built) result = { ...at, sha, builds: false, error: built.error };
+    else if (JS) result = { ...at, sha, builds: true, ...(await runHiddenJs(built.cmd)) };
+    else result = { ...at, sha, builds: true, sqlite: await runHidden(built.cmd, 'sqlite'), mysql: await runHidden(built.cmd, 'mysql') };
     arm.scoredSha = sha;
     appendFileSync(join(RUN, 'checkpoints.jsonl'), JSON.stringify(result) + '\n');
     const r = result as any;

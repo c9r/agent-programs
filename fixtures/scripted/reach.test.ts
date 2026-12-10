@@ -1,0 +1,32 @@
+// What a program's reach does to its agents' sessions: the hosts Bash reaches
+// and whether the web is open.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { COMMON_DOMAINS, Workspace, type Reach } from '../../packages/daemon/src/workspace.ts';
+
+function session(reach: Reach): { domains: string[]; allow: string[]; deny: string[]; trust: unknown } {
+  const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
+  try {
+    const s = new Workspace(root, reach).settings({ root: join(root, 'agents', 'w1'), cwd: join(root, 'agents', 'w1', 'program'), extra: [] }) as any;
+    return { domains: s.sandbox.network.allowedDomains, allow: s.permissions.allow, deny: s.permissions.deny, trust: s.sandbox.enableWeakerNetworkIsolation };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('by default agents reach the common hosts and the web', () => {
+  const s = session({ domains: ['api.example.com'] });
+  for (const d of [...COMMON_DOMAINS, 'api.example.com', '127.0.0.1']) assert.ok(s.domains.includes(d), d);
+  assert.ok(s.allow.includes('WebFetch'));
+  assert.equal(s.trust, true);
+});
+
+test('a program can close the common hosts and the web, keeping only its own', () => {
+  const s = session({ domains: ['crates.io'], common: false, web: false });
+  assert.deepEqual(s.domains.sort(), ['127.0.0.1', 'crates.io']);
+  assert.ok(!s.allow.includes('WebFetch') && s.deny.includes('WebFetch') && s.deny.includes('WebSearch'));
+  assert.equal(s.trust, undefined);
+});
