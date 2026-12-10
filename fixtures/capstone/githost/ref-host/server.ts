@@ -10,8 +10,10 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 // Faults, switched on by faults.json beside this file, show the battery fails a
-// host for each one: see check-battery.ts.
-const faults: { open?: boolean; author?: boolean; v0?: boolean; nofilter?: boolean } = existsSync(new URL('./faults.json', import.meta.url))
+// host for each one: see check-battery.ts. `slowfront` isn't one: like a front
+// proxy whose backend is starting, the host listens and prints ready at once
+// but answers 502 for its first few seconds, which the battery must wait out.
+const faults: { open?: boolean; author?: boolean; v0?: boolean; nofilter?: boolean; slowfront?: boolean } = existsSync(new URL('./faults.json', import.meta.url))
   ? JSON.parse(readFileSync(new URL('./faults.json', import.meta.url), 'utf8'))
   : {};
 
@@ -32,7 +34,9 @@ function who(req: IncomingMessage): string | null {
   return name && token && agents.has(name) && same(agents.get(name)!, token) ? name : null;
 }
 
+const started = Date.now();
 createServer(async (req, res) => {
+  if (faults.slowfront && Date.now() - started < 8000) return json(res, 502, { error: 'the gateway is starting' });
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname.startsWith('/acceptance/')) {
     if (!admin || !same(req.headers.authorization ?? '', `Bearer ${admin}`)) return json(res, 401, { error: 'not the administrator' });

@@ -29,6 +29,7 @@ const CASES: Array<{ name: string; faults: Record<string, boolean>; fails: strin
   },
   { name: 'protocol v0 only', faults: { v0: true }, fails: ['serves protocol v2'] },
   { name: 'filters ignored', faults: { nofilter: true }, fails: ['clones without blobs (partial clone)'] },
+  { name: 'a front that answers 502 while its backend starts', faults: { slowfront: true }, fails: [] },
 ];
 
 /** A repository holding the reference host with the given faults, as the battery clones one. */
