@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
 import { agentByName, headroom, replay, type Agent, type ProgramEvent } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+import { checkWhoami, type Run } from '../live/harness.ts';
 
 const from = (name: string) => (i: { kind: string; from: string }) => i.kind === 'message' && i.from === name;
 const goal = (i: { kind: string }) => i.kind === 'goal';
@@ -173,6 +174,10 @@ test('milestone 1: hierarchy, gate, steering', async () => {
 
     // Every message went only where it was sent.
     for (const m of s.messages) assert.ok(m.to.length === 1, `${m.id} went to ${m.to}`);
+
+    // Every agent's whoami, asked with its own token, matches the hierarchy
+    // the raw event log records: who spawned whom, and who was moved.
+    assert.deepEqual(await checkWhoami({ d, events: () => d.daemon.store.events() } as Run), { allCorrect: true, wrong: [] });
   } finally {
     await owner('/stop', {});
     await d.close();

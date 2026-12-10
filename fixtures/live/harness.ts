@@ -49,15 +49,27 @@ export async function begin(milestone: string, settings = FIXTURE_SETTINGS, rela
 }
 
 /**
- * Every agent's whoami, against the spawn records, asked as the agent would:
- * with its token for a local agent, and through the relay by its session id for
- * a cloud agent.
+ * Every agent's whoami, asked as the agent would: with its token for a local
+ * agent, and through the relay by its session id for a cloud agent. What it
+ * should say comes from the raw event log, not the platform's own state, which
+ * whoami answers from: each agent's supervisor is whoever made the call that
+ * spawned it, as the daemon authenticated it, until a reassignment moves it.
  */
 export async function checkWhoami(run: Run): Promise<{ allCorrect: boolean; wrong: string[] }> {
   const { d } = run;
   const store = d.daemon.store;
+  const supervisor = new Map<string, string>();
+  const names = new Map<string, string>([['owner', 'owner']]);
+  for (const e of run.events()) {
+    if (e.type === 'agent.spawned') {
+      supervisor.set(e.data.agent.id, e.actor);
+      names.set(e.data.agent.id, e.data.agent.name);
+    }
+    if (e.type === 'agent.reassigned') supervisor.set(e.data.id, e.data.to);
+  }
   const wrong: string[] = [];
-  for (const a of Object.values(d.daemon.state.agents)) {
+  for (const [id, sup] of supervisor) {
+    const a = d.daemon.state.agents[id]!;
     const client = new Client({ name: 'check', version: '0' });
     const cloud = a.backend === 'cloud' && d.relayUrl && a.sessionId;
     const url = cloud ? `${d.relayUrl}/mcp` : d.mcpUrl;
@@ -65,10 +77,8 @@ export async function checkWhoami(run: Run): Promise<{ allCorrect: boolean; wron
     await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
     const ans = JSON.parse(((await client.callTool({ name: 'whoami', arguments: {} })) as any).content[0].text);
     await client.close();
-    const current = d.daemon.state.agents[a.id]!;
-    const sup = current.supervisor === 'owner' ? 'owner' : run.name_(current.supervisor);
-    const reports = Object.values(d.daemon.state.agents).filter((r) => r.supervisor === a.id).map((r) => r.name).sort();
-    if (ans.supervisor !== sup || JSON.stringify(ans.reports.map((x: any) => x.name).sort()) !== JSON.stringify(reports)) wrong.push(a.name);
+    const reports = [...supervisor].filter(([, s]) => s === id).map(([r]) => names.get(r)!).sort();
+    if (ans.name !== names.get(id) || ans.supervisor !== names.get(sup) || JSON.stringify(ans.reports.map((x: any) => x.name).sort()) !== JSON.stringify(reports)) wrong.push(names.get(id)!);
   }
   return { allCorrect: wrong.length === 0, wrong };
 }
