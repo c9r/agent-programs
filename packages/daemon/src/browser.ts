@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
@@ -93,6 +93,9 @@ export class ProgramBrowser {
       `(allow file-read* (literal ${q(homedir())}))`,
       `(allow file-read* file-write* (subpath ${q(this.dir)}))`,
       ...this.reach.readable.map((d) => `(allow file-read* (subpath ${q(d)}))`),
+      // The folders on the way to those: a path is resolved through them. Their
+      // metadata only, never what is in them.
+      ...ancestors([this.dir, ...this.reach.readable]).map((d) => `(allow file-read-metadata (literal ${q(d)}))`),
       // Never an agent's session files, which hold its token: one agent
       // reading another's could push as it.
       '(deny file-read* file-write* (regex #"/\\.session(/|$)"))',
@@ -116,4 +119,15 @@ function freePort(): Promise<number> {
       server.close(() => resolve(port));
     });
   });
+}
+
+/** The folders between the owner's home and each path, home and the paths left out. */
+function ancestors(paths: string[]): string[] {
+  const home = homedir();
+  const out = new Set<string>();
+  for (const p of paths) {
+    if (!p.startsWith(home + '/')) continue;
+    for (let d = dirname(p); d !== home && d.startsWith(home + '/'); d = dirname(d)) out.add(d);
+  }
+  return [...out];
 }
