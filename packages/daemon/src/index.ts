@@ -60,7 +60,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // The program's browser, before any session starts, so each gets its
   // endpoint. Scripted runs play agents without one.
   const browser = !opts.scripts && (opts.reach?.browser ?? true) && ProgramBrowser.available()
-    ? new ProgramBrowser(opts.root, { readable: [ws.agents], web: Boolean(opts.reach?.web) })
+    ? new ProgramBrowser(opts.root, { readable: [ws.agents], web: opts.reach?.web ?? true })
     : null;
   ws.browser = (await browser?.start()) ?? null;
   const store = new Store(join(opts.root, 'daemon.db'));

@@ -19,4 +19,3 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
 
 - Keep changes small and tested.
-- Agents run on Opus: this is hard work that turns on judgment throughout.
