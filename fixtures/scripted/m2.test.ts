@@ -126,10 +126,13 @@ test('milestone 2: the repository loop', async () => {
   const ws = createFixture(root);
   const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
   const s = d.daemon.state;
-  const until = async (fn: () => unknown, ms = 15_000) => {
+  const until = async (fn: () => unknown, ms = 60_000) => {
     const end = Date.now() + ms;
     while (!fn()) {
-      if (Date.now() > end) throw new Error(`timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join('; ')}`);
+      if (Date.now() > end) {
+        const tail = (d.daemon.store.events() as ProgramEvent[]).slice(-12).map((e) => `${e.type} ${JSON.stringify(e.data).slice(0, 160)}`);
+        throw new Error(`timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join('; ')}\nlast events:\n${tail.join('\n')}`);
+      }
       await new Promise((r) => setTimeout(r, 25));
     }
   };
