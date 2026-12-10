@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Agent, Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
@@ -65,6 +65,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   ws.browser = (await browser?.start()) ?? null;
   const store = new Store(join(opts.root, 'daemon.db'));
   const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
+  // For the owner's own tools on this machine, which have no browser to sign
+  // in with: readable by the owner alone, and outside every agent's sandbox
+  // and the program's browser.
+  writeFileSync(join(opts.root, 'owner-token'), ownerToken + '\n', { mode: 0o600 });
+  chmodSync(join(opts.root, 'owner-token'), 0o600);
   const claude = opts.claude ?? execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
 
   // The daemon and its backends refer to each other: backends report into the
