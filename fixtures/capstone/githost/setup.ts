@@ -14,20 +14,15 @@ const MOD = new URL('../../../packages/mcp/program-mod', import.meta.url).pathna
 export const GITHOST = join(homedir(), '.agent-programs', 'githost');
 
 /**
- * Rust with its wasm32 target, crates.io, the npm registry and GitHub's release
- * downloads (tools such as wasm-opt come from there), loopback servers for
- * `wrangler dev`, and the web for documentation. Caches are the program's own;
- * the owner's home stays unreadable, and with it every credential in it.
+ * Rust with its wasm32 target, and caches of the program's own, beyond what
+ * every program reaches: the package registries, GitHub, loopback servers for
+ * `wrangler dev`, and the web. The owner's home stays unreadable, and with it
+ * every credential in it.
  */
 export function githostReach(root: string): Reach {
   return {
     readable: [join(homedir(), '.rustup'), join(homedir(), '.cargo', 'bin')],
     writable: [join(root, 'cache')],
-    domains: [
-      'crates.io', 'index.crates.io', 'static.crates.io',
-      'registry.npmjs.org',
-      'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'codeload.github.com',
-    ],
     env: {
       CARGO_HOME: join(root, 'cache', 'cargo'),
       RUSTUP_HOME: join(homedir(), '.rustup'),

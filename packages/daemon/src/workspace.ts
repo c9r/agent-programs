@@ -25,13 +25,25 @@ export interface AgentDirs {
  * The root must sit outside any other project, or Claude Code would load that
  * project's CLAUDE.md into every agent.
  */
+/**
+ * Hosts every agent's Bash reaches, whatever its program adds: the package
+ * registries and GitHub, which almost any software work needs.
+ */
+export const COMMON_DOMAINS = [
+  'registry.npmjs.org',
+  'pypi.org', 'files.pythonhosted.org',
+  'crates.io', 'index.crates.io', 'static.crates.io',
+  'proxy.golang.org', 'sum.golang.org',
+  'github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com',
+];
+
 /** What a program's agents may reach beyond their own folders: toolchains, data, hosts. */
 export interface Reach {
   /** Folders agents may read, such as a toolchain or a test suite. */
   readable?: string[];
   /** Folders agents may write, such as a shared package cache. */
   writable?: string[];
-  /** Hosts Bash may reach through the sandbox, such as a package registry. */
+  /** Hosts Bash may reach through the sandbox beyond `COMMON_DOMAINS`, such as a program's own API. */
   domains?: string[];
   /** Variables every agent's session gets. */
   env?: Record<string, string>;
@@ -259,8 +271,9 @@ done
         // HTTP to the daemon's git server, which the sandbox reaches only with
         // local binding allowed, and the program's own dev servers listen
         // there. The daemon's ports each ask for their own credential.
-        // Anything more is the program's reach.
-        network: { allowedDomains: ['127.0.0.1', ...(this.reach.domains ?? [])], allowLocalBinding: true },
+        // Beyond loopback, the common registries and GitHub, and whatever the
+        // program adds.
+        network: { allowedDomains: [...new Set(['127.0.0.1', ...COMMON_DOMAINS, ...(this.reach.domains ?? [])])], allowLocalBinding: true },
       },
     };
   }
