@@ -61,4 +61,4 @@ What tends to work here, and why. Where the work calls for something else, do th
 
 - Land working increments on `githost`'s `main` early and often. Only `main` is checked, and an agent that runs out of budget lands nothing.
 - Keep `main` building and serving. Measure before and after a change lands.
-- Fit each agent's model to its work: a cheaper model is often enough for routine work, and work that turns on judgment repays a stronger one. The budget is what a choice costs.
+- Agents run on Opus: the work here turns on judgment. A smaller model is for a task that plainly needs none, such as a mechanical check, and saving budget is rarely a good enough reason on its own.

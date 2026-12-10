@@ -89,6 +89,7 @@
   .badge--success { background: var(--color-success-soft); color: var(--color-success); }
   .badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }
   .badge--opus { background: var(--color-opus-bg); color: var(--color-opus-fg); }
+  .badge--sonnet { background: var(--color-sonnet-bg); color: var(--color-sonnet-fg); }
   .badge--haiku { background: var(--color-haiku-bg); color: var(--color-haiku-fg); }
   .badge--fable { background: var(--color-fable-bg); color: var(--color-fable-fg); }
   .badge--count { min-inline-size: var(--size-badge); justify-content: center; padding-inline: var(--space-1-5); }

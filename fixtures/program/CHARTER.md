@@ -19,4 +19,4 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
 
 - Keep changes small and tested.
-- Fit each agent's model to its work: a cheaper model is often enough for routine work, and work that turns on judgment repays a stronger one. The budget is what a choice costs.
+- Agents run on Opus: the work here turns on judgment. A smaller model is for a task that plainly needs none, such as a mechanical check, and saving budget is rarely a good enough reason on its own.

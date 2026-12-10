@@ -59,6 +59,8 @@
     /* ---- Model families ---- */
     --color-opus-bg: light-dark(#efe3f0, #3a2c3d);
     --color-opus-fg: light-dark(#6d3f73, #d6b2dc);
+    --color-sonnet-bg: light-dark(#e4ebe1, #283327);
+    --color-sonnet-fg: light-dark(#466140, #b1cda9);
     --color-haiku-bg: light-dark(#e2ecef, #24333a);
     --color-haiku-fg: light-dark(#3c6370, #9cc4d1);
     --color-fable-bg: light-dark(#f3e7d3, #3a3020);
