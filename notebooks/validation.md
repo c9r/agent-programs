@@ -318,6 +318,7 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Means:**
 - Whatever a background session needs in its environment goes in its settings file's `env`, which the daemon writes for every agent.
 - Nothing the platform relies on is read from a push's environment, which the agent controls. Each clone carries `push.pushOption = agent=<name>` in its `.git/config`, which the sandbox won't let the agent rewrite, and the agent's global git config carries it for clones the agent makes itself. The bare repositories advertise push options, and the post-receive hook reads the agent from them. A push without one falls back to the clone that most recently moved a local branch to the pushed commit.
+- *Superseded since:* every push now goes to the daemon's git server over HTTP, which names the agent it authenticated by token as `REMOTE_USER` for the hooks (see E21). Push options and the fallback are no longer read. What the platform relies on is still never read from the agent's environment. A commit's author is whatever the agent sets, so the repository views' authors are claims; `REMOTE_USER` is the record.
 
 ## E19. A cloud session's default network drops workers.dev, and wrangler can deploy the relay
 
@@ -411,3 +412,18 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - An inbox item leaves the inbox when the session takes it in (`inbox.delivered` is written then), and a relaunched session is handed whatever the last one didn't take in. A stopped agent's inbox is cleared, as before.
 - The mod offers any dropped item again, whatever the drop's reason, at the end of each turn and at most every 15 s while no turn ends.
 - *Reverse if:* `prompt.submit` comes to resolve at queueing. The acknowledgement would then have to follow a signal that the prompt entered the turn.
+
+## E24. Inside Claude Code's sandbox, pnpm 12 can't verify any TLS certificate unless the sandbox opens macOS's trust service, and zsh's heredocs need a folder of their own
+
+*December 10, 2026. Measured with `fixtures/live/tmpdir-smoke.ts`, a Haiku worker sourcing a probe in its own Bash tool shell, which writes what it prints to a file the harness reads.*
+
+**Happened:**
+- `pnpm view is-number version` failed with `invalid peer certificate: OSStatus -26276` (`errSecInternalComponent`), while `curl` to the same URL through the same proxy got 200. pnpm 12 checks certificates through the Security framework, which asks the `com.apple.trustd.agent` service. Claude Code's sandbox denies that lookup unless `sandbox.enableWeakerNetworkIsolation` is set; curl and Node carry their own roots.
+- `SSL_CERT_FILE` pointing at the machine's roots changed nothing: same error. An agent in githost recorded it as the fix, because the install it tried next fetched nothing (`reused 323, downloaded 0`) from a store that already held every package. githost's agents had hit the error since the program's first hour (14:39 on December 9).
+- With `enableWeakerNetworkIsolation: true`, the same fetch returned `7.0.0`. With `TMPDIR=/tmp/claude-501` instead of the agent's own, the fetch hung past the tool's 2-minute limit.
+- Claude Code hands its shell `TMPPREFIX=/tmp/claude-501/zsh`. With that folder closed to reads, every heredoc failed: `can't create temp file for here document: operation not permitted`. Exporting `TMPPREFIX` under the agent's own `tmp` from the file Claude Code sources before each command fixed it.
+
+**Means:**
+- The sandbox opens the trust service when the program reaches the web. The service fetches whatever a certificate names, which reaches past the domain list, but such a program already reaches any domain through WebFetch. Without the web it stays closed, and pnpm installs only what the program's store holds.
+- Each agent's `env.sh` sets `TMPPREFIX` beside `TMPDIR`.
+- *Reverse if:* WebFetch comes to be confined to a domain list, or pnpm gains a verifier that reads roots from a file.
