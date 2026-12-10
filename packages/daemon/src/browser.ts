@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -21,10 +21,13 @@ export interface BrowserReach {
  *
  * It runs outside Claude Code's sandbox, because Chrome can't start inside it
  * (it reads a sysctl the sandbox denies, and no setting allows it). It runs
- * inside a sandbox profile of the platform's own instead: none of the owner's
- * files but its own folder and the folders it is given, and only
- * loopback unless the program reaches the web. Chrome's own sandbox can't start
- * nested in that profile, so it is off; the profile is the confinement.
+ * inside a sandbox profile of the platform's own instead. It writes nowhere
+ * but its own folder: anything an agent can have it download lands there. It
+ * reads none of the owner's files, nor the machine's shared temporary folders,
+ * where other sessions keep theirs, but its own folder and the folders it is
+ * given. It reaches only loopback unless the program reaches the web. Chrome's
+ * own sandbox can't start nested in that profile, so it is off; the profile is
+ * the confinement.
  */
 export class ProgramBrowser {
   /** The DevTools endpoint agents connect to, once the browser is up. */
@@ -34,9 +37,11 @@ export class ProgramBrowser {
   private port = 0;
   private closing = false;
   private readonly dir: string;
+  private readonly root: string;
   private readonly reach: BrowserReach;
 
   constructor(root: string, reach: BrowserReach) {
+    this.root = root;
     this.dir = join(root, 'browser');
     this.reach = reach;
   }
@@ -49,11 +54,13 @@ export class ProgramBrowser {
   /** Starts the browser and resolves with its endpoint, or null if it didn't come up. */
   async start(): Promise<string | null> {
     const profile = join(this.dir, 'profile');
+    const tmp = join(this.dir, 'tmp');
     // A browser left from an earlier daemon of this program, one that didn't
     // close, still holds the profile.
     await stopUsing(profile);
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     mkdirSync(profile, { recursive: true });
+    mkdirSync(tmp, { recursive: true });
     const policy = join(this.dir, 'sandbox.sb');
     writeFileSync(policy, this.policy());
     this.port ||= await freePort();
@@ -64,7 +71,7 @@ export class ProgramBrowser {
       // it serves a request; a mock keychain keeps it out of the owner's.
       '--use-mock-keychain', '--password-store=basic',
       '--no-first-run', '--no-default-browser-check', '--disable-crashpad', 'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: 'ignore', env: { ...process.env, TMPDIR: tmp } });
     this.proc.on('exit', () => {
       this.endpoint = null;
       // A browser that dies comes back on the same port.
@@ -95,11 +102,24 @@ export class ProgramBrowser {
     return [
       '(version 1)',
       '(allow default)',
-      // Nothing of the owner's: their home is closed but for the folders the
-      // browser is given.
-      `(deny file-read* file-write* (subpath ${q(homedir())}))`,
-      `(allow file-read* (literal ${q(homedir())}))`,
+      // It writes only to its own folder and to devices. An agent can have it
+      // download a file of its choosing anywhere it may write.
+      '(deny file-write*)',
+      '(allow file-write* (regex #"^/dev/"))',
+      // Nothing of the owner's, of the program's own records, or of other
+      // sessions' temporary files: closed but for the folders it is given. Its
+      // home's own entry only resolves, so the names in it stay closed.
+      `(deny file-read* (subpath ${q(homedir())}))`,
+      `(deny file-read* file-write* (subpath ${q(this.root)}))`,
+      '(deny file-read* (subpath "/private/tmp"))',
+      '(deny file-read* (subpath "/private/var/folders"))',
+      `(allow file-read-metadata (literal ${q(homedir())}))`,
       `(allow file-read* file-write* (subpath ${q(this.dir)}))`,
+      // On macOS Chrome keeps its single-instance socket, and stages
+      // downloads, in the user's own temporary folder whatever TMPDIR says,
+      // and reads the LaunchServices database beside it: those, and nothing
+      // else of that folder's.
+      ...userFolder(),
       ...this.reach.readable.map((d) => `(allow file-read* (subpath ${q(d)}))`),
       // The folders on the way to those: a path is resolved through them. Their
       // metadata only, never what is in them.
@@ -116,6 +136,26 @@ export class ProgramBrowser {
       '',
     ].join('\n');
   }
+}
+
+/** What Chrome needs of the user's own folder under /private/var/folders. */
+function userFolder(): string[] {
+  const temp = realpathSync(execFileSync('getconf', ['DARWIN_USER_TEMP_DIR'], { encoding: 'utf8' }).trim());
+  const user = dirname(temp);
+  const q = (p: string) => JSON.stringify(p);
+  const re = (p: string) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return [
+    `(allow file-read-metadata ${[...ancestorsOf(temp), temp, join(user, '0')].map((d) => `(literal ${q(d)})`).join(' ')})`,
+    `(allow file-read* file-write* (regex #"^${re(temp)}/\\.?com\\.google\\.Chrome\\.[A-Za-z0-9]+(/|$)"))`,
+    `(allow file-read* (subpath ${q(join(user, '0', 'com.apple.LaunchServices.dv'))}))`,
+  ];
+}
+
+/** Every folder above `path`, root left out. */
+function ancestorsOf(path: string): string[] {
+  const out: string[] = [];
+  for (let d = dirname(path); d !== '/'; d = dirname(d)) out.push(d);
+  return out;
 }
 
 function freePort(): Promise<number> {

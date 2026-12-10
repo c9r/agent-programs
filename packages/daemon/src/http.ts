@@ -26,10 +26,12 @@ const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
 /**
  * A copy of the UI as built when this process started. The daemon serves the
  * code it started with, so a rebuild in the working tree mustn't reach a
- * running program's pages.
+ * running program's pages. It lives in `under`, the program's folder for a
+ * daemon: a shared temporary folder is writable by code agents run, and the UI
+ * holds the owner's token.
  */
-function uiSnapshot(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'ap-ui-'));
+function uiSnapshot(under: string): string {
+  const dir = mkdtempSync(join(under, 'ui-'));
   if (existsSync(UI_DIST)) cpSync(UI_DIST, dir, { recursive: true });
   return dir;
 }
@@ -119,7 +121,7 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
  */
 export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null, token: string | null): { app: Hono; loginCode: () => string; close: () => void } {
   const app = new Hono();
-  const ui = uiSnapshot();
+  const ui = uiSnapshot(daemon ? root : tmpdir());
   const codes = new Set<string>();
 
   // The token goes to the page, which keeps it in this origin's localStorage

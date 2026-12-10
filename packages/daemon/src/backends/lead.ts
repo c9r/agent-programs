@@ -180,13 +180,18 @@ function isTrusted(dir: string): boolean {
   }
 }
 
-/** Answers Claude Code's trust prompt for `dir` in a throwaway interactive session, under expect. */
+/**
+ * Answers Claude Code's trust prompt for `dir` in a throwaway interactive
+ * session, under expect. The session loads no settings, plugins or MCP servers
+ * from anywhere: `dir` is a clone of what agents commit, and a hook there would
+ * run outside the sandbox as the owner.
+ */
 export function ensureTrusted(claude: string, dir: string, env: Record<string, string>): void {
   if (isTrusted(dir)) return;
   const script = `
     set timeout 20
     cd {${dir}}
-    spawn {${claude}} --model haiku
+    spawn {${claude}} --model haiku --setting-sources {} --strict-mcp-config
     expect {
       -re "confirm" { sleep 0.5; send "\\033\\[B"; sleep 0.5; send "\\r" }
       timeout { exit 1 }
