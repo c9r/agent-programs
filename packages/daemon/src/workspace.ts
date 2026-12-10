@@ -221,6 +221,10 @@ done
    */
   settings(dirs: AgentDirs): Record<string, unknown> {
     const own = `/${dirs.root}/**`;
+    // The session's own controls, which the platform writes and the agent
+    // only reads: Claude Code reloads a settings file it watches, so an agent
+    // able to write one could add hooks that run outside the sandbox.
+    const controls = ['settings.json', 'mcp.json', 'gitconfig', 'program-plugin'].map((f) => join(dirs.root, '.session', f));
     return {
       // Also here, not only in the process environment: a background session
       // (the program lead's) runs in Claude Code's service, whose environment
@@ -235,7 +239,10 @@ done
           'CronCreate', 'CronDelete', 'CronList', 'Monitor',
           ...((this.reach.web ?? true) ? ['WebFetch', 'WebSearch'] : []),
         ],
-        deny: ['SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch'])],
+        deny: [
+          'SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch']),
+          ...controls.flatMap((c) => [`Edit(/${c})`, `Write(/${c})`, `Edit(/${c}/**)`, `Write(/${c}/**)`]),
+        ],
       },
       sandbox: {
         enabled: true,
@@ -246,6 +253,7 @@ done
           denyRead: [homedir()],
           allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
           allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
+          denyWrite: controls,
         },
         // Loopback, which every agent needs: its clones fetch and push over
         // HTTP to the daemon's git server, which the sandbox reaches only with

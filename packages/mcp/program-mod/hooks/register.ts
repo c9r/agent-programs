@@ -106,8 +106,13 @@ async function meter($: Api, report: Record<string, unknown>): Promise<void> {
   }
 }
 
+/**
+ * Fetches the role guide, with the program's CLAUDE.md as it stands on main,
+ * each time the system prompt is composed, so a change the program makes
+ * reaches its running agents. The last one fetched stands in when the
+ * platform can't be reached.
+ */
 async function loadGuide($: Api): Promise<void> {
-  if (guide !== null) return;
   try {
     const result = await $.mcp.call(SERVER, 'guide', {});
     const text = result?.content?.[0]?.text;
