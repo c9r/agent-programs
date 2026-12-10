@@ -7,7 +7,15 @@ import type { Usage } from './types.ts';
  */
 interface Price { input: number; output: number; cacheRead: number }
 
+// Earlier models first, each matched by its own id, then the current ones by
+// family. An id that names a version ends there or goes on with a date.
 const PRICES: Array<[RegExp, Price]> = [
+  [/(fable|mythos)-5-1(?![\d.])/, { input: 10, output: 50, cacheRead: 0.25 }],
+  [/(fable|mythos)-5(?![-\d.])/, { input: 10, output: 50, cacheRead: 1 }],
+  [/opus-4|opus-5(?![-\d.])/, { input: 5, output: 25, cacheRead: 0.5 }],
+  [/sonnet-4/, { input: 3, output: 15, cacheRead: 0.3 }],
+  [/sonnet-5(?![-\d.])/, { input: 2, output: 10, cacheRead: 0.2 }],
+  [/haiku-4/, { input: 1, output: 5, cacheRead: 0.1 }],
   [/fable|mythos/, { input: 8, output: 40, cacheRead: 0.2 }],
   [/opus/, { input: 4, output: 20, cacheRead: 0.2 }],
   [/sonnet/, { input: 2, output: 10, cacheRead: 0.1 }],
@@ -32,7 +40,7 @@ export function priceOf(model: string): Price {
 /** The notional cost of one model request. Cache writes are 1.25× input for five minutes, 2× for an hour. */
 export function costOf(u: Usage): number {
   const prompt = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
-  const p = /haiku/.test(u.model) && prompt > HAIKU_LONG_AFTER ? HAIKU_LONG : priceOf(u.model);
+  const p = /haiku-5/.test(u.model) && prompt > HAIKU_LONG_AFTER ? HAIKU_LONG : priceOf(u.model);
   const write1h = u.ephemeral_1h_input_tokens ?? 0;
   const write5m = u.cache_creation_input_tokens - write1h;
   const micro =
