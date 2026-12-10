@@ -317,7 +317,13 @@ done
           denyRead: [homedir(), this.root, `/private/tmp/claude-${process.getuid!()}`],
           allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
           allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
-          denyWrite: controls,
+          // And no writing into the shared Claude Code folder's subfolders,
+          // which hold the owner's sessions' scratchpads and task outputs, some
+          // of them scripts those sessions run. Its top level stays writable:
+          // the sandbox's shell writes its working directory there. (The
+          // sandbox's `/**` also matches nothing, so `*/**` would close the
+          // top level too.)
+          denyWrite: [...controls, `/private/tmp/claude-${process.getuid!()}/*/*/**`],
         },
         // Loopback, which every agent needs: its clones fetch and push over
         // HTTP to the daemon's git server, which the sandbox reaches only with

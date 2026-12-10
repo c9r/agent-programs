@@ -421,9 +421,11 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - `pnpm view is-number version` failed with `invalid peer certificate: OSStatus -26276` (`errSecInternalComponent`), while `curl` to the same URL through the same proxy got 200. pnpm 12 checks certificates through the Security framework, which asks the `com.apple.trustd.agent` service. Claude Code's sandbox denies that lookup unless `sandbox.enableWeakerNetworkIsolation` is set; curl and Node carry their own roots.
 - `SSL_CERT_FILE` pointing at the machine's roots changed nothing: same error. An agent in githost recorded it as the fix, because the install it tried next fetched nothing (`reused 323, downloaded 0`) from a store that already held every package. githost's agents had hit the error since the program's first hour (14:39 on December 9).
 - With `enableWeakerNetworkIsolation: true`, the same fetch returned `7.0.0`. With `TMPDIR=/tmp/claude-501` instead of the agent's own, the fetch hung past the tool's 2-minute limit.
+- A `denyWrite` glob of `/private/tmp/claude-501/*/**` refused the shell's own `cwd-XXXX` file at that folder's top level, so `cd` stopped carrying over: the sandbox's `/**` matches nothing as well. `*/*/**` refused a write into another session's subfolder and left `cd` working.
 - Claude Code hands its shell `TMPPREFIX=/tmp/claude-501/zsh`. With that folder closed to reads, every heredoc failed: `can't create temp file for here document: operation not permitted`. Exporting `TMPPREFIX` under the agent's own `tmp` from the file Claude Code sources before each command fixed it.
 
 **Means:**
 - The sandbox opens the trust service when the program reaches the web. The service fetches whatever a certificate names, which reaches past the domain list, but such a program already reaches any domain through WebFetch. Without the web it stays closed, and pnpm installs only what the program's store holds.
 - Each agent's `env.sh` sets `TMPPREFIX` beside `TMPDIR`.
+- Agents can't write inside the shared Claude Code folder's subfolders, where the owner's sessions keep scratchpads and task outputs; its top level stays writable for the shell.
 - *Reverse if:* WebFetch comes to be confined to a domain list, or pnpm gains a verifier that reads roots from a file.
