@@ -66,11 +66,11 @@ function projectLead(project: string, worker: string, repos: string[]): Script {
     await ctx.call('spawn', { name: worker, brief: `Report to ${ctx.agent.name}. Record your work on project/${project} of the program repository as you go.`, goal: 'proposed', budget: 1 });
     const mr = await ctx.receive(from(worker));
     // The worker's code comes as a proposal to review; its notes are already
-    // on the project's branch of the program repository.
+    // on the project's branch of the program repository, where the program
+    // lead pulls them without being asked.
     assert.match((mr as any).text, new RegExp(`pkg proposal/${worker}/1`));
-    const shas = [`pkg@${(await merge(ctx, 'pkg', `project/${project}`, `proposal/${worker}/1`)).slice(0, 7)}`];
-    if (repos.includes('program')) shas.push(`program@${(await sha(ctx, 'program')).slice(0, 7)}`);
-    await ctx.call('send', { to: ['lead'], text: `merge request: project/${project} at ${shas.join(' ')}` });
+    const merged = await merge(ctx, 'pkg', `project/${project}`, `proposal/${worker}/1`);
+    await ctx.call('send', { to: ['lead'], text: `merge request: pkg project/${project} at ${merged.slice(0, 7)}` });
     // When the program lead says main moved, merge it back into the project
     // branch.
     const note = await ctx.receive(from('lead'));
@@ -87,8 +87,9 @@ const scripts: Record<string, Script> = {
     for (const p of ['strings', 'numbers']) {
       assert.match((await ctx.call('spawn', { name: `${p}-lead`, project: p, brief: 'b', goal: 'g' })).text, /Started/);
     }
-    // Curate main as each merge request arrives, and tell only the project it
-    // concerns.
+    // Curate main as each merge request for code arrives, pulling the
+    // project's branch of the program repository too, as the lead does
+    // periodically; and tell only the project it concerns.
     for (let i = 0; i < 2; i++) {
       const mr = (await ctx.receive((m) => m.kind === 'message' && /merge request/.test((m as any).text))) as any;
       const project = mr.text.match(/project\/(\w+)/)[1];
@@ -109,7 +110,7 @@ const scripts: Record<string, Script> = {
     await record(ctx, 'project/strings', 'strings.md', '# strings\n\nslugify: lowercase, trim, runs of anything else become one dash.\n');
     const a = await propose(ctx, 'pkg', 'proposal/s1/1', 'project/strings', 'src/slugify.ts', 'export const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");\n');
     await record(ctx, 'project/strings', 'strings.md', `# strings\n\nslugify: lowercase, trim, runs of anything else become one dash. Proposed as pkg ${a.slice(0, 7)}.\n`);
-    await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}; notes on project/strings` });
+    await ctx.call('send', { to: ['strings-lead'], text: `merge request: pkg proposal/s1/1 @${a.slice(0, 7)}` });
     await new Promise((r) => ctx.signal.addEventListener('abort', r));
   },
   async n1(ctx) {
