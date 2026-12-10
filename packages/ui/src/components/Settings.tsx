@@ -173,7 +173,7 @@ function Program({ v }: { v: View }) {
         {field('maxDepth', 'Deepest level', <>How deep an agent may sit: the program lead is 0, a project lead 1, its workers 2.{deepest >= 0 ? ` The deepest live agent is at ${deepest}.` : ''}</>)}
         {field('maxLocal', 'Live local sessions', <>Sessions on this machine at once, the program lead included. {liveLocal} live now.</>)}
         {field('maxCloud', 'Live cloud sessions', <>Claude Code cloud sessions at once. {liveCloud} live now.</>)}
-        <Setting name="Default model" hint="What the program lead runs on when you name no model. Every other agent defaults to its supervisor's model." id={editable ? 'limit-defaultModel' : undefined}>
+        <Setting name="Default model" hint="What the program lead runs on when you name no model: Opus, since programs take on work that turns on judgment. Every other agent defaults to its supervisor's model." id={editable ? 'limit-defaultModel' : undefined}>
           {editable
             ? <Select id="limit-defaultModel" value={d.defaultModel} onChange={set('defaultModel')}>
                 {[...new Set([...MODELS, d.defaultModel])].map((m) => <option value={m}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}

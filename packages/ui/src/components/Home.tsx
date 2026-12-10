@@ -65,7 +65,7 @@ function StartLead() {
           <div class="start__bar">
             <Field label="Model">
               <Select value={model} onChange={(e) => setModel((e.target as HTMLSelectElement).value)}>
-                <option value="opus">Opus</option><option value="fable">Fable</option><option value="haiku">Haiku</option>
+                <option value="opus">Opus</option><option value="fable">Fable</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option>
               </Select>
             </Field>
             <Button variant="primary" disabled={busy || !brief.trim() || !goal.trim()} onClick={async () => {

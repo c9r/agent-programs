@@ -52,7 +52,7 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
       brief: z.string().describe('Its first message.'),
       goal: z.string().describe('The condition it works toward until it holds; make it checkable.'),
       project: z.string().optional().describe('Program lead only: the approved project whose lead this is.'),
-      model: z.string().optional().describe('Model alias, such as haiku, sonnet or opus. Defaults to your own model.'),
+      model: z.string().optional().describe('Model alias, such as opus, sonnet or haiku. Defaults to your own model.'),
       budget: z.number().positive().optional().describe('Notional USD from your headroom. Required except for a project lead.'),
       backend: z.enum(['local', 'cloud']).optional().describe('Where its session runs: `local` (the default), on the owner\'s machine, or `cloud`, in a Claude Code cloud session. The program caps each.'),
     },

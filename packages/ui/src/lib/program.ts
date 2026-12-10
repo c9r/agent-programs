@@ -196,9 +196,9 @@ export function liveSummary(agents: Agent[]): string | null {
   return `${live.length} live: ${parts.map(([st, n]) => `${n} ${st}`).join(', ')}`;
 }
 
-/** A model's family, for its badge: opus, haiku, fable. */
+/** A model's family, for its badge: opus, sonnet, haiku, fable. */
 export function family(model: string): string {
-  return /fable|mythos/.test(model) ? 'fable' : /haiku/.test(model) ? 'haiku' : /opus/.test(model) ? 'opus' : 'other';
+  return /fable|mythos/.test(model) ? 'fable' : /haiku/.test(model) ? 'haiku' : /sonnet/.test(model) ? 'sonnet' : /opus/.test(model) ? 'opus' : 'other';
 }
 
 export const ROLE: Record<Agent['role'], string> = { 'program-lead': 'Program lead', 'project-lead': 'Project lead', worker: 'Worker' };
