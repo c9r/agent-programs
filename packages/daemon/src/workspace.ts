@@ -47,6 +47,8 @@ export interface Reach {
   writable?: string[];
   /** Hosts Bash may reach through the sandbox beyond `COMMON_DOMAINS`, such as a program's own API. */
   domains?: string[];
+  /** Whether Bash reaches `COMMON_DOMAINS`: on unless a program turns it off, as a benchmark scored on a public suite's held-out part does. */
+  common?: boolean;
   /** Variables every agent's session gets. */
   env?: Record<string, string>;
   /** Whether agents may read the web, through WebFetch and WebSearch, as documentation and research need: on unless a program turns it off. */
@@ -334,7 +336,7 @@ done
         // there. The daemon's ports each ask for their own credential.
         // Beyond loopback, the common registries and GitHub, and whatever the
         // program adds.
-        network: { allowedDomains: [...new Set(['127.0.0.1', ...COMMON_DOMAINS, ...(this.reach.domains ?? [])])], allowLocalBinding: true },
+        network: { allowedDomains: [...new Set(['127.0.0.1', ...((this.reach.common ?? true) ? COMMON_DOMAINS : []), ...(this.reach.domains ?? [])])], allowLocalBinding: true },
         // macOS's trust service, for commands that check TLS with it rather
         // than with roots of their own: pnpm 12 fails every registry fetch
         // without it ("invalid peer certificate: OSStatus -26276"). It fetches

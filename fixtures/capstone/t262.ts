@@ -58,9 +58,19 @@ function include(name: string): string {
   return harness.get(name)!;
 }
 
-/** The script the engine runs: the harness the test needs, then the test, as test262's rules say. */
-export function compose(src: string, m: Meta): { source: string; strict: boolean } {
-  const strict = m.flags.includes('onlyStrict');
+/**
+ * The modes a test runs in, as test262's rules say: once in strict mode for
+ * `onlyStrict`, once sloppy for `noStrict` and `raw`, and otherwise both,
+ * where it passes only if it passes in each.
+ */
+export function modes(m: Meta): boolean[] {
+  if (m.flags.includes('raw') || m.flags.includes('noStrict')) return [false];
+  if (m.flags.includes('onlyStrict')) return [true];
+  return [false, true];
+}
+
+/** The script the engine runs in one mode: the harness the test needs, then the test, as test262's rules say. */
+export function compose(src: string, m: Meta, strict: boolean): { source: string; strict: boolean } {
   if (m.flags.includes('raw')) return { source: src, strict: false };
   const parts = ['assert.js', 'sta.js', ...(m.flags.includes('async') ? ['doneprintHandle.js'] : []), ...m.includes].map(include);
   return { source: (strict ? '"use strict";\n' : '') + parts.join('\n') + '\n' + src, strict };
@@ -125,15 +135,22 @@ export async function runTests(files: string[], cmd: string, opts: { timeoutMs?:
     const src = readFileSync(file, 'utf8');
     const m = meta(src);
     if (!inScope(file, src, m)) { out.outOfScope++; continue; }
-    if (engine.dead) engine = new Engine(cmd);
-    const { source, strict } = compose(src, m);
-    const a = await engine.run(source, strict, opts.timeoutMs ?? 10_000);
-    const ok = Boolean(a && passes(m, a));
+    // A test passes only if it passes in every mode it runs in.
+    let ok = true, why = '';
+    for (const mode of modes(m)) {
+      if (engine.dead) engine = new Engine(cmd);
+      const { source, strict } = compose(src, m, mode);
+      const a = await engine.run(source, strict, opts.timeoutMs ?? 10_000);
+      if (a && passes(m, a)) continue;
+      ok = false;
+      why = `${strict ? 'strict' : 'sloppy'}: ` + (a ? (a.ok ? 'completed, but expected ' + (m.negative ? `${m.negative.type}` : 'async completion') : `${a.error?.name}: ${a.error?.message ?? ''}`.slice(0, 160)) : 'engine hung or died');
+      break;
+    }
     if (!m.negative) { out.positive.total++; if (ok) out.positive.passed++; }
     if (ok) out.passed++;
     else {
       out.failed++;
-      if (out.failures.length < (opts.keepFailures ?? 20)) out.failures.push({ file, why: a ? (a.ok ? 'completed, but expected ' + (m.negative ? `${m.negative.type}` : 'async completion') : `${a.error?.name}: ${a.error?.message ?? ''}`.slice(0, 160)) : 'engine hung or died' });
+      if (out.failures.length < (opts.keepFailures ?? 20)) out.failures.push({ file, why });
     }
   }
   engine.close();
