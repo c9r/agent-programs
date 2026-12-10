@@ -1,8 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
-import type { Agent, Backend } from '@ap/shared';
+import type { Duplex } from 'node:stream';
+import { WebSocketServer } from 'ws';
+import { LIVE, type Agent, type Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
 import { ProgramBrowser } from './browser.ts';
 import { CloudBackend } from './backends/cloud.ts';
@@ -57,12 +60,11 @@ export interface RunningDaemon {
 
 export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const ws = new Workspace(opts.root, opts.reach);
-  // The program's browser, before any session starts, so each gets its
-  // endpoint. Scripted runs play agents without one.
+  // Browsers for the program's agents, one for each connection. Scripted runs
+  // play agents without one.
   const browser = !opts.scripts && (opts.reach?.browser ?? true) && ProgramBrowser.available()
-    ? new ProgramBrowser(opts.root, { readable: [ws.agents], web: opts.reach?.web ?? true })
+    ? new ProgramBrowser(opts.root, { web: opts.reach?.web ?? true })
     : null;
-  ws.browser = (await browser?.start()) ?? null;
   const store = new Store(join(opts.root, 'daemon.db'));
   const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
   // For the owner's own tools on this machine, which have no browser to sign
@@ -81,6 +83,22 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const agents = await listen(agentsApp, opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
   ws.gitBase = `http://127.0.0.1:${agents.port}/git`;
+  if (browser) {
+    // An agent's browser, on the agents' port with its current token in the
+    // path, before any session starts, so each gets its endpoint.
+    const sockets = new WebSocketServer({ noServer: true });
+    agents.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+      const token = req.url?.match(/^\/browser\/([A-Za-z0-9_-]+)$/)?.[1];
+      const who = token ? store.agentForToken(token) : undefined;
+      const a = who?.current ? daemon.state.agents[who.agent] : undefined;
+      if (!a || !LIVE.has(a.state)) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      sockets.handleUpgrade(req, socket, head, (conn) => browser.connect(join(ws.agents, a.name), conn));
+    });
+    ws.browser = `ws://127.0.0.1:${agents.port}/browser`;
+  }
   const owner = ownerApp(store, opts.root, daemon, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;

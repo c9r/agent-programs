@@ -15,6 +15,8 @@ export interface AgentDirs {
   cwd: string;
   /** Its clones of the deliverable repositories. */
   extra: string[];
+  /** Its browser's DevTools endpoint, which carries its token, when the program has browsers. */
+  browser?: string;
 }
 
 /**
@@ -58,7 +60,7 @@ export class Workspace {
   readonly repos: string;
   readonly agents: string;
   readonly reach: Reach;
-  /** The program's browser's DevTools endpoint, when it has one running. */
+  /** Where agents reach their browsers, when the program has them: each adds its token. */
   browser: string | null = null;
 
   constructor(root: string, reach: Reach = {}) {
@@ -202,7 +204,7 @@ done
       git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
       return dir;
     };
-    return { root, cwd: clone('program'), extra: this.deliverables().map(clone) };
+    return { root, cwd: clone('program'), extra: this.deliverables().map(clone), ...(this.browser ? { browser: `${this.browser}/${token}` } : {}) };
   }
 
 
@@ -237,7 +239,7 @@ done
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
-      ...(this.browser ? { PROGRAM_BROWSER: this.browser } : {}),
+      ...(dirs.browser ? { PROGRAM_BROWSER: dirs.browser } : {}),
     };
   }
 

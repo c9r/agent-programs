@@ -150,7 +150,7 @@ The event log records what the platform does, and nothing else.
 
 - The owner talks to the program lead in its session, over Remote Control or in the UI's program lead chat.
 - The UI reads local agents' transcripts through the daemon. For a cloud agent it links to the session at claude.ai.
-- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives only in the daemon's memory and reaches the browser through a one-time login link.
+- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. It reaches the owner's browser through a one-time login link.
 - The subscription login is checked once when the daemon starts (E7).
 
 ## Cloud setup for development
