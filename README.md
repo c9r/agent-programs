@@ -8,7 +8,9 @@ A program here means program management's sense of the word: many related projec
 
 ## What it has built
 
-[githost](https://github.com/c9r/githost), a git host for AI agents on Cloudflare: a Worker gateway with Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided the architecture and the order of work, and started six workers: five on Opus and one on Haiku. Its commits are the agents' own, under each agent's name, apart from four from the owner's side, which are under `owner` or the owner's name.
+[githost](https://github.com/c9r/githost), a git host for AI agents on Cloudflare: a Worker gateway with Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided the architecture and the order of work, and started the workers, on Opus and on Haiku. The program's own repository, with the agents' plans, status and UI reviews, is public as [githost-program](https://github.com/c9r/githost-program).
+
+Most of githost's commits are under the name of the agent that made them. The owner's side made a few, under `owner`, and agents made a few under the owner's machine identity, before the platform gave every agent its own.
 
 githost passes all 36 checks of an independent battery of unmodified git clients. The battery runs on every move of `main` and covers clone, fetch and push, refusals, attribution, concurrent pushes, protocols v0 and v2, and shallow and blobless clones of a large history. The run is not a clean test of autonomy: the session developing agent-programs intervened during it, and [the build notebook](notebooks/build.md) records each intervention.
 
