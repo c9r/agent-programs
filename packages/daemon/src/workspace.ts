@@ -288,7 +288,10 @@ done
       permissions: {
         defaultMode: 'dontAsk',
         allow: [
-          `Read(${own})`, `Edit(${own})`, `Write(${own})`, 'Glob', 'Grep', 'Bash',
+          // Read rules govern Grep and Glob too, where Claude Code has them
+          // (2.1.341 searches through Bash, in the sandbox); a bare Grep or
+          // Glob would search every file on the machine.
+          `Read(${own})`, `Edit(${own})`, `Write(${own})`, 'Bash',
           ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
           'mcp__program', 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
           'CronCreate', 'CronDelete', 'CronList', 'Monitor',
