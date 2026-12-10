@@ -100,9 +100,12 @@ export class Daemon implements Platform {
     return a?.id;
   }
 
-  /** Records that an agent reached the platform. */
+  /**
+   * Records that an agent reached the platform. On a monotonic clock, which
+   * stops while the machine sleeps: across a sleep, nobody was silent.
+   */
   touch(agent: AgentId): void {
-    this.contact.set(agent, Date.now());
+    this.contact.set(agent, performance.now());
   }
 
   /**
@@ -115,12 +118,12 @@ export class Daemon implements Platform {
       if (!LIVE.has(a.state) || a.state === 'starting' || this.reviving.has(a.id)) continue;
       const backend = this.backends[this.forceBackend ?? a.backend];
       if (!backend?.revive) continue;
-      if (Date.now() - (this.contact.get(a.id) ?? since) < quietMs) continue;
+      if (performance.now() - (this.contact.get(a.id) ?? since) < quietMs) continue;
       this.reviving.add(a.id);
       try {
         const token = this.store.tokenFor(a.id) ?? this.store.mintToken(a.id);
         await backend.revive({ agent: a, token, resume: true });
-        this.contact.set(a.id, Date.now());
+        this.contact.set(a.id, performance.now());
         this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
       } catch (err) {
         console.error(`reviving ${a.name} failed`, err);

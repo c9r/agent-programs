@@ -120,7 +120,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   await daemon.resumeAll();
   // Sessions that lose their connection to the platform are restarted: a
   // program-mod polls every few seconds, so two quiet minutes mean it's gone.
-  const watchedSince = Date.now();
+  const watchedSince = performance.now();
   const liveness = setInterval(() => void daemon.reviveQuiet(120_000, watchedSince), 30_000);
 
   return {
