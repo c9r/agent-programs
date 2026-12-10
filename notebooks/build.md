@@ -211,6 +211,22 @@ That first pass over-mechanized it, and the owner reversed it the same evening. 
 - **Programs couldn't read the web** unless their reach turned it on. Now it is on unless a program turns it off.
 - **Left for the owner:** a program can't start a project lead until the owner approves the project, a gate that makes a program wait on its owner.
 
+### Does the program repository work? A test on githost
+
+*Same session, December 10, 02:45 UTC.* The program repository is meant to be a program's long-term memory and the medium its agents work together through. Nothing has shown it does. githost's core work landed under the old guides, when workers were told never to push to a project branch: in 11 hours its `main` got 15 commits, and what the program learned stayed in messages. Since the correction only one worker has run, for two minutes. So the test runs on githost itself, which also gives a before and after on one program.
+
+**Setup:** githost continues on the current platform, with $100 more notional budget. The lead's session composes its prompt from the current guides, and workers it starts get them too. The work is githost's own open problems, chiefly why a 283 MB push takes about 37 s locally, against about 11 s in the program's own runs. How to split it into streams, each with its own branch, is the lead's call.
+
+**The memory check:** partway through, I stop a working agent, and the lead replaces it with a fresh one briefed with no more than its branch. Its predecessor's work has to reach it through the record.
+
+**What proves it, fixed before the run:**
+- Workers commit their findings to their branch as they work, with commit bodies that say what they found. That means several commits a session, not one at the end.
+- The lead merges branches into `main` without being asked. No merge requests for the program repository.
+- Agents build on each other's recorded work, citing each other's commits and notes.
+- The successor's first actions read the record, and it carries on from where its predecessor stood, without redoing measured work.
+
+**What disproves it:** few commits, findings that live only in messages, merge requests for the program repository, or a successor that starts over.
+
 ### Not yet verified
 
 - The mod's `turn.step` answer without the model, for a cloud agent past its budget: never fired.
