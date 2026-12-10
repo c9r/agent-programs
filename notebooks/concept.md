@@ -70,11 +70,10 @@ The charter isn't configuration. The program's hard limits, such as depth, concu
 
 Every agent can read it, and every agent writes to it. Each project gets its own branch, and the hierarchy decides what reaches `main`:
 
-1. **Agents commit to their project's branch, constantly.** Workers are its main writers: they commit as they go, whatever the work produces, notes, findings, measurements, decisions and their reasons, dead ends, tools. The branch is the project's working record, and it's how understanding moves up without anyone having to write a report.
-2. **Project leads read their branch and keep it.** The branch is how a lead stays accountable for understanding its project. It commits to it too.
-3. **Project leads report when there's something worth merging.** The report is a merge request to the program lead: a short summary that references files and SHAs. When to report is the lead's judgment, not a timer.
-4. **The program lead curates `main`.** It decides what reaches `main`, and never has to sift through tiny status changes from individual workers.
-5. **Projects merge `main` back.** After the program lead merges, each project branch merges `main` back in, so projects see each other's work at the reporting cadence.
+1. **Agents commit to their project's branch, constantly.** Workers are its main writers: they commit as they go, whatever the work produces, notes, findings, measurements, decisions and their reasons, dead ends, tools, and tell no one. Committing here costs less than committing code anywhere. The branch is the project's working record, and it's how understanding moves up without anyone having to write a report.
+2. **Project leads pull their branch and read it.** The branch is how a lead stays accountable for understanding its project. It commits to it too.
+3. **The program lead pulls the project branches periodically and curates `main`.** Nobody asks it to merge. It decides what reaches `main`, when, and never has to sift through tiny status changes from individual workers.
+4. **Projects merge `main` back.** After the program lead merges, each project branch merges `main` back in, so projects see each other's work at the program lead's cadence.
 
 This keeps one project's noise from constantly interfering with another's. It follows the Linux kernel's maintainer model: subsystem maintainers keep their own trees, and the top pulls from them at intervals. The program lead may have subagents pre-review a batch, but the merge decision is its own.
 
