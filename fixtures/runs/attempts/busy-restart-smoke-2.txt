@@ -1,0 +1,10 @@
+   3.4s Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+   3.9s sleeping: true
+  23.9s queued APPLE; waiting for the mod to pull it
+  31.9s replies before the restart: 0 (0 means w1 was busy, as the test needs)
+  31.9s daemon closed mid-command; starting another on the same root
+  42.7s APPLE answered after restart: true
+  42.7s restart notice in the transcript: true | replies: [
+  'w1 here. Two messages reached me. (1) Your goal update, carrying the code word APPLE. (2) A platform notice that it restarted and a tool call in flight may have failed. My required 240s wait command exited 137 before printing "done", so it did not complete. I ran it once and did not retry it. Goal is now: answered every message that reached me.'
+]
+exit 0

@@ -45,6 +45,13 @@ export class Daemon implements Platform {
    */
   private readonly contact = new Map<AgentId, number>();
   private readonly reviving = new Set<AgentId>();
+  /**
+   * The inbox items handed to each agent's current session and not yet taken
+   * in. An item stays in the inbox until the session acknowledges it, so a
+   * session that ends first, or a submit that is dropped, loses nothing: the
+   * next session is handed it again.
+   */
+  private readonly handed = new Map<AgentId, Set<string>>();
 
   readonly store: Store;
   private readonly backends: Partial<Record<Backend, SessionBackend>>;
@@ -122,6 +129,7 @@ export class Daemon implements Platform {
       this.reviving.add(a.id);
       try {
         const token = this.store.tokenFor(a.id) ?? this.store.mintToken(a.id);
+        this.handed.delete(a.id);
         await backend.revive({ agent: a, token, resume: true });
         this.contact.set(a.id, performance.now());
         this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
@@ -336,6 +344,7 @@ export class Daemon implements Platform {
 
   private async launch(agent: Agent, resume: boolean): Promise<void> {
     const token = this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id);
+    this.handed.delete(agent.id);
     try {
       await this.backendFor(agent.backend).start({ agent: this.agent(agent.id), token, resume });
     } catch (err) {
@@ -483,13 +492,27 @@ export class Daemon implements Platform {
     return `Proposed ${name}. The owner approves it out of band; spawn its lead once status shows it approved.`;
   }
 
+  /**
+   * What has arrived for the agent that its current session hasn't been handed
+   * yet. Items stay in the inbox until `ack`: handing one over isn't delivering
+   * it, since the session can end before it takes the item in.
+   */
   inbox(caller: AgentId): InboxReply {
     const a = this.agent(caller);
-    const items = this.state.inbox[caller] ?? [];
-    if (items.length) this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: items.map((i) => i.id) } });
+    let handed = this.handed.get(caller);
+    if (!handed) this.handed.set(caller, (handed = new Set()));
+    const items = (this.state.inbox[caller] ?? []).filter((i) => !handed.has(i.id));
+    for (const i of items) handed.add(i.id);
     // A session the platform has stopped answers without the model: a cloud
     // session can't be ended from here.
     return { items, exhausted: !LIVE.has(a.state) || (headroom(a) <= 0 && a.spent > 0), goal: a.goal };
+  }
+
+  /** The session has taken these items in: they leave the inbox. */
+  ack(caller: AgentId, items: string[]): void {
+    const box = new Set((this.state.inbox[caller] ?? []).map((i) => i.id));
+    const taken = items.filter((i) => box.has(i));
+    if (taken.length) this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
   }
 
   /**

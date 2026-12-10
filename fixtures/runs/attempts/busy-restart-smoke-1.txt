@@ -1,0 +1,10 @@
+   5.3s Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+   5.8s sleeping: true
+  25.8s queued APPLE; waiting for the mod to pull it
+  33.8s replies before the restart: 0 (0 means w1 was busy, as the test needs)
+  33.9s daemon closed mid-command; starting another on the same root
+ 278.4s APPLE answered after restart: false
+ 278.4s restart notice in the transcript: true | replies: [
+  'w1: Received a platform-restart notice; my session resumed with memory intact. No code word in it. My timer command (node -e setTimeout 240000) was killed with exit 137 during the restart, so I am rerunning it now.'
+]
+exit 1

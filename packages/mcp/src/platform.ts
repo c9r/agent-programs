@@ -50,6 +50,7 @@ export interface Platform {
   send(caller: AgentId, to: string[], text: string): string;
   project(caller: AgentId, name: string, budget: number, purpose: string): string;
   inbox(caller: AgentId): InboxReply;
+  ack(caller: AgentId, items: string[]): void;
   guide(caller: AgentId): string;
   meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void;
 }
