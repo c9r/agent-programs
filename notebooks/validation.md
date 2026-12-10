@@ -391,3 +391,23 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - Every agent's sandbox allows local binding, which is what admits loopback connections.
 - *Reverse if:* Claude Code's goal check learns to pause while a session waits on input it can't produce, in every kind of session. (A `PauseGoal` tool exists, but only in interactive local sessions.)
 
+
+## E23. A restart that kills a turn loses what was queued for the session, unless the inbox keeps items until the session takes them in
+
+*December 10, 2026. Claude Code 2.1.341.*
+
+**Why:** after githost's harness restarted at 04:20 UTC, three agents took no turn for twelve minutes. Each had been mid-tool-call. The inbox cleared an item as soon as the mod read it, before the session took it in.
+
+**Ran:** `fixtures/live/busy-restart-smoke.ts`. A Haiku worker runs a four-minute foreground command, and a message carrying a code word is sent to it 20 s in. The mod pulls the message, which queues behind the command. Then the daemon closes and another starts on the same root, resuming the session.
+1. The old daemon, where reading an item takes it out of the inbox (`fixtures/runs/attempts/busy-restart-smoke-1.txt`). The resumed session loaded the new mod from disk, whose `ack` the old daemon didn't have.
+2. The inbox keeps each item until the mod acknowledges it, after `prompt.submit` resolves without a drop. It hands an item to a session once and hands everything unacknowledged to the next session (`busy-restart-smoke-2.txt`).
+
+**Happened:**
+- **Before:** the code word never reached the resumed session. Nothing came back in four minutes. The restart notice did arrive here; in githost, sessions resumed after a killed tool call got Claude Code's synthetic "No response requested." and the notice never entered their transcripts.
+- **After:** 11 s after the restart, the worker answered both the code word and the restart notice. The command killed by the restart (exit 137) was not run again.
+- A message queued behind a running tool call is still unacknowledged until the call ends. So `prompt.submit` with `wait: false` resolves when the prompt enters the turn, not when it is queued: otherwise the queued code word would have been acknowledged and lost in run 2.
+
+**Means:**
+- An inbox item leaves the inbox when the session takes it in (`inbox.delivered` is written then), and a relaunched session is handed whatever the last one didn't take in. A stopped agent's inbox is cleared, as before.
+- The mod offers any dropped item again, whatever the drop's reason, at the end of each turn and at most every 15 s while no turn ends.
+- *Reverse if:* `prompt.submit` comes to resolve at queueing. The acknowledgement would then have to follow a signal that the prompt entered the turn.

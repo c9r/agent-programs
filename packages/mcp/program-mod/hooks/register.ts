@@ -7,8 +7,10 @@
 // model request. The server identifies the agent from that connection, so the
 // mod holds no credential.
 //
-// The mod can start more than once in one session (E14), and the inbox clears
-// as it is read, so each item reaches the session once whichever copy pulls it.
+// The mod can start more than once in one session (E14). The platform hands
+// each item to a session once, whichever copy pulls it, and keeps it until the
+// mod acknowledges that the session took it in: an item the session never took
+// in, because it was dropped or the session ended first, is not lost.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Api = any;
@@ -24,7 +26,9 @@ interface Item {
 
 const POLL_MS = 3000;
 const SERVER = 'program';
-const HIDDEN = ['inbox', 'guide', 'meter'].map((t) => `mcp__${SERVER}__${t}`);
+/** How often items the session dropped are offered again while no turn ends. */
+const RETRY_MS = 15_000;
+const HIDDEN = ['inbox', 'ack', 'guide', 'meter'].map((t) => `mcp__${SERVER}__${t}`);
 
 let polling = false;
 /** The inbox read in flight, which every caller meanwhile shares. */
@@ -34,8 +38,9 @@ let begun = false;
 /** The program says this agent's budget is spent: answer without calling the model. */
 let exhausted = false;
 let guide: string | null = null;
-/** Items the session refused or dropped, to retry when a turn ends. */
+/** Items the session refused or dropped, or goals before the first turn, to offer again. */
 const pending: Item[] = [];
+let lastRetry = 0;
 /** The agent's current goal, as the platform last said. */
 let goal: string | null = null;
 
@@ -63,13 +68,21 @@ async function deliver($: Api, item: Item): Promise<void> {
   // The owner's words read bare, as typed; anything else is framed as a
   // message from its sender.
   const args = item.asUser ? { text: item.text ?? '', asUser: true, wait: false } : { text: framed(item), wait: false };
-  let why = '';
+  let dropped = false;
   try {
-    why = (await $.prompt.submit(args))?.drop ?? '';
-  } catch (err) {
-    why = String((err as Error)?.message ?? err);
+    dropped = Boolean((await $.prompt.submit(args))?.drop);
+  } catch {
+    dropped = true;
   }
-  if (/stopped and nobody has sent input|removed from the queue/.test(why)) pending.push(item);
+  if (dropped) {
+    pending.push(item);
+    return;
+  }
+  try {
+    await call($, 'ack', { items: [item.id] });
+  } catch {
+    // Unacknowledged, the item comes back to the next session, not to this one.
+  }
 }
 
 function poll($: Api): Promise<void> {
@@ -83,6 +96,7 @@ function poll($: Api): Promise<void> {
         if (item.kind === 'goal' && !begun) pending.push(item);
         else void deliver($, item);
       }
+      if (pending.length && Date.now() - lastRetry > RETRY_MS) flush($);
     } catch {
       // The server is unreachable for now; the next poll tries again.
     } finally {
@@ -94,6 +108,7 @@ function poll($: Api): Promise<void> {
 
 function flush($: Api): void {
   if (!begun) return;
+  lastRetry = Date.now();
   for (const item of pending.splice(0)) void deliver($, item);
 }
 

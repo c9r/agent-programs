@@ -5,7 +5,7 @@ import type { AgentId } from '@ap/shared';
 import { Refusal, type Platform } from './platform.ts';
 
 /** The tools only the program-mod calls. The mod hides them from Claude. */
-export const MOD_TOOLS = ['inbox', 'guide', 'meter'] as const;
+export const MOD_TOOLS = ['inbox', 'ack', 'guide', 'meter'] as const;
 
 function text(value: unknown): CallToolResult {
   return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] };
@@ -124,6 +124,11 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
     description: 'Internal to the program-mod. Do not call it.',
     inputSchema: {},
   }, () => run(() => platform.inbox(caller)));
+
+  s.registerTool('ack', {
+    description: 'Internal to the program-mod. Do not call it.',
+    inputSchema: { items: z.array(z.string()) },
+  }, (a) => run(() => { platform.ack(caller, a.items); return 'ok'; }));
 
   s.registerTool('guide', {
     description: 'Internal to the program-mod. Do not call it.',
