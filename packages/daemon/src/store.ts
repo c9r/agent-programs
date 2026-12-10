@@ -15,6 +15,8 @@ export class Store {
   private readonly db: DatabaseSync;
   private readonly listeners = new Set<Listener>();
   private readonly tokens = new Map<string, AgentId>();
+  /** Each agent's newest token: the one its current session holds. */
+  private readonly current = new Map<AgentId, string>();
 
   constructor(path: string) {
     this.db = new DatabaseSync(path);
@@ -26,8 +28,9 @@ export class Store {
     for (const row of this.db.prepare('SELECT seq, ts, type, actor, data FROM events ORDER BY seq').all()) {
       apply(this.state, toEvent(row));
     }
-    for (const row of this.db.prepare('SELECT token, agent FROM tokens').all()) {
+    for (const row of this.db.prepare('SELECT token, agent FROM tokens ORDER BY rowid').all()) {
       this.tokens.set(String(row.token), String(row.agent));
+      this.current.set(String(row.agent), String(row.token));
     }
   }
 
@@ -51,20 +54,28 @@ export class Store {
     return () => this.listeners.delete(l);
   }
 
+  /**
+   * A new token for the agent's next session. Its earlier tokens still name the
+   * agent, so a session they belong to can learn it was replaced, but they are
+   * no longer current.
+   */
   mintToken(agent: AgentId): string {
     const token = 'apt_' + randomBytes(24).toString('base64url');
     this.db.prepare('INSERT INTO tokens (token, agent) VALUES (?, ?)').run(token, agent);
     this.tokens.set(token, agent);
+    this.current.set(agent, token);
     return token;
   }
 
-  agentForToken(token: string): AgentId | undefined {
-    return this.tokens.get(token);
+  /** The agent a token belongs to, and whether it is the one its current session holds. */
+  agentForToken(token: string): { agent: AgentId; current: boolean } | undefined {
+    const agent = this.tokens.get(token);
+    return agent === undefined ? undefined : { agent, current: this.current.get(agent) === token };
   }
 
+  /** The token the agent's current session holds. */
   tokenFor(agent: AgentId): string | undefined {
-    for (const [t, a] of this.tokens) if (a === agent) return t;
-    return undefined;
+    return this.current.get(agent);
   }
 
   close(): void {

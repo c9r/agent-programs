@@ -134,9 +134,12 @@ async function battery(final = false): Promise<void> {
     const failingNames = (c: Scorecard) => c.checks.filter((x) => !x.ok).map((x) => x.name).sort().join('\n');
     const changed = !last || last.served !== card.served || failingNames(last) !== failingNames(card);
     const lead = programLead(daemon.state);
-    if (!final && lead && LIVE.has(lead.state) && !changed) {
+    // What the lead was last told is what "unchanged" compares with: results
+    // it never received, while it was down, don't count.
+    const told = !final && lead && LIVE.has(lead.state);
+    if (told && !changed) {
       daemon.say(`My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`);
-    } else if (!final && lead && LIVE.has(lead.state)) {
+    } else if (told) {
       const lines = [
         `My battery on githost main ${sha.slice(0, 7)}: ${card.passed} of ${card.total} checks pass${card.served ? '' : '; the host did not serve'}.`,
         ...failing.slice(0, 12).map((c) => `- fails: ${c.name}${c.detail ? ` (${c.detail.replace(/\s+/g, ' ').slice(0, 160)})` : ''}`),
@@ -144,7 +147,7 @@ async function battery(final = false): Promise<void> {
       ];
       daemon.say(lines.join('\n'));
     }
-    last = card;
+    if (told) last = card;
   } catch (err) {
     say('battery error', String(err).slice(0, 300));
   } finally {

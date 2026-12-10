@@ -64,6 +64,15 @@ export function headroom(a: Agent): number {
   return a.budget - a.spent - a.delegated;
 }
 
+/**
+ * Whether the platform holds the agent back from the model: it has spent its
+ * budget, to the cent. An agent that has spent nothing has not started, and
+ * its first request is what pauses it.
+ */
+export function paused(a: Agent): boolean {
+  return a.spent > 0 && Math.round(headroom(a) * 100) <= 0;
+}
+
 /** The budget the next lead of a project starts with: what its earlier leads haven't committed. */
 export function projectRemainder(s: ProgramState, project: string): number {
   const p = s.projects[project];
@@ -194,6 +203,9 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a = s.agents[e.data.id];
       if (!a) break;
       a.budget += e.data.amount;
+      // A project lead funded from what its project hasn't committed: the
+      // project's budget, reserved already, doesn't grow.
+      if (e.data.fromProject) break;
       if (a.role === 'project-lead' && a.project) {
         const p = s.projects[a.project];
         if (p) p.budget += e.data.amount;
@@ -235,7 +247,9 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts });
       for (const name of e.data.to) {
         const r = agentByName(s, name);
-        if (r && LIVE.has(r.state)) {
+        // A failed agent is resumed with its inbox: what arrived while it was
+        // down is what it needs to carry on.
+        if (r && (LIVE.has(r.state) || r.state === 'failed')) {
           const item: InboxItem = { kind: 'message', id: e.data.id, from, text: e.data.text };
           if (e.data.asUser) item.asUser = true;
           s.inbox[r.id]?.push(item);

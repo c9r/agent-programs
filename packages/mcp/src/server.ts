@@ -31,6 +31,27 @@ const usageSchema = z.object({
   ephemeral_1h_input_tokens: tokens.optional(),
 });
 
+/**
+ * What a session the platform has replaced with a newer one may still do:
+ * learn that it may no longer call the model, and report what it spent. A
+ * replaced session can outlive its replacement's start by seconds, or for good
+ * if stopping it failed; it must never take its agent's messages or act for it.
+ */
+export function replacedSession(platform: Platform): Platform {
+  const refuse = (): never => {
+    throw new Refusal('This session was replaced by a newer session of yours, and no longer acts for you.');
+  };
+  return {
+    whoami: (caller) => platform.whoami(caller),
+    spawn: refuse, goal: refuse, status: refuse, stop: refuse, fund: refuse, resume: refuse, retire: refuse, send: refuse, project: refuse,
+    inbox: () => ({ items: [], exhausted: true, goal: null }),
+    ack: () => {},
+    guide: (caller) => platform.guide(caller),
+    // What it spent was spent, but its turns are no longer the agent's.
+    meter: (caller, report) => platform.meter(caller, { usage: report.usage }),
+  };
+}
+
 /** Builds the `program` MCP server for one authenticated agent. */
 export function programServer(platform: Platform, caller: AgentId): McpServer {
   const s = new McpServer({ name: 'program', version: '0.1.0' });

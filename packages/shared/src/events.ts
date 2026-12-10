@@ -16,7 +16,7 @@ export type EventBody =
   | { type: 'agent.resumed'; data: { id: AgentId; by: AgentId | 'owner' } }
   | { type: 'agent.reassigned'; data: { id: AgentId; from: AgentId | 'owner'; to: AgentId | 'owner' } }
   | { type: 'goal.set'; data: { id: AgentId; condition: string; item: string } }
-  | { type: 'budget.funded'; data: { id: AgentId; amount: number } }
+  | { type: 'budget.funded'; data: { id: AgentId; amount: number; fromProject?: boolean } }
   | { type: 'budget.exhausted'; data: { id: AgentId } }
   | { type: 'usage.metered'; data: { id: AgentId; usage: Usage; cost: number } }
   | { type: 'gate.refused'; data: { request: string; limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name'; detail: string } }

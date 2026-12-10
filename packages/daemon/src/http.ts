@@ -7,8 +7,8 @@ import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Refusal, programServer } from '@ap/mcp';
-import { LIVE, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { Refusal, programServer, replacedSession } from '@ap/mcp';
+import { LIVE, type AgentId, type ProgramEvent, type ProgramState } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
 import type { Workspace } from './workspace.ts';
 import { gitHttp } from './githttp.ts';
@@ -67,18 +67,27 @@ async function op(c: Context, fn: () => unknown): Promise<Response> {
  */
 export function agentApp(daemon: Daemon, ws: Workspace): Hono {
   const app = new Hono();
-  const caller = (c: Context) => {
+  // An agent's every session gets a token of its own; a cloud session is
+  // always its agent's current one.
+  const session = (c: Context): { agent: AgentId; current: boolean } | undefined => {
     const token = bearer(c);
     if (token) return daemon.store.agentForToken(token);
-    const session = c.req.header('x-agent-session');
-    return session ? daemon.agentForCloudSession(session) : undefined;
+    const remote = c.req.header('x-agent-session');
+    const agent = remote ? daemon.agentForCloudSession(remote) : undefined;
+    return agent ? { agent, current: true } : undefined;
+  };
+  const caller = (c: Context): AgentId | undefined => {
+    const s = session(c);
+    return s?.current ? s.agent : undefined;
   };
   app.all('/mcp', async (c) => {
-    const agent = caller(c);
-    if (!agent) return c.json({ error: 'unknown agent' }, 401);
-    daemon.touch(agent);
+    const s = session(c);
+    if (!s) return c.json({ error: 'unknown agent' }, 401);
+    // A replaced session's calls say nothing about whether the agent's current
+    // one is alive.
+    if (s.current) daemon.touch(s.agent);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    await programServer(daemon, agent).connect(transport);
+    await programServer(s.current ? daemon : replacedSession(daemon), s.agent).connect(transport);
     return transport.handleRequest(c.req.raw);
   });
   // What a cloud session's setup script needs before it can do anything else:
