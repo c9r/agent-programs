@@ -172,14 +172,16 @@ done
     if (!this.gitBase) throw new Error('the daemon is not listening for git yet');
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, '.session'), { recursive: true });
-    writeFileSync(join(root, '.session', 'gitconfig'), `[http "${this.gitBase}/"]\n\textraHeader = Authorization: Bearer ${token}\n`, { mode: 0o600 });
+    // The agent's own git config: its identity for every repository it
+    // commits in, its own clones and worktrees included, and its credential
+    // for the daemon's git server.
+    writeFileSync(join(root, '.session', 'gitconfig'), [
+      '[user]', `\tname = ${agent.name}`, `\temail = ${agent.name}@agents.invalid`,
+      `[http "${this.gitBase}/"]`, `\textraHeader = Authorization: Bearer ${token}`, '',
+    ].join('\n'), { mode: 0o600 });
     const clone = (repo: string): string => {
       const dir = join(root, repo);
-      if (!existsSync(dir)) {
-        git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
-        git(dir, 'config', 'user.name', agent.name);
-        git(dir, 'config', 'user.email', `${agent.name}@agents.invalid`);
-      }
+      if (!existsSync(dir)) git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
       git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
       return dir;
     };
