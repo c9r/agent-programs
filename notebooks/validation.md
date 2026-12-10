@@ -405,7 +405,7 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Happened:**
 - **Before:** the code word never reached the resumed session. Nothing came back in four minutes. The restart notice did arrive here; in githost, sessions resumed after a killed tool call got Claude Code's synthetic "No response requested." and the notice never entered their transcripts.
 - **After:** 11 s after the restart, the worker answered both the code word and the restart notice. The command killed by the restart (exit 137) was not run again.
-- A message queued behind a running tool call is still unacknowledged until the call ends. So `prompt.submit` with `wait: false` resolves when the prompt enters the turn, not when it is queued: otherwise the queued code word would have been acknowledged and lost in run 2.
+- `prompt.submit` with `wait: false` resolves when the prompt enters the turn, not when it is queued. In run 2 the session's transcript has the code word queued at 04:53:04.09, 80 ms after it was sent, and no acknowledgement in the event log before the restart at 04:53:13. The new session queued it again at 04:53:17.9, took it into the turn at 04:53:19.52 (`absorbed_mid_turn`), and the acknowledgement followed at 04:53:19.53.
 
 **Means:**
 - An inbox item leaves the inbox when the session takes it in (`inbox.delivered` is written then), and a relaunched session is handed whatever the last one didn't take in. A stopped agent's inbox is cleared, as before.
