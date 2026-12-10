@@ -35,7 +35,7 @@ export interface Reach {
   domains?: string[];
   /** Variables every agent's session gets. */
   env?: Record<string, string>;
-  /** Whether agents may read the web, through WebFetch and WebSearch: documentation, for work on fast-moving platforms. */
+  /** Whether agents may read the web, through WebFetch and WebSearch, as documentation and research need: on unless a program turns it off. */
   web?: boolean;
   /** Whether the program has a browser its agents drive (`browser.ts`): on wherever Chrome is installed, unless this says no. */
   browser?: boolean;
@@ -233,9 +233,9 @@ done
           ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
           'mcp__program', 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
           'CronCreate', 'CronDelete', 'CronList', 'Monitor',
-          ...(this.reach.web ? ['WebFetch', 'WebSearch'] : []),
+          ...((this.reach.web ?? true) ? ['WebFetch', 'WebSearch'] : []),
         ],
-        deny: ['SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...(this.reach.web ? [] : ['WebFetch', 'WebSearch'])],
+        deny: ['SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch'])],
       },
       sandbox: {
         enabled: true,

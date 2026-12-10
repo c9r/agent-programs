@@ -158,7 +158,7 @@ for (const name of arms) {
       setTimeout(() => { try { daemon.say(reply); arm.ownerWords += reply.split(/\s+/).length; arm.ownerActs++; } catch { /* lead gone */ } }, 5000);
     }
   });
-  daemon.createProgram({ name: `engine-${name}`, budget: BUDGET, maxDepth: arm.depth, maxLocal: 8, maxCloud: 0, defaultModel: 'haiku' });
+  daemon.createProgram({ name: `engine-${name}`, budget: BUDGET, maxDepth: arm.depth, maxLocal: 8, maxCloud: 0, defaultModel: 'opus' });
   await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF(BUDGET), goal: GOAL });
   arm.ownerWords += BRIEF(BUDGET).split(/\s+/).length + GOAL.split(/\s+/).length;
   say(name, `started at depth ${arm.depth}: ${root}`);
