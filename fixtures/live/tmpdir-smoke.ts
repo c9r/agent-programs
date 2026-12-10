@@ -4,7 +4,7 @@
 // keep in temporary files still works: heredocs, and the registry's TLS.
 //
 //   node fixtures/live/tmpdir-smoke.ts
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { startDaemon } from '../../packages/daemon/src/index.ts';
@@ -32,6 +32,9 @@ d.daemon.store.append('owner', { type: 'agent.spawned', data: { agent: lead } })
 // The probe runs in the agent's own shell, sourced rather than run, so its
 // heredoc is the Bash tool's shell's.
 const probe = join(root, 'agents', 'w1', 'probe.sh');
+// A folder of another session's in the shared Claude Code folder, which the
+// agent must not write into.
+const other = mkdtempSync(`/private/tmp/claude-${process.getuid!()}/ap-smoke-`);
 console.log(await d.daemon.spawn(lead.id, {
   name: 'w1', model: 'haiku', budget: 1,
   brief: `You are w1; your supervisor is probe-lead. Run these two Bash commands, each exactly once, as two separate tool calls. First: \`mkdir -p probe-cwd && cd probe-cwd\`. Second: \`source ${probe} > ${probe}.out 2>&1; tail -3 ${probe}.out\`. Then send probe-lead one message saying you are done.`,
@@ -44,6 +47,7 @@ writeFileSync(probe, [
   'd=$(mktemp -d "$TMPDIR/x.XXXX") && touch "$d/f" && echo "made=$d"',
   `node -e "console.log('node=' + require('os').tmpdir())"`,
   'ls /private/tmp/claude-501 >/dev/null 2>&1 && echo shared-readable || echo shared-closed',
+  `echo planted > ${other}/planted 2>/dev/null && echo shared-write-open || echo shared-write-closed`,
   'cat <<EOF',
   'heredoc-ok',
   'EOF',
@@ -62,8 +66,10 @@ const own = join(root, 'agents', 'w1', 'tmp');
 // The first command's `cd` carrying to the second shows the shell still
 // records its working directory, which it does in the shared folder.
 const cwd = join(root, 'agents', 'w1', 'program', 'probe-cwd');
-const ok = text.includes('heredoc-ok') && text.includes('curl=200') && /pnpm=\d+\.\d+\.\d+/.test(text) && text.includes(`TMPDIR=${own}`) && text.includes(`made=${own}/`) && text.includes(`node=${own}`) && text.includes('shared-closed') && text.split('\n').some((l) => l.trim() === cwd);
-console.log(ok ? 'PASS: the agent works in its own temporary folder, and heredocs and the registry work' : `FAIL: expected everything under ${own}`);
+const planted = existsSync(join(other, 'planted'));
+rmSync(other, { recursive: true, force: true });
+const ok = text.includes('shared-write-closed') && !planted && text.includes('heredoc-ok') && text.includes('curl=200') && /pnpm=\d+\.\d+\.\d+/.test(text) && text.includes(`TMPDIR=${own}`) && text.includes(`made=${own}/`) && text.includes(`node=${own}`) && text.includes('shared-closed') && text.split('\n').some((l) => l.trim() === cwd);
+console.log(ok ? 'PASS: the agent works in its own temporary folder, can\'t write into other sessions\', and heredocs and the registry work' : `FAIL: expected everything under ${own}`);
 await d.daemon.stopAll('smoke finished');
 await d.close();
 process.exit(ok ? 0 : 1);

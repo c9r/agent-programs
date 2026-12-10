@@ -32,9 +32,7 @@ Milestones 1 through 5 are done: each has a live run on the fixture that shows i
 
 ## Next
 
-1. **Finish revalidating agent-programs-4's work** (session `eceaceed`). Reviewed and fixed: delivery (E23), agents' lifecycles (`3a81926`), the security boundary (`289f238`, `5cbe7ec`, `0dd00ba`), and the guides and charters (`385207d`); `notebooks/build.md` has what was found. Still open from the security review:
-   - Commit authors are whatever an agent sets, and any agent can force-push or delete any branch but `main`. Pushes are attributed correctly, by token.
-   - Agents can still write, blind, into `/private/tmp/claude-501`, the owner's sessions' folder: they can no longer list or read it. Closing writes breaks the shell's `cd` tracking, which Claude Code keeps there.
+1. **Finish revalidating agent-programs-4's work** (session `eceaceed`). Reviewed and fixed: delivery (E23), agents' lifecycles (`3a81926`), the security boundary (`289f238`, `5cbe7ec`, `0dd00ba`), and the guides and charters (`385207d`); `notebooks/build.md` has what was found. The security review's findings are all closed: the last two are a branch rewound or deleted keeping its tip under `refs/archive` (`a9d0923`), and agents no longer writing inside the owner's sessions' folders (checked by `tmpdir-smoke.ts`). Both reach githost at its next restart. Commit authors stay what git says, a claim; pushes are attributed by token.
 2. **A second memory check,** once the handover lines have been kept for a while: retire another worker mid-work and see whether its successor carries on without redoing anything.
 3. **Supervise githost** from its event log. The agents' own `.pnpm-store` folders (about 0.65 GB each) can go once each has installed from the shared store.
 4. **The earlier review's open findings:** the test262 scorer (strict mode, sealed hidden tests), `whoami`'s self-referential check, harness messages logged as the owner's, unconfined Grep and Glob, and the record's overstatements (test262, milestone 6, milestone 5's "entirely from the UI").
