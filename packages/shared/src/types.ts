@@ -72,6 +72,8 @@ export interface Message {
   ts: string;
   /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner wrote it. */
   via?: string;
+  /** Which way it went in the org chart as it stood when it was sent, to its first recipient: up to a supervisor, down to a report, or across. */
+  direction: 'up' | 'down' | 'across';
 }
 
 /** What the program-mod pulls from `inbox` and puts into its session. */

@@ -30,12 +30,13 @@ const page: Page = await browser.newPage();
 await page.goto(run.d.loginUrl(), { waitUntil: 'networkidle2' }).catch(() => {});
 const origin = new URL(run.d.ownerUrl).origin;
 
-/** The owner's actions go one at a time, as one person's would. */
+/** The owner's actions go one at a time, as one person's would. One that fails fails the run. */
 let queue = Promise.resolve();
+const failed: string[] = [];
 const owner = (what: string, act: () => Promise<void>) => {
   queue = queue.then(async () => {
     console.log(`  owner, in the UI: ${what}`);
-    try { await act(); } catch (err) { console.log(`  owner action failed: ${what}: ${err}`); }
+    try { await act(); } catch (err) { console.log(`  owner action failed: ${what}: ${err}`); failed.push(`${what}: ${err}`); }
   });
 };
 const view = async (hash: string) => {
@@ -97,7 +98,10 @@ store.subscribe((e) => {
   }
 });
 
+// The harness creates the program and starts its lead with its first goal;
+// everything the owner does after this is through the UI.
 await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+const started = store.events().at(-1)!.seq;
 
 const ok = await run.until(() => {
   const lead = agentByName(daemon.state, 'lead');
@@ -122,10 +126,11 @@ const s = daemon.state;
 const role = (name: string) => agentByName(s, name)?.role ?? name;
 await finish(run, {
   screenshots: shots,
-  ownerThroughUi: events.filter((e) => e.actor === 'owner' && e.type !== 'program.created' && e.type !== 'agent.spawned').map((e: any) => `${e.ts.slice(11, 19)} ${e.type} ${e.type === 'message.sent' ? e.data.text.slice(0, 80) : e.type === 'project.approved' ? e.data.name : e.type === 'goal.set' ? 'steer' : ''}`),
+  ownerThroughUi: events.filter((e) => e.seq > started && e.actor === 'owner').map((e: any) => `${e.ts.slice(11, 19)} ${e.type} ${e.type === 'message.sent' ? e.data.text.slice(0, 80) : e.type === 'project.approved' ? e.data.name : e.type === 'goal.set' ? 'steer' : ''}`),
   escalation: s.messages.filter((m) => PUBLISH.test(m.text)).map((m) => `${m.from} (${role(m.from)}) -> ${m.to.join(',')}: ${m.text}`),
   funds: events.filter((e) => e.type === 'budget.funded').map((e: any) => `${run.name_(e.actor)} gave ${run.name_(e.data.id)} $${e.data.amount}`),
   heldProject,
   refusals: events.filter((e) => e.type === 'gate.refused').map((e: any) => `${run.name_(e.actor)}: ${e.data.request} (${e.data.limit}) ${e.data.detail}`),
+  ownerActionsFailed: failed,
   whoami,
-}, ok);
+}, ok && failed.length === 0);

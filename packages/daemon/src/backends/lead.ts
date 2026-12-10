@@ -71,7 +71,7 @@ export class LeadBackend implements SessionBackend {
       '--settings', settingsFile,
       '--mcp-config', mcpFile, '--strict-mcp-config',
       '--plugin-dir', MOD_DIR, ...(program ? ['--plugin-dir', program] : []),
-      '--add-dir', ...dirs.extra,
+      ...(dirs.extra.length ? ['--add-dir', ...dirs.extra] : []),
       ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief]),
     ];
     const { stdout, stderr } = await run(this.claude, args, { cwd: dirs.cwd, env });

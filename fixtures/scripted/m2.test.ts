@@ -174,7 +174,18 @@ test('milestone 2: the repository loop', async () => {
     assert.ok(files('pkg', 'main').includes('src/slugify.ts') && files('pkg', 'main').includes('src/clamp.ts'));
     assert.ok(files('program', 'main').includes('projects/strings/STATUS.md') && files('program', 'main').includes('projects/strings/notebooks/slugify.md'));
     assert.ok(!files('program', 'main').includes('src/slugify.ts'), 'the deliverable stays out of the program repository');
-    await until(() => files('pkg', 'project/strings').includes('src/clamp.ts') || files('pkg', 'project/numbers').includes('src/slugify.ts'));
+    // Each project lead merged back the main it was told about: its branch
+    // holds that commit in every repository the merge landed in. (Only the
+    // project that landed second sees the other's work: the first merged main
+    // back before the second landed, and wasn't told again.)
+    const told = s.messages.filter((m) => m.from === 'lead' && /^merged project\//.test(m.text));
+    assert.equal(told.length, 2);
+    for (const m of told) {
+      const project = m.text.match(/project\/(\w+)/)![1]!;
+      for (const [, repo, at] of m.text.matchAll(/(\w+)@([0-9a-f]{7})/g)) {
+        git(join(ws.repos, `${repo}.git`), 'merge-base', '--is-ancestor', at!, `project/${project}`);
+      }
+    }
     assert.ok(agentByName(s, 's1')!.supervisor === agentByName(s, 'strings-lead')!.id);
   } finally {
     await d.daemon.stopAll('test over');
