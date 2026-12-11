@@ -515,3 +515,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - Agent SDK sessions, the workers, showed none in the cadence run; they used `$PROGRAM_BROWSER` through playwright.
 
 **Means:** the program lead, in the cadence run, reached for `mcp__claude-in-chrome__navigate` to look at the site, was refused by `dontAsk` because nothing allows it, and concluded that it had no browser, so the site's in-browser read rested on its author alone. The tools drive the owner's own Chrome, which no agent should reach. The lead's session now starts with `--no-chrome`, and every session's settings deny `mcp__claude-in-chrome` as a second lock.
+
+## E30. Agents keep Claude Code auto-memories in the owner's home, outside the program repository, and `autoMemoryEnabled: false` stops it
+
+*Claude Code 2.1.346, December 11, 2026. Script: four Haiku sessions, a `claude --bg` and an Agent SDK session each with and without `autoMemoryEnabled: false` in their settings (`--settings`, or the SDK's `settings`), with no setting sources, each asked to remember a fact for future sessions.*
+
+- **Without the setting:** both kinds wrote `MEMORY.md` and a note to `~/.claude/projects/<the session's folder, dashed>/memory/`. The Write tool reaches that folder although the session's permissions allow writing only in the agent's own folder: Claude Code exempts its memory folder.
+- **With `autoMemoryEnabled: false`:** neither made a memory folder.
+- **What was there:** githost's agents had written about thirty such notes since December 9 (the lead's "judgment-not-rules", "program-repo-branches" and "github-mirror", code-lead's "landing-order-before-go", ci-runner's "stop-gates-with-term", and so on), and the cadence lead wrote one on the owner's publication answer. Each loads into every later session whose folder has the same path, so an agent revived or replaced under the same name reads its predecessor's private notes, and no other agent, supervisor or owner sees them.
+
+**Means:** auto-memory is a second, private memory beside the program repository, written outside the agent's sandbox. It hides from the record what an agent believes it learned, and it confounds githost's test of whether the program repository works as memory, since a successor under the same name inherits notes the repository never held. Every session's settings now turn it off (`Workspace.settings`). githost's agents keep theirs until the program restarts on this code; the notes already written stay where they are, as evidence. *Reverse if:* Claude Code lets the memory folder be set inside the agent's own folder (`autoMemoryDirectory`) and the program wants per-agent notes there, in view.

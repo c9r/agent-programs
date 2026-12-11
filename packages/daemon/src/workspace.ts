@@ -345,6 +345,11 @@ done
       // program lead into a worktree its clone never sees, on a branch it then
       // pushes by mistake.
       worktree: { bgIsolation: 'none' },
+      // Claude Code's auto-memory keeps an agent's notes in the owner's
+      // ~/.claude/projects, outside its folder and its sandbox, where no other
+      // agent can read them, and loads them into any later session at the same
+      // path. The program repository is the program's memory (E30).
+      autoMemoryEnabled: false,
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
