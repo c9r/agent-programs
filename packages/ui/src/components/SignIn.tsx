@@ -1,4 +1,4 @@
-import { Callout, Card, CardBody } from '../design/index.ts';
+import { Callout, Card, CardBody, ViewBar } from '../design/index.ts';
 
 /**
  * What a browser the daemon refuses sees in place of the program: how the owner
@@ -6,11 +6,10 @@ import { Callout, Card, CardBody } from '../design/index.ts';
  */
 export function SignIn() {
   return (
+    <>
+    <ViewBar title="Sign in" />
     <div class="page">
-      <header class="page-head">
-        <h1>Sign in</h1>
-        <p class="t-lede">This browser isn't signed in as the program's owner, so the daemon won't show it the program.</p>
-      </header>
+      <p class="sign-in__lede">This browser isn't signed in as the program's owner, so the daemon won't show it the program.</p>
       <Card>
         <CardBody>
           <div class="sign-in">
@@ -21,5 +20,6 @@ export function SignIn() {
         </CardBody>
       </Card>
     </div>
+    </>
   );
 }

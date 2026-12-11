@@ -1,7 +1,7 @@
 import { Fragment } from 'preact';
 import { useContext, useEffect, useMemo, useState } from 'preact/hooks';
 import { agentByName, type Message } from '@ap/shared';
-import { Button, ClockContext, Empty, Expandable, Icon, RichText, Segmented, Time, dayLabel } from '../design/index.ts';
+import { Button, ClockContext, Empty, Expandable, Icon, RichText, Segmented, Time, ViewBar, dayLabel } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
@@ -34,11 +34,8 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
   useMatches(q, `${page.length} ${who ?? ''} ${filter}`);
 
   return (
-    <div class="page">
-      <header class="page-head">
-        <h1>Messages</h1>
-        <p class="t-lede">Reports and escalations go up; briefs and notifications come down. Every message the platform carried, newest first.</p>
-      </header>
+    <>
+    <ViewBar title="Messages">
       <div class="messages-bar">
         <label class="search">
           <Icon name="search" size="sm" />
@@ -55,6 +52,8 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
           ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={d} size="sm" />{LABEL[d]}</>, count: count(d), disabled: !count(d) })),
         ]} />
       </div>
+    </ViewBar>
+    <div class="page">
       {q && <p class="messages-found t-meta" role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? 'message' : 'messages'} with “${query.trim()}”` : `No message has “${query.trim()}”.`}</p>}
       {page.length ? (
         <>
@@ -79,6 +78,7 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
         </>
       ) : !q && <Empty>{s.messages.length ? 'No messages go this way.' : 'No messages yet.'}</Empty>}
     </div>
+    </>
   );
 }
 

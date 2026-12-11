@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { LIVE, agentByName, programLead, reportsOf, type Agent, type ProgramState } from '@ap/shared';
-import { Badge, Button, ClockContext, Empty, Expandable, Icon, InlineText, ListFoot, Meter, RichText, StatusDot, Tabs, Time } from '../design/index.ts';
+import { Button, ClockContext, Empty, Expandable, Icon, InlineText, ListFoot, Meter, RichText, StatusDot, Tabs, Time, ViewBar } from '../design/index.ts';
 import { ROLE, STATE_WORD, given, money, nameOf, type View } from '../lib/program.ts';
 import { asOf, toolCall, useTranscripts, type TranscriptState } from '../lib/doing.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
@@ -75,8 +75,8 @@ function Transcript({ a, t: read }: { a: Agent; t: TranscriptState | undefined }
                   <summary>
                     <Icon name="chevronRight" size="sm" />
                     <code class="transcript__name">{call.tool}</code>
-                    <span class="transcript__args t-truncate">{call.what || e.input.slice(0, 200)}</span>
-                    {running && <Badge tone="accent">running</Badge>}
+                    <span class={running ? 'transcript__args t-truncate shimmer' : 'transcript__args t-truncate'}>{call.what || e.input.slice(0, 200)}</span>
+                    {running && <span class="u-sr-only">running</span>}
                     <span class="transcript__time t-meta"><Time ts={e.ts} format="clock-seconds" /></span>
                   </summary>
                   <div class="disclosure__body transcript__io">
@@ -131,7 +131,7 @@ function Panel({ v, a, tab: asked }: { v: View; a: Agent; tab?: string }) {
     <section class="agent-panel hued" style={hueStyle(hueOf(s, a.project))} aria-label={a.name}>
       <header class="agent-panel__head">
         <p class="agent-panel__kicker t-meta">
-          <span class="agent-panel__swatch" />
+          <span class="swatch" />
           <span>{ROLE[a.role]}{a.project ? <> of <span class="agent-panel__project">{a.project}</span></> : ''}</span>
         </p>
         <div class="agent-panel__title">
@@ -227,19 +227,18 @@ export function Org({ v, selected, tab }: { v: View; selected?: string; tab?: st
     return () => cancelAnimationFrame(id);
   }, [chosen?.name, roots.length]);
   const live = Object.values(s.agents).filter((a) => LIVE.has(a.state)).length;
+  const total = Object.keys(s.agents).length;
   return (
+    <>
+    <ViewBar title="Org chart" width="wide" context={total > 0 && <span class="t-num">{live > 0 ? `${live} live of ${total}` : `${total} ${total === 1 ? 'agent' : 'agents'}`}</span>} />
     <div class="page page--wide">
-      <header class="page-head">
-        <h1>Org chart</h1>
-        <p class="t-lede">Who started whom, as the platform recorded it, with when each was working over the {to - from >= 86_400_000 ? 'last day' : 'run'}. Select an agent for what it is doing, its transcript, messages, goal and brief.</p>
-      </header>
       {roots.length ? (
         <div class="org">
           <section class="org-tree" aria-label="Org chart">
             <div class="org-tree__head t-meta">
               <span class="org-tree__owner"><StatusDot state="owner" />owner</span>
               <span class="org-tree__axis"><span>{to - from >= 86_400_000 ? '−24h' : 'start'}</span><span>{clock.live ? 'now' : 'end'}</span></span>
-              <span class="org-tree__spend">{live > 0 && `${live} live`}</span>
+              <span class="org-tree__spend">spent</span>
             </div>
             <ul class="org-tree__group org-tree__group--root" role="list">
               {roots.map((r) => <Node c={c} a={r} />)}
@@ -249,5 +248,6 @@ export function Org({ v, selected, tab }: { v: View; selected?: string; tab?: st
         </div>
       ) : <Empty>No agents yet. The program lead appears here once the owner starts it.</Empty>}
     </div>
+    </>
   );
 }

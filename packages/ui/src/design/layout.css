@@ -23,14 +23,44 @@
   .page {
     max-inline-size: var(--size-page);
     margin-inline: auto;
-    padding: var(--space-10) var(--space-10) var(--space-16);
+    padding: var(--space-6) var(--space-10) var(--space-16);
   }
   .page--wide { max-inline-size: var(--size-page-wide); }
   @container main (inline-size < 760px) {
-    .page { padding-inline: var(--space-6); }
+    .page, .viewbar__inner { padding-inline: var(--space-6); }
   }
 
-  .page-head { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-8); }
+  /* The view bar: what the view is, at the interface's size, and the view's
+     own controls, over the content on the sheet's material. Its inner column
+     is the page's, so the title starts where the content does. */
+  .viewbar {
+    position: sticky; inset-block-start: 0; z-index: var(--z-sticky);
+    background: var(--color-material);
+    backdrop-filter: blur(var(--blur-material));
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .viewbar__inner {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-viewbar);
+    max-inline-size: var(--size-page);
+    margin-inline: auto;
+    padding: var(--space-2-5) var(--space-10);
+  }
+  .viewbar__inner--wide { max-inline-size: var(--size-page-wide); }
+  .viewbar__inner--chat { max-inline-size: var(--size-chat); padding-inline: var(--space-6); }
+  .viewbar__head { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-lg); }
+  .viewbar__title {
+    font-family: var(--font-sans); font-size: var(--text-lg); font-weight: var(--weight-strong);
+    line-height: var(--leading-tight); letter-spacing: var(--tracking-heading);
+    white-space: nowrap;
+  }
+  .viewbar__context {
+    display: flex; align-items: baseline; gap: var(--space-1-5); min-inline-size: 0;
+    font-size: var(--text-md); color: var(--color-text-tertiary); white-space: nowrap;
+  }
+  .viewbar__end { display: flex; align-items: center; gap: var(--space-2-5); margin-inline-start: auto; min-inline-size: 0; }
+  /* Tabs are places within the view, so they follow its title. */
+  .viewbar__end:has(> .tabs--bar) { margin-inline-start: var(--space-4); }
 
   .section { margin-block-start: var(--space-10); }
   .section:first-child { margin-block-start: 0; }

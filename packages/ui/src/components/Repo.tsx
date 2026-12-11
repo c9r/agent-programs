@@ -1,6 +1,6 @@
 import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState } from '@ap/shared';
 import { useContext } from 'preact/hooks';
-import { Badge, ClockContext, Empty, Icon, InlineText, Tabs, Time } from '../design/index.ts';
+import { Badge, ClockContext, Empty, Icon, InlineText, Tabs, Time, ViewBar } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { nameOf, useFetch, type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
@@ -49,23 +49,20 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
   const merged = branches.filter((b) => b.ahead === 0);
 
   return (
+    <>
+    <ViewBar title="Repository" width="wide">
+      {repos.length > 1 && (
+        <Tabs bar label="Repositories" current={current} href={(n) => `#/repo/${encodeURIComponent(n)}`}
+          items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
+      )}
+    </ViewBar>
     <div class="page page--wide">
-      <header class="page-head">
-        <h1>Repository</h1>
-        <p class="t-lede">
+      {names && !names.length ? <Empty>No repositories on this machine.</Empty> : <>
+        <p class="repo__about">
           {current === 'program'
-            ? 'The program repository is the program’s memory: whatever it uses to organize its work. Every stream commits to its own branch as it works, and the program lead curates main.'
+            ? <><code>program</code> is the program’s memory: whatever it uses to organize its work. Each stream commits to its own branch as it works, and the program lead curates <code>main</code>.</>
             : <><code>{current}</code> is a deliverable. It lives apart from the program repository, which refers to it by SHA.</>}
         </p>
-      </header>
-
-      {names && !names.length ? <Empty>No repositories on this machine.</Empty> : <>
-        {repos.length > 1 && (
-          <div class="repo-tabs">
-            <Tabs label="Repositories" current={current} href={(n) => `#/repo/${encodeURIComponent(n)}`}
-              items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
-          </div>
-        )}
 
         <div class="repo">
           <section class="repo__main" aria-labelledby="repo-main">
@@ -78,9 +75,11 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
                   const by = agentByName(s, c.author);
                   return (
                     <li class="commit hued" style={hueStyle(hueOf(s, by?.project))}>
-                      <span class="commit__rail" aria-hidden="true"><span class="commit__node" data-merge={c.parents.length > 1 || undefined} /></span>
+                      <span class="commit__rail" aria-hidden="true" />
                       <div class="commit__body">
-                        <p class="commit__subject" data-merge={c.parents.length > 1 || undefined}><InlineText text={c.subject} /></p>
+                        <p class="commit__subject" data-merge={c.parents.length > 1 || undefined}>
+                          <span class="commit__node" aria-hidden="true" data-merge={c.parents.length > 1 || undefined} /><InlineText text={c.subject} />
+                        </p>
                         <p class="commit__meta t-meta">
                           <code class="commit__sha" title={c.sha}>{c.sha.slice(0, 7)}</code>
                           <span>{by ? <AgentLink name={c.author} /> : c.author} · <Time ts={c.date} /></span>
@@ -154,5 +153,6 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
         </div>
       </>}
     </div>
+    </>
   );
 }

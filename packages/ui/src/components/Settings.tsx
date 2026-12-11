@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { LIVE, programLead, type Agent, type Settings as Limits } from '@ap/shared';
-import { Button, Callout, ChoiceCards, Dialog, Icon, NavList, Select, TextInput, Time } from '../design/index.ts';
+import { Button, Callout, ChoiceCards, Dialog, Icon, NavList, Select, TextInput, Time, ViewBar } from '../design/index.ts';
 import { money, post, signOut, type View } from '../lib/program.ts';
 import { setMode, useMode, useSystemScheme, type Mode } from '../lib/theme.ts';
 import { AgentLink } from './bits.tsx';
@@ -264,10 +264,9 @@ function Session({ v }: { v: View }) {
 export function Settings({ v, section }: { v: View; section?: string }) {
   const current: Section = section === 'program' || section === 'session' ? section : 'appearance';
   return (
+    <>
+    <ViewBar title="Settings" width="wide" />
     <div class="page page--wide">
-      <header class="page-head">
-        <h1>Settings</h1>
-      </header>
       <div class="settings">
         <NavList label="Settings" on="sheet" items={SECTIONS.map((x) => ({ href: `#/settings/${x.key}`, label: x.label, current: x.key === current }))} />
         <div class="settings__body">
@@ -277,5 +276,6 @@ export function Settings({ v, section }: { v: View; section?: string }) {
         </div>
       </div>
     </div>
+    </>
   );
 }

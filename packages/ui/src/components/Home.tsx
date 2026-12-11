@@ -1,6 +1,6 @@
 import { useContext, useState } from 'preact/hooks';
 import { LIVE, branchOf, programLead, type Agent, type Project } from '@ap/shared';
-import { Badge, Button, Callout, ClockContext, Empty, Expandable, Field, InlineText, RichText, Select, StatusDot, TextArea, Time } from '../design/index.ts';
+import { Badge, Button, Callout, ClockContext, Empty, Expandable, Field, InlineText, RichText, Select, StatusDot, TextArea, Time, ViewBar } from '../design/index.ts';
 import { STATE_WORD, money, nameOf, post, useFetch, type View } from '../lib/program.ts';
 import { useTranscripts } from '../lib/doing.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
@@ -209,9 +209,21 @@ function Standing({ v, lead }: { v: View; lead: Agent }) {
   const report = [...s.messages].reverse().find((m) => m.from === lead.name && m.to.includes('owner'));
   // What the owner wrote, not what a tool sent for them.
   const told = [...s.messages].reverse().find((m) => m.from === 'owner' && !m.via && m.to.includes(lead.name));
+  const goalSet = [...v.events].reverse().find((e) => e.type === 'goal.set' && e.data.id === lead.id);
+  const goalBy = goalSet ? nameOf(s, goalSet.actor) : null;
+  const goalAt = goalSet?.ts;
   return (
     <section class="standing" aria-labelledby="standing">
-      <div class="section-head"><h2 id="standing">Standing</h2><span class="section-head__aside">from the lead's status and its messages with you</span></div>
+      <div class="section-head"><h2 id="standing">Standing</h2><span class="section-head__aside">its goal, the lead's status, and its messages with you</span></div>
+      {lead.goal && (
+        <article class="standing__part">
+          <h3 class="standing__label">
+            <span>Goal</span>
+            <span class="standing__source">{goalBy ? <>set by <AgentLink name={goalBy} /> · <Time ts={goalAt!} /></> : 'from its brief'}</span>
+          </h3>
+          <Expandable lines={4}><RichText class="t-prose" text={lead.goal} /></Expandable>
+        </article>
+      )}
       {(status.lede || status.section) && (
         <article class="standing__part">
           <h3 class="standing__label">
@@ -242,7 +254,7 @@ function Standing({ v, lead }: { v: View; lead: Agent }) {
           <Expandable lines={4}><RichText class="t-prose t-secondary" text={told.text} /></Expandable>
         </article>
       )}
-      {!status.lede && !status.section && !report && !told && <Empty>The program lead hasn't reported anything yet.</Empty>}
+      {!lead.goal && !status.lede && !status.section && !report && !told && <Empty>The program lead hasn't reported anything yet.</Empty>}
     </section>
   );
 }
@@ -276,7 +288,7 @@ function Now({ v }: { v: View }) {
           return (
             <li class="stream hued" style={hueStyle(hueOf(s, st.project))}>
               <div class="stream__head">
-                <span class="stream__swatch" />
+                <span class="swatch" />
                 <h3 class="stream__name">{st.project ?? 'The lead and its own workers'}</h3>
                 {p && <span class="stream__purpose t-meta t-truncate" title={p.purpose}>{p.purpose.split('\n')[0]}</span>}
                 <span class="stream__spend t-meta t-num">{money(spentBy(st.agents))}{p ? ` of ${money(p.budget)}` : ''}</span>
@@ -312,12 +324,10 @@ export function Home({ v }: { v: View }) {
   const ordered = [...(repos ?? [])].sort((a, b) => Number(a === 'program') - Number(b === 'program'));
 
   return (
+    <>
+    <ViewBar title="Home" width="wide" />
     <div class="page page--wide">
-      <header class="masthead">
-        <h1 class="masthead__name">{s.settings?.name ?? 'Program'}</h1>
-        {lead?.goal && <div class="masthead__goal"><Expandable lines={3}><InlineText text={lead.goal} /></Expandable></div>}
-        {s.settings && lead && <Facts v={v} lead={lead} />}
-      </header>
+      {s.settings && lead && <Facts v={v} lead={lead} />}
 
       {v.live && s.settings && !lead && <div class="section"><StartLead /></div>}
 
@@ -355,5 +365,6 @@ export function Home({ v }: { v: View }) {
         <div class="section"><Empty>No program lead in this run.</Empty></div>
       )}
     </div>
+    </>
   );
 }

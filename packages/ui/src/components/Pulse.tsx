@@ -95,7 +95,7 @@ export function Pulse({ v }: { v: View }) {
       </div>
       <div class="pulse__grid">
         <div class="pulse__labels" aria-hidden="true">
-          <div class="pulse__label pulse__label--talk"><span class="pulse__name">you and the lead</span></div>
+          <div class="pulse__label pulse__label--talk"><span class="pulse__name">You and the lead</span></div>
           {lanes.map(({ st }) => {
             // Under the pointer, how many of the stream's agents were working at
             // that moment; otherwise how many are now.
@@ -105,7 +105,7 @@ export function Pulse({ v }: { v: View }) {
             const any = st.agents.some((ag) => LIVE.has(ag.state));
             return (
               <a class="pulse__label hued" style={hueStyle(hueOf(s, st.project))} href={`#/org/${encodeURIComponent((st.agents.find((ag) => ag.role !== 'worker') ?? st.agents[0])?.name ?? '')}`} data-ended={!any || undefined}>
-                <span class="pulse__swatch" />
+                <span class="swatch" />
                 <span class="pulse__name">{st.label}</span>
                 <span class="pulse__count t-num" title={shown ? `${shown} working` : undefined}>{shown || ''}</span>
               </a>
@@ -122,7 +122,7 @@ export function Pulse({ v }: { v: View }) {
               <g class="pulse__talk">
                 <line class="pulse__base" x1={0} x2={width} y1={laneH - 0.5} y2={laneH - 0.5} />
                 {words.map((w) => (
-                  <circle class={`pulse__word pulse__word--${w.from}`} cx={x(w.ts)} cy={laneH / 2} r={w.from === 'owner' ? 3.5 : 3}>
+                  <circle class={`pulse__word pulse__word--${w.from}`} cx={x(w.ts)} cy={laneH - 9} r={w.from === 'owner' ? 3.5 : 3}>
                     <title>{w.from === 'owner' ? 'You' : 'The lead'}, {formatTime(new Date(w.ts).toISOString(), clock, 'clock')}: {w.text.slice(0, 140)}</title>
                   </circle>
                 ))}

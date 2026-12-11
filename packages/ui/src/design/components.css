@@ -102,24 +102,39 @@
   /* ---- Status dot: an agent's state, as a mark in its project's hue ----
      Working is filled and breathes a halo; starting is a ring with the same
      breath; idle, a session between turns spending nothing, is a ring; stopped
-     and retired are a faint dash, off; failed is red. */
+     and retired are a faint dash, off; failed is red.
+
+     A mark beside text is centered on the text's x-height, wherever it sits.
+     It is aligned by baseline (its bottom edge is its baseline, since it has
+     no text), then moved by half its height less half an ex, in the font of
+     the text it sits with. Containers that hold one align their items by
+     baseline. Centering it in its row instead put it a few pixels low in
+     every row taller than one line of text. */
   .dot {
     --dot: var(--color-hue, var(--color-text-secondary));
+    --dot-h: var(--size-dot);
     display: inline-block; flex: none;
-    inline-size: var(--size-dot); block-size: var(--size-dot);
+    inline-size: var(--size-dot); block-size: var(--dot-h);
+    vertical-align: baseline;
+    translate: 0 calc(var(--dot-h) / 2 - 0.5ex);
     border-radius: var(--radius-full);
     background: var(--dot);
   }
   .dot--working { animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
   .dot--starting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--dot); animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
   .dot--idle { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--dot); }
-  .dot--stopped, .dot--retired {
-    background: var(--color-state-ended);
-    block-size: var(--ring); border-radius: var(--radius-xs);
-    translate: 0 calc(-0.5 * (var(--size-dot) - var(--ring)));
-  }
+  .dot--stopped, .dot--retired { --dot-h: var(--ring); background: var(--color-state-ended); border-radius: var(--radius-xs); }
   .dot--failed { background: var(--color-state-failed); border-radius: var(--radius-xs); rotate: 45deg; scale: 0.85; }
   .dot--owner { background: var(--color-owner); }
+  /* A square swatch of a project's hue, beside its name: a mark like a dot. */
+  .swatch {
+    display: inline-block; flex: none;
+    inline-size: var(--size-swatch); block-size: var(--size-swatch);
+    vertical-align: baseline;
+    translate: 0 calc(var(--size-swatch) / 2 - 0.5ex);
+    border-radius: var(--radius-xs);
+    background: var(--color-hue, var(--color-text-secondary));
+  }
   @keyframes dot-halo {
     0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--dot) 55%, transparent), inset 0 0 0 var(--ring) var(--dot); }
     100% { box-shadow: 0 0 0 var(--size-halo) transparent, inset 0 0 0 var(--ring) var(--dot); }
@@ -176,6 +191,14 @@
   .tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--color-text); }
   .tab[aria-selected="true"]::after, .tab[aria-current="page"]::after { background: var(--color-text); }
   .tab:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+  /* In a view bar the tabs fill its height, and the current one's mark sits
+     on the bar's lower edge, as the places of the thing the view shows. */
+  .tabs--bar {
+    align-self: stretch; block-size: var(--size-viewbar);
+    margin-block: calc(-1 * var(--space-2-5));
+    gap: var(--space-4); border-block-end: 0;
+  }
+  .tabs--bar .tab { block-size: auto; }
   .tab .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
 
   /* ---- Segmented control: one choice among a few, in place ---- */
@@ -437,8 +460,12 @@
   .meter__fill { background: var(--color-meter-fill); }
   .meter__reserve { background: var(--color-meter-reserve); }
   .meter__legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); color: var(--color-text-tertiary); }
-  .meter__key { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-  .meter__key::before { content: ""; inline-size: var(--size-swatch); block-size: var(--size-swatch); border-radius: var(--radius-xs); background: var(--color-meter-fill); }
+  .meter__key { display: inline-flex; align-items: baseline; gap: var(--space-1-5); }
+  .meter__key::before {
+    content: ""; flex: none; inline-size: var(--size-swatch); block-size: var(--size-swatch);
+    translate: 0 calc(var(--size-swatch) / 2 - 0.5ex);
+    border-radius: var(--radius-xs); background: var(--color-meter-fill);
+  }
   .meter__key--reserve::before { background: var(--color-meter-reserve); }
 
   /* ---- Disclosure: long text the owner opens when they want it ---- */
@@ -483,6 +510,19 @@
     @starting-style { opacity: 0; translate: 0 calc(-1 * var(--space-1)); }
   }
 
+  /* ---- Shimmer: text for work in progress ----
+     A light passes along the text while what it names is still running, the
+     one motion that says "under way" without a badge. Still, it reads as the
+     quieter text color. */
+  .shimmer {
+    color: transparent;
+    background: linear-gradient(90deg, var(--color-text-secondary) 0 40%, var(--color-text) 50%, var(--color-text-secondary) 60% 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    animation: shimmer var(--duration-shimmer) linear infinite;
+  }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
   /* ---- What a search found, marked in place ---- */
   ::highlight(search) { background-color: var(--color-accent-soft); color: var(--color-accent-text); }
 
@@ -511,10 +551,7 @@
     grid-template-columns: var(--size-dot) minmax(0, 1fr) auto var(--size-spend-column);
     align-items: baseline;
     column-gap: var(--space-2-5);
-    min-block-size: var(--size-control-sm);
   }
-  /* The dot sits on the baseline, so it lines up with the name's x-height. */
-  .agent-row > .dot { align-self: center; }
   .agent-row__name { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; }
   .agent-row__spend { text-align: end; font-size: var(--text-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 }

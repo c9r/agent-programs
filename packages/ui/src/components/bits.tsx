@@ -93,7 +93,7 @@ export function DoingLine({ v, agent, t, standalone }: { v: View; agent: Agent; 
     <p class={cls} title={source} data-running={d.running && live ? '' : undefined}>
       <span class="doing__verb">{verb[0]!.toUpperCase() + verb.slice(1)}</span>
       {d.tool && <code class="doing__tool">{d.tool}</code>}
-      <span class="doing__text"><InlineText text={d.text} /></span>
+      <span class={d.running && live ? 'doing__text shimmer' : 'doing__text'}><InlineText text={d.text} /></span>
       <span class="doing__when" data-quiet={quiet ? '' : undefined}>
         {quiet ? <>quiet since <Time ts={d.ts} /></> : <Time ts={d.ts} />}
       </span>

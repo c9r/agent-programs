@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { programLead } from '@ap/shared';
-import { Callout, Composer, Icon, LinkButton, RichText, Segmented, StatusDot, Time } from '../design/index.ts';
+import { Callout, Composer, Icon, LinkButton, RichText, Segmented, StatusDot, Time, ViewBar } from '../design/index.ts';
 import { post, type View } from '../lib/program.ts';
 import { ModelBadge } from './bits.tsx';
 
@@ -45,15 +45,11 @@ export function Chat({ v }: { v: View }) {
 
   return (
     <div class="chat">
-      <header class="chat__head">
-        <div class="chat__column chat__bar">
-          {lead && <StatusDot state={lead.state} />}
-          <h1 class="chat__title">{lead ? lead.name : 'Program lead'}</h1>
-          {lead && <ModelBadge model={lead.model} />}
-          {lead && <span class="t-meta">{lead.state}</span>}
-          {lead?.url && <span class="chat__end"><LinkButton href={lead.url} size="sm" variant="ghost" external>Open in Remote Control</LinkButton></span>}
-        </div>
-      </header>
+      <ViewBar width="chat"
+        title={lead ? <span class="chat__who"><StatusDot state={lead.state} />{lead.name}</span> : 'Program lead'}
+        context={lead && <>{lead.state}<ModelBadge model={lead.model} /></>}>
+        {lead?.url && <LinkButton href={lead.url} size="sm" variant="ghost" external>Open in Remote Control</LinkButton>}
+      </ViewBar>
 
       <div class="chat__scroll">
         <ol class="chat__column chat__turns" role="list" aria-label="Conversation">
@@ -81,7 +77,7 @@ export function Chat({ v }: { v: View }) {
             </li>
           ))}
           {lead?.state === 'working' && v.live && (
-            <li class="turn turn--status"><StatusDot state="working" /><span class="t-meta">{lead.name} is working</span></li>
+            <li class="turn turn--status"><StatusDot state="working" /><span class="t-small shimmer">{lead.name} is working</span></li>
           )}
           {lead && !turns.length && <li class="t-meta">Nothing said yet.</li>}
         </ol>
