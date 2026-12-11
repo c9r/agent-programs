@@ -8,15 +8,19 @@
 // Nothing here mentions roles to the lead.
 //
 //   node fixtures/live/roles.ts [--budget 40] [--hours 3]
+//   node fixtures/live/roles.ts --resume <root> [--hours 3]
 //
-// The run ends when no agent is live, after --hours, or when a file named
-// `stop` appears in the run's folder. It keeps the event log and summary in
+// The run ends when no agent is live, after --hours from the program's start,
+// or when a file named `stop` appears in the run's folder. A file named
+// `detach` ends only this script: the daemon closes, sessions are left to
+// resume, and --resume picks the program up with every agent's memory, on
+// whatever platform code is current. It keeps the event log and summary in
 // fixtures/runs/, with the three repositories as git bundles and the guide
 // each agent's session composed, asked as that agent when it started and at
 // the end.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -27,11 +31,13 @@ import { checkWhoami, type Run } from './harness.ts';
 const { values } = parseArgs({ options: {
   budget: { type: 'string', default: '40' },
   hours: { type: 'string', default: '3' },
+  resume: { type: 'string' },
 } });
+const RESUME = values.resume !== undefined;
 const BUDGET = Number(values.budget);
 const HERE = new URL('../cadence/', import.meta.url).pathname;
-const name = `roles-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
-const root = join(homedir(), '.agent-programs', 'cadence', name);
+const root = values.resume ?? join(homedir(), '.agent-programs', 'cadence', `roles-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`);
+const name = basename(root);
 const record = new URL(`../runs/${name}/`, import.meta.url).pathname;
 mkdirSync(join(record, 'guides'), { recursive: true });
 
@@ -46,15 +52,18 @@ const reach: Reach = {
 };
 
 const ws = new Workspace(root, reach);
-foundProgram(ws, readFileSync(join(HERE, 'CHARTER.md'), 'utf8'));
-for (const repo of ['cadence', 'cadence-site']) {
-  createRepository(join(ws.repos, `${repo}.git`), (dir) => cpSync(join(HERE, repo), dir, { recursive: true }), `${repo}: start`);
+if (!RESUME) {
+  foundProgram(ws, readFileSync(join(HERE, 'CHARTER.md'), 'utf8'));
+  for (const repo of ['cadence', 'cadence-site']) {
+    createRepository(join(ws.repos, `${repo}.git`), (dir) => cpSync(join(HERE, repo), dir, { recursive: true }), `${repo}: start`);
+  }
 }
 
 const d = await startDaemon({ root, reach, remoteControl: false });
 const { daemon } = d;
 const store = daemon.store;
-const t0 = Date.now();
+// The run's clock starts when the program did.
+const t0 = RESUME ? Date.parse(store.events()[0]!.ts) : Date.now();
 const who = (id: string) => daemon.state.agents[id]?.name ?? id;
 const log = (line: string) => {
   const stamped = `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m ${line}`;
@@ -120,16 +129,24 @@ const BRIEF = [
 ].join(' ');
 const GOAL = "cadence's main has the library and CLI with tests anyone can run that show its next runs are right; cadence-site's main has the site, built from a named cadence commit; the program repository is the program's own; and you have told the owner in a few lines where it stands.";
 
-daemon.createProgram({ name: 'cadence', budget: BUDGET, maxDepth: 2, maxLocal: 6, maxCloud: 0, defaultModel: 'opus' });
-await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+if (!RESUME) {
+  daemon.createProgram({ name: 'cadence', budget: BUDGET, maxDepth: 2, maxLocal: 6, maxCloud: 0, defaultModel: 'opus' });
+  await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF, goal: GOAL });
+}
 writeFileSync(join(root, 'owner.txt'), `owner API: ${d.ownerUrl}\nUI login (works once): ${d.loginUrl()}\n`);
-log(`started: ${root}; owner API ${d.ownerUrl}`);
+log(`${RESUME ? 'resumed' : 'started'}: ${root}; owner API ${d.ownerUrl}`);
 
 let stopReason = '';
 const end = t0 + Number(values.hours) * 3600_000;
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { stopReason ||= `signal ${sig}`; });
 while (!stopReason) {
   await new Promise((r) => setTimeout(r, 5000));
+  if (existsSync(join(root, 'detach'))) {
+    rmSync(join(root, 'detach'));
+    log('detaching: sessions are left to resume with --resume');
+    await d.close();
+    process.exit(0);
+  }
   if (existsSync(join(root, 'stop'))) stopReason = 'stopped by the owner';
   else if (Date.now() > end) stopReason = `${values.hours} hours`;
   else if (!Object.values(daemon.state.agents).some((a) => LIVE.has(a.state))) stopReason = 'no live agents';
