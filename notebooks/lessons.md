@@ -75,7 +75,7 @@ The same holds one level up, and the owner proved it three times. The program le
 - Approve with conditions stated as checks ("approved pending api and battery green").
 - Review what the owner will look at: whole screens, both themes, both widths, every state.
 
-### A finding that doesn't become a rule and a test comes back
+### A measurable defect that doesn't become a test comes back
 
 web-lead's account of the header (web.md) is the clearest case. The team fixed the reported instance twice, and the same pattern stayed in two other places until an audit. The findings that became tests never recurred:
 - contrast over tokens;
@@ -84,6 +84,8 @@ web-lead's account of the header (web.md) is the clearest case. The team fixed t
 - the subrequest audit.
 
 The measured audit, a counter on every response with a fixed ceiling per route where an unlisted route fails, was the program lead's model of review turned into a test (ci.md, platform.md).
+
+What this doesn't extend to is judgment. On December 11 the same habit, applied to design, sank three rounds of githost's identity: each criticism from the owner became a written rule ("structure is felt, not seen", no box per section, headings no larger than 20px, one filled button per view), every page obeyed them, and nobody looked at a whole page. The owner called the result "the absence of a design". A test can hold a measured floor such as contrast or a baseline; a rule about how something should look decides every page in advance and stops anyone looking. The lead withdrew its "each finding becomes a rule" lesson and its design rules that day, in favor of judging screens by eye.
 
 ### Paraphrase gains authority as it travels down
 
