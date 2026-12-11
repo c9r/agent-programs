@@ -452,8 +452,9 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Happened:**
 - The power log showed Chrome creating `NoDisplaySleepAssertion` locks 950 to 1,679 times an hour through the evening of December 10, from githost's gates (Chrome for Testing under `node --test`), its design studio's capture batches and this repository's own design agents. The display, set to sleep after 5 idle minutes, never got 5 minutes: after midnight the longest gap was about 4.
 - The probe's one screenshot created exactly one lock, named "Capturing", and released it when the capture ended. Launching Chrome and loading the page created none.
+- githost's design-gate then found the way around it: a frame from a DevTools screencast (`Page.startScreencast`) comes from a frame-sink video capturer and takes no lock, while `Page.captureScreenshot` raises Chromium's capturer count with stay-awake set (`WebContentsImpl::IncrementCapturerCount`). It measured 0 assertions with `pmset`, and frames byte-identical to screenshots (githost `tests/ui/shoot.mjs`, landed with #121 at `ba6f0f86`). Not measured on this side.
 - Asked about caffeinate earlier, the owner's side read `pmset -g assertions`, which shows only the locks held at that instant, saw none for the display, and said nothing held it awake. The log over time was the right instrument.
 
 **Means:**
-- On an owner's machine, screenshots have a cost beyond time: each one wakes the owner's display. A program that reviews UI by looking at it should count its captures, batch them, and skip them when nothing visible changed. No Chrome flag here avoids the lock.
+- On an owner's machine, screenshots have a cost beyond time: each one wakes the owner's display. Capture with screencast frames, which take no lock, and only as often as there's something to look at. The role guides say so where they describe the program's browser.
 - *Reverse if:* agents' browsers move off the owner's display session (a container, a remote browser, or cloud agents).
