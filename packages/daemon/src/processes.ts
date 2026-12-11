@@ -104,8 +104,13 @@ function childrenOf(snap: Snapshot): Map<number, number[]> {
   return children;
 }
 
+/**
+ * A Claude Code session: the `claude` launcher, or a version it installed,
+ * `…/claude/versions/<version>`, which is what a background session runs.
+ */
 function isClaude(command: string): boolean {
-  return basename(command.split(' ', 1)[0]!) === 'claude';
+  const exe = command.split(' ', 1)[0]!;
+  return basename(exe) === 'claude' || /\/claude\/versions\/[^/]+$/.test(exe);
 }
 
 /** `[[dd-]hh:]mm:ss`, as ps prints a process's elapsed time. */

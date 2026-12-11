@@ -59,11 +59,17 @@ test('processes: which trees are strays', () => {
     proc(600, 1, 600, '/bin/zsh -l'),
     proc(601, 600, 600, '/Users/x/.local/bin/claude'),
     proc(602, 600, 60, 'node other.js'),
-  ], { alpha: [101, 102, 200, 201, 300, 401, 502, 602] });
+    // A background session, which runs a version Claude Code installed, here
+    // under a system shell at launchd: missing it would take the session too.
+    proc(699, 1, 600, '/bin/zsh -l'),
+    proc(700, 699, 600, '/Users/x/.local/share/claude/versions/2.1.345 --resume s.jsonl'),
+    proc(701, 700, 60, '/bin/zsh -c gate'),
+    proc(702, 701, 60, 'node gate.mjs'),
+  ], { alpha: [101, 102, 200, 201, 300, 401, 502, 602, 702] });
   assert.deepEqual(pids(strays(snap, 'alpha', 30 * min)), [200, 201, 400, 401]);
   assert.deepEqual(pids(strays(snap, 'alpha', 0)), [200, 201, 300, 400, 401]);
   // A stopped agent's: everything marked, what it started, and its strays.
-  assert.deepEqual(pids(allOf(snap, 'alpha')), [101, 102, 200, 201, 300, 400, 401, 502, 602]);
+  assert.deepEqual(pids(allOf(snap, 'alpha')), [101, 102, 200, 201, 300, 400, 401, 502, 602, 702]);
 });
 
 test('processes: an agent\'s are told by its TMPDIR, and a stray is found on this machine', async () => {
