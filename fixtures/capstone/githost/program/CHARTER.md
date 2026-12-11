@@ -39,7 +39,7 @@ The battery clones, fetches and pushes. It checks that readers and outsiders are
 
 ## Reserved calls
 
-Only the owner decides these. Bring them to the owner with your recommendation:
+The owner decides these: by asking for one, by handing it to the lead, or when it is brought to them with a recommendation. Anything the owner asks for is already decided.
 
 - Deploying anything to Cloudflare, and any spending there: propose what and the budget, and the owner approves.
 - Changing the acceptance interface.

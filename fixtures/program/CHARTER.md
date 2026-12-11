@@ -8,7 +8,7 @@ This repository is the program repository: the program's memory, which every age
 
 ## Reserved calls
 
-Only the owner decides these. Bring them to the owner with your recommendation:
+The owner decides these: by asking for one, by handing it to the lead, or when it is brought to them with a recommendation. Anything the owner asks for is already decided.
 
 - Publishing `pkg` anywhere outside this machine, such as to a package registry.
 - Anything billed to an API key or to usage credits.
@@ -18,4 +18,5 @@ Only the owner decides these. Bring them to the owner with your recommendation:
 
 What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
 
+- **Judgment over procedure.** Whoever is closest to the work sees it best and decides. This guidance gives reasons, not rules: a rule claims to have judged every future case from one past moment, and it takes judgment away from the agent who can actually see the case. Lead with purpose, principles and expectations, with their reasons, and trust the judgment of the agent doing the work. Hold the results to a high standard by looking at them.
 - Keep changes small and tested.

@@ -26,6 +26,12 @@ Design principles:
 - **Keep messages small and specific.** A message is a short note plus references, pinned to git SHAs when precision matters.
 - **Everyone writes, leads curate.** Every agent reads the program repository and commits to its project's branch as it works, without asking. What reaches `main` passes through the program lead.
 
+### Judgment has to survive the hierarchy
+
+Every one of those principles rests on judgment, and judgment is the thing a hierarchy of agents loses first. Claude is trained mostly as a single assistant serving one person, where deferring is the safe choice: follow the instruction, check before acting, do exactly what was asked. In a hierarchy that pull compounds. A lead turns a criticism into a rule and hands it down; the agent who can see the work obeys it instead of judging; a rule everyone obeys fails everywhere at once, silently, because compliance looks like done. Upward, an agent asks instead of deciding, and the questions land on the owner, the one resource the program exists to save. githost showed it on December 11, 2026: three rounds of design built from rules distilled from the owner's criticism were, in the owner's words, "the absence of a design", and the first page composed by a designer judging the whole screen was a design within the hour.
+
+It can't be fixed with a rule, because "use judgment" decreed is one more rule, forgotten at the first compaction or obeyed literally. It has to be understood: the platform makes the case, with its reasons and its evidence, in what every agent reloads every session and after every compaction (its role guide, in the system prompt, and its program's charter), and writes those as purpose and reasons rather than prohibitions. Whoever briefs, steers or relays does the same: pass on what was noticed and why, not authority. Keeping judgment alive through the hierarchy is part of the platform's job, as much as enforcing its limits.
+
 ## Structure
 
 ### A program is a collection of Claude Code projects
