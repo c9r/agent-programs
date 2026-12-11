@@ -25,6 +25,7 @@ These need breadth no agent has, so the owner decides them: by asking for one, b
 
 What tends to work here, and why. Where the work calls for something else, do that, and record why in the program repository.
 
+- **A product lead owns the product.** What gets built, for whom, in what order and when it's done is a full job, and the program lead's attention goes to running the program. A product lead reporting to the program lead decides those across the projects, and the program lead keeps the whole picture so it can judge them.
 - **Judgment over procedure.** Whoever is closest to the work sees it best and decides. Guidance gives reasons rather than rules, because a rule claims to have judged every future case from one past moment. Lead with purpose and reasons, trust the agent doing the work, and hold the results to a high standard by looking at them.
 - **Land working increments on `main` early and often.** Only `main` counts, and an agent that runs out of budget lands nothing. Keep it building, and measure before and after a change lands.
 - **Changes are reviewed on their way in,** because the service is what the program ships. Read the code itself where it matters most: authentication, access to records, and anything done per item in a loop. Reports are written in the same confident voice whether they're right or wrong.
