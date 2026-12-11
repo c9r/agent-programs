@@ -30,6 +30,11 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **GitHub:** the program lead publishes both repositories itself with deploy keys in `agents/lead/.github/`; the program repository's public copy is rewritten by `publish-program.sh` first, and should leave out `.claude/plugins/backend`.
   - **The owner's side** plays the program-eval's part by hand: it reads the log, reports each event to the owner, sends the lead observations, and cleans up after agents that end (build output of ended agents deleted when the disk runs low; 13 to 17 GB free through the afternoon).
 
+- **Three agents of the owner's side are working, each in its own worktree:**
+  - the UI rebuilt as a server-first Astro app, with transcripts that read as a chat, a layout that works at every width, and every page looked at whole;
+  - the capture the program-eval needs: who typed each owner message, the owner's Remote Control conversation with the lead, the role and charter version per session, and transcript retention;
+  - a live run of a fresh program on a real charter, to see a lead define roles of its own and lead agents in them.
+
 ## Built
 
 `shared`, `mcp` (the `program` server and the `program-mod`), `daemon` (store, gate, owner API, local, lead, cloud and scripted backends, the relay Worker and the daemon's link to it, git over HTTP, workspace with configurable reach, sandbox, push hooks, transcript and repository views, `pnpm daemon --fixture`), `ui` (redesigned on December 10, reviewed against githost's live log: three voices in type, a hue per project, the pulse of each project's work over time; decisions in `notebooks/ui.md`), the fixture with scripted and live runs, and the capstone (`fixtures/capstone/`): sqllogictest and test262 runners checked against SQLite and V8, hidden splits, engine skeletons, and a harness that runs the arms as depth settings, scores in a sandbox.
