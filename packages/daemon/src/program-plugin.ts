@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { Agent, OwnerPlugin } from '@ap/shared';
 import type { AgentDirs } from './workspace.ts';
 
 /** What a program can share with its agents through its repository's `.claude/`. */
@@ -100,4 +102,37 @@ export function defang(text: string): string {
   // Inline shell is `!` before a backtick, on one line or many, or a fence
   // opened with ```!. No `!` stays before a backtick.
   return front + body.replace(/!+(?=`)/g, '');
+}
+
+/**
+ * The folders of the owner's plugins an agent gets: those for every agent, and
+ * those for its project. An installed id resolves through the owner's Claude
+ * Code to its current version; one that isn't installed is left out.
+ */
+export function pluginsFor(agent: Agent, plugins: OwnerPlugin[] = [], installed = join(homedir(), '.claude', 'plugins', 'installed_plugins.json')): string[] {
+  let records: Record<string, Array<{ installPath?: string }>> = {};
+  try { records = JSON.parse(readFileSync(installed, 'utf8')).plugins ?? {}; } catch { /* nothing installed */ }
+  return plugins
+    .filter((p) => !p.projects || (agent.project !== null && p.projects.includes(agent.project)))
+    .map((p) => isAbsolute(p.plugin) ? p.plugin : records[p.plugin]?.[0]?.installPath)
+    .filter((d): d is string => !!d && existsSync(join(d, '.claude-plugin', 'plugin.json')));
+}
+
+/**
+ * Copies of the owner's plugins into the agent's session folder, where its
+ * sandbox can read their references: the manifest, skills, subagents and
+ * commands, without hooks or servers, which would run outside the sandbox.
+ * The owner chose them, but the boundary is the platform's either way.
+ */
+export function ownerPlugins(dirs: AgentDirs, sources: string[] = []): string[] {
+  const root = join(dirs.root, '.session', 'owner-plugins');
+  rmSync(root, { recursive: true, force: true });
+  return sources.map((src) => {
+    const manifest = JSON.parse(readFileSync(join(src, '.claude-plugin', 'plugin.json'), 'utf8'));
+    const to = join(root, basename(dirname(src)) + '-' + basename(src));
+    mkdirSync(join(to, '.claude-plugin'), { recursive: true });
+    writeFileSync(join(to, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: manifest.name, description: manifest.description, version: manifest.version }, null, 2));
+    for (const part of PARTS) if (existsSync(join(src, part))) cpSync(join(src, part), join(to, part), { recursive: true, dereference: true });
+    return to;
+  });
 }

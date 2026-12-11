@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { query, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Agent } from '@ap/shared';
 import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import { programPlugin } from '../program-plugin.ts';
+import { ownerPlugins, programPlugin } from '../program-plugin.ts';
 import { MOD_DIR, type Workspace } from '../workspace.ts';
 
 interface Running {
@@ -37,6 +37,7 @@ export class LocalBackend implements SessionBackend {
     const dirs = this.ws.prepare(agent, spec.token);
     const settings = this.ws.settings(dirs);
     const program = programPlugin(dirs);
+    const owned = ownerPlugins(dirs, spec.plugins);
     const log = join(dirs.root, '.session', 'sdk.log');
     writeFileSync(join(dirs.root, '.session', 'settings.json'), JSON.stringify(settings, null, 2));
 
@@ -65,7 +66,7 @@ export class LocalBackend implements SessionBackend {
         settings: settings as any,
         sandbox: settings.sandbox as any,
         permissionMode: 'dontAsk',
-        plugins: [{ type: 'local', path: MOD_DIR }, ...(program ? [{ type: 'local' as const, path: program }] : [])],
+        plugins: [{ type: 'local', path: MOD_DIR }, ...(program ? [{ type: 'local' as const, path: program }] : []), ...owned.map((path) => ({ type: 'local' as const, path }))],
         mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),

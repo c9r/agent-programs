@@ -6,6 +6,8 @@ export interface SessionSpec {
   token: string;
   /** Continue the agent's existing session instead of starting one with its brief. */
   resume: boolean;
+  /** Folders of the owner's plugins this agent gets (see `ownerPlugins`). */
+  plugins?: string[];
 }
 
 /** How a backend tells the daemon what became of a session it runs. */
