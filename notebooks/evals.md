@@ -130,6 +130,10 @@ A program eval is many small evals, composed the way the program is. At the leav
 
 Composing is a judgment, not an average. Each level adds what only it can see. A project can be made of sound decisions and still miss its purpose, because the parts didn't add up: work fell between two workers, two projects pulled in different directions, nobody owned what mattered most. So the evaluator at each level reads the evals below it, with their evidence, and asks the question that level answers: did this project serve its purpose, did this program serve its owner.
 
+Running it is a search, then a fan-out, then the composing. Agents first search the record for what deserves an eval: the decisions, the steers, the briefs, the handoffs, the claims. Each one found becomes a scoped eval, made from a family of kinds (a decision, a steer, a claim checked against evidence), and the kinds grow as the record shows new ones. The owner's own corrections are the best seed for them, since each names a failure someone cared about. The evals run in parallel, and their results are composed up the tree.
+
+The search is the step most likely to fail quietly. An eval can't judge a decision nobody found, and the hardest ones to find are absences: a decision nobody made, a steer that never reached the agent it concerned, a check nobody ran. So the search gets evaluated too, by its recall against a casebook built by hand.
+
 The tree carries the risk the program's own hierarchy does. A summary of summaries drifts from the evidence, and a reading gets bigger or smaller as it travels up, like a relayed steer. Two things guard against it. Every conclusion cites the decisions under it, so the owner can follow any judgment down to what happened. And the leaves are calibrated against the owner's own verdicts before anything is built on them.
 
 ### The owner's questions, one by one
