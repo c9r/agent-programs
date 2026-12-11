@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useContext, useMemo, useState } from 'preact/hooks';
 import { agentByName, type Message } from '@ap/shared';
 import { Button, ClockContext, Empty, Expandable, Icon, RichText, Segmented, Time, dayLabel } from '../design/index.ts';
@@ -61,10 +62,10 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
               const day = new Date(m.ts).toDateString();
               const head = i === 0 || new Date(page[i - 1]!.ts).toDateString() !== day;
               return (
-                <>
+                <Fragment key={m.id}>
                   {head && <li class="messages__day t-label">{dayLabel(m.ts, clock)}</li>}
                   <MessageRow v={v} m={m} />
-                </>
+                </Fragment>
               );
             })}
           </ol>
@@ -85,14 +86,13 @@ function MessageRow({ v, m }: { v: View; m: Message }) {
   const from = m.from === 'owner' ? undefined : agentByName(s, m.from);
   const dir = m.direction as Dir;
   return (
-    <li class="message hued" style={hueStyle(hueOf(s, from?.project))} data-owner={m.from === 'owner' || m.to.includes('owner') || undefined}>
+    <li class="message hued arrives" style={hueStyle(hueOf(s, from?.project))} data-owner={m.from === 'owner' || m.to.includes('owner') || undefined}>
       <p class="message__meta">
         <span class="message__time t-meta"><Time ts={m.ts} format="time" /></span>
         <span class="message__who">
           <AgentLink name={m.from} />
           <span class="message__dir" title={`${LABEL[dir]} the org chart`}><Icon name={dir} size="sm" label={LABEL[dir]} /></span>
-          <Names names={m.to} />
-          {m.via && <span class="t-meta"> · via {m.via}</span>}
+          <span><Names names={m.to} />{m.via && <span class="t-meta"> · via {m.via}</span>}</span>
         </span>
       </p>
       <div class="message__body">

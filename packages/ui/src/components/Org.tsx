@@ -132,7 +132,7 @@ function Panel({ v, a, tab: asked }: { v: View; a: Agent; tab?: string }) {
       <header class="agent-panel__head">
         <p class="agent-panel__kicker t-meta">
           <span class="agent-panel__swatch" />
-          {ROLE[a.role]}{a.project ? <> of <span class="agent-panel__project">{a.project}</span></> : ''}
+          <span>{ROLE[a.role]}{a.project ? <> of <span class="agent-panel__project">{a.project}</span></> : ''}</span>
         </p>
         <div class="agent-panel__title">
           <h2>{a.name}</h2>
@@ -223,8 +223,9 @@ export function Org({ v, selected, tab }: { v: View; selected?: string; tab?: st
   const c: TreeCtx = { s, selected: chosen?.name, dim, act, from, to };
   // An agent chosen from elsewhere (a link in a message) is brought into view.
   useEffect(() => {
-    document.querySelector('.org-node[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, [chosen?.name]);
+    const id = requestAnimationFrame(() => document.querySelector('.org-node[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(id);
+  }, [chosen?.name, roots.length]);
   const live = Object.values(s.agents).filter((a) => LIVE.has(a.state)).length;
   return (
     <div class="page page--wide">
@@ -237,8 +238,8 @@ export function Org({ v, selected, tab }: { v: View; selected?: string; tab?: st
           <section class="org-tree" aria-label="Org chart">
             <div class="org-tree__head t-meta">
               <span class="org-tree__owner"><StatusDot state="owner" />owner</span>
-              <span class="org-tree__axis"><span>{to - from >= 86_400_000 ? '24 hours ago' : 'start'}</span><span>{clock.live ? 'now' : 'end'}</span></span>
-              <span class="org-tree__spend">{live} live</span>
+              <span class="org-tree__axis"><span>{to - from >= 86_400_000 ? '−24h' : 'start'}</span><span>{clock.live ? 'now' : 'end'}</span></span>
+              <span class="org-tree__spend">{live > 0 && `${live} live`}</span>
             </div>
             <ul class="org-tree__group org-tree__group--root" role="list">
               {roots.map((r) => <Node c={c} a={r} />)}

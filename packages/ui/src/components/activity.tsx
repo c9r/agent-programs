@@ -1,5 +1,6 @@
 import type { ProgramEvent, ProgramState } from '@ap/shared';
 import { branchOf } from '@ap/shared';
+import { Fragment } from 'preact';
 import { useContext, useState } from 'preact/hooks';
 import { Button, ClockContext, Empty, InlineText, List, ListFoot, ListRow, Time, dayLabel } from '../design/index.ts';
 import { ROLE, money, nameOf } from '../lib/program.ts';
@@ -64,13 +65,13 @@ export function Activity({ s, events, limit }: { s: ProgramState; events: Progra
           const day = new Date(e.ts).toDateString();
           const head = dated && (i === 0 || new Date(shown[i - 1]!.e.ts).toDateString() !== day);
           return (
-            <>
+            <Fragment key={e.seq}>
               {head && <ListRow class="list__day"><span class="t-label">{dayLabel(e.ts, clock)}</span></ListRow>}
-              <ListRow class="decision" key={e.seq}>
+              <ListRow class="decision arrives">
                 <span class="decision__time t-meta"><Time ts={e.ts} format="time" /></span>
                 <span class="decision__text">{text}</span>
               </ListRow>
-            </>
+            </Fragment>
           );
         })}
       </List>

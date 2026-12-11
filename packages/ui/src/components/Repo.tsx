@@ -87,7 +87,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
                           {u && (
                             <span class="commit__landed">
                               <Icon name="landed" size="sm" />
-                              {(u.data.pusher ?? nameOf(s, u.actor)) === c.author ? 'landed' : <>landed by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /></>} · {told.length ? <>told <Names names={told} /></> : 'told no one'}
+                              <span>{(u.data.pusher ?? nameOf(s, u.actor)) === c.author ? 'landed' : <>landed by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /></>} · {told.length ? <>told <Names names={told} /></> : 'told no one'}</span>
                             </span>
                           )}
                         </p>

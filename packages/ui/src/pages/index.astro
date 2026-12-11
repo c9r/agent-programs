@@ -2,17 +2,13 @@
 import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/newsreader/opsz-italic.css';
 import '@fontsource-variable/funnel-sans/index.css';
-import '@fontsource-variable/instrument-sans/index.css';
-import '@fontsource-variable/host-grotesk/index.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
-import '@fontsource-variable/spline-sans-mono/index.css';
 import '../design/layers.css';
 import '../design/tokens.css';
 import '../design/base.css';
 import '../design/layout.css';
 import '../design/components.css';
 import '../styles/views.css';
-import '../design/tries.css';
 import App from '../components/App.tsx';
 ---
 <!doctype html>
@@ -27,9 +23,6 @@ import App from '../components/App.tsx';
       // before the first paint, so a dark page never flashes light.
       const theme = localStorage.getItem('theme');
       if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-      // Design tries: ?try=<name> sets data-try on the root, for comparing variants.
-      const t = new URLSearchParams(location.search).get('try');
-      if (t) document.documentElement.dataset.try = t;
     </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23c8643c'/></svg>" />
   </head>

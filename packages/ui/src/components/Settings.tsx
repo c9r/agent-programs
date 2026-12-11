@@ -154,7 +154,7 @@ function Program({ v }: { v: View }) {
             </span>
             {bad[k] && <span class="t-small t-danger" id={`limit-${k}-err`}>{bad[k]}</span>}
           </>
-        : <span class="setting__value">{prefix}{d[k]}</span>}
+        : <span class="setting__value">{prefix}{Number.isFinite(Number(d[k])) ? Number(d[k]).toLocaleString('en-US') : d[k]}</span>}
     </Setting>
   );
   return (
@@ -269,7 +269,7 @@ export function Settings({ v, section }: { v: View; section?: string }) {
         <h1>Settings</h1>
       </header>
       <div class="settings">
-        <NavList label="Settings" items={SECTIONS.map((x) => ({ href: `#/settings/${x.key}`, label: x.label, current: x.key === current }))} />
+        <NavList label="Settings" on="sheet" items={SECTIONS.map((x) => ({ href: `#/settings/${x.key}`, label: x.label, current: x.key === current }))} />
         <div class="settings__body">
           {current === 'appearance' && <Appearance />}
           {current === 'program' && <Program v={v} />}

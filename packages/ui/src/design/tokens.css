@@ -24,6 +24,7 @@
        the content blurred beneath it. */
     --color-material: light-dark(oklch(0.984 0.005 85 / 0.82), oklch(0.208 0.006 70 / 0.8));
     --blur-material: 14px;
+    --blur-scrim: 2px;
 
     /* ---- Text, by emphasis ---- */
     --color-text: light-dark(oklch(0.235 0.012 65), oklch(0.94 0.008 85));
@@ -196,10 +197,22 @@
     --size-input-number: 112px;
     --size-sheet-gap: 8px;
     /* The pulse: a lane per stream, a label column, the axis under them. */
-    --size-pulse-lane: 30px;
+    --size-pulse-lane: 36px;
     --size-pulse-label: 112px;
     --size-pulse-axis: 22px;
     --size-lane: 120px;
+    --size-mark: 6px;
+    --size-dot-lg: 11px;
+    --size-halo-lg: 7px;
+    --size-figure-min: 240px;
+    --size-search-min: 200px;
+    --size-select-min: 140px;
+    /* Strokes in a drawing, unitless as SVG takes them. */
+    --stroke-hair: 1;
+    --stroke-line: 1.25;
+    --stroke-mark: 1.5;
+    --dash: 2 2;
+    --size-lane-narrow: 72px;
     /* The appearance miniature's proportions: a drawing of the UI. */
     --mini-side: 30%;
     --mini-cut-top: 62%;

@@ -254,22 +254,10 @@ importers:
       '@fontsource-variable/funnel-sans':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/host-grotesk':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/instrument-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/newsreader':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/schibsted-grotesk':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/spline-sans-mono':
         specifier: ^5.3.1
         version: 5.3.1
       astro:
@@ -846,23 +834,11 @@ packages:
   '@fontsource-variable/funnel-sans@5.3.1':
     resolution: {integrity: sha512-7LFRRfP7oJc16Z78xmHuDRD4Q3NmgZhKC+JfVnb/QvsGrWiqEjFsSQiqjTpBn/29BOyd0m1EzxZfKWkTRJ2wMQ==}
 
-  '@fontsource-variable/host-grotesk@5.3.1':
-    resolution: {integrity: sha512-tIMo3xWZ8VIZTXdnD7RGBTb4AuiyGOeoyaMLAbPu1bH1hM4mH9HZTHRv3rvg6HsJ3TTHTpKqdKafV+tmN74GAg==}
-
-  '@fontsource-variable/instrument-sans@5.3.1':
-    resolution: {integrity: sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==}
-
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
   '@fontsource-variable/newsreader@5.3.1':
     resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
-
-  '@fontsource-variable/schibsted-grotesk@5.3.1':
-    resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
-
-  '@fontsource-variable/spline-sans-mono@5.3.1':
-    resolution: {integrity: sha512-MvYfJVplqIhi70lM5+B5YX7iMrZ72l0273LDaNrx2m04wtK8sVQDH5GiF/HrjCNNtHzM1pwI4N005p5tVGu2KQ==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -3445,17 +3421,9 @@ snapshots:
 
   '@fontsource-variable/funnel-sans@5.3.1': {}
 
-  '@fontsource-variable/host-grotesk@5.3.1': {}
-
-  '@fontsource-variable/instrument-sans@5.3.1': {}
-
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@fontsource-variable/newsreader@5.3.1': {}
-
-  '@fontsource-variable/schibsted-grotesk@5.3.1': {}
-
-  '@fontsource-variable/spline-sans-mono@5.3.1': {}
 
   '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:

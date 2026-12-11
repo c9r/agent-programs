@@ -64,7 +64,7 @@ function Facts({ v, lead }: { v: View; lead: Agent | undefined }) {
         </dd>
       </div>
       <div class="fact">
-        <dt>Landed, last day</dt>
+        <dt>Landed in 24 hours</dt>
         <dd class="fact__figure t-num">{today}</dd>
         <dd class="fact__sub t-num">{landings.length} on deliverables in all</dd>
       </div>
@@ -315,8 +315,8 @@ export function Home({ v }: { v: View }) {
     <div class="page page--wide">
       <header class="masthead">
         <h1 class="masthead__name">{s.settings?.name ?? 'Program'}</h1>
-        {lead?.goal && <p class="masthead__goal"><InlineText text={lead.goal} /></p>}
-        {s.settings && <Facts v={v} lead={lead} />}
+        {lead?.goal && <div class="masthead__goal"><Expandable lines={3}><InlineText text={lead.goal} /></Expandable></div>}
+        {s.settings && lead && <Facts v={v} lead={lead} />}
       </header>
 
       {v.live && s.settings && !lead && <div class="section"><StartLead /></div>}

@@ -1,5 +1,5 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LIVE, agentByName, type ProgramState } from '@ap/shared';
+import { LIVE, agentByName } from '@ap/shared';
 import { ClockContext, Segmented, formatTime } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { activityOf, density, spansOf, streamsOf, tickLabel, ticks, type Activity } from '../lib/pulse.ts';
@@ -64,11 +64,10 @@ export function Pulse({ v }: { v: View }) {
   const ceiling = Math.ceil(max);
 
   const x = (t: number) => ((t - from) / (end - from)) * width;
-  const laneH = 30;
+  const laneH = 36;
   const axis = ticks(from, end, width);
   const step = axis.length > 1 ? axis[1]! - axis[0]! : HOUR;
   const at = hover === null ? null : from + (hover / width) * (end - from);
-  const binAt = at === null ? null : Math.min(bins - 1, Math.max(0, Math.floor(((at - from) / (end - from)) * bins)));
 
   // What landed on a deliverable's main; the program repository's main moves
   // with every record the lead curates, which would bury the work.
@@ -97,15 +96,18 @@ export function Pulse({ v }: { v: View }) {
       <div class="pulse__grid">
         <div class="pulse__labels" aria-hidden="true">
           <div class="pulse__label pulse__label--talk"><span class="pulse__name">you and the lead</span></div>
-          {lanes.map(({ st, values }) => {
-            const live = st.agents.filter((ag) => ag.state === 'working').length;
-            const shown = binAt !== null ? values[binAt]! : live;
+          {lanes.map(({ st }) => {
+            // Under the pointer, how many of the stream's agents were working at
+            // that moment; otherwise how many are now.
+            const shown = at !== null
+              ? st.agents.filter((ag) => spansOf(a, ag.id, end).some((sp) => sp.start <= at && sp.end >= at)).length
+              : st.agents.filter((ag) => ag.state === 'working').length;
             const any = st.agents.some((ag) => LIVE.has(ag.state));
             return (
               <a class="pulse__label hued" style={hueStyle(hueOf(s, st.project))} href={`#/org/${encodeURIComponent((st.agents.find((ag) => ag.role !== 'worker') ?? st.agents[0])?.name ?? '')}`} data-ended={!any || undefined}>
                 <span class="pulse__swatch" />
                 <span class="pulse__name">{st.label}</span>
-                <span class="pulse__count t-num">{shown >= 0.05 ? (binAt !== null ? shown.toFixed(1) : shown) : ''}</span>
+                <span class="pulse__count t-num" title={shown ? `${shown} working` : undefined}>{shown || ''}</span>
               </a>
             );
           })}
