@@ -32,7 +32,7 @@ Milestones 1 through 5 are done: each has a live run on the fixture that shows i
 
 ## Next
 
-1. **Restart githost's harness onto the process sweep** (design.md, "Processes") and the clones without upstream tracking (`3d682ea`), at a moment no landing is in flight. Until then the owner's session ends leftover processes by hand.
+1. **Restart githost's harness onto the process sweep** (design.md, "Processes") and the clones without upstream tracking (`3d682ea`), when the program next needs a restart or goes quiet: at 03:57 UTC fifteen agents had commands running, a 45-minute scale measurement among them, and a restart would cut them all short. Until then the owner's session runs the same sweep from `processes.ts` every five minutes, for live agents' trees left behind 30 minutes or more, from its scratchpad (`sweep.ts`, logging to `sweep.log`).
 
 2. **Finish revalidating agent-programs-4's work** (session `eceaceed`). Reviewed and fixed: delivery (E23), agents' lifecycles (`3a81926`), the security boundary (`289f238`, `5cbe7ec`, `0dd00ba`), and the guides and charters (`385207d`); `notebooks/build.md` has what was found. The security review's findings are all closed: the last two are a branch rewound or deleted keeping its tip under `refs/archive` (`a9d0923`), and agents no longer writing inside the owner's sessions' folders (checked by `tmpdir-smoke.ts`). Both reached githost at its 07:14 restart. Commit authors stay what git says, a claim; pushes are attributed by token.
 3. **A second memory check,** once the handover lines have been kept for a while: retire another worker mid-work and see whether its successor carries on without redoing anything.
