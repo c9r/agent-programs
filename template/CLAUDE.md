@@ -6,4 +6,6 @@ This repository is the program's memory, and its record of what was done and why
 
 `roles/` holds the role each agent works in, and `lessons/` what this program and earlier ones learned. The program lead starts from `START.md`.
 
+`projects/<kind>.md` describes the kinds of project a program runs, to start a new project from; the program adds its own kinds as it learns them.
+
 Skills the program shares go in `.claude/skills/` (subagents and commands beside them, in `.claude/agents/` and `.claude/commands/`), and a whole plugin in `.claude/plugins/<name>/`. Each reaches every agent whose branch has it, at its next session start.
