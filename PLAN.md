@@ -115,6 +115,19 @@ The platform clones the template when it creates a program, in place of seeding 
 
 **Drafted** (`template/`, December 11): `START.md` for the lead's first hour; `roles/` (program lead, project lead, worker); `charters/` with six reference charters (software, model development, research, business development, marketing, sales); `lessons/inherited.md`; `STRUCTURES.md`. **Not yet wired:** the platform still seeds program repositories from code and serves its own guides. Next: clone the template when a program is created; load a session's role from `roles/<role>.md` in the program repository, with `spawn` naming the role; give the facts no program can change (the `program` tools, the browser, branch mechanics) through the tools' descriptions or the composed prompt, so rewriting a role can't drop them; then start a fresh fixture program from the template and read what its lead does in its first hour.
 
+## Evaluation, a platform feature
+
+A program running for months is reviewed the way a company is, periodically and whenever there's reason, not only at its end; a program abandoned halfway deserves a post-mortem. So evaluation is part of the platform, not a tool for developing it. `notebooks/evals.md` is the reasoning: many small evals of decisions, steers and claims, found by search and composed up the tree, a lessons report with the weighted tree behind it, every finding linked to its evidence, revised with the owner. The platform's part is kept to a few simple mechanisms, each of which also serves oversight:
+
+- **A review can be started at any time,** by the owner, or by the lead or on a schedule if the owner wants, over a scope: the program, a project, a period. It runs as agent sessions outside the program's hierarchy, with read-only access to the program's record. The reviewer's role belongs to the platform and the owner, not to the program's `roles/`, so a program doesn't shape its own evaluator.
+- **Its record lives beside the program, not in the program repository,** so agents don't learn to write for their readers. The owner decides what reaches the program: the report, its lessons, a finding.
+- **The record captures what a review needs and doesn't have yet:** who typed each message sent as the owner (`via`, used consistently); the owner's Remote Control conversation with the lead; which version of its role and the charter each session ran with, which is a commit SHA once roles load from the program repository; and transcripts kept as long as the program's reviews need them.
+- **The UI shows the report and the tree,** and every piece of evidence opens in the views that already exist: the message, the transcript, the commit.
+
+Agents logging their decisions in a set form isn't part of it: the decisions are in the record already, and a form would be written for whoever checks it.
+
+Sequence: the capture first, after the template wiring lands, since it touches the same code and serves oversight now. Then the review itself, checked live by a mid-program review of githost, with the casebook built by hand as its calibration.
+
 ## Not built
 
 - Shared ownership.
