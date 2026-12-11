@@ -505,3 +505,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **With `"worktree": {"bgIsolation": "none"}` in the `--settings` file:** the file was written in the checkout, and no worktree was made. The flag's settings carry it; the repository's `.claude/settings.json`, which agents' sessions never load, isn't needed.
 
 **Means:** the program lead, the one background session, met the guard on its first edit in both live template runs, entered a worktree inside its clone, worked and pushed from there, and left its clone at the founding commit and a stray `worktree-*` branch on the program repository. Every agent's clone is its own, so the guard's reason doesn't hold for any of them, and every session's settings now carry the setting (`Workspace.settings`). *Reverse if:* agents ever share a checkout.
+
+## E29. A background session gets the owner's Claude in Chrome tools when the owner's config turns them on, and `--no-chrome` removes them
+
+*Claude Code 2.1.346, December 11, 2026. The owner's `~/.claude.json` has `claudeInChromeDefaultEnabled: true`. Script: two `claude --bg` Haiku sessions with `--setting-sources ''` and `--strict-mcp-config`, one with `--no-chrome`, each asked to ToolSearch for "chrome browser tabs navigate" and write down what it found.*
+
+- **Without the flag:** ten `mcp__claude-in-chrome__*` tools (navigate, computer, tabs, console). Neither empty setting sources nor a strict MCP config removes them: they come from the user's global config, not from settings or an MCP file.
+- **With `--no-chrome`:** none.
+- Agent SDK sessions, the workers, showed none in the cadence run; they used `$PROGRAM_BROWSER` through playwright.
+
+**Means:** the program lead, in the cadence run, reached for `mcp__claude-in-chrome__navigate` to look at the site, was refused by `dontAsk` because nothing allows it, and concluded that it had no browser, so the site's in-browser read rested on its author alone. The tools drive the owner's own Chrome, which no agent should reach. The lead's session now starts with `--no-chrome`, and every session's settings deny `mcp__claude-in-chrome` as a second lock.

@@ -64,6 +64,10 @@ export class LeadBackend implements SessionBackend {
       // no owner to reach, and leaves it off.
       '--bg', '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
       '--model', agent.model,
+      // Claude in Chrome drives the owner's own browser, and the owner's
+      // config may turn it on for every session (E29). The program's browser
+      // is $PROGRAM_BROWSER.
+      '--no-chrome',
       '--permission-mode', 'dontAsk',
       // Nothing from the clone, as for every session on this machine: see
       // LocalBackend.

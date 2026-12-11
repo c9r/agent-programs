@@ -24,11 +24,13 @@ test('by default agents reach the common hosts and the web', () => {
   assert.equal(s.trust, true);
 });
 
-test("a background session edits its own clone without Claude Code's worktree guard", () => {
+test("a session edits its own clone without Claude Code's worktree guard, and never drives the owner's Chrome", () => {
   const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
   try {
     const s = new Workspace(root).settings({ root: join(root, 'agents', 'lead'), cwd: join(root, 'agents', 'lead', 'program'), extra: [] }) as any;
     assert.deepEqual(s.worktree, { bgIsolation: 'none' });
+    // Nor the owner's own Chrome, whatever the owner's config turns on.
+    assert.ok(s.permissions.deny.includes('mcp__claude-in-chrome'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

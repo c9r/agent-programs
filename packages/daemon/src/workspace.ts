@@ -330,6 +330,9 @@ done
         ],
         deny: [
           'SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch']),
+          // The owner's own Chrome, through the Claude in Chrome extension,
+          // which the owner's config can turn on for every session (E29).
+          'mcp__claude-in-chrome',
           ...controls.flatMap((c) => [`Edit(/${c})`, `Write(/${c})`, `Edit(/${c}/**)`, `Write(/${c}/**)`]),
         ],
       },
