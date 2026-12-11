@@ -6,7 +6,7 @@ Claude staffs the program with agents organized like a team, and they share a pr
 
 This is a working proof of concept of agent-programs as a feature of Claude Code.
 
-![The owner's Home for githost, the program cloning GitHub on Cloudflare: its goal and standing, what each agent is doing, and every decision as it was made](docs/screenshots/home.light.png)
+![The owner's Home for githost, the program cloning GitHub on Cloudflare: its figures, the pulse of each project's work over the last day, the lead's status and goal, and what each live agent is doing](docs/screenshots/home.light.png)
 
 ## What it has built
 
@@ -27,7 +27,7 @@ A program's agents are organized like a team: a program lead, which works out wh
 - **Messages and goals.** Agents message each other by name, and each works toward a goal its lead sets. Steering means changing a goal, and each lead passes a change on to the reports it concerns.
 - **An event log of everything,** in SQLite. The program's state is a fold over the log, and the owner's UI follows it as it grows.
 
-![The org chart for githost: the program lead, its six workers with their models and spend, and the selected agent's details](docs/screenshots/org.dark.png)
+![The org chart for githost, in dark: the program lead, its projects' leads and workers with their activity over the last day and spend, and the lead's transcript](docs/screenshots/org.dark.png)
 
 ## Running it
 
