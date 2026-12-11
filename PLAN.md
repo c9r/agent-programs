@@ -132,22 +132,11 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 
 **Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. Not yet run live: an agent started in a role the program defined, and a template met by a program large enough to keep its structures.
 
-## The platform as a service
+## Convergence with githost
 
-agent-programs becomes a complete product for running programs, open source under MIT, as githost and VizMode are: a Cloudflare application at its heart, run locally under Miniflare (`wrangler dev`) and deployed as a managed service on the owner's account, or self-hosted on anyone's. Agents' sessions run in pluggable runners: the local daemon, Cloudflare Containers running Claude Code or the Agent SDK, Claude Code cloud sessions, and Anthropic's Managed Agents where they fit. agent-programs is the layer above Claude Code and the Agent SDK (programs, their hierarchy, the repository as memory, governance, oversight, evals, the owner's experience), built on them rather than duplicating them, so every improvement to how sessions run improves it. Cloudflare Containers are the deployed default, as the local daemon is the local one, because the platform controls them completely: the image (toolchains, a browser, the program-mod installed), the sandbox, network policy and per-agent credentials, the process sweep, the lifecycle on the Domain's command, and where files and transcripts are kept. Anthropic's cloud sessions allow little of that, and stay a supported runner. It is built as a service, to the owner's backend conventions (the `backend` skills), because the daemon grew as a prototype: one class holding the gate, spawning, messaging, budgets, goals, roles and the process sweep, over one SQLite event store, with routes calling into it directly.
+agent-programs isn't built as a separate service. The owner chose convergence (December 11): githost is the primary, the home where programs of agents run, and agent-programs is the bootstrap that builds it, running githost's program on the owner's machine until githost can run its own. `notebooks/convergence.md` is the proposal: what converges, what githost adds (agent runs beside CI, budgets as grants down the delegation tree, a Claude Code plugin against githost's API, programs as spaces started from templates, evals as a host feature), and the path past githost-product's V1 to V6. The separate Cloudflare service started earlier that day is stopped; its first steps are on the branch `archive/control-stage1`. `notebooks/architecture.md` records the view that was dropped.
 
-**Open questions it has to answer:** where a deployed program's repositories live (githost, the git host built for agents, is the natural home, which makes each product the other's sharpest test), and which model credential a Container runner uses (the owner's subscription token, or an API key, which the charter reserves; a managed service's customers bring their own).
-
-**A Durable Object per program.** A program's state is small, scoped to the program, and single-writer, which is a Domain's shape. The composing aspect is the program (charter pointer, settings, owner); contributing aspects are agents, messages, goals, budget and metering, projects, roles, and the event log. The actor queue serializes what the daemon's single process serializes today.
-
-**Split what must be local from what needn't be.**
-- *Control plane, on Workers:* the Program Domain, and a Service entrypoint that knows the owner, agents (scoped tokens) and runners. Agents' MCP connections, local and cloud, reach it directly, which retires the relay.
-- *Runner, on the machine:* what remains of the daemon, only what has to be local: starting and stopping Claude Code sessions, workspaces and the sandbox, the browser, the program's git repositories. It connects out to its program's Domain and carries out what the Domain asks.
-- *UI:* the server-first Astro app, on Astro's Cloudflare adapter, rendering from the Domain, reachable from any device.
-
-**Stages, githost running throughout:** (1) the Program Domain to the conventions, with the scripted milestones ported to it; (2) the runner against it; (3) the UI on Workers; (4) githost moved over once a fresh program has run end to end on the new platform. The current daemon serves githost until then.
-
-What would change this: the event log outgrowing a Domain's storage pushes the log to D1 or R2, not the plan back to a local daemon.
+Meanwhile agent-programs' own work is what the bootstrap needs and what carries into githost: the owner's UI and its design system, the capture for evals, the template and roles.
 
 ## Evaluation: the program-eval
 

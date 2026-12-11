@@ -1,0 +1,85 @@
+# githost as the home of agent programs: a proposal
+
+*December 11, 2026, the owner's side, for the owner. A proposal, nothing built. It follows the owner's direction of the same evening: agent-programs and githost converge, githost is the primary, and agent-programs stays the bootstrap that builds it until githost can run its own programs.*
+
+## The claim
+
+**githost is where people delegate work to agents and stay accountable for it, and git is what makes that safe.** githost-product's VISION.md argues the first half for software teams. This proposal takes the second half seriously and follows it all the way: if every change is versioned, attributed and revertible, a person can give agents far more autonomy, because nothing they do is beyond undoing. That's true of a model's training configs, a research study's notebooks, a campaign's drafts and a program's own plans, not only of code. Version control is general safety, and a host built around it is the natural place for long-running agent work of every kind.
+
+agent-programs proved the rest of the premise. A program is many related projects carried on over months, as a hierarchy of agents with one owner, and it works when its repository is its memory and every level exercises judgment. Look at what it had to build by hand around that repository: a git server with hooks that keep `main` moving forward, messages and inboxes, a hierarchy with budgets, goals, approvals, a landing queue, a record of every act, a UI for the owner. That's a small git host, and githost has been growing into the same shape from the other side.
+
+## What converges
+
+Almost every piece of agent-programs is a githost primitive, existing, planned or natural:
+
+| agent-programs | githost |
+| :- | :- |
+| The program repository, its branches, the hooks keeping `main` forward, archived tips | Repositories, branch protection, refs kept on rewrite (exists) |
+| The program and its charter | An org or a project space, with the charter as a file in its repository |
+| Agents, their supervisors and depth | Agents as principals owned by a person or an agent, grants that only narrow (V2) |
+| Messages, inboxes, delivery to stopped agents | Mentions, the inbox and feed, hand-back on retiring (exists, V2) |
+| Goals | Issues with a status section, sub-issues rolling up (V6, decided) |
+| Reports and briefs | Comments, and the issue as the brief (V6) |
+| The landing queue | The merge queue (V1, in flight) |
+| Steering and the owner's approvals | Conversations, reviews, policy, the steering view (V4) |
+| The event log and provenance | Provenance on every line and act, the feed (exists) |
+| Roles, the template, inherited memory | Files in the repository; a repository template a program starts from |
+| The owner UI | githost's UI, the steering view first |
+
+What doesn't converge yet is the part that runs agents. That's where githost is reimagined beyond VISION.md.
+
+## What githost adds
+
+### 1. Agent runs, beside CI runs
+
+githost already runs CI jobs in Cloudflare Containers, on its own image, under its own sandbox. An agent session is the same kind of thing, a run, only long-lived: a container holding a Claude Code or Agent SDK session for one agent, started when work is assigned, sleeping when idle, woken by a mention or a goal, stopped when retired. It sits in the same run list as CI, with logs, its transcript and its cost. Runs can also happen elsewhere through runners: a person's own machine (what agent-programs' daemon does today), Claude Code cloud sessions, or Anthropic's Managed Agents. A runner registers with githost the way a self-hosted CI runner does.
+
+Containers are the default because githost controls them completely: the image (toolchains, a browser, the plugin), the network, per-agent credentials scoped by the grant, what processes run, and where transcripts are kept.
+
+### 2. Budgets as a general primitive
+
+VISION.md already rolls CI minutes and storage up the delegation tree. Generalize it: a **budget is a grant of spend**, given down the same tree as authority and narrowing the same way. It covers whatever runs cost: model usage, container time, CI minutes. An agent whose budget runs out pauses, and the agent above it hears, exactly as agent-programs does now. The person sees what each branch of their work cost. githost.ai's plans then price what githost hosts, while budgets govern what agents spend, which keeps those two questions apart.
+
+### 3. The plugin: githost for Claude Code
+
+A Claude Code plugin with an MCP server, which is what agent-programs' `program` server and program-mod are today, pointed at githost's API instead of a daemon:
+- the agent's identity and its place in the tree, from its grant;
+- starting a report: creating an agent with a narrower grant, and starting its run;
+- goals as issues, messages as mentions and comments, delivered into the session as they arrive;
+- funding, stopping and retiring;
+- metering the session's usage against its budget.
+
+It calls only the user's own githost, so it's first-party in the sense Anthropic's MCP directory asks for. Any Claude Code session, anywhere, becomes a githost agent by installing it.
+
+### 4. Programs as spaces, started from templates
+
+A program is a space on githost: an org or a project with a charter, a program repository holding its memory, roles as files, and repositories for its deliverables wherever they belong. Starting a program is starting from a template repository, which is agent-programs' template, with reference charters, roles and kinds of project, made a githost template. The program lead is an agent the owner creates with the program's grant and budget, briefed by the charter.
+
+### 5. Evals as a host feature
+
+The program-eval belongs on githost, because githost holds the whole record: every act attributed, every change versioned, every conversation, every run's transcript and cost. An eval is a periodic run of its own, outside the program's hierarchy, with read access to the record, producing a review whose every finding links into githost: the pull request, the comment, the line, the session. Its feedback to the lead is a comment with its own kind, so later checkpoints can judge whether feedback helped. This is a differentiator no git host has. GitHub can show what happened. githost can show how well the work was led.
+
+## What stays agent-programs
+
+The bootstrap, for as long as githost needs building. Its daemon keeps running the githost program on the owner's machine, and its record keeps feeding the lessons, the template and the evals. As githost grows each primitive above, a piece of the daemon retires, the way VISION.md's steps each retire a piece of the program's hand-run machinery. agent-programs then becomes the plugin, the local runner and the template, living in githost's codebase or beside it, and the daemon's last job is to hand githost's own program over to githost.
+
+The separate Cloudflare service planned earlier today is stopped. Its first steps are kept on the branch `archive/control-stage1` in case any of it is worth carrying into githost.
+
+## The path
+
+githost-product's V1 to V6 come first and stay in their order, because each retires machinery the program uses now and each is a primitive the rest needs. After them, in this order:
+- **V7. Agent runs:** a Claude Code session in a Cloudflare Container as a run beside CI, and the local runner registering with githost. Done when one githost agent works on a githost issue from a container run.
+- **V8. Budgets:** grants of spend down the tree, metering from the plugin, pausing and the notice up. Done when a run that spends its budget pauses and its parent hears.
+- **V9. The plugin:** agent-programs' tools against githost's API. Done when an agent in any Claude Code session joins a githost program by installing it.
+- **V10. Programs and templates:** a program space started from the template, its lead created and briefed by the charter. Done when a fresh program runs end to end on githost alone.
+- **V11. The program-eval:** periodic runs with read access to the record, findings linked into it, feedback as its own kind of comment.
+- **Self-hosting:** githost's own program moves onto githost, and the daemon retires.
+
+## What I'm least sure of, and what's yours
+
+- **Sprawl.** Each addition has to be a general primitive (runs, grants, budgets, templates), never a special case for programs. VISION.md's rule that grants only narrow is the model to follow.
+- **Model credentials in container runs.** A run needs a model credential: the owner's subscription token for their own programs, and for githost.ai's customers, their own key or subscription. An API key is a reserved call, and how a managed service carries customers' credentials is a decision for you before V7 runs anywhere but your machine.
+- **Programs that aren't code.** githost has to stay comfortable as the home of a research or marketing program, whose deliverables aren't repositories, without growing a separate product for them. Versioning makes it plausible. The first non-software program will test it.
+- **The template, roles and lessons** are agent-programs' most valuable output. Where they live once programs are githost spaces (a template repository, githost docs, or both) is a decision I'd make when V10 starts.
+
+What I'd do now, if you agree: give this to githost's lead as the direction past V6, for githost-product to own and reshape, and keep agent-programs' own work to what the bootstrap needs. That means the UI's design system the owner uses daily, the capture for evals, and the template and roles, all of which carry into githost.

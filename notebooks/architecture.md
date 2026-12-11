@@ -1,6 +1,6 @@
 # Architecture: agent-programs as a service
 
-*December 11, 2026. The owner's side's view of the whole, by the owner's backend conventions (the `backend` skills): the reasons for the shape, and what matters. PLAN.md, "The platform as a service", says why and in what stages; `design.md` describes the prototype this replaces, which keeps serving githost until stage 4. Each stage's design belongs to whoever builds it, who argues with this where they see better and records what they decided and why; this file is updated to match.*
+*Superseded the same evening by `convergence.md`: agent-programs is not built as a separate service. Kept as the view that was dropped.* *December 11, 2026. The owner's side's view of the whole, by the owner's backend conventions (the `backend` skills): the reasons for the shape, and what matters. PLAN.md, "The platform as a service", says why and in what stages; `design.md` describes the prototype this replaces, which keeps serving githost until stage 4. Each stage's design belongs to whoever builds it, who argues with this where they see better and records what they decided and why; this file is updated to match.*
 
 ## The shape
 
