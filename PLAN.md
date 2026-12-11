@@ -13,6 +13,8 @@ Where effort goes, in this order, and why:
 4. **A program that isn't software,** to test the template, the roles and the eval where githost can't.
 5. **githost keeps running,** for months, as the evidence for all of it.
 
+Later, agent-programs becomes a program it runs itself. Not yet: running itself before the program-eval exists would mean depending on the platform with no way to see whether its process is working. The program-eval comes first. The template, roles and eval have to work on other programs before agent-programs runs its own development through them.
+
 The milestones' fixture (one program repository and one deliverable repository, `pkg`) stays the scripted check for the platform's flows.
 
 ## Sequence
