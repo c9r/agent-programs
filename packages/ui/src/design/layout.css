@@ -31,12 +31,11 @@
   }
 
   /* The view bar: what the view is, at the interface's size, and the view's
-     own controls, over the content on the sheet's material. Its inner column
+     own controls, over the content, on the sheet's own color. Its inner column
      is the page's, so the title starts where the content does. */
   .viewbar {
     position: sticky; inset-block-start: 0; z-index: var(--z-sticky);
     background: var(--color-material);
-    backdrop-filter: blur(var(--blur-material));
     border-block-end: var(--border-width) solid var(--color-border);
   }
   .viewbar__inner {

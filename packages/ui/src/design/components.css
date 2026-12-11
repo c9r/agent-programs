@@ -480,9 +480,14 @@
   .disclosure[open] > summary .icon { transform: rotate(90deg); }
   .disclosure__body { margin-block-start: var(--space-2); }
 
-  /* ---- Expandable: a long message, cut to a few lines until opened ---- */
-  .expandable__clip { max-block-size: var(--clip); overflow: hidden; }
-  .expandable__clip[data-long] { mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5lh), transparent); }
+  /* ---- Expandable: a long message, cut to a few lines until opened ----
+     It ends on a whole line with an ellipsis, so nothing is read through a
+     fade; the clamp counts lines through its paragraphs and lists. */
+  .expandable__clip {
+    display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines); line-clamp: var(--lines);
+    overflow: hidden;
+  }
   .expandable__toggle { margin-block-start: var(--space-1-5); }
 
   /* ---- Rich text: an agent's text, with its lists and code kept ---- */

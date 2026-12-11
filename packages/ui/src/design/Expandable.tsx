@@ -2,8 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /**
- * A long message cut to a few lines, with a fade and a toggle, until the owner
- * opens it. Short ones render whole, with no toggle at all.
+ * A long message cut to a few lines, ending on a whole line, with a toggle,
+ * until the owner opens it. Short ones render whole, with no toggle at all.
  */
 export function Expandable({ lines = 10, children }: { lines?: number; children: ComponentChildren }) {
   const clip = useRef<HTMLDivElement>(null);
@@ -20,7 +20,7 @@ export function Expandable({ lines = 10, children }: { lines?: number; children:
   }, []);
   return (
     <div class="expandable">
-      <div ref={clip} class={open ? undefined : 'expandable__clip'} style={{ '--clip': `${lines}lh` }} data-long={long || undefined}>
+      <div ref={clip} class={open ? undefined : 'expandable__clip'} style={{ '--lines': lines }} data-long={long || undefined}>
         {children}
       </div>
       {(long || open) && (

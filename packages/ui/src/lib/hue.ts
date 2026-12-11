@@ -9,7 +9,7 @@ import type { Agent, ProgramState } from '@ap/shared';
  * at these lightnesses read as mustard and khaki, not as a color.
  * The program lead and its own workers have none and draw in ink.
  */
-const HUES = [250, 160, 315, 200, 345, 280, 178, 228, 330, 150, 265, 358];
+const HUES = [245, 150, 315, 210, 350, 280, 180, 230, 300, 165, 265, 335];
 
 export interface Hue { hue: number; chroma: number }
 
