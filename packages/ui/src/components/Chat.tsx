@@ -62,7 +62,7 @@ export function Chat({ v }: { v: View }) {
                 </>
               ) : t.kind === 'lead' ? (
                 <>
-                  <RichText class="t-prose" text={t.text} />
+                  <RichText class="t-talk" text={t.text} />
                   <p class="t-meta"><Time ts={t.ts} format="clock" /></p>
                 </>
               ) : (

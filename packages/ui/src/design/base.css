@@ -62,7 +62,7 @@
 
 /* Type roles. A view names the role, never a size. */
 @layer components {
-  /* The program's own words: goals, reports, messages, a transcript's turns. */
+  /* The program's own words, written to be read: goals, status, reports, briefs. */
   .t-prose {
     font-family: var(--font-serif);
     font-size: var(--text-lg);
@@ -70,8 +70,16 @@
     font-variation-settings: "opsz" 16;
     text-wrap: pretty;
   }
-  /* In lists of many (messages, a transcript), a size down, so more fits. */
+  /* In lists of many, a size down, so more fits. */
   .t-prose--compact { font-size: var(--text-prose-sm); line-height: var(--leading-snug); }
+  /* A conversation's turns: the chat with the lead, messages, a transcript. */
+  .t-talk {
+    font-family: var(--font-sans);
+    font-size: var(--text-talk);
+    line-height: var(--leading-normal);
+    text-wrap: pretty;
+  }
+  .t-talk--compact { font-size: var(--text-talk-sm); }
   .t-lede {
     font-family: var(--font-serif);
     font-size: var(--text-lg);

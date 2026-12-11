@@ -414,8 +414,8 @@
     border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
     background: var(--color-surface-owner);
   }
-  .turn__bubble .rich { font-family: var(--font-serif); font-size: var(--text-lg); line-height: var(--leading-prose); font-variation-settings: "opsz" 16; }
-  .turn--lead .t-prose { max-inline-size: var(--size-measure); }
+  .turn__bubble .rich { font-family: var(--font-sans); font-size: var(--text-talk); line-height: var(--leading-normal); }
+  .turn--lead .t-talk { max-inline-size: var(--size-measure); }
   .turn__by { display: flex; align-items: center; gap: var(--space-2); }
   .turn--goal { align-items: center; text-align: center; gap: var(--space-1-5); padding-block: var(--space-2); }
   .turn__marker { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); color: var(--color-accent-text); font-weight: var(--weight-medium); }

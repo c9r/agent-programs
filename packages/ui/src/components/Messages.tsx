@@ -123,7 +123,7 @@ function MessageRow({ v, m }: { v: View; m: Message }) {
         </span>
       </p>
       <div class="message__body">
-        <Expandable lines={8}><RichText class="t-prose t-prose--compact" text={m.text} /></Expandable>
+        <Expandable lines={8}><RichText class="t-talk t-talk--compact" text={m.text} /></Expandable>
       </div>
     </li>
   );

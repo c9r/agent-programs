@@ -101,7 +101,10 @@
 
     /* ---- Type ----
        Three voices. The serif is what the program's agents and its owner
-       wrote: goals, reports, messages, transcripts. The grotesk is what the
+       wrote to be read: goals, status, reports, briefs. A conversation
+       (the chat with the lead, messages, a transcript's turns) is set in
+       the grotesk, as chat is everywhere: a serif there reads as a letter,
+       not a reply. The grotesk is what the
        platform knows: names, states, numbers, times. Mono is what git and the
        tools name: SHAs, branches, tool calls. */
     --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
@@ -112,6 +115,8 @@
     --text-sm: 12.5px;
     --text-md: 13.5px;
     --text-prose-sm: 15.5px;
+    --text-talk: 15px;
+    --text-talk-sm: 14px;
     --text-lg: 16.5px;
     --text-xl: 19px;
     --leading-tight: 1.15;

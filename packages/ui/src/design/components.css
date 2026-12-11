@@ -414,9 +414,8 @@
     padding: var(--space-1) 0;
     border: 0; outline: none; resize: none;
     background: transparent;
-    font-family: var(--font-serif);
-    font-size: var(--text-lg);
-    font-variation-settings: "opsz" 16;
+    font-family: var(--font-sans);
+    font-size: var(--text-talk);
     line-height: var(--leading-normal);
     field-sizing: content;
   }
@@ -504,6 +503,7 @@
   }
   .rich--plain code { padding: 0; background: none; }
   .t-prose .rich code, .rich.t-prose code { font-size: var(--code-scale-prose); }
+  .rich.t-talk code { font-size: 0.9em; }
 
   /* ---- Arrival: a row new to a live list fades and settles into place ---- */
   .arrives {

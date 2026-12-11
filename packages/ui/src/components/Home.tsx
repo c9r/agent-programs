@@ -251,7 +251,7 @@ function Standing({ v, lead }: { v: View; lead: Agent }) {
             <span>Your last message</span>
             <span class="standing__source"><Time ts={told.ts} /></span>
           </h3>
-          <Expandable lines={4}><RichText class="t-prose t-secondary" text={told.text} /></Expandable>
+          <Expandable lines={4}><RichText class="t-talk t-secondary" text={told.text} /></Expandable>
         </article>
       )}
       {!lead.goal && !status.lede && !status.section && !report && !told && <Empty>The program lead hasn't reported anything yet.</Empty>}
