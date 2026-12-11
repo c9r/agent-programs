@@ -8,7 +8,7 @@ This repository is the program repository: the program's memory, which every age
 
 ## Reserved calls
 
-The owner decides these: by asking for one, by handing it to the lead, or when it is brought to them with a recommendation. Anything the owner asks for is already decided.
+These need more context than any agent has, so the owner decides them: by asking for one, by handing it to the lead when they judge it has the context, or when it is brought to them with a recommendation. Anything the owner asks for is already decided. Decisions that need depth rather than breadth belong with whoever is closest to the work.
 
 - Publishing `pkg` anywhere outside this machine, such as to a package registry.
 - Anything billed to an API key or to usage credits.

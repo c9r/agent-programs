@@ -13,7 +13,7 @@ This repository is the program repository: the program's memory, which every age
 
 ## Reserved calls
 
-The owner decides these: by asking for one, by handing it to the lead, or when it is brought to them with a recommendation. Anything the owner asks for is already decided.
+These need more context than any agent has, so the owner decides them: by asking for one, by handing it to the lead when they judge it has the context, or when it is brought to them with a recommendation. Anything the owner asks for is already decided. Decisions that need depth rather than breadth belong with whoever is closest to the work.
 
 - Changing `tools/t262.ts`, the line protocol, or the suite.
 - Publishing anything outside this machine.
