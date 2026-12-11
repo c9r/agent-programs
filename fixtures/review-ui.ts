@@ -7,6 +7,11 @@
 //
 //   node fixtures/review-ui.ts --from ~/.agent-programs/<program>/runs/<run> [--port 7741]
 //
+// The copy's log gains what any restart writes: each resumed agent is told the
+// platform restarted, and on a large program an agent whose start waits behind
+// another's clone of the repositories can time out and show as failed. Read
+// the newest messages and states with that in mind.
+//
 // It prints the owner UI's address and token, and deletes the copy when it
 // stops. A browser signs in with the token as `Authorization: Bearer <token>`,
 // or with the login link it prints. Nothing here should send to an agent: the

@@ -1,6 +1,6 @@
 # The UI
 
-*December 10, 2026, revised that night (see "An application, not a poster" below), its color reworked December 11 (see "Color for reading in"), and its layers, contrast and type reworked later that day (see "The page you read in"). Decisions extracted from the views as built and reviewed, in light and dark, at 1440 and 1100 px, against githost running (a snapshot of its event log, about 49,700 events and 47 agents, served with its live transcripts and repositories), milestone 4 whole, and cuts of milestone 4 with projects proposed, a report ready for the owner, and nothing but a created program. The design system is in `packages/ui/src/design/`, the views in `packages/ui/src/components/`, and their layout in `packages/ui/src/styles/views.css`.*
+*December 10, 2026, revised that night (see "An application, not a poster" below), its color reworked December 11 (see "Color for reading in"), its layers, contrast and type reworked later that day (see "The page you read in"), and its type rebuilt in static cuts with a real hierarchy that evening (see "Type, set in real cuts"). Decisions extracted from the views as built and reviewed, in light and dark, at 1440 and 1100 px, against githost running (a snapshot of its event log, about 49,700 events and 47 agents, served with its live transcripts and repositories), milestone 4 whole, and cuts of milestone 4 with projects proposed, a report ready for the owner, and nothing but a created program. The design system is in `packages/ui/src/design/`, the views in `packages/ui/src/components/`, and their layout in `packages/ui/src/styles/views.css`.*
 
 ## Who it is for, and what they come to do
 
@@ -43,7 +43,7 @@ The owner judged the first look of a sister program (githost: Inter, an indigo a
 
 Four ideas carry the look, each for a reason the owner can check:
 
-1. **Voices in type.** Funnel Sans sets everything read: what agents *wrote to be read* (goals, status, reports, briefs) a little larger and more open, a conversation at chat size, and what the platform *knows* (names, states, figures, times) at the interface's sizes. Mono (JetBrains Mono) is what git and tools *name*: SHAs, branches, tool calls. The serif (Newsreader) is now only the program's name in the sidebar, a wordmark. Until December 11 the serif was a third voice for what agents and the owner wrote; the owner rejected it for machine-generated content (see "The page you read in"), so the distinction between an agent's words and the platform's record is carried by size, leading and place instead of face.
+1. **Voices in type.** (The faces and sizes named here were replaced on December 11; see "Type, set in real cuts".) Funnel Sans sets everything read: what agents *wrote to be read* (goals, status, reports, briefs) a little larger and more open, a conversation at chat size, and what the platform *knows* (names, states, figures, times) at the interface's sizes. Mono (JetBrains Mono) is what git and tools *name*: SHAs, branches, tool calls. The serif (Newsreader) is now only the program's name in the sidebar, a wordmark. Until December 11 the serif was a third voice for what agents and the owner wrote; the owner rejected it for machine-generated content (see "The page you read in"), so the distinction between an agent's words and the platform's record is carried by size, leading and place instead of face.
 2. **Color says which part of the program.** Each project takes a hue, in OKLCH so every hue is equally light, and its agents' dots, names, lanes, branches and commits draw in it everywhere. The program lead and its own workers draw in ink. The one accent, clay, is kept for the owner: what is ready for them, their own messages, their mark. State moved out of color into shape and motion, since hue now names the project.
 3. **Time is the picture.** The program's own activity, drawn from the event log: the pulse on Home, a lane per stream, and a lane in each row of the org chart. One look says whether the program is moving, where, and since when it isn't. This is data that was always in the log and that no view showed.
 4. **Layers place the content.** The main pane is the base, the page read on, with the most contrast to its text; the sidebar is a quieter layer beside it. Until December 11 this was the other way round, the content a sheet raised over the sidebar's canvas (see "The page you read in"). Bars that stay put over scrolling content (every view's bar, the agent panel's tabs) are made of the surface they sit on, opaque (until December 11 they were translucent over blurred content).
@@ -66,7 +66,7 @@ The same evening the owner judged a sister program's designs to be "applying mar
 - **Home leads with the figures, at UI sizes.** The masthead is gone. The figures are a strip of labeled values: the label at 12.5 px, the value at 19 px in tabular figures, a quiet line under it, each cell at its natural width. The goal is the first part of **Standing**, at reading size with who set it and when, since it is what the rest of Standing is read against.
 - **A proposed project** is a contained thing: a raised card ringed in clay, its purpose at a reading measure. As a full-bleed clay slab its purpose ran about 150 characters to the line.
 - **The canvas is a warm neutral,** not clay-tinted (on December 11 it went further, to a warm grey; see "Color for reading in"). Claude's apps carry their identity in the temperature of their neutrals and keep clay for the few things that are the person's; a peach canvas spent the accent on chrome.
-- **Sizes stay inside the UI range.** The largest type in the app is 19 px: a figure's value, an agent's name over its panel, the program's name in the sidebar's serif.
+- **Sizes stay inside the UI range.** The largest type in the app is 19 px (20 since "Type, set in real cuts"): a figure's value, an agent's name over its panel, the program's name in the sidebar's serif.
 - **Running work shimmers.** A tool call with no result yet, an agent's doing line while its call runs, and "lead is working" in the chat carry a light passing along their text, the one motion that says "under way", in place of a "running" badge. Under reduced motion it is still, in the quieter text color.
 
 **Alignment, checked at 2x in both themes.** Every row with a mark beside text was cropped at 2x and measured: the sidebar's status, the figures, the pulse's labels and marks, Home's Now, Standing, Landed and Decisions, the org chart's rows and panel head, the transcript, the commit rail, the messages' heads, the chat's head. Defects of the kind the owner named in githost were here too:
@@ -96,7 +96,7 @@ Why the theme lives in Settings > Appearance: choosing System, Light or Dark is 
 
 - `design/layers.css` declares the cascade: `reset, tokens, base, layout, components, views, utilities`. Every rule lives in one layer, so the layer order, not specificity, decides between a component and a view.
 - `design/tokens.css` holds every raw value. `design/base.css` holds the reset, element defaults, the focus ring and the type roles. `design/layout.css` holds the frame. `design/components.css` holds the components, and the Preact components beside it render them. `styles/views.css` arranges components per view.
-- `pages/index.astro` imports the three typefaces (OFL, from Fontsource, served with the UI) and the CSS in layer order, and its inline script applies the stored color mode before the first paint.
+- `pages/index.astro` imports the typefaces as static cuts, one file per weight the UI sets (OFL, from Fontsource, served with the UI), and the CSS in layer order, and its inline script applies the stored color mode before the first paint.
 
 ### Tokens
 
@@ -112,7 +112,7 @@ Colors are OKLCH, so lightness means the same at every hue, and every color that
 - **States:** `--color-state-idle`, `-ended`, `-failed`, `--color-owner`; working and starting draw in the agent's hue.
 - **The pulse:** `--color-pulse-grid`, `--color-pulse-now`, the lane, label and axis sizes, and the strokes a drawing uses, unitless as SVG takes them.
 - **Elevation:** `--shadow-raised`, `-overlay`, `-dialog`, `-composer` and `-composer-focus`, each a hairline and a shadow together, so a raised thing needs no border.
-- **Type:** `--font-sans` (Funnel Sans), `--font-mono` (JetBrains Mono), `--font-serif` (Newsreader, the wordmark only); sizes from `2xs` 10.5 to `xl` 19, the largest the app sets, with `prose` 15.5 for what agents wrote, `talk` 15 and `talk-sm` 14 for conversation, and `chat` 16 for the chat with the lead; leadings (`prose` 1.6), weights, tracking for labels and headings.
+- **Type:** `--font-sans` (Red Hat Text), `--font-mono` (Red Hat Mono), `--font-serif` (Newsreader, the wordmark only); five sizes, `xs` 11, `sm` 12, `md` 14, `lg` 16, `xl` 20; leadings `tight` 1.25 (heads), `snug` 1.34 (meta, 16 on 12), `normal` 1.43 (the interface, 20 on 14), `prose` 1.5 (reading, 24 on 16, and messages in lists), `chat` 1.625; weights 400, 500 and 600, each a loaded cut; tracking for small capitals and for heads; `--mono-scale` and `--code-scale` for mono set inline. See "Type, set in real cuts".
 - **Space:** a 4 px grid. **Shape:** radii `xs` to `xl` and `full`; containers soft, marks crisp. **Sizes:** controls (28, 32 and 36), the sidebar, the time and spend columns, the lane, and the rest a view needs.
 - **Motion:** `--duration-fast` (hover), `-moderate`, `-slow`, `--duration-pulse`; `--ease-standard`, `-out`, and `--ease-spring` (a `linear()` spring that overshoots and settles, for menus, dialogs, a disclosure's chevron and arriving rows). Under `prefers-reduced-motion` durations fall to zero and animations stop.
 
@@ -120,7 +120,7 @@ The only raw values outside `tokens.css` are the container-query breakpoints, wh
 
 ### Type roles
 
-A view names a role, never a size: `t-prose` (what agents wrote to be read, the sans at 15.5 on a 1.6 leading), `t-talk` (a conversation's turns), `t-lede`, `t-meta`, `t-label` (small capitals over a part, used sparingly), `t-secondary`, `t-small`, `t-num`, `t-mono`, `t-strong`, `t-danger`, `t-truncate`, `t-clamp-2`. A view's name is in its bar, the grotesk at 16.5 px semibold; section heads are the same, over a strong hairline the section's rows continue from. The program's name in the sidebar is the serif at 19 px, a wordmark, the one place the serif is used. Nothing in the app is set larger than 19 px. Paragraphs are left-aligned; the one centered thing is a goal the owner set, marked in the chat, as an event in a conversation is.
+A view names a role, never a size: `t-prose` (what agents wrote to be read, 16 on 24), `t-talk` (messages in a list, 14 on 21), `t-lede`, `t-meta` (12 on 16, tertiary), `t-label` (small capitals over a part, 11 Semibold, tracked, used sparingly), `t-secondary`, `t-small`, `t-num`, `t-mono`, `t-strong`, `t-danger`, `t-truncate`, `t-clamp-2`. Heads lead by weight within the interface's sizes: a view's name in its bar at 16 Semibold; a section's head at 14 Semibold over a strong hairline the section's rows continue from; a part's head at 12 Semibold. The program's name in the sidebar is the serif at 20 px, a wordmark, the one place the serif is used. Nothing in the app is set larger than 20 px. Paragraphs are left-aligned; the one centered thing is a goal the owner set, marked in the chat, as an event in a conversation is.
 
 ### Components
 
@@ -156,7 +156,7 @@ Views share compositions in `components/bits.tsx`: **ProgramContext** (the state
 ## Per view
 
 - **Home.**
-  - **Figures,** under the bar: the program lead's state, live agents (by state), spent of the budget (with its bar), what landed on a deliverable's `main` in the last 24 hours (and in all, or "nothing on a deliverable yet"), and the work (model requests, agents started, tokens written), each a label, a value at 19 px and a quiet line, at its natural width. They appear once a lead exists.
+  - **Figures,** under the bar: the program lead's state, live agents (by state), spent of the budget (with its bar), what landed on a deliverable's `main` in the last 24 hours (and in all, or "nothing on a deliverable yet"), and the work (model requests, agents started, tokens written), each a label, a value at 20 px Medium and a quiet line, at its natural width. They appear once a lead exists.
   - **Proposed projects,** each a raised card ringed in clay, its purpose at a reading measure and "Approve $N".
   - **Pulse:** a lane per stream, each label sitting on its lane's baseline, the lead's own and then each project in its hue: a step area of how many of its agents were working, over the last 6 hours, 24 hours or the whole run (24 hours by default on a run longer than a day, else the whole run), on a shared scale stated in the key; a mark on the lane for each landing on a deliverable's `main` (the program repository's `main` moves with every record the lead curates and would bury them); and above, a lane of the owner's messages to the lead (clay) and its reports (rings). Under the pointer, a line, the time, and how many of each stream were working at that moment; otherwise each label says how many are working now. Each label links to the stream's lead.
   - **Standing** (left): the lead's goal, with who set it and when; the lead's `STATUS.md`, its opening state and newest section in one clip; its last report to the owner, with "reply"; the owner's last message to it.
@@ -258,6 +258,46 @@ The owner, on the reworked palette: "Good. It's looking more refined and polishe
 
 **How it was judged.** githost's live log exported to JSONL at 59,297 events and served by the replay server; Home, the org chart (the lead's transcript and a worker's goal and brief), Messages, Repository, Settings and the chat, at rest and scrolled up, recorded and marked live in the browser so the composer shows (empty, and with text typed), at 1440 × 900 and 1100 × 860, light and dark, captured as screencast frames (E26). `pnpm typecheck` and `pnpm test` pass.
 
-## Body weight (December 11)
+## Body weight (December 11, reverted)
 
-The owner found body text "weirdly heavyweight". Funnel Sans is a dense grotesk: at 400 its running text read close to medium, so nothing below the headings felt light, and the weights that are meant to lead (medium for labels, the strong weight for heads) had little to step up from. Compared side by side at 400, 360 and 330 on Home's status and a chat turn, at full size, 360 read light but solid on the light page. On the dark page light text reads heavier, and 330 matched 360's color on light. So the normal weight is 360 in light and 330 in dark (`--weight-normal`, set per scheme in tokens.css); medium and strong are unchanged.
+The owner found body text "weirdly heavyweight", and the normal weight was set to an interpolated 360 in light and 330 in dark. That was the wrong cure: the heaviness was the face (Funnel Sans is dense at its Regular), and a weight between two designed cuts is no cut at all. It was reverted that evening, with the face itself replaced; see the next section.
+
+## Type, set in real cuts (December 11)
+
+The owner, plainly: the typography had looked bad because type hierarchy and typesetting were thrown out. A variable font belongs to a display face or a logo; an application's body text is set in a family's designed cuts, Regular, Medium, Semibold, Bold, as type has been for centuries. Body text was heavy, and the serif was wrong for machine-written content.
+
+**What was wrong.** Three variable faces, and body text in interpolated weights. Ten sizes in half-pixel steps (10.5, 11.5, 12.5, 13.5, 14, 15, 15.5, 16, 16.5, 19 px), several too close to tell apart: prose at 15.5 beside talk at 15. A section's head the same size and weight as the view's name, so nothing on a screen said which of the two led. Every agent's name in Semibold, the heaviest weight spent on the most common thing on the page, so rows of names outweighed the heads over them.
+
+**What was looked at.** IBM Carbon's productive type set, built for product UI: body 14 on 20, labels 12 on 16, heads 14 and 16 Semibold and 20 Regular, two weights. Apple's macOS type: body 13, and the headline is the body's size in bold, so a head leads by weight, not size. Claude's apps and ChatGPT: the interface at 14, a conversation at 16 on a leading of about 1.6. Linear: names in Medium, the interface small and even. Primer: body 14, a page title 20 Semibold. What they share: a handful of sizes a clear step apart, Regular for reading, a heavier cut for the few things that head others, and size held to the interface's range.
+
+**Body faces compared,** each set in this UI with static cuts on githost's own data (a long message in the chat, Home's Standing and Now, the org chart's panel, Messages), side by side at full size in light and dark, then the finalists at 2x:
+
+- **Funnel Sans,** at its static Regular: still the darkest and densest of all twelve. The heaviness the owner saw was the face.
+- **Inter, Geist, Public Sans:** large and wide, medium-dark at Regular; Inter is also the default of the look this UI set out to avoid.
+- **Atkinson Hyperlegible Next, Instrument Sans:** dark and tight in paragraphs.
+- **Fira Sans:** humanist and readable, but darker than the finalists.
+- **Hanken Grotesk, Figtree:** light, but small on the body and thin at 12 px.
+- **Source Sans 3:** light and even, but small for its size: at 16 px it sets like 14.5, so it would need sizes off any sensible scale.
+- **IBM Plex Sans,** the runner-up: crisp, with true tabular figures, the face Carbon's scale was made for. Beside the winner it is firmer in dark, and its engineered details (spurs, angled terminals) add texture to dense rows.
+- **Red Hat Text, chosen.** Drawn as the text-size member of a family whose display member is separate, so its Regular is made for paragraphs: open, the lightest and most even color of the twelve in both schemes, without reading thin at 12 px. Its figures are proportional in running text and tabular where the UI asks (`tabular-nums`), with the comma and period staying narrow, so "$2,032.30" doesn't come apart as Schibsted Grotesk's did. Static cuts from 300 to 700; the UI loads 400, 500 and 600.
+
+**Mono,** compared on branch names, SHAs and tool calls: JetBrains Mono (the previous one), IBM Plex Mono, Red Hat Mono, Source Code Pro, Geist Mono, Commit Mono, Fira Mono. At 13 px they differ little in a list. Red Hat Mono is chosen because it is drawn on Red Hat Text's skeleton, with the same x-height and color, so a SHA inside a sentence reads as a name in it rather than a different voice; JetBrains Mono's tall, narrow letters made inline code jump. It loads 400 and 500, at 0.92 em inline and 0.88 em in rich text's code.
+
+**The wordmark keeps a serif.** Newsreader Medium, a static cut, at 20 px, compared with Newsreader Semibold, Red Hat Display Semibold and Bold, and Red Hat Text Semibold. Set in a sans, the program's name read as a heading, one more head in the sidebar; in the serif it reads as a name, a mark, set apart from everything the program writes. It is the only serif in the app, and nothing machine-written is set in it.
+
+**The hierarchy:**
+
+| Size | Leading | Role |
+|---|---|---|
+| 11 | 16 | small capitals over a part (Semibold, tracked 0.05 em), badges, a chart's axis |
+| 12 | 16 | meta (who and when), hints, the quiet line under a row, a part's head in Semibold |
+| 14 | 20 | the interface: rows, names, controls, a section's head in Semibold; messages in a list at 21 |
+| 16 | 24 | reading: goals, status, reports, briefs; the chat at 26; a view's name in Semibold |
+| 20 | 25 | a figure's value, the name heading the agent panel or a proposed project (Medium), the wordmark |
+
+- **Weights for roles.** Regular for everything read and for the interface. Medium for names (agents, streams, a proposed project, the agent panel's head), controls, the current place in a list, and figures. Semibold for heads: a view's name, a section's, a part's, and small capitals. A commit's subject and a setting's name went to Regular: a list of subjects in Medium read as a column of heads, and in Settings the names outweighed the section they sit in. `font-synthesis: none`, so no weight the browser draws by smearing a lighter cut ever shows: a mono head falls to the mono's Medium.
+- **A head leads by weight before size.** The view's name is one step up from the text; a section's head is the text's size in Semibold over a strong rule; a stream's name inside a section is Medium, a step below the section's head it sits under. Before, the stream's name and the section's head were the same.
+- **Reading text gets reading leading and measure:** 24 on 16, at most 72 characters; the chat 26 on 16, as chat apps set a conversation. The interface's lines are 20 on 14, close enough that a row with a quiet line under it reads as one thing.
+- **Goals the lead replaced** are at the list size in the secondary color, under the current goal at reading size, so the current one leads.
+
+**How it was judged.** A real daemon on a copy of githost's record (`fixtures/review-ui.ts`), with `astro dev` in front of it while the CSS changed; candidates injected as stylesheets of static cuts and captured as screencast frames (E26), every view in light and dark at 1440 x 900, the faces compared in crops at full size and at 2x. `pnpm typecheck` and `pnpm test` pass.

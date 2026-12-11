@@ -73,7 +73,7 @@
   .link { color: var(--color-text-secondary); text-decoration: underline; text-decoration-color: var(--color-border-hover); }
   .link:hover { color: var(--color-text); text-decoration-color: currentColor; }
   /* A name is one word to a reader: it never breaks at its hyphens. */
-  .agent { font-weight: var(--weight-strong); color: var(--color-text); text-decoration: none; white-space: nowrap; }
+  .agent { font-weight: var(--weight-medium); color: var(--color-text); text-decoration: none; white-space: nowrap; }
   a.agent:hover { text-decoration: underline; text-decoration-color: var(--color-border-hover); }
   /* An agent in a project is named in the project's hue; the owner in clay. */
   .agent[data-project] { color: var(--color-hue-text); }
@@ -308,14 +308,13 @@
     padding-inline: var(--space-2-5);
     border-radius: var(--radius-md);
     color: var(--color-text-secondary);
-    font-weight: var(--weight-medium);
     text-decoration: none;
     transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
   }
   .nav-list__link > .icon { color: var(--color-text-tertiary); }
   .nav-list__link:hover { background: var(--color-surface-hover); color: var(--color-text); }
   .nav-list__link:active { background: var(--color-surface-pressed); }
-  .nav-list__link[aria-current="page"] { background: var(--color-surface-pressed); color: var(--color-text); }
+  .nav-list__link[aria-current="page"] { background: var(--color-surface-pressed); color: var(--color-text); font-weight: var(--weight-medium); }
   .nav-list__link[aria-current="page"] > .icon { color: var(--color-text); }
   .nav-list__end { margin-inline-start: auto; font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
@@ -350,7 +349,7 @@
   }
   .setting + .setting { border-block-start: var(--border-width) solid var(--color-border); }
   .setting__label { display: flex; flex-direction: column; gap: var(--space-0-5); }
-  .setting__name { font-weight: var(--weight-medium); }
+  .setting__name { color: var(--color-text); }
   .setting__hint { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-tertiary); }
   .setting__control { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
   .setting__value { font-variant-numeric: tabular-nums; }
@@ -368,6 +367,7 @@
   .dialog::backdrop { background: var(--color-scrim); backdrop-filter: blur(var(--blur-scrim)); }
   .dialog[open] { animation: menu-in var(--duration-slow) var(--ease-spring); }
   .dialog__body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-4); }
+  .dialog__body > h2 { font-size: var(--text-lg); }
   .dialog__bar { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-4); }
 
   /* ---- Text input ---- */
@@ -423,7 +423,7 @@
     border: 0; outline: none; resize: none;
     background: transparent;
     font-family: var(--font-sans);
-    font-size: var(--text-chat);
+    font-size: var(--text-lg);
     line-height: var(--leading-normal);
     field-sizing: content;
   }
@@ -515,7 +515,6 @@
     overflow-wrap: anywhere;
   }
   .rich--plain code { padding: 0; background: none; }
-  .rich.t-talk code { font-size: 0.9em; }
 
   /* ---- Arrival: a row new to a live list fades and settles into place ---- */
   .arrives {

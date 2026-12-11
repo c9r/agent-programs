@@ -99,7 +99,7 @@ function Transcript({ a, t: read }: { a: Agent; t: TranscriptState | undefined }
           return (
             <li class="transcript__said">
               <div class="transcript__head t-meta"><span>{a.name} said</span><Time ts={e.ts} format="clock-seconds" /></div>
-              <Expandable lines={10}><RichText class="t-talk t-talk--compact" text={e.text} /></Expandable>
+              <Expandable lines={10}><RichText class="t-talk" text={e.text} /></Expandable>
             </li>
           );
         })}
@@ -170,7 +170,7 @@ function Panel({ v, a, tab: asked }: { v: View; a: Agent; tab?: string }) {
                   <span>{m.from === a.name ? <>To <Names names={m.to} /></> : <>From <AgentLink name={m.from} /></>}</span>
                   <Time ts={m.ts} format="clock-seconds" />
                 </p>
-                <Expandable lines={8}><RichText class="t-talk t-talk--compact" text={m.text} /></Expandable>
+                <Expandable lines={8}><RichText class="t-talk" text={m.text} /></Expandable>
               </li>
             ))}
           </ol>
@@ -192,7 +192,7 @@ function Panel({ v, a, tab: asked }: { v: View; a: Agent; tab?: string }) {
                 <ol class="agent-panel__earlier" role="list">
                   {earlier.map((g) => (
                     <li>
-                      <p class="t-prose t-secondary"><InlineText text={g.data.condition} /></p>
+                      <p class="t-talk t-secondary"><InlineText text={g.data.condition} /></p>
                       <p class="t-meta">Set by <AgentLink name={nameOf(s, g.actor)} /> · <Time ts={g.ts} format="clock" /></p>
                     </li>
                   ))}

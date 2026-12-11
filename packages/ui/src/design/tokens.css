@@ -124,41 +124,47 @@
       0 6px 24px -4px light-dark(oklch(0.25 0.01 80 / 0.09), oklch(0 0 0 / 0.45));
 
     /* ---- Type ----
-       The sans sets everything read: what agents wrote (goals, status,
-       reports, briefs) a little larger and more open, a conversation at
-       chat size, and what the platform knows (names, states, numbers,
-       times) at the interface's sizes. Mono is what git and the tools name:
-       SHAs, branches, tool calls. The serif is the program's name in the
-       sidebar, a wordmark, and nothing else: machine-written text in a
-       serif read as a letter. */
-    --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
-    --font-sans: "Funnel Sans Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
-    --text-2xs: 10.5px;
-    --text-xs: 11.5px;
-    --text-sm: 12.5px;
-    --text-md: 13.5px;
-    --text-prose: 15.5px;
-    --text-talk: 15px;
-    --text-talk-sm: 14px;
-    /* The chat with the lead, read for long stretches: a size up. */
-    --text-chat: 16px;
-    --text-lg: 16.5px;
-    --text-xl: 19px;
-    --leading-tight: 1.15;
-    --leading-snug: 1.38;
-    --leading-normal: 1.5;
-    --leading-prose: 1.6;
-    /* Funnel Sans is dense: at 400 its body text read heavy. Light text on a
-       dark ground reads heavier still, so dark goes a step lighter. */
-    --weight-normal: 360;
+       Set as type has long been set: a text face in its designed cuts, a
+       few sizes on a scale, and weight given to roles.
+
+       Faces. Red Hat Text sets everything read: a family drawn for text
+       sizes, whose Regular reads light and even in paragraphs, in light and
+       dark. Red Hat Mono, drawn on the same skeleton to sit beside it, is
+       what the tools name: SHAs, branches, paths, tool calls. The program's
+       name in the sidebar is a wordmark, in a serif.
+
+       Sizes, five, each a step the eye can see:
+         xs 11  small capitals over a part, badges, a chart's axis
+         sm 12  meta: who and when, hints, the quiet line under a row
+         md 14  the interface: rows, names, controls, messages in a list
+         lg 16  reading: what agents wrote to be read, the chat; a view's name
+         xl 20  a figure's value, the name heading a panel or card, the wordmark
+
+       Weights, three, each a real cut: Regular for reading and the
+       interface, Medium for names and controls, Semibold for heads. */
+    --font-serif: "Newsreader", Georgia, serif;
+    --font-sans: "Red Hat Text", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-mono: "Red Hat Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --text-xs: 11px;
+    --text-sm: 12px;
+    --text-md: 14px;
+    --text-lg: 16px;
+    --text-xl: 20px;
+    /* Leading for each role: heads set close; a line of the interface 20 px
+       on 14, meta 16 on 12; reading 24 on 16; the chat a little more open. */
+    --leading-tight: 1.25;
+    --leading-snug: 1.34;
+    --leading-normal: 1.43;
+    --leading-prose: 1.5;
+    --leading-chat: 1.625;
+    --weight-normal: 400;
     --weight-medium: 500;
     --weight-strong: 600;
-    --tracking-label: 0.06em;
-    --tracking-heading: -0.012em;
+    --tracking-label: 0.05em;
+    --tracking-heading: -0.01em;
     /* Mono reads larger than the text around it; set inline, it shrinks. */
-    --mono-scale: 0.88em;
-    --code-scale: 0.84em;
+    --mono-scale: 0.92em;
+    --code-scale: 0.88em;
     --code-pad: 0.05em 0.3em;
     --underline-offset: 0.2em;
     /* Rich text's rhythm, in ems so it follows the text it sets. */
@@ -291,8 +297,6 @@
   /* The owner's choice in Settings, on this browser. */
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --weight-normal: 330; } }
-  :root[data-theme="dark"] { --weight-normal: 330; }
 
   @media (prefers-reduced-motion: reduce) {
     :root {

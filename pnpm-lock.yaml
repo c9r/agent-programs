@@ -251,13 +251,13 @@ importers:
       '@astrojs/preact':
         specifier: ^6.1.6
         version: 6.1.6(@babel/core@7.29.17(supports-color@10.2.2))(preact@11.3.0)(supports-color@10.2.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))
-      '@fontsource-variable/funnel-sans':
+      '@fontsource/newsreader':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/jetbrains-mono':
+      '@fontsource/red-hat-mono':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/newsreader':
+      '@fontsource/red-hat-text':
         specifier: ^5.3.1
         version: 5.3.1
       astro:
@@ -831,14 +831,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/funnel-sans@5.3.1':
-    resolution: {integrity: sha512-7LFRRfP7oJc16Z78xmHuDRD4Q3NmgZhKC+JfVnb/QvsGrWiqEjFsSQiqjTpBn/29BOyd0m1EzxZfKWkTRJ2wMQ==}
+  '@fontsource/newsreader@5.3.1':
+    resolution: {integrity: sha512-J5p6/1kMOBRwz09Jg+7S2TI3nIe/zYrIIW9ZK1LA4Xm2onRR2vd5BYMoisQ3/jeu/i9bzbTuf6i8b6BJCrdRdw==}
 
-  '@fontsource-variable/jetbrains-mono@5.3.1':
-    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+  '@fontsource/red-hat-mono@5.3.1':
+    resolution: {integrity: sha512-ewJJJjI17rLigzVLubUK46rE7zwArQRuklFFS5NC01lAk5OZ5r03krGSY1ijHLG/SBK76qottHSH/KKgN1Ej1Q==}
 
-  '@fontsource-variable/newsreader@5.3.1':
-    resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
+  '@fontsource/red-hat-text@5.3.1':
+    resolution: {integrity: sha512-fVpwrOF8s6ZoNaWnXuV13Ju8e7ASoOap+qkSglL9GZLIJZJZ7mhFmkOXaucxixQ1Ktjid6b4bn/YRCP5iiUeIA==}
 
   '@hono/node-server@2.1.11':
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
@@ -3419,11 +3419,11 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource-variable/funnel-sans@5.3.1': {}
+  '@fontsource/newsreader@5.3.1': {}
 
-  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+  '@fontsource/red-hat-mono@5.3.1': {}
 
-  '@fontsource-variable/newsreader@5.3.1': {}
+  '@fontsource/red-hat-text@5.3.1': {}
 
   '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:

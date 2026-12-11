@@ -1,6 +1,6 @@
 /* The reset and the elements' defaults, then the type roles every view sets
-   text in. Two faces: the sans for everything read, mono for what git and
-   tools name; the serif is kept for the program's name, a wordmark. */
+   text in. The text face for everything read, its mono for what the tools
+   name; the serif only for the program's name, a wordmark. */
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; block-size: 100%; }
@@ -17,26 +17,24 @@
     background: var(--color-bg);
     color: var(--color-text);
     font: var(--weight-normal) var(--text-md) / var(--leading-normal) var(--font-sans);
-    font-feature-settings: "ss01" 0;
+    /* Only the cuts that are loaded: never a bold or italic the browser
+       draws by smearing a lighter one. */
+    font-synthesis: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
   a { color: inherit; text-underline-offset: var(--underline-offset); text-decoration-thickness: var(--border-width); }
   code, kbd, samp, pre { font-family: var(--font-mono); font-size: var(--mono-scale); font-variant-ligatures: none; }
+  /* Heads lead by weight, with size held to the interface's range: a view's
+     name a step up from the text, a section's at the text's own size in
+     Semibold, as an application sets them, not a page of a magazine. */
   h1 {
     font-size: var(--text-lg);
     font-weight: var(--weight-strong);
     line-height: var(--leading-tight);
     letter-spacing: var(--tracking-heading);
   }
-  h2 {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-strong);
-    line-height: var(--leading-tight);
-    letter-spacing: var(--tracking-heading);
-    text-wrap: balance;
-  }
-  h3 {
+  h2, h3 {
     font-size: var(--text-md);
     font-weight: var(--weight-strong);
     line-height: var(--leading-tight);
@@ -62,27 +60,26 @@
 
 /* Type roles. A view names the role, never a size. */
 @layer components {
-  /* What agents wrote to be read: goals, status, reports, briefs. The sans,
-     a little larger and more open than the interface around it, since it is
-     read in paragraphs; the serif made machine-written text read as a
-     letter. */
+  /* What agents wrote to be read: goals, status, reports, briefs. A size up
+     from the interface, on reading leading, since it is read in paragraphs. */
   .t-prose {
     font-family: var(--font-sans);
-    font-size: var(--text-prose);
+    font-size: var(--text-lg);
     line-height: var(--leading-prose);
     text-wrap: pretty;
   }
-  /* A conversation's turns: the chat with the lead, messages, a transcript. */
+  /* Messages in a list: a transcript's turns, the messages view, an agent's
+     messages. At the interface's size, since they are scanned many at a
+     time, on reading leading, since each is a paragraph or more. */
   .t-talk {
     font-family: var(--font-sans);
-    font-size: var(--text-talk);
-    line-height: var(--leading-normal);
+    font-size: var(--text-md);
+    line-height: var(--leading-prose);
     text-wrap: pretty;
   }
-  .t-talk--compact { font-size: var(--text-talk-sm); }
   .t-lede {
     font-family: var(--font-sans);
-    font-size: var(--text-prose);
+    font-size: var(--text-lg);
     line-height: var(--leading-prose);
     color: var(--color-text-secondary);
     max-inline-size: var(--size-measure);
@@ -95,7 +92,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-xs);
     line-height: var(--leading-snug);
-    font-weight: var(--weight-medium);
+    font-weight: var(--weight-strong);
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
     color: var(--color-text-tertiary);
