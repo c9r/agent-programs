@@ -111,7 +111,9 @@ A program repository is a program's memory. A template repository that every new
 
 Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one markdown file per role. The template ships `program-lead`, `project-lead` and `worker`, which replace the platform's built-in guides. A program can rewrite them and define roles of its own (a design lead, a researcher). Only the program lead and the project lead mean anything to the platform, since the hierarchy and projects depend on them; every other role is guidance text. A lead names a role when it starts an agent, and the session loads that file from the program repository, so improving a role reaches every new session under it.
 
-The platform clones the template when it creates a program, in place of seeding files from code (fixtures/setup.ts today). Being drafted now; it is checked by starting a fresh fixture program from it and reading what its lead does in its first hour.
+The platform clones the template when it creates a program, in place of seeding files from code (fixtures/setup.ts today).
+
+**Drafted** (`template/`, December 11): `START.md` for the lead's first hour; `roles/` (program lead, project lead, worker); `charters/` with six reference charters (software, model development, research, business development, marketing, sales); `lessons/inherited.md`; `STRUCTURES.md`. **Not yet wired:** the platform still seeds program repositories from code and serves its own guides. Next: clone the template when a program is created; load a session's role from `roles/<role>.md` in the program repository, with `spawn` naming the role; give the facts no program can change (the `program` tools, the browser, branch mechanics) through the tools' descriptions or the composed prompt, so rewriting a role can't drop them; then start a fresh fixture program from the template and read what its lead does in its first hour.
 
 ## Not built
 
