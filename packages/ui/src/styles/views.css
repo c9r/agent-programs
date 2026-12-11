@@ -391,8 +391,9 @@
   .message__dir { display: inline-flex; color: var(--color-text-tertiary); }
   .message__body { padding-inline-start: calc(var(--size-time-column) + var(--space-3)); }
   .message__body .rich { max-inline-size: var(--size-measure); }
-  /* What passed between the owner and the program sits on the owner's wash. */
-  .message[data-owner] { background: linear-gradient(to right, var(--color-accent-soft), transparent 70%); margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+  /* What passed between the owner and the program is marked by a clay rule at
+     its edge. A wash behind the text muddied in dark mode. */
+  .message[data-owner] { box-shadow: inset 2px 0 0 var(--color-accent); margin-inline-start: calc(-1 * var(--space-3)); padding-inline-start: var(--space-3); }
   .messages__more { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-4); border-block-start: var(--border-width) solid var(--color-border); }
 
   /* ---- Program lead chat ----

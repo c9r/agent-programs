@@ -4,10 +4,12 @@ import type { Agent, ProgramState } from '@ap/shared';
  * Each project's hue, an OKLCH angle, so the owner can tell its agents, lanes,
  * branches and messages apart wherever they appear. Projects take hues in the
  * order they were proposed, from a sequence that puts the next hue far from
- * those already taken and keeps clear of the clay accent and the red of
- * failure. The program lead and its own workers have none and draw in ink.
+ * those already taken. It keeps clear of the clay accent and the red of
+ * failure (about 20 to 55), and of yellow and olive (about 60 to 140), which
+ * at these lightnesses read as mustard and khaki, not as a color.
+ * The program lead and its own workers have none and draw in ink.
  */
-const HUES = [250, 150, 305, 88, 200, 340, 120, 278, 175, 62, 228, 320];
+const HUES = [250, 160, 315, 200, 345, 280, 178, 228, 330, 150, 265, 358];
 
 export interface Hue { hue: number; chroma: number }
 
