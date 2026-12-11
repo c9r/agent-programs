@@ -122,9 +122,14 @@ A program repository is a program's memory. A template repository that every new
 
 Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one markdown file per role. The template ships `program-lead`, `project-lead` and `worker`, which replace the platform's built-in guides. A program can rewrite them and define roles of its own (a design lead, a researcher). Only the program lead and the project lead mean anything to the platform, since the hierarchy and projects depend on them; every other role is guidance text. A lead names a role when it starts an agent, and the session loads that file from the program repository, so improving a role reaches every new session under it.
 
-The platform clones the template when it creates a program, in place of seeding files from code (fixtures/setup.ts today).
+**Drafted** (`template/`, December 11): `START.md` for the lead's first hour; `roles/` (program lead, project lead, worker); `charters/` with six reference charters (software, model development, research, business development, marketing, sales); `lessons/inherited.md`; `STRUCTURES.md`.
 
-**Drafted** (`template/`, December 11): `START.md` for the lead's first hour; `roles/` (program lead, project lead, worker); `charters/` with six reference charters (software, model development, research, business development, marketing, sales); `lessons/inherited.md`; `STRUCTURES.md`. **Not yet wired:** the platform still seeds program repositories from code and serves its own guides. Next: clone the template when a program is created; load a session's role from `roles/<role>.md` in the program repository, with `spawn` naming the role; give the facts no program can change (the `program` tools, the browser, branch mechanics) through the tools' descriptions or the composed prompt, so rewriting a role can't drop them; then start a fresh fixture program from the template and read what its lead does in its first hour.
+**Wired** (December 11; notebooks/design.md, Roles and Repositories):
+- A new program repository is a copy of the template, with the charter written from the owner's purpose and what the platform installs (the program-mod and its settings for cloud sessions). The test program and the capstones are founded this way.
+- `spawn` takes a role, by default `project-lead` or `worker`, and refuses one with no file on `main`. Each session's prompt is its role from `main`, without its front matter, read again after each compaction, then a platform part no role can drop: the tools, messages, budgets, branches, the sandbox and the browser. The template's roles no longer repeat those facts.
+- A program with no `roles/` on `main`, such as githost, keeps the platform's guides it started with, in `packages/daemon/guides/without-roles/`.
+
+Next: the live run of a fresh fixture program from the template (notebooks/build.md), and what its lead's first hour says about the template.
 
 ## Evaluation: the program-eval
 

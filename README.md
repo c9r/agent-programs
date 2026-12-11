@@ -56,7 +56,7 @@ Live runs of each milestone play the owner from a script and record their event 
 
 All six milestones of the plan have run live on the test program: the hierarchy, the repository loop, escalation, cloud agents, the owner's UI, and a functional test at scale. githost, now working toward the whole of GitHub with six projects in parallel, is where the central claim is being tested: that the program repository works as its agents' long-term memory and the medium they work together through. Known limits:
 
-- **A program is set up in code,** not from the UI: `fixtures/setup.ts` for the test program, `fixtures/capstone/githost/setup.ts` for githost.
+- **A program is set up in code,** not from the UI: `fixtures/setup.ts` for the test program, `fixtures/capstone/githost/setup.ts` for githost. Each founds its program repository from `template/` with its own charter.
 - **What agents may do is fixed when the platform starts.** Network reach, readable folders and credentials can't yet be granted by the owner while a program runs, so a program can't publish to GitHub or deploy on its own. Owner-granted capabilities are the next piece of work.
 
 [`STATUS.md`](STATUS.md) says where everything stands. [`notebooks/concept.md`](notebooks/concept.md) has the concept, [`notebooks/design.md`](notebooks/design.md) the design, and [`notebooks/validation.md`](notebooks/validation.md) the measurements it rests on.
@@ -64,7 +64,7 @@ All six milestones of the plan have run live on the test program: the hierarchy,
 ## Layout
 
 - `packages/shared`: types, the event log's variants, and state as a fold over the log.
-- `packages/mcp`: the `program` MCP server, and the `program-mod`, the platform's half inside every session: it delivers messages and goals, adds the role guide, and meters usage.
+- `packages/mcp`: the `program` MCP server, and the `program-mod`, the platform's half inside every session: it delivers messages and goals, adds the agent's role from the program repository and the platform's part to its prompt, and meters usage.
 - `packages/daemon`: the event log, the gate, the owner API, git over HTTP, the relay Worker for cloud agents, and the session backends.
 - `packages/ui`: the owner's UI, in Astro.
 - `fixtures`: the test program, the capstone programs, and every scripted and live run with its record.

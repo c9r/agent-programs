@@ -20,12 +20,13 @@ Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI 
 ```ts
 type AgentId = string;                       // "ag_…"
 type Principal = AgentId | 'owner';
-type Role = 'program-lead' | 'project-lead' | 'worker';
+type Role = 'program-lead' | 'project-lead' | 'worker';   // what the agent is to the platform; `worker` is any agent but the two leads
 type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';   // idle: between turns, until a message starts the next
 
 interface Agent {
   id: AgentId; name: string;                 // name is also its messaging name, unique in the program for good
-  role: Role; project: string | null;
+  role: Role; roleName?: string;             // roleName: the role it works in, roles/<roleName>.md; absent before programs defined roles
+  project: string | null;
   supervisor: AgentId | 'owner'; depth: number;
   backend: 'local' | 'lead' | 'cloud' | 'scripted'; sessionId: string | null; url: string | null;
   model: string; brief: string; goal: string | null; state: AgentState;
@@ -40,13 +41,13 @@ interface Project { name: string; budget: number; purpose: string; createdBy: Ag
 | Tool | Does |
 | :- | :- |
 | `whoami` | name, role, project, supervisor, and direct reports with their states |
-| `spawn(name, brief, goal, project?, model?, budget?, backend?)` | checks the hard limits and starts a direct report with its brief. Its `program-mod` then delivers the goal (E13, E22). Returns its name |
+| `spawn(name, brief, goal, role?, project?, model?, budget?, backend?)` | checks the hard limits and the role, and starts a direct report in `role` with its brief. Its `program-mod` then delivers the goal (E13, E22). Returns its name |
 | `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` delivers it (E13, E22) |
 | `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
 | `fund(name, amount)` | gives a direct report more of the caller's remaining budget |
 | `retire(name, successor?)` | retires a direct report and reassigns its reports, to `successor` or to the caller |
 | `send(to, text)` | sends a message to one or more agents by name, or to `owner`. The daemon queues it for each recipient and logs it |
-| `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, says whether its budget is spent, and gives its current goal. `guide` returns the caller's role guide. `meter` records one model request's token usage |
+| `inbox` / `guide` / `meter(usage)` | for the `program-mod`, not for Claude: `inbox` returns and clears the caller's queued messages and goals, says whether its budget is spent, and gives its current goal. `guide` returns what the session adds to its system prompt (see Roles). `meter` records one model request's token usage |
 | `project(name, budget)` | program lead only: creates a project with a budget from the program's remainder, as `spawn` creates an agent |
 
 A project needs the owner's approval before its lead can start. Approval is out of band: the owner gives it through the owner API, never through an agent's tools or session, and may change the budget in doing so. Nothing about it passes through the program lead, so no agent can approve a project. How the owner and the program lead reach the decision is up to them.
@@ -63,6 +64,8 @@ Agents message each other with `send`. A child reports its result to its supervi
 - **Concurrency:** the program's limits on local and cloud sessions, from its settings.
 - **Budget:** the child's budget fits in what the caller has left to hand out: `budget − spent − delegated`.
 - **New projects:** a project lead can be started only for a project the owner has approved. Its budget is the project's budget.
+
+It also refuses a name already taken, and a role the program doesn't define (see Roles). Neither is a limit, but an agent started under either would be wrong without anyone knowing.
 
 A refusal names the limit that was hit. The agent decides what to do next.
 
@@ -97,7 +100,7 @@ interface SessionBackend {
 
 **Local:** an Agent SDK session named after its agent, loading the `program-mod`. The mod polls the `program` server's `inbox` tool through the session's own MCP connection, submits each message and goal into the session (E13), and adds the current goal to its context (E22). The session gets the mod through the SDK's `plugins` option. Each local session gets:
 - **Working directory:** a clone of the program repository, so `CLAUDE.md`, the charter and the repository's `.claude/settings.json` apply. Clones of the deliverable repositories are added as extra directories.
-- **System prompt:** the `program-mod` adds the role's guide (see Role guides). The brief, which names the supervisor, is the session's first message.
+- **System prompt:** the `program-mod` adds the agent's role and the platform's part (see Roles). The brief, which names the supervisor, is the session's first message.
 - **MCP:** the `program` server over HTTP, with the agent's token (E3).
 - **Environment:** built from an allowlist, with Bash running in the SDK sandbox, so the owner's credentials stay out of reach (E6).
 
@@ -122,16 +125,22 @@ No agent can see a process once the command that started it has ended: Claude Co
 - **Ending one:** TERM, then KILL after five seconds.
 - **Cloud agents'** run in their own containers and aren't swept.
 
-## Role guides
+## Roles
 
-The daemon keeps one short guide per role, as Markdown: program lead, project lead and worker. Each is best practice from running programs: how a lead curates its branch and decides when to report, how it filters notifications, how it writes a message, how it decides instead of asking, how a program can use its repository. They are written the way Claude Code's own system prompt treats software work: practice that holds for almost any program, never specific to one kind of work and never a procedure to follow. They are guidance, not rules: nothing checks them, and a program's charter overrides them.
+A role is the prompt a session works under: `roles/<role>.md` in the program repository, guidance and nothing more. A program rewrites the roles it inherits from the template and adds its own, such as a designer or a researcher. Only two mean anything to the platform, because the hierarchy and projects depend on them: the program lead and a project's lead. That is the agent's `role`; the role it works in is `roleName`.
 
-Every agent's `program-mod` reads its role's guide with `guide` and adds it to the system prompt with a `prompt.compose` hook, which can add, replace or drop any section of it. The same mod does this for local agents, cloud agents and the program lead. The section sits after the cache boundary, so agents of one role share their cached prefix up to it.
+- **Naming one:** `spawn` takes `role`, by default `project-lead` for a project's lead and `worker` for anyone else; the owner starts the program lead in `program-lead`. The role must have a file on the program repository's `main`, or the spawn is refused with the roles that are there and their descriptions. Starting the agent anyway would leave it working without the guidance it was meant to have, and nobody would know. A role reaches agents only from `main`, so a new one is named once the program lead has merged it.
+- **Loading it:** every agent's `program-mod` calls `guide` each time the system prompt is composed, at the session's start and after each compaction, and adds the answer with a `prompt.compose` hook. The daemon reads it afresh from `main`, so a change to a role reaches every new session in it and every running one at its next compaction. The same mod does this for local agents, cloud agents and the program lead. The section sits after the cache boundary.
+- **What the session gets,** in order: the role file without its front matter; the platform's part, `packages/daemon/guides/platform.md`; a line naming the role and its file, with the roles a report can be started in and their descriptions for an agent above the depth limit; and, except for cloud sessions, which read it from their clone, the program's `CLAUDE.md` from `main`.
+- **Front matter:** a role file may start with a one-line `description`. It describes the role to whoever chooses one, in a refused spawn and in the list of roles a lead is shown, and never reaches the session itself.
+- **The platform's part** is what no program can change, so rewriting a role can't drop it: how the `program` tools, messages, goals and budgets work, the branch mechanics (`project/<project>`, `main` only moving forward, `refs/archive/`), the sandbox and the processes the platform ends, and the browser and what its screenshots cost (E26). The template's roles leave these out and are all practice.
+- **`whoami` and `status`** give each agent's role as the role it works in.
+- **Programs from before roles:** a program whose `main` has no `roles/` was founded before programs defined their roles, as githost was. Its agents get the platform's guides they started with, `packages/daemon/guides/without-roles/`, exactly as before, with no platform part, since those guides carry the platform's facts themselves. `spawn` there accepts only `program-lead`, `project-lead` and `worker`. Should such a program commit a `roles/` to `main`, it takes up roles from then on.
 
 ## Repositories
 
 - **Program repository:** branches are `main` and one per project, `project/<name>`. The project's agents commit to its branch as they work: it is the project's working record. Nobody announces a commit: the program lead pulls the project branches periodically and merges them into `main` when it chooses. Agents push and merge with plain git.
-- **What the platform puts in a program repository:** `CHARTER.md`, a `CLAUDE.md` that pulls it in, and the `program-mod` as a plugin marketplace. Its `.claude/settings.json` enables the mod, denies Claude Code's own `SendMessage` and `ListAgents` so every message takes the one path, and has a `SessionStart` hook that adds the marketplace from the clone (E14). The hook acts only in cloud sessions, so local agents, which get the mod through the SDK, leave the owner's user settings alone. Everything else in the repository is the program's own.
+- **What a program repository starts as:** a copy of the template, `template/` (`foundProgram` in `packages/daemon/src/found.ts`): `START.md` for the lead's first hour, `roles/`, reference charters, inherited lessons, `STRUCTURES.md` and a `CLAUDE.md` that pulls in the charter. The platform adds the charter written from the owner's purpose, and what it installs from `packages/daemon/install/`: the `program-mod` as a plugin marketplace. Its `.claude/settings.json` enables the mod, denies Claude Code's own `SendMessage` and `ListAgents` so every message takes the one path, and has a `SessionStart` hook that adds the marketplace from the clone (E14). The hook acts only in cloud sessions, so local agents, which get the mod through the SDK, leave the owner's user settings alone. Everything else in the repository is the program's own.
 - **The program's skills and plugins.** Every agent's session loads what the program keeps in its repository: skills, subagents and commands under `.claude/{skills,agents,commands}` as one plugin named `program`, and each whole plugin under `.claude/plugins/<name>/`, with its manifest, under its own name, so a plugin brought in from elsewhere keeps its skills' names. That is how a program, or its owner, gives every agent a plugin, and how the owner's own plugins reach agents that load nothing from the owner's Claude Code setup. Each is rebuilt at session start from what the agent's clone of the program repository commits at HEAD, so it reaches a project's agents once their branch has it. Only skills, subagents and commands come through, with markdown defanged, never hooks or servers, which would run outside the sandbox, and nothing a symlink points at.
 - **Deliverable repositories:** one branch per project as well, but code is reviewed on its way in. Workers commit to proposal branches, `proposal/<agent>/<n>`, their project lead merges them into the project branch, and the program lead merges into `main`. Merges are reversible, so they never wait on the owner.
 - **Locally:** every repository is a bare repo on disk. A post-receive hook reports each push and merge to the daemon.
