@@ -59,8 +59,8 @@ function Facts({ v, lead }: { v: View; lead: Agent | undefined }) {
       <div class="fact fact--spend">
         <dt>Spent</dt>
         <dd class="fact__figure t-num">{money(spent)}<span class="fact__of"> of {money(budget)}</span></dd>
-        <dd class="fact__meter" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={spent} aria-label="Spent of the budget">
-          <span class="fact__bar" style={{ '--share': budget ? Math.min(100, (spent / budget) * 100) : 0 }} />
+        <dd class="fact__meter">
+          <span class="fact__bar" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={spent} aria-label="Spent of the budget" style={{ '--share': budget ? Math.min(100, (spent / budget) * 100) : 0 }} />
         </dd>
       </div>
       <div class="fact">

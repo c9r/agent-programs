@@ -11,7 +11,7 @@ const SPAN: Record<Exclude<Range, 'all'>, number> = { '6h': 6 * HOUR, '24h': 24 
 /** Pixels per bin: fine enough to show a turn, coarse enough to read as a shape. */
 const BIN_PX = 3;
 
-function useWidth<T extends HTMLElement>(): [preact.RefObject<T>, number] {
+function useWidth<T extends HTMLElement>(): [preact.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [w, setW] = useState(0);
   useLayoutEffect(() => {
