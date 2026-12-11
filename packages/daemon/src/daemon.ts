@@ -6,6 +6,7 @@ import {
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
+import { allOf, strays, type Processes } from './processes.ts';
 import type { Store } from './store.ts';
 
 const GUIDES = new URL('../guides/', import.meta.url);
@@ -143,6 +144,42 @@ export class Daemon implements Platform {
       } finally {
         this.reviving.delete(a.id);
       }
+    }
+  }
+
+  /** The processes agents leave on this machine; none in scripted runs. */
+  processes: Processes | null = null;
+
+  /**
+   * Ends what agents' commands left running that no agent can reach: every
+   * process of an agent no longer live, and, of a live agent's, those whose
+   * command ended `minAgeMs` or more ago, with what they started. A live agent
+   * hears what was stopped, since it couldn't see it. Left alone, such
+   * processes hold ports, memory and CPU for hours, and slow every agent's
+   * work on the machine.
+   */
+  async sweepProcesses(minAgeMs: number): Promise<void> {
+    if (!this.processes) return;
+    const snap = this.processes.list();
+    for (const name of snap.byAgent.keys()) {
+      const a = agentByName(this.state, name);
+      if (!a || a.backend === 'cloud') continue;
+      const live = LIVE.has(a.state);
+      const doomed = live ? strays(snap, name, minAgeMs) : allOf(snap, name);
+      if (!doomed.length) continue;
+      // An agent resumed since the list was read keeps its processes.
+      if (!live && LIVE.has(this.agent(a.id).state)) continue;
+      await this.processes.kill(doomed.map((p) => p.pid));
+      if (!live) continue;
+      const shown = doomed.filter((p) => !doomed.some((q) => q.pid === p.ppid)).slice(0, 5)
+        .map((p) => `pid ${p.pid}, ${Math.round(p.ageMs / 60_000)} min: ${p.command.length > 100 ? p.command.slice(0, 100) + '…' : p.command}`);
+      this.store.append('daemon', {
+        type: 'message.sent',
+        data: {
+          id: id('m_'), to: [a.name],
+          text: `The platform stopped ${doomed.length} process${doomed.length === 1 ? '' : 'es'} your commands left running after they ended, which no command of yours could see or stop:\n${shown.map((s) => `- ${s}`).join('\n')}\nA process that outlives its command holds the machine until the platform finds it. Run a server or long job inside the command that waits for it and stops it, or in a background command, which stays yours to stop.`,
+        },
+      });
     }
   }
 

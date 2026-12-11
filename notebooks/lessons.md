@@ -187,7 +187,7 @@ As the leads saw their workers.
 What the leads asked of agent-programs, and my reading of each against the charter. The platform enforces only hard limits, and it doesn't turn into a mechanism what an agent can know or ask for. Giving agents information they can't otherwise see is neither.
 
 **Worth building into the platform.** These are things no agent can see or do for itself:
-- **Process control per agent.** A kill-on-stop process group, and a stop that sends TERM before KILL. Orphans were the run's largest shared harm, and the sandbox makes them invisible to every agent.
+- **Process control per agent.** A kill-on-stop process group, and a stop that sends TERM before KILL. Orphans were the run's largest shared harm, and the sandbox makes them invisible to every agent. *Built on December 10* as a sweep, which covers both: the daemon ends a live agent's process trees that have been left to launchd for 30 minutes and tells the agent, and ends every process of an agent no longer live (design.md, "Processes"; E25). Contention between gates for the machine's capacity stays with the program, which waits on load, and with the platform's concurrency limit.
 - **Spend and liveness in `whoami` and `status`.** Each report's spend against budget, its last commit, and whether it's running. Leads chased by message what they could have read.
 - **A loud failure on a message to a stopped agent.** Code-lead reports that the sender is told "not running". Several leads still lost messages that way (a reviewer, the next in line), so the reply needs to reach the agent's attention, perhaps with the stopped agent's supervisor named.
 - **Budget plumbing.** A notice when a fund lands, and a way for the program lead to reclaim a finished project's unallocated budget.
@@ -203,6 +203,8 @@ What the leads asked of agent-programs, and my reading of each against the chart
 - a production-limits harness.
 
 The platform's guides should carry them, with the reasons above, so the next program starts where githost ended.
+
+**Considered and not built:** a git server that refuses a push out of turn. `may-push.sh` ended out-of-turn landings, and the three before it were reverted cheaply. PLAN.md, "Not built", says what would change that.
 
 **Asked for, but agents can do it:**
 - **A dependency feed** ("main changed something your code calls"). It's better solved by the end-to-end-test practice above.

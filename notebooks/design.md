@@ -112,6 +112,16 @@ interface SessionBackend {
 
 **Scripted:** fixture scripts in place of a model, through the same MCP server, gate and repositories.
 
+## Processes
+
+No agent can see a process once the command that started it has ended: Claude Code's sandbox shows a command only its own. A server left running, or a push hung on its remote, then holds ports, memory and CPU until something else ends it, and on one machine it slows every agent's work. So the daemon ends them, as part of the concurrency limit it already enforces.
+
+- **Whose a process is.** Every minute the daemon reads the owner's processes with `ps`. An agent's are those whose environment carries its own `TMPDIR` or `CLAUDE_CODE_TMPDIR`, `agents/<name>/tmp`, which every session and command of the agent has. A command line that only mentions the folder doesn't count. macOS hides the environment of its own binaries (`sh`, `zsh`, `sleep`), so a shell is known by what it started (E25).
+- **A live agent's.** A tree is held while walking up from it meets a Claude Code session. One that reaches launchd first has been left behind; after 30 minutes the daemon ends it whole, and tells the agent what it stopped and how to keep a server its own. An unmarked process at the top of such a tree counts only when it is a system binary, which explains the missing mark, and holds no session and not the daemon. Anything else, such as the terminal the daemon runs in, is someone else's.
+- **A stopped, retired or failed agent's.** Every one, at the next sweep.
+- **Ending one:** TERM, then KILL after five seconds.
+- **Cloud agents'** run in their own containers and aren't swept.
+
 ## Role guides
 
 The daemon keeps one short guide per role, as Markdown: program lead, project lead and worker. Each is best practice from running programs: how a lead curates its branch and decides when to report, how it filters notifications, how it writes a message, how it decides instead of asking, how a program can use its repository. They are written the way Claude Code's own system prompt treats software work: practice that holds for almost any program, never specific to one kind of work and never a procedure to follow. They are guidance, not rules: nothing checks them, and a program's charter overrides them.

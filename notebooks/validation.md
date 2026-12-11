@@ -429,3 +429,17 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - Each agent's `env.sh` sets `TMPPREFIX` beside `TMPDIR`.
 - Agents can't write inside the shared Claude Code folder's subfolders, where the owner's sessions keep scratchpads and task outputs; its top level stays writable for the shell.
 - *Reverse if:* WebFetch comes to be confined to a domain list, or pnpm gains a verifier that reads roots from a file.
+
+## E25. An agent's processes are known by their environment, except macOS's own binaries, and the ones its commands left behind are found by walking up to launchd
+
+*December 10, 2026. Measured on the machine running githost, with `ps -E -ww` from a Node script, and in `fixtures/scripted/processes.test.ts`.*
+
+**Happened:**
+- A process started with `TMPDIR=/x/agents/alpha/tmp` showed it under `ps -E` when it was `node`, and didn't when it was `/bin/sleep` or `/bin/sh`, inside the sandbox or out. macOS hides the environment of its own protected binaries. Xcode's `git` showed it.
+- Sandboxed commands carry `TMPDIR=/tmp/claude-501` from the sandbox, with the agent's folder in `CLAUDE_CODE_TMPDIR` and, after `env.sh` runs, in the `TMPDIR` their own children get. Matching either variable finds them.
+- On githost at 03:50 UTC, 15 agents had marked processes, from 1 to 55 each. Every agent's session was a `claude` whose parent was the harness (pid 853), and each command's chain led up to it. One tree reached launchd instead: scale-worker's `git push` to a test server, three processes hung for 78 minutes. By hand, a few minutes earlier, the same check found scale-engine's `node scripts/serve.mjs` with its engine, runner and a Node child (4 processes, 48 minutes), and the push's parent (70 minutes). All were ended; none was visible to its agent.
+- The program lead's background session had no marked process at the time, so whether its commands carry the mark wasn't seen.
+
+**Means:**
+- The daemon knows an agent's processes by either variable, and a shell above them by what it started. An unmarked top counts only when it is a system binary holding no session and not the daemon, so a terminal at the top of the tree is never taken for the agent's.
+- *Reverse if:* agents' commands come to run in their own process groups or containers that end with the session, which makes the sweep moot.

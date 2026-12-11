@@ -105,3 +105,4 @@ It is scored by a battery: real git clients against it, concurrent pushes to one
 
 - Shared ownership.
 - Anything billed to an API key.
+- **A git server that refuses a push out of turn,** as a ref permission the program configures, in the credential family. githost enforces its landing order with a script its agents run before pushing, `may-push.sh`. Before the script there were about three out-of-turn landings, each reverted cheaply, and none after it. Landing order is the program's policy, and git refs already give it mutual exclusion. Build this if out-of-turn landings recur and cost more than a revert, if a backend leaves agents no way to coordinate through git, or if the owner needs to act on the queue directly.

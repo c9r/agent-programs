@@ -14,6 +14,7 @@ import { LocalBackend } from './backends/local.ts';
 import { ScriptedBackend, type Script } from './backends/scripted.ts';
 import { Daemon, QUIET_MS } from './daemon.ts';
 import { agentApp, listen, ownerApp } from './http.ts';
+import { MachineProcesses } from './processes.ts';
 import { linkRelay, type RelayConfig, type RelayLink } from './relay.ts';
 import { Store } from './store.ts';
 import { watchPushes } from './pushes.ts';
@@ -140,6 +141,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // program-mod polls every few seconds, so two quiet minutes mean it's gone.
   const watchedSince = performance.now();
   const liveness = setInterval(() => void daemon.reviveQuiet(QUIET_MS, watchedSince), 30_000);
+  // What agents' commands leave running, which only the platform can see and
+  // stop. Scripted runs start no agent processes.
+  if (!opts.scripts) daemon.processes = new MachineProcesses(ws.agents);
+  let sweeping = false;
+  const sweeper = setInterval(() => {
+    if (sweeping) return;
+    sweeping = true;
+    daemon.sweepProcesses(STRAY_MS).catch((err) => console.error('process sweep failed', err)).finally(() => (sweeping = false));
+  }, 60_000);
 
   return {
     daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
@@ -147,6 +157,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     async close() {
       stopWatching();
       clearInterval(liveness);
+      clearInterval(sweeper);
       relay?.close();
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {
@@ -161,6 +172,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     },
   };
 }
+
+/**
+ * How long a live agent's process may run on after the command that started
+ * it ended. Long enough for a server an agent starts and uses over a few
+ * commands; short enough that a forgotten one doesn't hold the machine for
+ * hours, as orphaned gate servers did in the githost run (notebooks/lessons.md).
+ */
+const STRAY_MS = 30 * 60_000;
 
 /** The program's relay channel: random, made once, kept with the program. */
 function channelOf(root: string): string {
