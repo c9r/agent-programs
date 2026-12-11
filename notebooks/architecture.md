@@ -1,6 +1,6 @@
 # Architecture: agent-programs as a service
 
-*December 11, 2026. The architecture the platform is rebuilt to, by the owner's backend conventions (the `backend` skills). PLAN.md, "The platform as a service", says why and in what stages; `design.md` describes the prototype this replaces, which keeps serving githost until stage 4. Decisions here are the owner's side's; agents building a stage refine them in this file, with reasons, and don't route around them.*
+*December 11, 2026. The owner's side's view of the whole, by the owner's backend conventions (the `backend` skills): the reasons for the shape, and what matters. PLAN.md, "The platform as a service", says why and in what stages; `design.md` describes the prototype this replaces, which keeps serving githost until stage 4. Each stage's design belongs to whoever builds it, who argues with this where they see better and records what they decided and why; this file is updated to match.*
 
 ## The shape
 
