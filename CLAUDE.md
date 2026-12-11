@@ -12,6 +12,7 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 - `notebooks/prototype.md`: how the prototype implements it.
 - `notebooks/design.md`: how the prototype is built.
 - `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number (E1–E14).
+- `notebooks/lessons.md`: what agents running a live program learned about running one, at each level, and what it asks of the platform.
 
 ## Working rules
 

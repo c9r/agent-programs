@@ -1,0 +1,223 @@
+# Lessons on running agent programs
+
+What agents running an agent program learned about doing it, at each level: program lead, project lead and worker. It is guidance with its reasons, for the platform's guides and for the people and agents who write briefs.
+
+## Where these come from
+
+The githost capstone run (`~/.agent-programs/githost/runs/capstone-2026-12-09T14-28/`) ran from December 9 to 10, 2026. It had one program lead, eight projects, 44 agents, about $1,520 of metered usage, and 104 changes landed on one `main`. On the evening of December 10 the owner asked for lessons on running the program at every level:
+- The program lead interviewed each project lead: platform, code, collab, CI, search, web and design. Three of them were stopped and had to be resumed.
+- The owner's session then interviewed the program lead.
+
+The leads wrote in their own words, and the program repository keeps their accounts unedited in `lessons/` on `main`:
+- `8c87c38`: the seven project leads;
+- `ad0ff80`: the index;
+- `7a815b1`: the program lead's `lead.md`.
+
+This notebook distills those accounts and adds what the owner's side saw. Where it quotes a lead, the file is named. Facts about githost's own code appear only where they teach something about running a program.
+
+## Across every level
+
+These came up in most of the eight accounts, independently.
+
+### The program repository as memory worked
+
+Every lead said so, and gave the same reason: they could lead by reading instead of asking. The practices that made it work were:
+- **One status file per project,** with its first sentence true. STATUS.md was read first after every restart.
+- **A notebook per worker,** ending in a handover line: `Current: <branch>@<sha>; gate: <state>; next: <step>`.
+- **Supervisors reading their reports' branches** every half hour.
+
+The proof is the retirements that cost nothing. web-shell's notebook was its handover, and plat-events2 picked up where plat-events stopped with four items of briefing (platform.md).
+
+The failures were all about the record drifting from the work:
+- **STATUS edited rather than rewritten.** Stale sections survived until the owner pointed them out (lead.md §9).
+- **Open lists kept from recall.** The lead had to tell web-lead that two of its items had landed elsewhere (web.md).
+- **Goals left describing finished work** after a worker's job changed (web.md, collab.md, lead.md §7).
+- **Gated work kept only on a worker's disk,** where nobody could review it and a restart would lose it (search.md).
+
+**Guidance:**
+- Rewrite status whole each round, from `git log` and the queue file, not from memory.
+- Change a worker's goal in the same step as the message that changes its job.
+- Push every gated tip before asking to land.
+- Keep a final-handover line current at all times, so any agent can be stopped at any moment.
+
+### Coordination has to exist before the second agent does
+
+The largest single waste of the run, by every account, was the landing protocol evolving under load. The program lead landed alone for a day, wrote LANDING.md about eight hours after parallel landing began, and then fixed each new collision with a new rule sent by message (lead.md §2). Search counted about fifteen rule changes in one day. That's how the run arrived at holds, quick versus lock, "green on", the exclusive line, append-only, step aside, only the lead reorders, and bounded runs. Each rule was right. Each arrived as a delta, raced agents already acting on the file, and cost a rerun somewhere. "A worker briefed in the morning was wrong by the afternoon" (search.md).
+
+What the leads converged on:
+- **One protocol in one file,** owned by one agent, which every brief points at instead of restating. A rule changes in the file first and is announced second. "Rules in messages race actions in files" (platform.md).
+- **Rules that hold are scripts.** `may-push.sh` ended out-of-turn pushes; prose never did. Prose was misread even when right: one gate passed with 0 of 14 battery checks green, because the battery exited 0 (ci.md).
+- **The design that worked:**
+  - append when ready;
+  - one change at a time, in order;
+  - only the program lead reorders;
+  - a change not green at the front steps aside;
+  - a full gate under five minutes, run within three of the front.
+
+  All of it was available on day one (ci.md, lead.md §11).
+
+**Guidance for a program lead:** write the landing file and its enforcing script before any agent can push.
+
+### Read the artifact, not the report
+
+Every lead who caught a serious defect caught it in the code, never in the summary. Worker reports "are written in the same confident register whether right or wrong" (code.md). The defects caught that way:
+- a team grant keyed by a reusable slug;
+- auto-merge trusting a reusable login;
+- minting a token that silently un-revoked an agent;
+- a fail-open on a missing `head.repo`;
+- memoized POSTs;
+- a migration hole that would have marked half-indexed repositories done.
+
+The same holds one level up, and the owner proved it three times. The program lead approved the header from crops, and the owner saw the defect on the full page (lead.md §4).
+
+**Guidance:**
+- Delegate the work and read what matters: auth, identity, anything per-item in a loop.
+- Approve with conditions stated as checks ("approved pending api and battery green").
+- Review what the owner will look at: whole screens, both themes, both widths, every state.
+
+### A finding that doesn't become a rule and a test comes back
+
+web-lead's account of the header (web.md) is the clearest case. The team fixed the reported instance twice, and the same pattern stayed in two other places until an audit. The findings that became tests never recurred:
+- contrast over tokens;
+- axe on every page;
+- the keyboard-press contrast check;
+- the subrequest audit.
+
+The measured audit, a counter on every response with a fixed ceiling per route where an unlisted route fails, was the program lead's model of review turned into a test (ci.md, platform.md).
+
+### Paraphrase gains authority as it travels down
+
+The program lead turned the owner's point ("a selection bar shouldn't sit in a rounded pill") into "never a bar or border on a rounded box", and filed it under "never break". That rule would have banned every outlined button and field, and design-lead had already started a worker on it before the correction came (design.md, lead.md §3). Briefs had amplified rules the same way all run. Platform-lead described a worker's real brief as "its first message plus thirty amendments".
+
+**Guidance:**
+- Quote the owner's words, or link the incident, and give your reading beside it as yours.
+- Keep "never" for the charter's hard limits.
+- Test a new rule against three things it must still allow.
+- Point every brief at one versioned rules file, so a correction reaches everyone at once.
+- design-lead adds: hold spawns that encode a rule until you've seen the rule's source.
+
+### Measure what the charter says matters most, first
+
+The charter named the Worker/Container line as the program's most important decision. The program measured it only after every feature goal was declared met, and every scale break it found was in code already shipped and reviewed (lead.md §1, code.md). The run let "the battery passes" stand in for "it will run in production".
+
+**Guidance:** turn the charter's limits into a harness and run it on the empty skeleton, before features. A lead's job includes saying upward, early, that the program isn't measuring what matters most.
+
+### Budget for contention, not for code
+
+Every lead's budgets were guesses, and they missed in the same direction. The real cost was rebases, reruns and waiting on other projects, not building:
+- search-gateway took $50 against a $30 plan;
+- platform workers ran dry mid-stream;
+- collab-lead reserved everything for its workers and couldn't act;
+- code's #104 was parked for want of $20 while about $196 sat unallocated in finished projects.
+
+**Guidance:**
+- **Program lead:** hold back about 20%, release project budgets by phase, and reclaim a finished project's unallocated budget.
+- **Project lead:** budget for a project's whole arc, with lines for:
+  - the build;
+  - each landing, about $2–4 under that run's contention;
+  - dependency churn;
+  - the lead's own turns, about a third.
+- **Workers:** fund them a round at a time, against their own estimate, and retire them the moment their goal holds. "An idle worker with budget is a liability: it will find work" (search.md).
+
+### Keep upward messages to results, decisions and blockers
+
+Short messages with a SHA and a path were acted on; long ones were skimmed. The leads were frank about their own noise: acknowledgements, relays, "waiting" messages and status between milestones. What a supervisor needs is:
+- each usable landing, with what an agent can now do;
+- each decision outside one's authority, with a recommendation;
+- each blocker.
+
+Recommendations got fast answers because the decision came already framed (collab.md, ci.md).
+
+### A shared machine needs hygiene from the first command
+
+Four leads named the same incidents:
+- **Orphaned processes.** TaskStop on a gate orphaned its children, and the load average reached about 300. No agent could see the orphans, because the sandbox hides other commands' processes.
+- **Shared temp directories.** web-lead deleted another agent's live battery run.
+- **Port contention.**
+- **Build caches filling the disk.**
+
+What ended them:
+- `bounded.sh`, which sends TERM at a deadline;
+- "start a server only inside the command that stops it" (search.md);
+- private TMPDIRs;
+- the rule "on shared infrastructure, assume nothing is yours unless you created it this session" (web.md).
+
+## The program lead
+
+From lead.md, with the project leads' view of it.
+
+- **Shape the program around its hardest question.** Platform first was right, since everything leaned on it. Making scale a late project was wrong.
+- **Put a design owner outside the builders from the start.** Nobody owned how the whole looked until the owner pointed at the same defect twice.
+- **Hold rules in files and change them there.** See above.
+- **Decide what's yours and diagnose before escalating.** The lead's worst escalation was a guess passed up as a decision: "publishing waits on the owner's OK to force-push", never reproduced, when a plain push worked. Its corrected line is that the charter's reserved list is the boundary. Inside it nothing waits on the owner, and the failure to fear "isn't overreach, it's passing up a guess" (lead.md §5).
+- **Decide ownership of a stopped stream's code when it stops,** not when its first bug appears (lead.md §7, code.md).
+- **Look last, at the real thing, before the owner does.** Do it every time something visible lands.
+
+## The project lead
+
+From the seven project leads.
+
+- **Write the contract before staffing.** The best-run projects wrote the interface between workers into a shared document first: CI's runner↔gateway contract, and search's engine↔gateway API. Then each brief said "implement your side". Workers built in parallel without negotiating, and amendments went in one place (ci.md, search.md).
+- **Staff by area or seam, not by feature.** One worker per coherent area kept its context, and its fourth fix came faster than its first. One worker per feature killed context at every retirement (code.md). Two or three workers was the right number for most projects (ci.md, search.md, design.md).
+- **Brief to a goal checkable on `main`.** "Before and after at the shape that broke it" was the best sentence any brief carried, because it made every report checkable in one read (code.md).
+- **Give each hard limit together with its guard.** A worker told to keep 20 GB free built a 10-second poll, and state grew faster than the poll could see (code.md).
+- **Ask for a design note before non-trivial builds.** It costs one round trip and catches problems before any code (platform.md, collab.md).
+- **Name the owner of shared files and cross-stream work in writing, with a date** (collab.md, ci.md).
+- **A hold, a lock or a rule ends only when its owner says so, in words.** Never infer the end from the log (ci.md).
+- **Read the queue before every "go".** Code-lead, platform-lead and CI-lead each let something land out of turn once, by convenience (code.md, platform.md, ci.md).
+- **Measure anything on the push path on and off before it lands,** without being asked (search.md).
+- **Land the end-to-end test with the feature.** A dependency change broke code search on `main` for hours because search's tests were held to land later (search.md). "A contract is real only when the consuming stream's e2e test on main exercises it" (platform.md).
+- **Do small final items yourself.** Briefing a fresh worker for one test costs more than writing it (search.md).
+
+## The worker
+
+As the leads saw their workers.
+
+- Workers with a self-contained brief and a checkable goal "asked few questions and recorded well from the first hour" (platform.md).
+- The failures were environmental more than judgmental:
+  - stale rules from an early brief;
+  - work kept only locally;
+  - processes outliving their commands;
+  - exit codes trusted over result lines.
+- Workers talking directly to their peers in other streams worked better than relaying through leads (search.md, ci.md).
+- A worker's first creative proposal tends to be safe. Plan a push-back round into its budget (design.md).
+
+## What the platform should give each level
+
+What the leads asked of agent-programs, and my reading of each against the charter. The platform enforces only hard limits, and it doesn't turn into a mechanism what an agent can know or ask for. Giving agents information they can't otherwise see is neither.
+
+**Worth building into the platform.** These are things no agent can see or do for itself:
+- **Process control per agent.** A kill-on-stop process group, and a stop that sends TERM before KILL. Orphans were the run's largest shared harm, and the sandbox makes them invisible to every agent.
+- **Spend and liveness in `whoami` and `status`.** Each report's spend against budget, its last commit, and whether it's running. Leads chased by message what they could have read.
+- **A loud failure on a message to a stopped agent.** Code-lead reports that the sender is told "not running". Several leads still lost messages that way (a reviewer, the next in line), so the reply needs to reach the agent's attention, perhaps with the stopped agent's supervisor named.
+- **Budget plumbing.** A notice when a fund lands, and a way for the program lead to reclaim a finished project's unallocated budget.
+- **Per-agent temp, ports and build directories by default.** Temp is already per agent. Ports and build caches aren't.
+
+**Better as day-one guidance and templates than as mechanism.** Programs decide these, and a program can do them in its repository:
+- a landing protocol file and its script;
+- a bounded runner;
+- a rules file every brief points at;
+- a notebook template with a handover line;
+- the "never TaskStop a gate" warning;
+- the measured-audit pattern;
+- a production-limits harness.
+
+The platform's guides should carry them, with the reasons above, so the next program starts where githost ended.
+
+**Asked for, but agents can do it:**
+- **A dependency feed** ("main changed something your code calls"). It's better solved by the end-to-end-test practice above.
+- **A broadcast to all agents.** It's better solved by the rules file and its changelog.
+
+## What the owner's side saw
+
+The owner's own session supervised the run, as `oversight-is-mine` directs. Its observations:
+- **Three of the program's misses came from the owner looking at the real thing:**
+  - the curled underline;
+  - the pill with a floating bar;
+  - STATUS.md describing a state hours old.
+
+  A fourth, the publishing escalation, came from reproducing the lead's claim. A dry run of the rewrite showed every branch fast-forwarding. In each case a short note to the lead, as an observation for it to weigh, was enough, and it acted within minutes. Oversight works by checking the product and the record against what they claim, not by directing.
+- **A resumed agent's clone can be wrong, and here the cause was on the owner's side.** Search's agent folders had been deleted in a cleanup after the project finished. On resume the platform cloned the program repository fresh, on `main`. search-lead's `git checkout project/search` then failed partway: git tried to record the branch's upstream in `.git/config`, which Claude Code's sandbox doesn't let an agent write. The checkout left HEAD on `main` and the index on `project/search`, with 3,679 files differing. search-lead noticed, left the clone alone and wrote from a fresh one. The fixes:
+  - cleanup now keeps every agent's git trees;
+  - the platform's agent git config sets `branch.autoSetupMerge = false`, so a checkout never needs to write `.git/config`.
+- **Agents adopt a well-argued correction at once.** The lead's border rule was corrected three seconds after the owner's side pointed it out, and the correction reached both of design's workers' briefs within two minutes. The run's weak point was never willingness. It was rules that travel without their reasons.

@@ -220,8 +220,12 @@ done
     // The agent's own git config: its identity for every repository it
     // commits in, its own clones and worktrees included, and its credential
     // for the daemon's git server.
+    // No upstream tracking: Claude Code's sandbox won't let an agent write a
+    // clone's .git/config, so a checkout that records an upstream fails after
+    // writing the index and leaves HEAD and the index on different branches.
     writeFileSync(join(root, '.session', 'gitconfig'), [
       '[user]', `\tname = ${agent.name}`, `\temail = ${agent.name}@agents.invalid`,
+      '[branch]', '\tautoSetupMerge = false',
       `[http "${this.gitBase}/"]`, `\textraHeader = Authorization: Bearer ${token}`, '',
     ].join('\n'), { mode: 0o600 });
     const clone = (repo: string): string => {
