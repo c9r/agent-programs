@@ -66,13 +66,13 @@ function Facts({ v, lead }: { v: View; lead: Agent | undefined }) {
       <div class="fact">
         <dt>Landed in 24 hours</dt>
         <dd class="fact__figure t-num">{today}</dd>
-        <dd class="fact__sub t-num">{landings.length} on deliverables in all</dd>
+        <dd class="fact__sub t-num">{landings.length ? `${landings.length} on deliverables in all` : 'nothing on a deliverable yet'}</dd>
       </div>
       {started > 0 && (
         <div class="fact">
           <dt>Work</dt>
           <dd class="fact__figure t-num">{count(requests)}<span class="fact__of"> requests</span></dd>
-          <dd class="fact__sub t-num">{started} agents started · {count(output)} tokens written</dd>
+          <dd class="fact__sub t-num">{started} {started === 1 ? 'agent' : 'agents'} started · {count(output)} tokens written</dd>
         </div>
       )}
     </dl>
