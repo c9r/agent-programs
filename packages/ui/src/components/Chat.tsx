@@ -52,7 +52,7 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
             return (
               <>
                 {gap && <li class="turn turn--gap t-meta" aria-hidden="true">{formatTime(t.ts, clock, 'clock')}</li>}
-                <li class={`turn turn--${t.kind}`} title={full(t.ts)}>
+                <li class={`turn turn--${t.kind}`} id={`turn-${t.kind}-${Date.parse(t.ts)}`} title={full(t.ts)}>
                   {t.kind === 'goal' ? (
                     <>
                       <p class="turn__marker"><Icon name="goal" size="sm" />You set its goal · {formatTime(t.ts, clock, 'clock')}</p>

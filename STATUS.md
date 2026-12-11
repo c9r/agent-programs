@@ -37,7 +37,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 ## Built
 
-`shared`, `mcp` (the `program` server and the `program-mod`), `daemon` (store, gate, owner API, local, lead, cloud and scripted backends, the relay Worker and the daemon's link to it, git over HTTP, workspace with configurable reach, sandbox, push hooks, transcript and repository views, `pnpm daemon --fixture`), `ui` (redesigned on December 10, reviewed against githost's live log: three voices in type, a hue per project, the pulse of each project's work over time; decisions in `notebooks/ui.md`), the fixture with scripted and live runs, and the capstone (`fixtures/capstone/`): sqllogictest and test262 runners checked against SQLite and V8, hidden splits, engine skeletons, and a harness that runs the arms as depth settings, scores in a sandbox.
+`shared`, `mcp` (the `program` server and the `program-mod`), `daemon` (store, gate, owner API, local, lead, cloud and scripted backends, the relay Worker and the daemon's link to it, git over HTTP, workspace with configurable reach, sandbox, push hooks, transcript and repository views, `pnpm daemon --fixture`), `ui` (redesigned on December 10, reviewed against githost's live log: three voices in type, a hue per project, the pulse of each project's work over time; rebuilt on December 11 as a server-rendered Astro app whose pages the daemon renders, at every width; decisions in `notebooks/ui.md`), the fixture with scripted and live runs, and the capstone (`fixtures/capstone/`): sqllogictest and test262 runners checked against SQLite and V8, hidden splits, engine skeletons, and a harness that runs the arms as depth settings, scores in a sandbox.
 
 ## Next
 

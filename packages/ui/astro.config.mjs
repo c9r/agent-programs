@@ -11,6 +11,9 @@ import daemon from './adapter/index.ts';
 // CSS and components change.
 const daemonUrl = process.env.AP_API;
 const token = process.env.AP_TOKEN;
+// Only the build bundles every dependency; the dev server loads them from
+// node_modules as usual.
+const building = process.argv.includes('build');
 
 export default defineConfig({
   devToolbar: { enabled: false },
@@ -19,7 +22,7 @@ export default defineConfig({
   adapter: daemon(),
   image: { service: passthroughImageService() },
   vite: {
-    ssr: { noExternal: true },
+    ssr: building ? { noExternal: true } : {},
     server: daemonUrl ? {
       proxy: { '/api': { target: daemonUrl, headers: token ? { authorization: `Bearer ${token}` } : {} } },
     } : {},

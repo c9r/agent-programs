@@ -14,7 +14,7 @@ const at = standing(v);
 const limits = v.state.settings;
 const TITLES = { appearance: 'Appearance', program: 'Program', session: 'Sign-in and sessions' };
 ---
-<App place="settings" title={`Settings · ${TITLES[current]}`}>
+<App place="settings" title={`${TITLES[current]} settings`}>
   <Settings current={current}>
     {current === 'appearance' && <Appearance client:load />}
     {current === 'program' && (

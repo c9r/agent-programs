@@ -145,12 +145,17 @@ export function Pulse({ v, range: asked, href }: { v: View; range: string | null
                 </g>
               );
             })}
+            {/* A label at either end of the axis keeps inside the plot. */}
             <g class="pulse__axis">
-              {axis.map((t, i) => (
-                <text x={x(t)} y={height + 15} text-anchor="middle" class={i % 2 ? 'pulse__tick-label pulse__tick-label--odd' : i % 4 ? 'pulse__tick-label pulse__tick-label--even' : 'pulse__tick-label'}>
-                  {tickLabel(t, step)}
-                </text>
-              ))}
+              {axis.map((t, i) => {
+                const at = (t - from) / (end - from);
+                return (
+                  <text x={x(t)} y={height + 15} text-anchor={at > 0.97 ? 'end' : at < 0.03 ? 'start' : 'middle'}
+                    class={i % 2 ? 'pulse__tick-label pulse__tick-label--odd' : i % 4 ? 'pulse__tick-label pulse__tick-label--even' : 'pulse__tick-label'}>
+                    {tickLabel(t, step)}
+                  </text>
+                );
+              })}
             </g>
             <line class="pulse__now" x1="100%" x2="100%" y1={0} y2={height} transform="translate(-0.75 0)" />
             <line class="pulse__hover" x1="0" x2="0" y1={0} y2={height} />

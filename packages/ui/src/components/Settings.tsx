@@ -90,8 +90,8 @@ function Session({ v }: { v: View }) {
           <Setting name="This browser" hint={<>You signed in with <code>pnpm ui</code>, or a login link the daemon printed, which put the owner token in this browser.</>}>
             <span>Signed in as the program's owner.</span>
           </Setting>
-          <Setting name="How long it lasts" hint="This browser keeps the owner token for this address only, and its service worker sends it with each request. The daemon keeps it only in memory.">
-            <span>Until you sign out here or the daemon restarts. Each start makes a new token, so a restart signs every browser out.</span>
+          <Setting name="How long it lasts" hint="This browser keeps the owner token for this address only, and its service worker sends it with each request, page loads included.">
+            <span>Until you sign out here, across daemon restarts. Deleting <code>owner-token</code> in the program’s folder signs every browser out: the next start makes a new one.</span>
           </Setting>
           <Setting name="Another browser" hint="Any browser on this machine can be signed in at once.">
             <span>Run <code>pnpm ui --print</code> and open the address it prints there.</span>
@@ -101,7 +101,7 @@ function Session({ v }: { v: View }) {
           </Setting>
         </>}
         {v.access !== 'owner' && (
-          <Setting name="This browser" hint="A browser stays signed in until you sign it out or the daemon restarts.">
+          <Setting name="This browser" hint="A browser stays signed in, across daemon restarts, until you sign it out.">
             <span>Not signed in. On this machine, run <code>pnpm ui</code> in agent-programs: it opens this UI signed in.</span>
           </Setting>
         )}

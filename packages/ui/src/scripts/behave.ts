@@ -158,6 +158,14 @@ document.addEventListener('click', async (e) => {
 
 // ---- Page changes ----
 
+// An address from when the UI routed by fragment (#/org/lead), or a sign-in
+// (#token=…), followed from a page already open changes only the fragment,
+// so no page loads. Loading it lets the page's head do what it does for one
+// opened fresh: go to the path, or keep the token.
+addEventListener('hashchange', () => {
+  if (/^#\/|^#token=/.test(location.hash)) location.reload();
+});
+
 // A change of view cross-fades the page; a change within one (another agent,
 // another tab, another range) swaps in place.
 document.addEventListener('astro:before-swap', (e) => {
@@ -168,8 +176,12 @@ document.addEventListener('astro:page-load', () => {
   expandables();
   toEnd();
   highlight();
-  // An agent chosen from elsewhere (a link in a message) is brought into view.
-  document.querySelector('.org-node[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  // An agent chosen from elsewhere (a link in a message) is brought into view
+  // in the tree, where the tree stands beside its panel; stacked, the panel
+  // comes first and the page opens on it.
+  const node = document.querySelector('.org-node[aria-current="true"]');
+  const panel = document.querySelector('.org__panel');
+  if (node && panel && panel.getBoundingClientRect().left > node.getBoundingClientRect().right) node.scrollIntoView({ block: 'nearest' });
 });
 document.addEventListener('ui:refreshed', () => {
   expandables();

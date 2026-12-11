@@ -58,7 +58,8 @@ function incoming(e: Extract<TranscriptEntry, { kind: 'user' }>, first: boolean,
   if (e.from === 'goal') return { from: null, label: 'Goal', text };
   if (e.from === 'plugin') return { from: null, label: 'From the program', text };
   if (e.from === 'system') return { from: null, label: 'System', text };
-  return { from: null, label: 'Typed into its session', text };
+  // Only a person types into a session: the owner, here or over Remote Control.
+  return { from: 'owner', label: '', text };
 }
 
 /**
@@ -98,7 +99,7 @@ function Transcript({ a, t, all, allHref, supervisor }: { a: Agent; t: Transcrip
           return (
             <>
               {mark}
-              <li class="transcript__tool" data-error={e.isError || undefined} title={full(e.ts)}>
+              <li class="transcript__tool" data-error={e.isError || undefined} id={`t-${start + i}`} title={full(e.ts)}>
                 <details class="disclosure">
                   <summary>
                     <Icon name="chevronRight" size="sm" />
@@ -120,7 +121,7 @@ function Transcript({ a, t, all, allHref, supervisor }: { a: Agent; t: Transcrip
           return (
             <>
               {mark}
-              <li class="transcript__in" title={full(e.ts)}>
+              <li class="transcript__in" id={`t-${start + i}`} title={full(e.ts)}>
                 <p class="transcript__from t-meta">{got.from ? <>{got.label ? `${got.label} from ` : ''}<AgentLink name={got.from} /></> : got.label}</p>
                 <div class="transcript__bubble">
                   <Expandable lines={6}><RichText class="transcript__text" text={got.text} /></Expandable>
@@ -132,7 +133,7 @@ function Transcript({ a, t, all, allHref, supervisor }: { a: Agent; t: Transcrip
         return (
           <>
             {mark}
-            <li class="transcript__said" title={full(e.ts)}>
+            <li class="transcript__said" id={`t-${start + i}`} title={full(e.ts)}>
               <Expandable lines={12}><RichText class="t-talk" text={e.text} /></Expandable>
             </li>
           </>

@@ -36,7 +36,7 @@ const lead = programLead(v.state);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>{[title, name, 'Program'].filter(Boolean).join(' · ')}</title>
+    <title>{[title, name ?? 'Program'].filter(Boolean).join(' · ')}</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23c8643c'/></svg>" />
     <style is:inline>html[data-signing-in] body { visibility: hidden; }</style>
     <script is:inline>
@@ -62,8 +62,8 @@ const lead = programLead(v.state);
         // fragment, from `pnpm ui` or a login link, and is kept in this
         // origin's storage, where the service worker reads it and sends it as
         // a header with every request. A page rendered without it reloads
-        // once the worker is in place; one the daemon refused (a token from
-        // before it restarted) forgets it.
+        // once the worker is in place; one the daemon refused (a token it no
+        // longer holds, its file deleted) forgets it.
         const given = location.hash.match(/^#token=(.+)$/);
         const fresh = given ? decodeURIComponent(given[1]) : null;
         if (fresh) history.replaceState(history.state, '', location.pathname + location.search);

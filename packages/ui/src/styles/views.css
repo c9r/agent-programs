@@ -330,6 +330,7 @@
   }
 
   .agent-panel {
+    container: panel / inline-size;
     display: flex; flex-direction: column;
     max-block-size: calc(100dvh - 2 * var(--space-6));
     border-radius: var(--radius-lg);
@@ -591,11 +592,12 @@
     .approval__act { align-items: stretch; }
     /* A section's head lets its aside and controls take a line of their own. */
     .section-head { flex-wrap: wrap; row-gap: var(--space-1-5); }
-    /* The messages' controls on a row of their own under the title: the
-       search across it, whose and which way under it. */
-    .viewbar__end:has(> .messages-bar) { flex-basis: 100%; margin-inline-start: 0; }
-    .messages-bar { flex-wrap: wrap; justify-content: flex-start; }
-    .messages-bar .search { flex: 1 1 100%; max-inline-size: none; min-inline-size: 0; }
+    /* On a phone the search takes the row, whose and which way under it.
+       Three rows of controls would hold a fifth of the screen, so the bar
+       scrolls away with the page. */
+    .viewbar:has(.messages-bar) { position: static; }
+    .messages-bar { flex-wrap: wrap; }
+    .messages-bar .search { flex: 1 1 100%; }
     .messages-bar__who { flex: 1; min-inline-size: 0; }
     /* A message's text under its head, not indented past the time. */
     .message__body { padding-inline-start: 0; }
@@ -604,6 +606,18 @@
     .agent-panel { max-block-size: none; }
     .agent-panel__scroll { overflow: visible; }
     .agent-panel__tabs { inset-block-start: var(--size-viewbar); }
+  }
+  /* Narrower than the title and the messages' controls together, the
+     controls take a row of their own under the title. */
+  @container main (inline-size < 900px) {
+    .viewbar__end:has(> .messages-bar) { flex-basis: 100%; margin-inline-start: 0; }
+    .messages-bar { justify-content: flex-start; flex-wrap: wrap; }
+    .messages-bar .search { max-inline-size: none; min-inline-size: var(--size-search-min); }
+  }
+  /* An agent's panel narrower than its three tabs sets them closer. */
+  @container panel (inline-size < 400px) {
+    .agent-panel__tabs .tabs { gap: var(--space-3); }
+    .agent-panel__tabs .tab { font-size: var(--text-sm); }
   }
   /* Stacked, an agent chosen by its address comes first, over the tree. */
   @container main (inline-size < 720px) {

@@ -11,9 +11,9 @@ The platform enforces the hard limits the owner sets for each managed program: d
 | `shared` | types and event types, used by the daemon and the UI |
 | `daemon` | the store, the spawn gate, the session backends, the repository hooks' receiver, the owner API, the event stream |
 | `mcp` | the `program` MCP server's tools, served by the daemon over HTTP, and the `program-mod` |
-| `ui` | Astro 7 |
+| `ui` | Astro 7, rendered on the server by the daemon |
 
-Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step.
+Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step. Its build is a module the daemon imports and its static assets (see Owner access).
 
 ## Types
 
@@ -211,8 +211,10 @@ Claude Code files each session's transcript under its working directory in `~/.c
 ## Owner access
 
 - The owner talks to the program lead in its session, over Remote Control or in the UI's program lead chat.
+- The UI is an Astro app in server mode, and the daemon is its server. `pnpm build` produces `packages/ui/dist/server/entry.mjs`, which exports `render(request, locals)`, and `dist/client/`, the static assets. The owner's port serves the assets and calls `render` for every other request, in the daemon's own process, with `Astro.locals` holding the program as the daemon has it (an `OwnerSource`, in `shared`: its state, its log, the transcripts on this machine, the repositories) and who is asking. So each page is HTML rendered from the state the daemon enforces limits against, with no second server and no copy of the state in the browser. Islands hydrate only what is interactive and act through the owner API. A page stays current by following `/live`, which says when the program changed, and morphing itself into the server's newer render. `notebooks/ui.md` ("A server-rendered app") has the structure and its reasons.
 - The UI reads local agents' transcripts through the daemon, from the platform's kept copy once Claude Code's is gone. For a cloud agent it links to the session at claude.ai.
-- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. The token survives restarts, so a browser signed in once stays signed in; deleting the file revokes it, and the next start mints another. It reaches a browser through `pnpm ui`, which opens the UI with the token in the address's fragment, never sent to a server or logged, which the page keeps and strips from the address. The daemon also prints a one-time login link when it starts.
+- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. The token survives restarts, so a browser signed in once stays signed in; deleting the file revokes it, and the next start mints another. It reaches a browser through `pnpm ui`, which opens the UI with the token in the address's fragment, never sent to a server or logged, which the page keeps and strips from the address. The daemon also prints a one-time login link when it starts, which redirects into the same fragment.
+- The token travels as an `Authorization` header, never a cookie, page loads included. A server-rendered page is requested by the browser's own navigation, which a page's script can't add a header to, so the UI's service worker does: it reads the token from the origin's Cache Storage and adds the header to every request the origin's pages make. A cookie would be simpler and was weighed again for this, and rejected again: a browser sends a host's cookies to every port on the host, so an agent's server on this machine that the owner opens would receive the owner's token. A service worker and its storage belong to one origin, port included. The daemon refuses any change whose `Origin` isn't its own.
 - The UI is for a running program and reads only a live daemon. A replay server that served recorded event logs to the UI, and the read-only mode the UI grew for it, were removed on December 11: the owner never asked for them, and a running program's UI has no business showing recorded runs. To review the UI on real data, `fixtures/review-ui.ts` starts a daemon on a copy of a program's record with every agent an idle script.
 - The subscription login is checked once when the daemon starts (E7).
 
