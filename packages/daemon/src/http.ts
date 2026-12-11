@@ -8,7 +8,7 @@ import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Refusal, programServer, replacedSession } from '@ap/mcp';
-import { LIVE, agentByName, type AgentId, type OwnerAccess, type OwnerSource, type ProgramEvent, type RepoView } from '@ap/shared';
+import { LIVE, agentByName, type AgentId, type OwnerAccess, type ProgramReader, type ProgramEvent, type RepoView } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
 import type { Workspace } from './workspace.ts';
 import { gitHttp } from './githttp.ts';
@@ -18,7 +18,7 @@ import { repoFile, repoNames, repoView, transcript } from './views.ts';
 const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
 
 /** The built UI's entry: renders a page for a request, from what the daemon knows. */
-type Render = (request: Request, locals: { program: OwnerSource; access: OwnerAccess }) => Promise<Response>;
+type Render = (request: Request, locals: { program: ProgramReader; access: OwnerAccess }) => Promise<Response>;
 
 /**
  * A copy of the UI as built when this process started. The daemon serves the
@@ -244,7 +244,7 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
  * repository is read again only when a push has changed it, since every live
  * refresh of a page reads it.
  */
-function ownerSource(daemon: Daemon, root: string): { read: OwnerSource; close: () => void } {
+function ownerSource(daemon: Daemon, root: string): { read: ProgramReader; close: () => void } {
   const store = daemon.store;
   const log = store.events();
   const changed = new Map<string, number>();
@@ -256,7 +256,7 @@ function ownerSource(daemon: Daemon, root: string): { read: OwnerSource; close: 
   const views = new Map<string, { seq: number; view: RepoView | null }>();
   const files = new Map<string, { seq: number; text: string | null }>();
   let names: { at: number; list: string[] } | null = null;
-  const read: OwnerSource = {
+  const read: ProgramReader = {
     get state() { return store.state; },
     // The whole log is the array itself, which pages only read.
     events: (after = 0) => (after ? log.filter((e) => e.seq > after) : log),

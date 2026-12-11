@@ -22,7 +22,7 @@ export interface RepoView {
  * UI's server with every request; the UI never builds its own copy of the
  * program.
  */
-export interface OwnerSource {
+export interface ProgramReader {
   readonly state: ProgramState;
   events(after?: number): ProgramEvent[];
   subscribe(listener: (e: ProgramEvent) => void): () => void;

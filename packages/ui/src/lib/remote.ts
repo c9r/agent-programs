@@ -1,11 +1,11 @@
-import { apply, emptyState, type OwnerSource, type ProgramEvent, type RepoView, type TranscriptEntry } from '@ap/shared';
+import { apply, emptyState, type ProgramReader, type ProgramEvent, type RepoView, type TranscriptEntry } from '@ap/shared';
 
 /**
  * A running daemon's program, read through its owner API, for `astro dev`: the
  * daemon renders the built UI in its own process, but a dev server is another
  * process, so it folds the daemon's event stream into a state of its own.
  */
-export function remoteSource(base: string, token: string): { source: OwnerSource; ready: Promise<void> } {
+export function remoteSource(base: string, token: string): { source: ProgramReader; ready: Promise<void> } {
   const state = emptyState();
   const log: ProgramEvent[] = [];
   const listeners = new Set<(e: ProgramEvent) => void>();
@@ -49,7 +49,7 @@ export function remoteSource(base: string, token: string): { source: OwnerSource
     return r.ok ? (await r.json()) as T : null;
   };
 
-  const source: OwnerSource = {
+  const source: ProgramReader = {
     state,
     events: (after = 0) => log.filter((e) => e.seq > after),
     subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; },

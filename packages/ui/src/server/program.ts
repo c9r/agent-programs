@@ -8,7 +8,7 @@ import type { TranscriptState } from '../lib/doing.ts';
  * host hands the server, so the host can change without the pages changing.
  *
  * The host today is the daemon: it renders the pages in its own process and
- * puts the program it holds (an `OwnerSource`) and who is asking in
+ * puts the program it holds (a `ProgramReader`) and who is asking in
  * `Astro.locals`. On a Worker the same module would read the program from
  * its Durable Object and the owner from a cookie, and the pages would not
  * know the difference.
