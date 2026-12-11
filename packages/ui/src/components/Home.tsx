@@ -87,9 +87,11 @@ function Approval({ v, p, by }: { v: View; p: Project; by: string }) {
     <article class="approval hued" style={hueStyle(hueOf(v.state, p.name))} aria-label={`Approve ${p.name}`}>
       <div class="approval__main">
         <div class="approval__head">
-          <Badge tone="accent">Project proposed</Badge>
+          <div class="approval__kicker">
+            <Badge tone="accent">Project proposed</Badge>
+            <span class="t-meta">by <AgentLink name={by} /> · <Time ts={p.createdAt} /> · {money(p.budget)}</span>
+          </div>
           <h3 class="approval__name">{p.name}</h3>
-          <span class="t-meta">by <AgentLink name={by} /> · <Time ts={p.createdAt} /> · {money(p.budget)}</span>
         </div>
         <RichText class="t-prose" text={p.purpose} />
         {err && <Callout tone="danger" title="The approval didn't go through">{err}</Callout>}

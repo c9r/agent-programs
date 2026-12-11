@@ -90,8 +90,11 @@
     box-shadow: inset 0 0 0 var(--border-width) var(--color-accent-border), var(--shadow-raised);
   }
   .approval__main { flex: 1; min-inline-size: 0; max-inline-size: var(--size-measure); display: flex; flex-direction: column; gap: var(--space-1-5); }
-  .approval__head { display: flex; align-items: baseline; gap: var(--space-2-5); flex-wrap: wrap; }
-  .approval__name { font-size: var(--text-lg); }
+  /* The project's name is the card's head: a step above the purpose it
+     introduces, with the kind and who proposed it as a quiet line above. */
+  .approval__head { display: flex; flex-direction: column; gap: var(--space-1); }
+  .approval__kicker { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .approval__name { font-size: 1.3rem; font-weight: var(--weight-strong); line-height: var(--leading-tight); letter-spacing: -0.005em; }
 
   .start { display: flex; flex-direction: column; gap: var(--space-4); max-inline-size: var(--size-settings-body); }
   .start__bar { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
