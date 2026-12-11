@@ -62,19 +62,6 @@ export interface Settings {
   maxCloud: number;
   /** The model a spawn uses when it names none. */
   defaultModel: string;
-  /** The owner's own plugins, given to the agents they choose. */
-  plugins?: OwnerPlugin[];
-}
-
-/**
- * One of the owner's plugins, for some of the program's agents: by its
- * installed id (`name@marketplace`, from the owner's Claude Code) or a folder.
- * Its skills, subagents and commands come through; its hooks and servers don't.
- */
-export interface OwnerPlugin {
-  plugin: string;
-  /** The projects whose agents get it, their leads included; every agent when absent. */
-  projects?: string[];
 }
 
 export interface Message {

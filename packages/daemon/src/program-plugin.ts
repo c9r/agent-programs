@@ -1,8 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { Agent, OwnerPlugin } from '@ap/shared';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { AgentDirs } from './workspace.ts';
 
 /** What a program can share with its agents through its repository's `.claude/`. */
@@ -10,47 +8,75 @@ const PARTS = ['skills', 'agents', 'commands'] as const;
 
 /**
  * The program's own skills, subagents and commands, from the agent's clone of
- * the program repository, as a plugin its session loads. Sessions on this
- * machine load no settings from their clone, because hooks there would run
- * outside the sandbox as the owner, and any agent can commit to the
- * repository. Skills, subagents and commands can carry the same risk, in
- * their frontmatter (hooks, shell, MCP servers) and in inline shell (`!`
- * before a backticked command), which runs as the file loads.
+ * the program repository, as plugins its session loads: those under
+ * `.claude/{skills,agents,commands}` as one plugin named `program`, and each
+ * whole plugin the program keeps under `.claude/plugins/<name>/`, with its own
+ * name, so a plugin brought in from elsewhere keeps its skills' names. Sessions
+ * on this machine load no settings from their clone, because hooks there would
+ * run outside the sandbox as the owner, and any agent can commit to the
+ * repository. Skills, subagents and commands can carry the same risk, in their
+ * frontmatter (hooks, shell, MCP servers) and in inline shell (`!` before a
+ * backticked command), which runs as the file loads.
  *
- * So the plugin is rebuilt from what the clone's HEAD commits, never from the
+ * So each plugin is rebuilt from what the clone's HEAD commits, never from the
  * files on disk: a symlink, to `.claude` itself or anywhere under it, brings
- * nothing in. Markdown keeps only the frontmatter keys known to describe it,
- * and loses every `!` before a backtick. Everything else, instructions,
- * references and scripts the agent runs itself in its sandbox, comes through
- * as written.
+ * nothing in. Only skills, subagents and commands come through, never a
+ * plugin's hooks or servers. Markdown keeps only the frontmatter keys known to
+ * describe it, and loses every `!` before a backtick. Everything else,
+ * instructions, references and scripts the agent runs itself in its sandbox,
+ * comes through as written.
  *
- * Built afresh at each session start. Returns the plugin's folder, or null when
+ * Built afresh at each session start. Returns the plugins' folders, none when
  * the program shares nothing.
  */
-export function programPlugin(dirs: AgentDirs): string | null {
-  const plugin = join(dirs.root, '.session', 'program-plugin');
-  rmSync(plugin, { recursive: true, force: true });
-  const files = committed(dirs.cwd);
-  if (!files.length) return null;
-  mkdirSync(join(plugin, '.claude-plugin'), { recursive: true });
-  writeFileSync(join(plugin, '.claude-plugin', 'plugin.json'), JSON.stringify({
-    name: 'program',
-    description: "The program's own skills, subagents and commands, from its repository, without hooks or shell.",
-  }, null, 2));
-  for (const f of files) {
-    const to = join(plugin, f.path.slice('.claude/'.length));
-    mkdirSync(dirname(to), { recursive: true });
-    const blob = execFileSync('git', ['cat-file', 'blob', f.sha], { cwd: dirs.cwd, maxBuffer: 64 << 20 });
-    writeFileSync(to, /\.md$/i.test(f.path) ? defang(blob.toString('utf8')) : blob);
+export function programPlugins(dirs: AgentDirs): string[] {
+  const root = join(dirs.root, '.session', 'program-plugins');
+  rmSync(root, { recursive: true, force: true });
+  rmSync(join(dirs.root, '.session', 'program-plugin'), { recursive: true, force: true });
+  const out: string[] = [];
+  const own = committed(dirs.cwd, PARTS.map((p) => `.claude/${p}`));
+  if (own.length) {
+    out.push(build(dirs.cwd, own, '.claude/', join(root, 'program'), {
+      name: 'program',
+      description: "The program's own skills, subagents and commands, from its repository, without hooks or shell.",
+    }));
   }
-  return plugin;
+  const kept = committed(dirs.cwd, ['.claude/plugins']);
+  for (const f of kept) {
+    const name = f.path.match(/^\.claude\/plugins\/([A-Za-z0-9][A-Za-z0-9_-]*)\/\.claude-plugin\/plugin\.json$/)?.[1];
+    if (!name || name === 'program') continue;
+    let manifest: Record<string, unknown> = {};
+    try { manifest = JSON.parse(execFileSync('git', ['cat-file', 'blob', f.sha], { cwd: dirs.cwd, encoding: 'utf8' })); } catch { continue; }
+    const prefix = `.claude/plugins/${name}/`;
+    const files = kept.filter((k) => PARTS.some((p) => k.path.startsWith(`${prefix}${p}/`)));
+    if (!files.length) continue;
+    out.push(build(dirs.cwd, files, prefix, join(root, name), {
+      name,
+      ...(typeof manifest.description === 'string' ? { description: manifest.description } : {}),
+      ...(typeof manifest.version === 'string' ? { version: manifest.version } : {}),
+    }));
+  }
+  return out;
 }
 
-/** The regular files HEAD commits under `.claude/{skills,agents,commands}`. */
-function committed(cwd: string): Array<{ path: string; sha: string }> {
+/** A plugin at `to` holding `files`, each at its path below `prefix`. */
+function build(cwd: string, files: Array<{ path: string; sha: string }>, prefix: string, to: string, manifest: object): string {
+  mkdirSync(join(to, '.claude-plugin'), { recursive: true });
+  writeFileSync(join(to, '.claude-plugin', 'plugin.json'), JSON.stringify(manifest, null, 2));
+  for (const f of files) {
+    const dest = join(to, f.path.slice(prefix.length));
+    mkdirSync(dirname(dest), { recursive: true });
+    const blob = execFileSync('git', ['cat-file', 'blob', f.sha], { cwd, maxBuffer: 64 << 20 });
+    writeFileSync(dest, /\.md$/i.test(f.path) ? defang(blob.toString('utf8')) : blob);
+  }
+  return to;
+}
+
+/** The regular files HEAD commits under `paths`. */
+function committed(cwd: string, paths: string[]): Array<{ path: string; sha: string }> {
   let out: string;
   try {
-    out = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ...PARTS.map((p) => `.claude/${p}`)], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+    out = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ...paths], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
   } catch {
     return [];
   }
@@ -102,37 +128,4 @@ export function defang(text: string): string {
   // Inline shell is `!` before a backtick, on one line or many, or a fence
   // opened with ```!. No `!` stays before a backtick.
   return front + body.replace(/!+(?=`)/g, '');
-}
-
-/**
- * The folders of the owner's plugins an agent gets: those for every agent, and
- * those for its project. An installed id resolves through the owner's Claude
- * Code to its current version; one that isn't installed is left out.
- */
-export function pluginsFor(agent: Agent, plugins: OwnerPlugin[] = [], installed = join(homedir(), '.claude', 'plugins', 'installed_plugins.json')): string[] {
-  let records: Record<string, Array<{ installPath?: string }>> = {};
-  try { records = JSON.parse(readFileSync(installed, 'utf8')).plugins ?? {}; } catch { /* nothing installed */ }
-  return plugins
-    .filter((p) => !p.projects || (agent.project !== null && p.projects.includes(agent.project)))
-    .map((p) => isAbsolute(p.plugin) ? p.plugin : records[p.plugin]?.[0]?.installPath)
-    .filter((d): d is string => !!d && existsSync(join(d, '.claude-plugin', 'plugin.json')));
-}
-
-/**
- * Copies of the owner's plugins into the agent's session folder, where its
- * sandbox can read their references: the manifest, skills, subagents and
- * commands, without hooks or servers, which would run outside the sandbox.
- * The owner chose them, but the boundary is the platform's either way.
- */
-export function ownerPlugins(dirs: AgentDirs, sources: string[] = []): string[] {
-  const root = join(dirs.root, '.session', 'owner-plugins');
-  rmSync(root, { recursive: true, force: true });
-  return sources.map((src) => {
-    const manifest = JSON.parse(readFileSync(join(src, '.claude-plugin', 'plugin.json'), 'utf8'));
-    const to = join(root, basename(dirname(src)) + '-' + basename(src));
-    mkdirSync(join(to, '.claude-plugin'), { recursive: true });
-    writeFileSync(join(to, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: manifest.name, description: manifest.description, version: manifest.version }, null, 2));
-    for (const part of PARTS) if (existsSync(join(src, part))) cpSync(join(src, part), join(to, part), { recursive: true, dereference: true });
-    return to;
-  });
 }

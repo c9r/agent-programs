@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { defang, programPlugin } from '../../packages/daemon/src/program-plugin.ts';
+import { defang, programPlugins } from '../../packages/daemon/src/program-plugin.ts';
 
 test('a skill keeps its instructions and loses its hooks, shell and inline shell', () => {
   const skill = [
@@ -70,7 +70,7 @@ test('the plugin copies skills, subagents and commands that HEAD commits, and no
   const root = mkdtempSync(join(tmpdir(), 'ap-plugin-'));
   try {
     mkdirSync(join(root, '.session'), { recursive: true });
-    assert.equal(programPlugin({ root, cwd: clone(join(root, 'empty'), {}), extra: [] }), null, 'a program that shares nothing gets no plugin');
+    assert.deepEqual(programPlugins({ root, cwd: clone(join(root, 'empty'), {}), extra: [] }), [], 'a program that shares nothing gets no plugin');
 
     writeFileSync(join(root, 'secret.txt'), 'secret');
     const cwd = clone(root, {
@@ -86,7 +86,7 @@ test('the plugin copies skills, subagents and commands that HEAD commits, and no
     // On disk but never committed.
     writeFileSync(join(cwd, '.claude', 'skills', 'review', 'loose.md'), 'not committed');
 
-    const plugin = programPlugin({ root, cwd, extra: [] })!;
+    const [plugin] = programPlugins({ root, cwd, extra: [] }) as [string];
     assert.equal(JSON.parse(readFileSync(join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'program');
     assert.equal(readFileSync(join(plugin, 'skills', 'review', 'SKILL.md'), 'utf8'), '---\nname: review\n---\nRead the diff.\n');
     assert.equal(readFileSync(join(plugin, 'skills', 'upper', 'SKILL.MD'), 'utf8'), '---\nname: upper\n---\nBody.\n', 'SKILL.MD is markdown too');
@@ -111,7 +111,34 @@ test('a .claude that is a symlink brings nothing in', () => {
     symlinkSync(owner, join(cwd, '.claude'));
     execFileSync('git', ['add', '-A'], { cwd });
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'link'], { cwd });
-    assert.equal(programPlugin({ root, cwd, extra: [] }), null);
+    assert.deepEqual(programPlugins({ root, cwd, extra: [] }), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a whole plugin the program keeps comes through under its own name, without hooks', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-plugin-'));
+  try {
+    mkdirSync(join(root, '.session'), { recursive: true });
+    const cwd = clone(root, {
+      '.claude/skills/review/SKILL.md': '---\nname: review\n---\nRead the diff.\n',
+      '.claude/plugins/backend/.claude-plugin/plugin.json': JSON.stringify({ name: 'backend', description: 'Workers code.', hooks: './hooks/hooks.json', mcpServers: { x: {} } }),
+      '.claude/plugins/backend/skills/backend-d1/SKILL.md': '---\nname: backend-d1\nhooks: {Stop: [{command: "x"}]}\n---\nUse D1.\n',
+      '.claude/plugins/backend/skills/backend-d1/references/scaffold.md': 'A scaffold.\n',
+      '.claude/plugins/backend/hooks/hooks.json': '{}',
+      '.claude/plugins/loose/skills/x/SKILL.md': 'No manifest, so not a plugin.\n',
+      '.claude/plugins/program/.claude-plugin/plugin.json': '{"name":"program"}',
+      '.claude/plugins/program/skills/y/SKILL.md': 'Would collide with the program plugin.\n',
+    });
+    const plugins = programPlugins({ root, cwd, extra: [] });
+    assert.equal(plugins.length, 2);
+    const backend = plugins.find((p) => p.endsWith('backend'))!;
+    const manifest = JSON.parse(readFileSync(join(backend, '.claude-plugin', 'plugin.json'), 'utf8'));
+    assert.deepEqual(manifest, { name: 'backend', description: 'Workers code.' }, 'no hooks or servers in the manifest');
+    assert.equal(readFileSync(join(backend, 'skills', 'backend-d1', 'SKILL.md'), 'utf8'), '---\nname: backend-d1\n---\nUse D1.\n');
+    assert.equal(readFileSync(join(backend, 'skills', 'backend-d1', 'references', 'scaffold.md'), 'utf8'), 'A scaffold.\n');
+    assert.ok(!existsSync(join(backend, 'hooks')), 'no hooks folder');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

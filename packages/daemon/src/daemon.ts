@@ -7,7 +7,6 @@ import {
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
 import { allOf, strays, type Processes } from './processes.ts';
-import { pluginsFor } from './program-plugin.ts';
 import type { Store } from './store.ts';
 
 const GUIDES = new URL('../guides/', import.meta.url);
@@ -135,7 +134,7 @@ export class Daemon implements Platform {
         const token = this.store.mintToken(a.id);
         this.handed.delete(a.id);
         this.touch(a.id);
-        await backend.revive({ agent: a, token, resume: true, plugins: pluginsFor(a, this.settings().plugins) });
+        await backend.revive({ agent: a, token, resume: true });
         if (!(await this.settle(a.id))) continue;
         this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
       } catch (err) {
@@ -433,7 +432,7 @@ export class Daemon implements Platform {
     // A session starting now hasn't had the chance to reach the platform.
     this.touch(agent.id);
     try {
-      await this.backendFor(agent.backend).start({ agent: this.agent(agent.id), token, resume, plugins: pluginsFor(agent, this.settings().plugins) });
+      await this.backendFor(agent.backend).start({ agent: this.agent(agent.id), token, resume });
       await this.settle(agent.id);
     } catch (err) {
       this.store.append('daemon', { type: 'agent.state', data: { id: agent.id, state: 'failed', reason: `start failed: ${err instanceof Error ? err.message : String(err)}` } });

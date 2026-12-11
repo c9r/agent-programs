@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Agent } from '@ap/shared';
 import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import { ownerPlugins, programPlugin } from '../program-plugin.ts';
+import { programPlugins } from '../program-plugin.ts';
 import { MOD_DIR, type Workspace } from '../workspace.ts';
 
 const run = promisify(execFile);
@@ -43,8 +43,7 @@ export class LeadBackend implements SessionBackend {
     const session = join(dirs.root, '.session');
     const settingsFile = join(session, 'settings.json');
     const mcpFile = join(session, 'mcp.json');
-    const program = programPlugin(dirs);
-    const owned = ownerPlugins(dirs, spec.plugins);
+    const program = programPlugins(dirs);
     writeFileSync(settingsFile, JSON.stringify(this.ws.settings(dirs), null, 2));
     writeFileSync(mcpFile, JSON.stringify({
       mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
@@ -71,7 +70,7 @@ export class LeadBackend implements SessionBackend {
       '--setting-sources', '',
       '--settings', settingsFile,
       '--mcp-config', mcpFile, '--strict-mcp-config',
-      '--plugin-dir', MOD_DIR, ...(program ? ['--plugin-dir', program] : []), ...owned.flatMap((d) => ['--plugin-dir', d]),
+      '--plugin-dir', MOD_DIR, ...program.flatMap((d) => ['--plugin-dir', d]),
       ...(dirs.extra.length ? ['--add-dir', ...dirs.extra] : []),
       ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief]),
     ];
