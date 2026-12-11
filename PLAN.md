@@ -115,18 +115,29 @@ The platform clones the template when it creates a program, in place of seeding 
 
 **Drafted** (`template/`, December 11): `START.md` for the lead's first hour; `roles/` (program lead, project lead, worker); `charters/` with six reference charters (software, model development, research, business development, marketing, sales); `lessons/inherited.md`; `STRUCTURES.md`. **Not yet wired:** the platform still seeds program repositories from code and serves its own guides. Next: clone the template when a program is created; load a session's role from `roles/<role>.md` in the program repository, with `spawn` naming the role; give the facts no program can change (the `program` tools, the browser, branch mechanics) through the tools' descriptions or the composed prompt, so rewriting a role can't drop them; then start a fresh fixture program from the template and read what its lead does in its first hour.
 
-## Evaluation, a platform feature
+## Evaluation: the program-eval
 
-A program running for months is reviewed the way a company is, periodically and whenever there's reason, not only at its end; a program abandoned halfway deserves a post-mortem. So evaluation is part of the platform, not a tool for developing it. `notebooks/evals.md` is the reasoning: many small evals of decisions, steers and claims, found by search and composed up the tree, a lessons report with the weighted tree behind it, every finding linked to its evidence, revised with the owner. The platform's part is kept to a few simple mechanisms, each of which also serves oversight:
+A program running for months, or indefinitely, is evaluated as it goes, the way a company is reviewed, not only at an end it may never reach. So evaluation is part of the platform, and its agent is a standing role beside the program lead: the **program-eval**. `notebooks/evals.md` is the reasoning about what it does: many small evals of decisions, steers and claims, found by search and composed up the tree, a lessons report with the weighted tree behind it, every finding linked to its evidence, revised with the owner.
 
-- **A review can be started at any time,** by the owner, or by the lead or on a schedule if the owner wants, over a scope: the program, a project, a period. It runs as agent sessions outside the program's hierarchy, with read-only access to the program's record. The reviewer's role belongs to the platform and the owner, not to the program's `roles/`, so a program doesn't shape its own evaluator.
-- **Its record lives beside the program, not in the program repository,** so agents don't learn to write for their readers. The owner decides what reaches the program: the report, its lessons, a finding.
-- **The record captures what a review needs and doesn't have yet:** who typed each message sent as the owner (`via`, used consistently); the owner's Remote Control conversation with the lead; which version of its role and the charter each session ran with, which is a commit SHA once roles load from the program repository; and transcripts kept as long as the program's reviews need them.
-- **The UI shows the report and the tree,** and every piece of evidence opens in the views that already exist: the message, the transcript, the commit.
+**It runs periodically, not constantly.** Gathering evidence costs, so the program-eval runs on a schedule the owner sets, and whenever the owner asks, on a budget of its own so its cost is visible and doesn't compete with the program's. Each run is a checkpoint: the state of the eval at that point, kept, so later checkpoints build on earlier ones and the program can be seen over time. A program that ends gets a final one.
 
-Agents logging their decisions in a set form isn't part of it: the decisions are in the record already, and a form would be written for whoever checks it.
+**It's about oversight and accountability, of the process.** Steering is about the deliverable and comes from the owner. The program-eval's feedback is about how the program works: judgment, delegation, decisions at the right level, the record's truth. It can raise concerns and give feedback to the program lead on its own, and it reports to the owner.
 
-Sequence: the capture first, after the template wiring lands, since it touches the same code and serves oversight now. Then the review itself, checked live by a mid-program review of githost, with the casebook built by hand as its calibration.
+**It's strongly disinclined to instruct.** Feedback from an evaluator carries weight, and this repository's own history shows what weighty feedback does in a hierarchy: a remark becomes a directive, then a rule or a demolition. So the program-eval says what it observed, why it matters and how big it is, and leaves what to do to the lead. It gives feedback rarely, and holds back what the program is likely to catch for itself.
+
+**What the platform does, kept simple:**
+- runs the program-eval on its schedule and budget, with read access to the whole record: the event log, the repositories, the transcripts;
+- lets it message only the program lead and the owner. That's a scope, like a credential: the program-eval can't spawn, commit to the program's repositories, or reach agents below the lead, which keeps it from meddling;
+- keeps its record beside the program rather than in the program repository, so agents don't learn to write for it, with each checkpoint kept;
+- records its feedback as messages from the program-eval, so feedback is a key event of its own, distinct from steering, and a later checkpoint can judge whether the feedback helped or caused thrash;
+- captures what an eval needs and doesn't have yet, all of which also serves oversight: who typed each message sent as the owner; the owner's Remote Control conversation with the lead; which version of its role and the charter each session ran with, a commit SHA once roles load from the program repository; transcripts kept as long as evals need them;
+- shows the report and the tree in the UI, with every piece of evidence opening in the views that exist: the message, the transcript, the commit.
+
+The program-eval's role belongs to the platform and the owner, not to the program's `roles/`, so a program doesn't shape its own evaluator. It isn't a mentor or a counselor; those would be other roles, built on evals if they're ever wanted. Agents logging decisions in a set form isn't part of it either: the decisions are in the record, and a form would be written for whoever checks it.
+
+The owner's side of this repository has played the program-eval on githost, far more intensively than it should run, because the platform was being built at the same time. What it learned is in `notebooks/lessons.md`, the thrash included.
+
+Sequence: the capture first, after the template wiring lands, since it touches the same code and serves oversight now. Then the program-eval itself, checked live by running it on githost, with the casebook built by hand as its calibration.
 
 ## Not built
 

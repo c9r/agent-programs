@@ -1,6 +1,6 @@
 # Evaluating a program
 
-*December 11, 2026. A proposal: what an eval of an agent program means, what to do now with githost, and what to leave for later, with the reasons. Nothing in it is built. Evaluation is to be a platform feature, for reviews during a program as well as after it; PLAN.md says what the platform's part is.*
+*December 11, 2026. A proposal: what an eval of an agent program means, what to do now with githost, and what to leave for later, with the reasons. Nothing in it is built. Evaluation is to be a platform feature: a standing program-eval role beside the program lead, run periodically; PLAN.md says what the platform's part is.*
 
 An eval exists to change a decision. For a model on a benchmark, the decision is usually which model or method to use, and a score against a reference answer can settle it. A program has no reference answer. Its goal moves under its owner's steering, the owner is inside the loop, it runs once, and most of what matters about it has no oracle: whether it decides what it should, whether what it makes is good, whether its owner can stop watching. Evaluating a program is closer to evaluating a team and the person running it than to scoring a model. You read what it did, check what it claims, sample its decisions, ask the person it serves, and compare against references where the work has them. What comes out is a judgment, made for a particular reader, of how well the program served its owner's purpose and at what cost, built from evidence someone else could check.
 
