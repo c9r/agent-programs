@@ -67,12 +67,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     ? new ProgramBrowser(opts.root, { web: opts.reach?.web ?? true })
     : null;
   const store = new Store(join(opts.root, 'daemon.db'));
-  const ownerToken = 'apo_' + randomBytes(24).toString('base64url');
-  // For the owner's own tools on this machine, which have no browser to sign
-  // in with: readable by the owner alone, and outside every agent's sandbox
-  // and the program's browser.
-  writeFileSync(join(opts.root, 'owner-token'), ownerToken + '\n', { mode: 0o600 });
-  chmodSync(join(opts.root, 'owner-token'), 0o600);
+  // The owner token outlives the daemon, so a browser signed in once stays
+  // signed in across restarts. It lives in a file readable by the owner alone,
+  // outside every agent's sandbox and the program's browser, which is also how
+  // the owner's own tools on this machine sign in. Deleting the file revokes
+  // it: the next start mints another.
+  const tokenFile = join(opts.root, 'owner-token');
+  const kept = existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '';
+  const ownerToken = /^apo_[A-Za-z0-9_-]{32}$/.test(kept) ? kept : 'apo_' + randomBytes(24).toString('base64url');
+  writeFileSync(tokenFile, ownerToken + '\n', { mode: 0o600 });
+  chmodSync(tokenFile, 0o600);
   const claude = opts.claude ?? execFileSync('which', ['claude'], { encoding: 'utf8' }).trim();
 
   // The daemon and its backends refer to each other: backends report into the
@@ -103,6 +107,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const owner = ownerApp(daemon, opts.root, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
+  // Where `pnpm owner` finds the UI.
+  writeFileSync(join(opts.root, 'owner-url'), ownerUrl + '\n');
 
   // Cloud agents reach the agents' port through the relay, on a channel this
   // program keeps.

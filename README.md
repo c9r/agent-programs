@@ -39,13 +39,14 @@ pnpm build    # the owner's UI
 pnpm test     # every flow, played by scripts instead of models: no model calls
 ```
 
-Start a daemon on the test program. It prints a one-time login link for the owner's UI:
+Start a daemon on the test program, then open its UI signed in:
 
 ```sh
 pnpm daemon --root ~/.agent-programs/my-program --fixture
-# program at /Users/you/.agent-programs/my-program
-# owner UI: http://127.0.0.1:7702/login/…
+pnpm owner    # opens the most recently started program's UI, signed in
 ```
+
+A browser stays signed in across daemon restarts until you sign it out.
 
 Home offers to start the program lead with a brief and a goal. The lead proposes projects, which you approve in the UI, and from there you follow and steer it in the program lead's chat.
 

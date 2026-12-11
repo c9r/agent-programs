@@ -36,6 +36,14 @@ function notify(): void {
 /** Where this browser keeps the owner token: its own origin's storage. */
 const TOKEN = 'ap_owner';
 
+// `pnpm owner` opens the UI with the token in the fragment, which never
+// reaches a server or a log. Keep it, and take it out of the address bar and
+// the history at once.
+if (typeof location !== 'undefined' && location.hash.startsWith('#token=')) {
+  localStorage.setItem(TOKEN, decodeURIComponent(location.hash.slice('#token='.length)));
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 /**
  * A request to the owner API, carrying the owner token as a header. The token
  * stays in this origin's storage, which no other port's page can read.

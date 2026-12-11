@@ -4,7 +4,16 @@
 
 ## Intent
 
-Prove the six success criteria in `CHARTER.md` as `notebooks/prototype.md` lays out. Every run uses the test fixture in the prototype: one program repository and one deliverable repository, `pkg`.
+The six success criteria in `CHARTER.md` are shown, milestones 1 to 6 and the cloud milestone among them. What agent-programs has to show now is the hard part: that a program works and is usable. An owner defines goals and shapes a charter, and the program carries the work for months, with judgment at every level, staying on track without being micromanaged. The owner sees and steers it with little attention, from a UI they actually use. Its work is evaluated as it goes. Running agents in containers is what a platform company already knows how to do, so the cloud path stays as built and isn't where effort goes. agent-programs stays a proof of concept and a place to learn what makes long-running agent programs work, not a product or a service.
+
+Where effort goes, in this order, and why:
+1. **The owner runs githost from the UI.** If the owner doesn't use it, it isn't usable, and every other improvement goes untested by the person it's for. Sign-in no longer gets in the way (`pnpm owner`, a token that survives restarts); next is whatever the owner still has to leave the UI for.
+2. **Programs start from inherited memory:** the template and program-defined roles, so judgment and what earlier programs learned arrive with every new program (being wired in).
+3. **The program-eval,** so a program's process is evaluated as it runs, at a cost the owner can see.
+4. **A program that isn't software,** to test the template, the roles and the eval where githost can't.
+5. **githost keeps running,** for months, as the evidence for all of it.
+
+The milestones' fixture (one program repository and one deliverable repository, `pkg`) stays the scripted check for the platform's flows.
 
 ## Sequence
 
