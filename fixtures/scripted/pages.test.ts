@@ -32,7 +32,8 @@ test('the daemon renders each page for the owner and only for the owner', { skip
       assert.ok(home.text.includes('Start the program lead'), 'with no lead, home offers to start one');
       assert.equal(home.cache, 'no-store');
 
-      for (const [path, title] of [['/org', 'Org chart'], ['/repo', 'Repository'], ['/messages', 'Messages'], ['/lead', 'Program lead'], ['/settings/program', 'Settings']]) {
+      const views: Array<[string, string]> = [['/org', 'Org chart'], ['/repo', 'Repository'], ['/messages', 'Messages'], ['/lead', 'Program lead'], ['/settings/program', 'Settings']];
+      for (const [path, title] of views) {
         const p = await page(path);
         assert.equal(p.status, 200, path);
         assert.match(p.text, new RegExp(`class="viewbar__title">${title}<`), `${path} renders ${title}`);
