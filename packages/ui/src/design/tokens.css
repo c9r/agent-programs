@@ -205,6 +205,8 @@
     --size-control-sm: 28px;
     --size-control-md: 32px;
     --size-control-lg: 36px;
+    /* What a thumb can tap: the smallest target on a phone. */
+    --size-touch: 44px;
     --size-badge: 19px;
     --size-icon: 16px;
     --size-icon-sm: 14px;
@@ -218,6 +220,8 @@
     --size-halo: 5px;
     --size-meter: 4px;
     --size-sidebar: 248px;
+    /* The sidebar's panel as a drawer, narrower than a desk. */
+    --size-drawer: 300px;
     --size-avatar: 28px;
     --size-menu: 220px;
     --size-dialog: 440px;

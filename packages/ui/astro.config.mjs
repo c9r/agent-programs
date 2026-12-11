@@ -1,15 +1,27 @@
-import { defineConfig } from 'astro/config';
+import { defineConfig, passthroughImageService } from 'astro/config';
 import preact from '@astrojs/preact';
+import daemon from './adapter/index.ts';
 
-// A static shell: the owner's port serves it, and the client reads the program
-// from the same origin's /api. For design work, `astro dev` sits in front of a
-// daemon's owner port named by AP_API, login links included, so the page
-// reloads as the CSS changes.
-const daemon = process.env.AP_API;
+// The owner's UI, rendered on the server: the daemon imports the built entry
+// and renders each page from the program state it holds. The server bundle is
+// self-contained, since the daemon runs a copy of it from the program's folder.
+//
+// For design work, `astro dev` renders from a running daemon named by AP_API,
+// signed in with AP_TOKEN (see src/middleware.ts), so pages reload as their
+// CSS and components change.
+const daemonUrl = process.env.AP_API;
+const token = process.env.AP_TOKEN;
 
 export default defineConfig({
   devToolbar: { enabled: false },
   integrations: [preact()],
-  output: 'static',
-  vite: { server: daemon ? { proxy: { '/api': daemon, '/login': daemon } } : {} },
+  output: 'server',
+  adapter: daemon(),
+  image: { service: passthroughImageService() },
+  vite: {
+    ssr: { noExternal: true },
+    server: daemonUrl ? {
+      proxy: { '/api': { target: daemonUrl, headers: token ? { authorization: `Bearer ${token}` } : {} } },
+    } : {},
+  },
 });

@@ -24,9 +24,6 @@
     padding: var(--space-6) var(--space-10) var(--space-16);
   }
   .page--wide { max-inline-size: var(--size-page-wide); }
-  @container main (inline-size < 760px) {
-    .page, .viewbar__inner { padding-inline: var(--space-6); }
-  }
 
   /* The view bar: what the view is, at the interface's size, and the view's
      own controls, over the content, on the sheet's own color. Its inner column
@@ -45,6 +42,14 @@
   }
   .viewbar__inner--wide { max-inline-size: var(--size-page-wide); }
   .viewbar__inner--chat { max-inline-size: var(--size-chat); padding-inline: var(--space-6); }
+  /* Narrower, the page and its bar keep less margin; after the bar's own
+     padding, so it holds for the bar too. */
+  @container main (inline-size < 760px) {
+    .page, .viewbar__inner { padding-inline: var(--space-6); }
+  }
+  @container main (inline-size < 480px) {
+    .page, .viewbar__inner { padding-inline: var(--space-4); }
+  }
   .viewbar__head { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-lg); }
   .viewbar__title {
     font-family: var(--font-sans); font-size: var(--text-lg); font-weight: var(--weight-strong);

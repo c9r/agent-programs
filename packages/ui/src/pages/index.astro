@@ -1,36 +1,59 @@
 ---
-// Static cuts only, each weight the UI sets: Regular, Medium and Semibold of
-// the text face, Regular and Medium of the mono, the wordmark's one cut.
-import '@fontsource/red-hat-text/400.css';
-import '@fontsource/red-hat-text/500.css';
-import '@fontsource/red-hat-text/600.css';
-import '@fontsource/red-hat-mono/400.css';
-import '@fontsource/red-hat-mono/500.css';
-import '@fontsource/newsreader/500.css';
-import '../design/layers.css';
-import '../design/tokens.css';
-import '../design/base.css';
-import '../design/layout.css';
-import '../design/components.css';
-import '../styles/views.css';
-import App from '../components/App.tsx';
+// Home: is the program getting where it should, and what is happening now.
+import { LIVE, programLead } from '@ap/shared';
+import App from '../layouts/App.astro';
+import { ViewBar } from '../design/index.ts';
+import { ApprovalCard, Facts, HomeBody } from '../components/Home.tsx';
+import { SignIn } from '../components/SignIn.tsx';
+import { Approve } from '../islands/Approve.tsx';
+import { StartLead } from '../islands/StartLead.tsx';
+import { viewOf } from '../lib/program.ts';
+import { transcriptsOf } from '../lib/doing.ts';
+
+const v = viewOf(Astro.locals);
+const owner = v.access === 'owner';
+const s = v.state;
+const lead = programLead(s);
+const pending = Object.values(s.projects).filter((p) => !p.approvedAt);
+const program = Astro.locals.program;
+
+// What Home reads besides the log: each repository's main, the lead's
+// STATUS.md, and the live agents' transcripts.
+const names = owner && lead ? await program.repos() : [];
+const repos = await Promise.all(names.map(async (name) => ({ name, view: await program.repo(name) })));
+const statusFile = owner && lead ? await program.file('program', 'STATUS.md') : null;
+const transcripts = owner && lead ? await transcriptsOf(program, Object.values(s.agents).filter((a) => LIVE.has(a.state))) : new Map();
+
+const query = Astro.url.searchParams;
+const range = query.get('range');
+const decisions = query.has('decisions');
+const with_ = (key: string, value: string | null) => {
+  const q = new URLSearchParams(query);
+  if (value === null) q.delete(key); else q.set(key, value);
+  const text = q.toString();
+  return text ? `/?${text}` : '/';
+};
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <title>Program</title>
-    <script is:inline>
-      // The owner's color mode on this browser, chosen in Settings and applied
-      // before the first paint, so a dark page never flashes light.
-      const theme = localStorage.getItem('theme');
-      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-    </script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23c8643c'/></svg>" />
-  </head>
-  <body>
-    <App client:only="preact" />
-  </body>
-</html>
+<App place="home" title="Home">
+  {owner ? (
+    <>
+      <ViewBar title="Home" width="wide" />
+      <div class="page page--wide">
+        {s.settings && lead && <Facts v={v} lead={lead} />}
+        {s.settings && !lead && <div class="section"><StartLead client:load /></div>}
+        {pending.length > 0 && (
+          <section class="section approvals" aria-label="Proposed projects">
+            {pending.map((p) => (
+              <ApprovalCard v={v} p={p}><Approve client:load name={p.name} budget={p.budget} /></ApprovalCard>
+            ))}
+          </section>
+        )}
+        {lead && (
+          <HomeBody v={v} lead={lead} repos={repos} statusFile={statusFile} transcripts={transcripts}
+            range={range} rangeHref={(r) => with_('range', r)}
+            decisions={decisions} decisionsHref={with_('decisions', decisions ? null : 'all')} />
+        )}
+      </div>
+    </>
+  ) : <SignIn refused={v.access === 'refused'} />}
+</App>

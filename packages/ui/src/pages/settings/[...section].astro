@@ -1,0 +1,28 @@
+---
+// Settings: /settings/<appearance|program|session>. Appearance is this
+// browser's own, so it is reachable signed out too.
+import App from '../../layouts/App.astro';
+import { ProgramSettings, SessionSettings, Settings, sectionOf, standing } from '../../components/Settings.tsx';
+import { Appearance } from '../../islands/Appearance.tsx';
+import { LimitsForm } from '../../islands/Limits.tsx';
+import { StopProgram } from '../../islands/StopProgram.tsx';
+import { viewOf } from '../../lib/program.ts';
+
+const v = viewOf(Astro.locals);
+const current = sectionOf(Astro.params.section);
+const at = standing(v);
+const limits = v.state.settings;
+const TITLES = { appearance: 'Appearance', program: 'Program', session: 'Sign-in and sessions' };
+---
+<App place="settings" title={`Settings · ${TITLES[current]}`}>
+  <Settings current={current}>
+    {current === 'appearance' && <Appearance client:load />}
+    {current === 'program' && (
+      <ProgramSettings v={v}>
+        {limits && <LimitsForm slot="form" client:load limits={limits} spent={at.spent} deepest={at.deepest} liveLocal={at.liveLocal} liveCloud={at.liveCloud} />}
+        {limits && <StopProgram slot="stop" client:load live={at.live} />}
+      </ProgramSettings>
+    )}
+    {current === 'session' && <SessionSettings v={v} />}
+  </Settings>
+</App>

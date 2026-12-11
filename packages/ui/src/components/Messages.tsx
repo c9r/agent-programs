@@ -1,63 +1,85 @@
 import { Fragment } from 'preact';
-import { useContext, useEffect, useMemo, useState } from 'preact/hooks';
+import { useContext } from 'preact/hooks';
 import { agentByName, type Message } from '@ap/shared';
-import { Button, ClockContext, Empty, Expandable, Icon, RichText, Segmented, Time, ViewBar, dayLabel } from '../design/index.ts';
+import { ClockContext, Empty, Expandable, Icon, RichText, SegmentedLinks, Time, ViewBar, dayLabel } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { type View } from '../lib/program.ts';
-import { AgentLink, Names } from './bits.tsx';
+import { AgentLink, Names, Provide } from './bits.tsx';
 
 type Dir = 'up' | 'down' | 'across';
 const LABEL: Record<Dir, string> = { up: 'Up', down: 'Down', across: 'Across' };
-const PAGE = 100;
+export const PAGE = 100;
+
+/** What the messages view shows, all of it in its address. */
+export interface MessageQuery {
+  /** One agent's messages, or the owner's: /messages/<agent>. */
+  who?: string;
+  /** Text to search for: ?q=. */
+  q: string;
+  /** One direction in the org chart: ?dir=. */
+  dir: 'all' | Dir;
+  /** How many of the newest to show: ?shown=. */
+  shown: number;
+}
+
+/** The address of the messages view for a query. */
+export function messagesHref(m: MessageQuery): string {
+  const q = new URLSearchParams();
+  if (m.q.trim()) q.set('q', m.q.trim());
+  if (m.dir !== 'all') q.set('dir', m.dir);
+  if (m.shown > PAGE) q.set('shown', String(m.shown));
+  const path = m.who ? `/messages/${encodeURIComponent(m.who)}` : '/messages';
+  return q.size ? `${path}?${q}` : path;
+}
 
 /**
  * Every message the platform carried, newest first under day headings, since
  * the owner comes here to find out why something happened: search the text,
- * narrow to one agent's messages (an address, #/messages/<agent>) or to one
- * direction in the org chart, and read on in pages.
+ * narrow to one agent's messages or to one direction in the org chart, and
+ * read on in pages. Each of those is part of the address, so the server
+ * renders the page for it, and a search typed here updates the page in place.
  */
-export function Messages({ v, agent }: { v: View; agent?: string }) {
+export function Messages({ v, query }: { v: View; query: MessageQuery }) {
+  return <Provide v={v}><MessagesBody v={v} query={query} /></Provide>;
+}
+
+function MessagesBody({ v, query }: { v: View; query: MessageQuery }) {
   const s = v.state;
   const clock = useContext(ClockContext);
-  const [filter, setFilter] = useState<'all' | Dir>('all');
-  const [query, setQuery] = useState('');
-  const [shown, setShown] = useState(PAGE);
-  const who = agent && (agent === 'owner' || agentByName(s, agent)) ? agent : undefined;
-  const names = useMemo(() => [...new Set(s.messages.flatMap((m) => [m.from, ...m.to]))].sort((a, b) => (a === 'owner' ? -1 : b === 'owner' ? 1 : a.localeCompare(b))), [s.messages.length]);
-
-  const q = query.trim().toLowerCase();
+  const who = query.who && (query.who === 'owner' || agentByName(s, query.who)) ? query.who : undefined;
+  const names = [...new Set(s.messages.flatMap((m) => [m.from, ...m.to]))].sort((a, b) => (a === 'owner' ? -1 : b === 'owner' ? 1 : a.localeCompare(b)));
+  const q = query.q.trim().toLowerCase();
   const mine = who ? s.messages.filter((m) => m.from === who || m.to.includes(who)) : s.messages;
-  const matching = mine.filter((m) => (filter === 'all' || m.direction === filter) && (!q || m.text.toLowerCase().includes(q)));
+  const matching = mine.filter((m) => (query.dir === 'all' || m.direction === query.dir) && (!q || m.text.toLowerCase().includes(q)));
   const rows = [...matching].reverse();
-  const page = rows.slice(0, shown);
+  const page = rows.slice(0, query.shown);
   const count = (d: Dir) => mine.filter((m) => m.direction === d).length;
-  useMatches(q, `${page.length} ${who ?? ''} ${filter}`);
+  const here = { ...query, who };
 
   return (
     <>
     <ViewBar title="Messages">
-      <div class="messages-bar">
+      <form class="messages-bar" method="get" action={messagesHref({ ...here, q: '', dir: 'all', shown: PAGE })} data-messages-search>
         <label class="search">
           <Icon name="search" size="sm" />
-          <input class="input" type="search" placeholder="Search" value={query} aria-label="Search the messages"
-            onInput={(e) => { setQuery((e.target as HTMLInputElement).value); setShown(PAGE); }} />
+          <input class="input" type="search" name="q" placeholder="Search" value={query.q} aria-label="Search the messages" autocomplete="off" />
         </label>
-        <select class="input messages-bar__who" aria-label="Whose messages" value={who ?? ''}
-          onChange={(e) => { const n = (e.target as HTMLSelectElement).value; location.hash = n ? `#/messages/${encodeURIComponent(n)}` : '#/messages'; setShown(PAGE); }}>
-          <option value="">Everyone</option>
-          {names.map((n) => <option value={n}>{n}</option>)}
+        {query.dir !== 'all' && <input type="hidden" name="dir" value={query.dir} />}
+        <select class="input messages-bar__who" aria-label="Whose messages" data-messages-who>
+          <option value={messagesHref({ ...here, who: undefined, shown: PAGE })} selected={!who}>Everyone</option>
+          {names.map((n) => <option value={messagesHref({ ...here, who: n, shown: PAGE })} selected={n === who}>{n}</option>)}
         </select>
-        <Segmented size="sm" label="Direction" value={filter} onChange={(d) => { setFilter(d); setShown(PAGE); }} items={[
+        <SegmentedLinks size="sm" label="Direction" value={query.dir} href={(d) => messagesHref({ ...here, dir: d, shown: PAGE })} items={[
           { key: 'all', label: 'All', count: mine.length },
           ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={d} size="sm" />{LABEL[d]}</>, count: count(d), disabled: !count(d) })),
         ]} />
-      </div>
+      </form>
     </ViewBar>
     <div class="page">
-      {q && <p class="messages-found t-meta" role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? 'message' : 'messages'} with “${query.trim()}”` : `No message has “${query.trim()}”.`}</p>}
+      {q && <p class="messages-found t-meta" role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? 'message' : 'messages'} with “${query.q.trim()}”` : `No message has “${query.q.trim()}”.`}</p>}
       {page.length ? (
         <>
-          <ol class="messages" role="list" aria-label="Messages, newest first">
+          <ol class="messages" role="list" aria-label="Messages, newest first" data-q={q || undefined}>
             {page.map((m, i) => {
               const day = new Date(m.ts).toDateString();
               const head = i === 0 || new Date(page[i - 1]!.ts).toDateString() !== day;
@@ -69,10 +91,10 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
               );
             })}
           </ol>
-          {rows.length > shown && (
+          {rows.length > query.shown && (
             <div class="messages__more">
-              <Button onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} older</Button>
-              <span class="t-meta">{shown} of {rows.length}</span>
+              <a class="btn" href={messagesHref({ ...here, shown: query.shown + PAGE })}>Show {Math.min(PAGE, rows.length - query.shown)} older</a>
+              <span class="t-meta">{query.shown} of {rows.length}</span>
             </div>
           )}
         </>
@@ -82,38 +104,12 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
   );
 }
 
-/**
- * Marks what the search found in the messages shown, with the CSS Custom
- * Highlight API, so the text is never rewritten to mark it.
- */
-function useMatches(q: string, shown: string): void {
-  useEffect(() => {
-    const registry = (globalThis.CSS as { highlights?: Map<string, unknown> } | undefined)?.highlights;
-    if (!registry || typeof Highlight === 'undefined') return;
-    registry.delete('search');
-    if (!q) return;
-    const ranges: Range[] = [];
-    const walker = document.createTreeWalker(document.querySelector('.messages') ?? document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const text = n.textContent?.toLowerCase() ?? '';
-      for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) {
-        const r = new Range();
-        r.setStart(n, i);
-        r.setEnd(n, i + q.length);
-        ranges.push(r);
-      }
-    }
-    registry.set('search', new Highlight(...ranges));
-    return () => { registry.delete('search'); };
-  }, [q, shown]);
-}
-
 function MessageRow({ v, m }: { v: View; m: Message }) {
   const s = v.state;
   const from = m.from === 'owner' ? undefined : agentByName(s, m.from);
   const dir = m.direction as Dir;
   return (
-    <li class="message hued arrives" style={hueStyle(hueOf(s, from?.project))} data-owner={m.from === 'owner' || m.to.includes('owner') || undefined}>
+    <li class="message hued arrives" id={`m-${m.id}`} style={hueStyle(hueOf(s, from?.project))} data-owner={m.from === 'owner' || m.to.includes('owner') || undefined}>
       <p class="message__meta">
         <span class="message__time t-meta"><Time ts={m.ts} format="time" /></span>
         <span class="message__who">

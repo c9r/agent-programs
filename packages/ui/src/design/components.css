@@ -225,12 +225,13 @@
     transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
   }
   .segmented__item:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover); }
-  .segmented__item[aria-checked="true"] {
+  a.segmented__item { text-decoration: none; }
+  .segmented__item[aria-checked="true"], .segmented__item[aria-current] {
     background: var(--color-surface-overlay);
     color: var(--color-text);
     box-shadow: var(--shadow-raised);
   }
-  .segmented__item:disabled { cursor: not-allowed; color: var(--color-text-disabled); }
+  .segmented__item:disabled, .segmented__item[aria-disabled="true"] { cursor: not-allowed; color: var(--color-text-disabled); }
   .segmented__item .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
   .segmented__item:disabled .t-num { color: inherit; }
   .segmented--sm .segmented__item { block-size: calc(var(--size-control-sm) - 2 * var(--space-0-5)); padding-inline: var(--space-2); font-size: var(--text-xs); }
@@ -497,6 +498,10 @@
     overflow: hidden;
   }
   .expandable__toggle { margin-block-start: var(--space-1-5); }
+  /* The page's script marks a clip that runs past its lines, and an opened one. */
+  .expandable:not([data-ui-long], [data-ui-open]) .expandable__toggle { display: none; }
+  .expandable[data-ui-open] .expandable__clip { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
+  .expandable:not([data-ui-open]) .expandable__less, .expandable[data-ui-open] .expandable__more { display: none; }
 
   /* ---- Rich text: an agent's text, with its lists and code kept ---- */
   .rich { overflow-wrap: anywhere; }

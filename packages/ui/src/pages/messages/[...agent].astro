@@ -1,0 +1,20 @@
+---
+// Every message: /messages, /messages/<agent>, with ?q=, ?dir= and ?shown=.
+import App from '../../layouts/App.astro';
+import { Messages, PAGE, type MessageQuery } from '../../components/Messages.tsx';
+import { SignIn } from '../../components/SignIn.tsx';
+import { viewOf } from '../../lib/program.ts';
+
+const v = viewOf(Astro.locals);
+const q = Astro.url.searchParams;
+const dir = q.get('dir');
+const query: MessageQuery = {
+  who: Astro.params.agent ? decodeURIComponent(Astro.params.agent) : undefined,
+  q: q.get('q') ?? '',
+  dir: dir === 'up' || dir === 'down' || dir === 'across' ? dir : 'all',
+  shown: Math.max(PAGE, Number(q.get('shown')) || PAGE),
+};
+---
+<App place="messages" title={query.who ? `Messages of ${query.who}` : 'Messages'}>
+  {v.access === 'owner' ? <Messages v={v} query={query} /> : <SignIn refused={v.access === 'refused'} />}
+</App>

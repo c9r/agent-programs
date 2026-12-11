@@ -35,3 +35,27 @@ export function Segmented<K extends string>({ items, value, onChange, label, siz
     </div>
   );
 }
+
+/**
+ * The same control where each choice is an address (a range, a filter), so
+ * choosing one loads the page for it: links, the current one marked.
+ */
+export function SegmentedLinks<K extends string>({ items, value, href, label, size = 'md' }: {
+  items: Array<Segment<K>>;
+  value: K;
+  href: (key: K) => string;
+  label: string;
+  size?: 'sm' | 'md';
+}) {
+  return (
+    <nav class={size === 'sm' ? 'segmented segmented--sm' : 'segmented'} aria-label={label}>
+      {items.map((s) => s.disabled
+        ? <span class="segmented__item" aria-disabled="true">{s.label}{s.count !== undefined && <span class="t-num">{s.count}</span>}</span>
+        : (
+          <a class="segmented__item" href={href(s.key)} aria-current={s.key === value ? 'true' : undefined}>
+            {s.label}{s.count !== undefined && <span class="t-num">{s.count}</span>}
+          </a>
+        ))}
+    </nav>
+  );
+}

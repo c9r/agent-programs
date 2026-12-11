@@ -1,33 +1,20 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /**
  * A long message cut to a few lines, ending on a whole line, with a toggle,
- * until the owner opens it. Short ones render whole, with no toggle at all.
+ * until the owner opens it. Rendered on the server; the page's script measures
+ * whether the text runs past its lines and only then shows the toggle, so
+ * short ones render whole with no toggle at all.
  */
 export function Expandable({ lines = 10, children }: { lines?: number; children: ComponentChildren }) {
-  const clip = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
-  const [open, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    const el = clip.current;
-    if (!el) return;
-    const check = () => setLong(el.scrollHeight > el.clientHeight + 1);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   return (
     <div class="expandable">
-      <div ref={clip} class={open ? undefined : 'expandable__clip'} style={{ '--lines': lines }} data-long={long || undefined}>
+      <div class="expandable__clip" style={{ '--lines': lines }}>
         {children}
       </div>
-      {(long || open) && (
-        <button type="button" class="btn btn--text expandable__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : 'Show all'}
-        </button>
-      )}
+      <button type="button" class="btn btn--text expandable__toggle" aria-expanded="false">
+        <span class="expandable__more">Show all</span><span class="expandable__less">Show less</span>
+      </button>
     </div>
   );
 }

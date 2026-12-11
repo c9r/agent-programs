@@ -26,14 +26,15 @@ export interface Activity {
   last: number;
 }
 
-let memo: { events: ProgramEvent[]; length: number; activity: Activity } | null = null;
+let memo: { length: number; last: number; activity: Activity } | null = null;
 
 /**
- * Folds the log into spans and marks, memoized on the log's length, since the
- * log only grows.
+ * Folds the log into spans and marks, memoized on the log's length and newest
+ * event, since the log only grows and every page renders it again.
  */
 export function activityOf(s: ProgramState, events: ProgramEvent[]): Activity {
-  if (memo && memo.events === events && memo.length === events.length) return memo.activity;
+  const lastSeq = events[events.length - 1]?.seq ?? 0;
+  if (memo && memo.length === events.length && memo.last === lastSeq) return memo.activity;
   const working = new Map<AgentId, Span[]>();
   const open = new Map<AgentId, number>();
   const landings: Landing[] = [];
@@ -65,7 +66,7 @@ export function activityOf(s: ProgramState, events: ProgramEvent[]): Activity {
   const first = events.length ? Date.parse(events[0]!.ts) : 0;
   const last = events.length ? Date.parse(events[events.length - 1]!.ts) : 0;
   const activity: Activity = { working, open, landings, words, first, last };
-  memo = { events, length: events.length, activity };
+  memo = { length: events.length, last: lastSeq, activity };
   return activity;
 }
 

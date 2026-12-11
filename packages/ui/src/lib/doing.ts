@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
-import { LIVE, branchOf, type Agent, type ProgramEvent } from '@ap/shared';
-import { api, type View } from './program.ts';
+import { branchOf, type Agent, type OwnerSource, type ProgramEvent, type TranscriptEntry } from '@ap/shared';
+import type { View } from './program.ts';
 
 /**
  * What an agent is doing now, as far as anything here can tell. Two sources
@@ -23,16 +22,10 @@ export interface Doing {
   running: boolean;
 }
 
-type Entry =
-  | { kind: 'user'; ts: string; text: string; from: string }
-  | { kind: 'assistant'; ts: string; text: string }
-  | { kind: 'tool'; ts: string; name: string; input: string; result: string | null; isError: boolean };
+type Entry = TranscriptEntry;
 
-/**
- * The state of an agent's transcript as fetched: read, absent here, or not
- * fetched yet.
- */
-export type TranscriptState = { status: 'read'; entries: Entry[] } | { status: 'absent' } | { status: 'loading' };
+/** An agent's transcript as the page has it: read, or not on this machine. */
+export type TranscriptState = { status: 'read'; entries: Entry[] } | { status: 'absent' };
 
 const firstLine = (s: string) => s.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 const sentence = (s: string) => {
@@ -92,55 +85,17 @@ export function fromPlatform(events: ProgramEvent[], a: Agent): Doing | null {
   return null;
 }
 
-// One cache for the page, so Home and the org chart share their fetches.
-const cache = new Map<string, { at: number; state: TranscriptState }>();
-const inflight = new Set<string>();
-/** A live agent's transcript is read again at most this often. */
-const FRESH_MS = 15_000;
-
-async function load(name: string): Promise<void> {
-  if (inflight.has(name)) return;
-  inflight.add(name);
-  try {
-    const r = await api(`/api/transcript/${encodeURIComponent(name)}`);
-    const entries = r.ok ? ((await r.json()) as Entry[]) : [];
-    cache.set(name, { at: Date.now(), state: entries.length ? { status: 'read', entries } : { status: 'absent' } });
-  } catch {
-    cache.set(name, { at: Date.now(), state: { status: 'absent' } });
-  } finally {
-    inflight.delete(name);
-  }
-}
-
 /**
- * The transcripts of these agents, read once each and, while an agent is live,
- * again every fifteen seconds. Cloud and scripted agents have none here, so
- * they are never fetched.
+ * The transcripts of these agents, as the page renders them: read on this
+ * machine, or absent. Cloud and scripted agents have none here.
  */
-export function useTranscripts(agents: Agent[]): Map<string, TranscriptState> {
-  const [, tick] = useState(0);
-  const local = agents.filter((a) => a.backend !== 'cloud' && a.backend !== 'scripted' && a.sessionId);
-  const key = local.map((a) => `${a.name}:${a.state}`).join(',');
-  useEffect(() => {
-    let alive = true;
-    const run = async () => {
-      const due = local.filter((a) => {
-        const c = cache.get(a.name);
-        return !c || (LIVE.has(a.state) && Date.now() - c.at > FRESH_MS);
-      });
-      if (!due.length) return;
-      await Promise.all(due.map((a) => load(a.name)));
-      if (alive) tick((n) => n + 1);
-    };
-    void run();
-    const t = setInterval(run, FRESH_MS);
-    return () => { alive = false; clearInterval(t); };
-  }, [key]);
+export async function transcriptsOf(program: OwnerSource, agents: Agent[]): Promise<Map<string, TranscriptState>> {
   const out = new Map<string, TranscriptState>();
-  for (const a of agents) {
-    if (a.backend === 'cloud' || a.backend === 'scripted' || !a.sessionId) out.set(a.name, { status: 'absent' });
-    else out.set(a.name, cache.get(a.name)?.state ?? { status: 'loading' });
-  }
+  await Promise.all(agents.map(async (a) => {
+    const local = a.backend !== 'cloud' && a.backend !== 'scripted' && a.sessionId;
+    const entries = local ? await program.transcript(a.name) : null;
+    out.set(a.name, entries ? { status: 'read', entries } : { status: 'absent' });
+  }));
   return out;
 }
 

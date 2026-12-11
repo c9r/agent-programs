@@ -44,6 +44,59 @@
   .sidebar__foot { margin-block-start: auto; display: flex; flex-direction: column; gap: var(--space-3); }
   .sidebar__foot > .meter { padding-inline: var(--space-2-5); }
   .sidebar__account { padding-block-start: var(--space-1); }
+  .sidebar__name { color: inherit; text-decoration: none; }
+
+  /* While the live stream is down, the status line says so. */
+  .sidebar__reconnecting { display: none; }
+  :root[data-ui-reconnecting] .sidebar__reconnecting { display: inline; }
+  :root[data-ui-reconnecting] .sidebar__state { display: none; }
+  .sidebar__state { display: contents; }
+
+  /* On a desk the sidebar is one column: the bar's brand and the panel's
+     parts are its own items, and the menu button and the panel's head don't
+     show. The panel is a popover only where it is a drawer. */
+  @media (width >= 900px) {
+    .sidebar__bar, .sidebar__panel { display: contents; }
+    .sidebar__menu, .sidebar__panel-head { display: none; }
+  }
+
+  /* Narrower than a desk, the sidebar is a bar over the page: the program's
+     name and its lead's state, and a menu button that opens the rest as a
+     drawer from the left, over a scrim. A dot on the button says something
+     is ready for the owner. */
+  @media (width < 900px) {
+    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .sidebar { flex-direction: row; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); overflow: visible; }
+    .sidebar__bar { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-inline-size: 0; }
+    .sidebar__brand { flex-direction: row; align-items: baseline; gap: var(--space-3); padding-inline: 0; min-inline-size: 0; }
+    .sidebar__name { font-size: var(--text-lg); flex: none; max-inline-size: 50vw; }
+    .sidebar__status { min-inline-size: 0; }
+    .sidebar__menu { position: relative; flex: none; inline-size: var(--size-touch); block-size: var(--size-touch); }
+    .sidebar__menu-dot {
+      position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2);
+      inline-size: var(--size-mark); block-size: var(--size-mark); border-radius: var(--radius-full);
+      background: var(--color-accent);
+    }
+    .sidebar__panel:popover-open {
+      display: flex; flex-direction: column; gap: var(--space-6);
+      position: fixed; inset: 0 auto 0 0; margin: 0;
+      inline-size: min(var(--size-drawer), 88vw); block-size: 100dvh; max-block-size: none;
+      padding: var(--space-3) var(--space-3) var(--space-2);
+      border: 0;
+      background: var(--color-bg-chrome); color: var(--color-text);
+      box-shadow: var(--shadow-dialog);
+      overflow-y: auto;
+    }
+    .sidebar__panel::backdrop { background: var(--color-scrim); }
+    .sidebar__panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-inline-start: var(--space-2-5); }
+    .sidebar__panel-name {
+      font-family: var(--font-serif); font-size: var(--text-xl); font-weight: var(--weight-medium);
+      letter-spacing: var(--tracking-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sidebar__panel .btn--icon { inline-size: var(--size-touch); block-size: var(--size-touch); }
+    /* Places a thumb taps: rows of a touch target's height. */
+    .sidebar__panel .nav-list__link { min-block-size: var(--size-touch); }
+  }
 
   /* ---- Home ---- */
   /* The figures that say how the program is doing, as a strip of labeled
@@ -65,6 +118,14 @@
   @container main (inline-size < 1100px) {
     .facts { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; row-gap: var(--space-4); }
     .fact:nth-child(3n + 1) { border-inline-start: 0; padding-inline-start: 0; }
+    .fact--spend { min-inline-size: 0; }
+    .fact__figure { flex-wrap: wrap; row-gap: 0; }
+  }
+  /* A phone: two to a row. */
+  @container main (inline-size < 600px) {
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fact:nth-child(3n + 1) { border-inline-start: var(--border-width) solid var(--color-border); padding-inline-start: var(--space-5); }
+    .fact:nth-child(2n + 1) { border-inline-start: 0; padding-inline-start: 0; }
   }
   .fact dt { font-size: var(--text-sm); color: var(--color-text-tertiary); }
   .fact__figure {
@@ -93,6 +154,7 @@
      introduces, with the kind and who proposed it as a quiet line above. */
   .approval__head { display: flex; flex-direction: column; gap: var(--space-1); }
   .approval__kicker { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .approval__act { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
   .approval__name { font-size: var(--text-xl); font-weight: var(--weight-medium); line-height: var(--leading-tight); letter-spacing: var(--tracking-heading); }
 
   .start { display: flex; flex-direction: column; gap: var(--space-4); max-inline-size: var(--size-settings-body); }
@@ -130,6 +192,14 @@
   .pulse__axis text { fill: var(--color-text-tertiary); font-size: var(--text-xs); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
   .pulse__now { stroke: var(--color-pulse-now); stroke-width: var(--stroke-mark); }
   .pulse__hover { stroke: var(--color-text); stroke-width: var(--stroke-hair); stroke-dasharray: var(--dash); pointer-events: none; }
+  /* Under the pointer the page's script draws the line and reads the time. */
+  .pulse__plot:not([data-ui-hover]) .pulse__hover, .pulse__reading { display: none; }
+  .pulse[data-ui-reading] .pulse__reading { display: inline; }
+  .pulse[data-ui-reading] .pulse__about { display: none; }
+  /* The axis is spaced for a desk; narrower, every other label goes, then
+     three in four. */
+  @container main (inline-size < 760px) { .pulse__tick-label--odd { display: none; } }
+  @container main (inline-size < 480px) { .pulse__tick-label--even { display: none; } }
   .pulse__key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-block-start: var(--space-2); padding-inline-start: calc(var(--size-pulse-label) + var(--space-3)); }
   .pulse__key-item { display: inline-flex; align-items: baseline; gap: var(--space-1-5); }
   .pulse__key-item > span { translate: 0 calc(var(--size-swatch) / 2 - 0.5ex); }
@@ -294,16 +364,30 @@
   .panel-messages__item { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-5); }
   .panel-messages__item + .panel-messages__item { border-block-start: var(--border-width) solid var(--color-border); }
 
-  /* A transcript: what the agent said in the serif, the turns it was given
-     set into the page, its tool calls one mono line each. */
-  .transcript { list-style: none; padding-block: var(--space-2); }
-  .transcript > li { padding: var(--space-2) var(--space-5); }
   .transcript__head { display: flex; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-1); }
-  .transcript__given { margin: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
-  .transcript__given.transcript__given { padding: var(--space-2-5) var(--space-3); }
+
+  /* A transcript, as a conversation: oldest at the top, the newest at the
+     bottom. The agent's own turns are text on the panel; what came in is the
+     other side, in bubbles on the right under who sent it; tool calls are one
+     mono line each; a time marks where it resumed after a pause. */
+  .transcript { list-style: none; display: flex; flex-direction: column; padding-block: var(--space-2) var(--space-5); }
+  .transcript > li { padding: var(--space-1) var(--space-5); }
+  .transcript__earlier { align-self: center; }
+  .transcript__gap.transcript__gap { align-self: center; padding-block: var(--space-4) var(--space-1); font-size: var(--text-xs); }
+  .transcript__said { padding-block: var(--space-2); }
+  .transcript__in.transcript__in {
+    align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1);
+    max-inline-size: 88%; padding-block: var(--space-2);
+  }
+  .transcript__from { padding-inline-end: var(--space-1); }
+  .transcript__bubble {
+    padding: var(--space-2-5) var(--space-3);
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
+    background: var(--color-surface-sunken);
+    min-inline-size: 0; max-inline-size: 100%;
+  }
   .transcript__text { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-secondary); }
-  .transcript__said { padding-block: var(--space-3); }
-  .transcript__tool { font-size: var(--text-sm); padding-block: var(--space-1); }
+  .transcript__tool { font-size: var(--text-sm); }
   /* Mono beside the grotesk: the row aligns their baselines, not their boxes. */
   .transcript__name { color: var(--color-hue-text); flex: none; }
   .transcript__tool[data-error] .transcript__name { color: var(--color-danger); }
@@ -427,6 +511,9 @@
   .turn__marker { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); color: var(--color-accent-text); font-weight: var(--weight-medium); }
   .turn__goal { font-size: var(--text-lg); line-height: var(--leading-chat); color: var(--color-text); max-inline-size: 52ch; text-wrap: balance; }
   .turn--status { flex-direction: row; align-items: baseline; gap: var(--space-2); }
+  /* Where the conversation resumed after a pause: its time, quiet and
+     centered, as chat apps mark one. */
+  .turn--gap { align-self: center; font-size: var(--text-xs); margin-block-end: calc(-1 * var(--space-4)); }
   /* The composer's foot is the last thing in the conversation's scroll,
      stuck to the bottom: at rest it sits after the last turn, so the end
      always clears it; scrolled up, the turns pass under its box. The foot
@@ -437,6 +524,7 @@
   .chat__foot .chat__column > * { pointer-events: auto; }
   /* Back to the latest turn, just over the composer, while scrolled up. */
   .chat__latest { position: absolute; inset-block-end: calc(100% + var(--space-3)); inset-inline-start: 50%; translate: -50% 0; }
+  .chat__scroll:not([data-ui-away]) .chat__latest { display: none; }
 }
 
 @layer views {
@@ -491,4 +579,34 @@
 
   /* ---- Sign in ---- */
   .sign-in { display: flex; flex-direction: column; gap: var(--space-3); max-inline-size: var(--size-measure); }
+
+  /* ---- A phone's width ----
+     Rows that set things side by side on a desk set them one under the
+     other, so nothing clips or scrolls sideways. */
+  @container main (inline-size < 600px) {
+    /* A setting's name and meaning over its control. */
+    .setting { grid-template-columns: minmax(0, 1fr); }
+    /* A proposed project's act under its purpose. */
+    .approval { flex-direction: column; align-items: stretch; gap: var(--space-4); }
+    .approval__act { align-items: stretch; }
+    /* A section's head lets its aside and controls take a line of their own. */
+    .section-head { flex-wrap: wrap; row-gap: var(--space-1-5); }
+    /* The messages' controls on a row of their own under the title: the
+       search across it, whose and which way under it. */
+    .viewbar__end:has(> .messages-bar) { flex-basis: 100%; margin-inline-start: 0; }
+    .messages-bar { flex-wrap: wrap; justify-content: flex-start; }
+    .messages-bar .search { flex: 1 1 100%; max-inline-size: none; min-inline-size: 0; }
+    .messages-bar__who { flex: 1; min-inline-size: 0; }
+    /* A message's text under its head, not indented past the time. */
+    .message__body { padding-inline-start: 0; }
+    /* An agent's panel isn't held to the window: the page scrolls it. */
+    .org__panel { position: static; }
+    .agent-panel { max-block-size: none; }
+    .agent-panel__scroll { overflow: visible; }
+    .agent-panel__tabs { inset-block-start: var(--size-viewbar); }
+  }
+  /* Stacked, an agent chosen by its address comes first, over the tree. */
+  @container main (inline-size < 720px) {
+    .org[data-chosen] .org__panel { order: -1; }
+  }
 }

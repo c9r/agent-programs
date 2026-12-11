@@ -1,0 +1,17 @@
+---
+// The org chart: /org, /org/<agent>, /org/<agent>/<transcript|messages|goal>.
+import App from '../../layouts/App.astro';
+import { Org, chosenAgent } from '../../components/Org.tsx';
+import { SignIn } from '../../components/SignIn.tsx';
+import { viewOf } from '../../lib/program.ts';
+import { transcriptsOf } from '../../lib/doing.ts';
+
+const v = viewOf(Astro.locals);
+const owner = v.access === 'owner';
+const [selected, tab] = (Astro.params.path ?? '').split('/').filter(Boolean).map(decodeURIComponent);
+const chosen = owner ? chosenAgent(v.state, selected) : undefined;
+const t = chosen ? (await transcriptsOf(Astro.locals.program, [chosen])).get(chosen.name) : undefined;
+---
+<App place="org" title={chosen && selected ? chosen.name : 'Org chart'}>
+  {owner ? <Org v={v} selected={selected} tab={tab} t={t} all={Astro.url.searchParams.has('all')} /> : <SignIn refused={v.access === 'refused'} />}
+</App>

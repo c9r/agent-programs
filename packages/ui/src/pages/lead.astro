@@ -1,0 +1,17 @@
+---
+// The conversation with the program lead.
+import { programLead } from '@ap/shared';
+import App from '../layouts/App.astro';
+import { Chat } from '../components/Chat.tsx';
+import { SignIn } from '../components/SignIn.tsx';
+import { LeadComposer } from '../islands/LeadComposer.tsx';
+import { viewOf } from '../lib/program.ts';
+
+const v = viewOf(Astro.locals);
+const lead = programLead(v.state);
+---
+<App place="lead" title="Program lead">
+  {v.access === 'owner'
+    ? <Chat v={v}>{lead && <LeadComposer slot="composer" client:load lead={lead.name} />}</Chat>
+    : <SignIn refused={v.access === 'refused'} />}
+</App>

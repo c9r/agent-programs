@@ -1,36 +1,32 @@
-import { programLead } from '@ap/shared';
+import type { OwnerAccess } from '@ap/shared';
 import { Avatar, Icon, MenuButton, type MenuEntry } from '../design/index.ts';
-import type { View } from '../lib/program.ts';
 
 /** Who is at this screen, as honestly as the UI can say: it has no names. */
-export function accessWords(v: View): string {
-  return v.access === 'owner' ? 'Signed in on this browser'
-    : v.access === 'signed-out' ? 'Not signed in'
-    : 'Checking…';
+export function accessWords(access: OwnerAccess): string {
+  return access === 'owner' ? 'Signed in on this browser' : 'Not signed in';
 }
 
 /**
  * The owner's own control, at the foot of the sidebar: who is signed in, and a
  * menu of what belongs to the owner rather than to the program's work:
  * Settings, and the owner's other way in to the program lead, its Remote
- * Control session at claude.ai.
+ * Control session at claude.ai. An island: the menu opens and closes here.
  */
-export function Account({ v }: { v: View }) {
-  const lead = programLead(v.state);
+export function Account({ program, access, leadUrl }: { program: string | null; access: OwnerAccess; leadUrl: string | null }) {
   const entries: MenuEntry[] = [
-    { kind: 'link', label: 'Settings', href: '#/settings', icon: 'settings' },
-    ...(lead?.url && v.access === 'owner'
-      ? [{ kind: 'link' as const, label: 'Lead in Remote Control', href: lead.url, icon: 'chat' as const, external: true }]
+    { kind: 'link', label: 'Settings', href: '/settings', icon: 'settings' },
+    ...(leadUrl && access === 'owner'
+      ? [{ kind: 'link' as const, label: 'Lead in Remote Control', href: leadUrl, icon: 'chat' as const, external: true }]
       : []),
   ];
-  const who = accessWords(v);
+  const who = accessWords(access);
   return (
     <MenuButton
       triggerClass="account"
       label="Account"
       entries={entries}
       head={<>
-        <span class="t-strong">Owner{v.state.settings ? ` of ${v.state.settings.name}` : ''}</span>
+        <span class="t-strong">Owner{program ? ` of ${program}` : ''}</span>
         <span class="t-meta">{who}</span>
       </>}
       trigger={<>
