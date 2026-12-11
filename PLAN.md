@@ -101,6 +101,16 @@ It is scored by a battery: real git clients against it, concurrent pushes to one
 
 **After it:** a smaller commerce program, digital products only, aiming to serve sellers better than Gumroad does. It is AI-native, on Cloudflare, with Stripe in test mode. Again the brief is the outcome. How far agents' creative freedom goes in each seller's storefront before the standard components take over is part of the program's own work.
 
+## The template repository: inherited memory for programs
+
+A program repository is a program's memory. A template repository that every new program's repository is cloned from is inherited memory: what earlier programs learned, carried to the next without a message. It holds, kept lean:
+- a start-here for the program lead: the case for judgment, where decisions belong (breadth high, depth low), and the repository as memory, with their reasons. The lead's first task is to read what it inherited and cut what doesn't fit its program;
+- reference charters for kinds of program (software, model development, research, business development, marketing, sales): what success is, what the deliverable is, what is typically reserved. The lead picks the nearest and adapts it with the owner;
+- lessons inherited from earlier programs, distilled;
+- structures that tend to work (notebooks, rounds, landing queues, what screenshots cost), as examples with their reasons, never requirements.
+
+The platform clones it when it creates a program, in place of seeding files from code (fixtures/setup.ts today). What in the role guides is practice a program could change moves to the template; the guides keep what every agent needs regardless. Being drafted now; it is checked by starting a fresh fixture program from it and reading what its lead does in its first hour.
+
 ## Not built
 
 - Shared ownership.
