@@ -69,7 +69,8 @@
      underlined only on hover. Other links are underlined. */
   .link { color: var(--color-text-secondary); text-decoration: underline; text-decoration-color: var(--color-border-hover); }
   .link:hover { color: var(--color-text); text-decoration-color: currentColor; }
-  .agent { font-weight: var(--weight-strong); color: var(--color-text); text-decoration: none; }
+  /* A name is one word to a reader: it never breaks at its hyphens. */
+  .agent { font-weight: var(--weight-strong); color: var(--color-text); text-decoration: none; white-space: nowrap; }
   a.agent:hover { text-decoration: underline; text-decoration-color: var(--color-border-hover); }
   /* An agent in a project is named in the project's hue; the owner in clay. */
   .agent[data-project] { color: var(--color-hue-text); }
