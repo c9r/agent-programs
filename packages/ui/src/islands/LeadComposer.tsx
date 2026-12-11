@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Callout, Composer, Segmented } from '../design/index.ts';
-import { post } from '../lib/program.ts';
+import { actions, outcome } from '../lib/act.ts';
 
 /**
  * What the owner writes to the program lead: a message, or a new goal. The
@@ -15,7 +15,7 @@ export function LeadComposer({ lead }: { lead: string }) {
   const send = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    const r = mode === 'goal' ? await post('/lead/goal', { condition: text }) : await post('/lead/say', { text });
+    const r = await outcome(mode === 'goal' ? actions.steer({ condition: text }) : actions.say({ text }));
     setBusy(false);
     // Setting a goal is a deliberate act: after each send the mode returns to a
     // message, so the next thing typed is a message.

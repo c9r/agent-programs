@@ -1,13 +1,13 @@
 // Keeps the page current while the program runs. The server renders every
-// page; this follows `/live`, which says when the program has changed, and
+// page; this follows the program's changes (see changes.ts), and
 // then asks the server for the page again and morphs the one in the window
 // into it, so what the owner is reading, typing, scrolling or has opened stays
 // put. It runs once per window: Astro's client router keeps it, and the
 // stream, across page changes.
 import { Idiomorph } from 'idiomorph';
+import { followChanges } from './changes.ts';
 
 const root = document.documentElement;
-let source: EventSource | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let busy = false;
 let again = false;
@@ -83,19 +83,16 @@ function schedule(): void {
   timer = setTimeout(() => { timer = null; void refresh(); }, 600);
 }
 
+let up = true;
+let following: { stop(): void } | null = null;
 function connect(): void {
-  if (source || root.dataset.access !== 'owner') return;
-  const s = new EventSource('/live');
-  source = s;
-  s.addEventListener('open', () => { delete root.dataset.uiReconnecting; });
-  s.addEventListener('message', (e) => { if (Number(e.data) !== Number(root.dataset.seq)) schedule(); });
-  s.addEventListener('error', () => {
-    root.dataset.uiReconnecting = '';
-    // Closed for good (the daemon refused it): see what the page now is.
-    if (s.readyState === EventSource.CLOSED) {
-      source = null;
-      setTimeout(() => { void refresh().then(connect); }, 2000);
-    }
+  if (following || root.dataset.access !== 'owner') return;
+  following = followChanges({
+    changed: (seq) => { if (seq !== Number(root.dataset.seq)) schedule(); },
+    up: () => { up = true; delete root.dataset.uiReconnecting; },
+    down: () => { up = false; root.dataset.uiReconnecting = ''; },
+    // Refused: see what the page now is (signed out, most likely).
+    refused: () => { void refresh(); },
   });
 }
 
@@ -106,7 +103,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => { if (!document.hidden && root.dataset.access === 'owner') schedule(); }, 30_000);
 // A swap brings a new <html>, without the marks this script set on it.
 document.addEventListener('astro:after-swap', () => {
-  if (source && source.readyState !== EventSource.OPEN) root.dataset.uiReconnecting = '';
+  if (!up) root.dataset.uiReconnecting = '';
   connect();
 });
 connect();

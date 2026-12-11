@@ -1,4 +1,4 @@
-import { branchOf, type Agent, type OwnerSource, type ProgramEvent, type TranscriptEntry } from '@ap/shared';
+import { branchOf, type Agent, type ProgramEvent, type TranscriptEntry } from '@ap/shared';
 import type { View } from './program.ts';
 
 /**
@@ -83,20 +83,6 @@ export function fromPlatform(events: ProgramEvent[], a: Agent): Doing | null {
     if (e.type === 'goal.set' && e.actor === a.id) return { verb: 'set a goal', text: sentence(e.data.condition), ts: e.ts, source: 'platform', running: false };
   }
   return null;
-}
-
-/**
- * The transcripts of these agents, as the page renders them: read on this
- * machine, or absent. Cloud and scripted agents have none here.
- */
-export async function transcriptsOf(program: OwnerSource, agents: Agent[]): Promise<Map<string, TranscriptState>> {
-  const out = new Map<string, TranscriptState>();
-  await Promise.all(agents.map(async (a) => {
-    const local = a.backend !== 'cloud' && a.backend !== 'scripted' && a.sessionId;
-    const entries = local ? await program.transcript(a.name) : null;
-    out.set(a.name, entries ? { status: 'read', entries } : { status: 'absent' });
-  }));
-  return out;
 }
 
 /** The newer of the transcript's answer and the platform's. */

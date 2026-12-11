@@ -1,5 +1,6 @@
 import type { ProgramEvent } from './events.ts';
 import type { ProgramState } from './state.ts';
+import type { Settings } from './types.ts';
 
 /** One entry of a session's transcript, as the owner reads it. */
 export type TranscriptEntry =
@@ -31,6 +32,18 @@ export interface OwnerSource {
   repo(name: string): Promise<RepoView | null>;
   /** A file on a repository's main. */
   file(repo: string, path: string): Promise<string | null>;
+  /** What the owner does. Each rejects, with the reason, what the platform refuses. */
+  act: OwnerActs;
+}
+
+/** The owner's acts, as the owner API takes them. */
+export interface OwnerActs {
+  approve(project: string, budget?: number): Promise<void>;
+  startLead(lead: { name: string; brief: string; goal: string; model: string }): Promise<void>;
+  say(text: string): Promise<void>;
+  steer(condition: string): Promise<void>;
+  changeSettings(patch: Partial<Settings>): Promise<void>;
+  stopAll(): Promise<void>;
 }
 
 /**

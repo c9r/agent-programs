@@ -2,7 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Settings as Limits } from '@ap/shared';
 import { Button, Select, Setting, TextInput } from '../design/index.ts';
-import { money, post } from '../lib/program.ts';
+import { money } from '../lib/program.ts';
+import { actions, outcome } from '../lib/act.ts';
 
 const MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
 type Draft = { budget: string; maxDepth: string; maxLocal: string; maxCloud: string; defaultModel: string };
@@ -26,7 +27,7 @@ function problems(d: Draft, spent: number): Partial<Record<keyof Draft, string>>
 
 /**
  * The limits the daemon enforces, as a form the owner edits and saves: checked
- * as typed, sent with `PATCH /api/settings`, revertible until then. When the
+ * as typed, sent through the `changeSettings` action, revertible until then. When the
  * limits change, the page's next render brings this island the new ones.
  */
 export function LimitsForm({ limits, spent, deepest, liveLocal, liveCloud }: {
@@ -71,7 +72,7 @@ export function LimitsForm({ limits, spent, deepest, liveLocal, liveCloud }: {
         <Button variant="primary" disabled={!dirty || busy || Object.keys(bad).length > 0} onClick={async () => {
           setBusy(true);
           const patch: Partial<Limits> = { budget: Number(d.budget), maxDepth: Number(d.maxDepth), maxLocal: Number(d.maxLocal), maxCloud: Number(d.maxCloud), defaultModel: d.defaultModel };
-          const r = await post('/settings', patch, 'PATCH');
+          const r = await outcome(actions.changeSettings(patch));
           setBusy(false);
           if (r.ok) { setDraft(null); setResult({ ok: true, text: 'Saved. The daemon holds every request to the new limits from now on.' }); }
           else setResult({ ok: false, text: r.error ?? 'The daemon refused it.' });

@@ -22,11 +22,12 @@ import { ClientRouter } from 'astro:transitions';
 import { programLead } from '@ap/shared';
 import { Sidebar, type Place } from '../components/Sidebar.tsx';
 import { Account } from '../components/Account.tsx';
-import { viewOf } from '../lib/program.ts';
+import OwnerSignIn from '../components/OwnerSignIn.astro';
+import { programOf } from '../server/program.ts';
 
 interface Props { place: Place; title?: string }
 const { place, title } = Astro.props;
-const v = viewOf(Astro.locals);
+const v = programOf(Astro.locals).view();
 const name = v.access === 'owner' ? v.state.settings?.name : undefined;
 const lead = programLead(v.state);
 ---
@@ -38,9 +39,8 @@ const lead = programLead(v.state);
     <meta name="color-scheme" content="light dark" />
     <title>{[title, name ?? 'Program'].filter(Boolean).join(' · ')}</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23c8643c'/></svg>" />
-    <style is:inline>html[data-signing-in] body { visibility: hidden; }</style>
     <script is:inline>
-      // Before the first paint, three things only this browser knows.
+      // Before the first paint, what only this browser knows.
       (() => {
         const root = document.documentElement;
         // The owner's color mode, chosen in Settings, so a dark page never
@@ -57,42 +57,9 @@ const lead = programLead(v.state);
           location.replace('/' + [path, ...rest].filter(Boolean).join('/'));
           return;
         }
-
-        // Signing in. The owner token reaches this browser in the address's
-        // fragment, from `pnpm ui` or a login link, and is kept in this
-        // origin's storage, where the service worker reads it and sends it as
-        // a header with every request. A page rendered without it reloads
-        // once the worker is in place; one the daemon refused (a token it no
-        // longer holds, its file deleted) forgets it.
-        const given = location.hash.match(/^#token=(.+)$/);
-        const fresh = given ? decodeURIComponent(given[1]) : null;
-        if (fresh) history.replaceState(history.state, '', location.pathname + location.search);
-        const access = root.dataset.access;
-        if (access === 'owner') sessionStorage.removeItem('ap-sign-in');
-        if (!('serviceWorker' in navigator) || !('caches' in window)) return;
-        if (access === 'owner' && !fresh) return;
-        if (access !== 'owner') root.dataset.signingIn = '';
-        const show = () => { delete root.dataset.signingIn; };
-        (async () => {
-          const keep = await caches.open('ap-owner');
-          if (fresh) await keep.put('/owner-token', new Response(fresh));
-          else if (access === 'refused') { await keep.delete('/owner-token'); return show(); }
-          if (!(await keep.match('/owner-token'))) return show();
-          await navigator.serviceWorker.register('/sw.js');
-          await navigator.serviceWorker.ready;
-          if (!navigator.serviceWorker.controller) {
-            await new Promise((r) => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 3000); });
-          }
-          navigator.serviceWorker.controller?.postMessage('token');
-          if (access === 'owner') return;
-          // A reload that still isn't signed in shows the page as it is.
-          const tries = Number(sessionStorage.getItem('ap-sign-in') ?? 0);
-          if (tries >= 2) { sessionStorage.removeItem('ap-sign-in'); return show(); }
-          sessionStorage.setItem('ap-sign-in', String(tries + 1));
-          location.reload();
-        })().catch(show);
       })();
     </script>
+    <OwnerSignIn />
     <ClientRouter />
   </head>
   <body>

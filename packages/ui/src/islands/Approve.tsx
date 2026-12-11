@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Button, Callout } from '../design/index.ts';
-import { money, post } from '../lib/program.ts';
+import { money } from '../lib/program.ts';
+import { actions, outcome } from '../lib/act.ts';
 
 /**
  * The owner's approval of a proposed project: one button. The card around it
@@ -14,7 +15,7 @@ export function Approve({ name, budget }: { name: string; budget: number }) {
       {err && <Callout tone="danger" title="The approval didn't go through">{err}</Callout>}
       <Button variant="primary" disabled={busy} onClick={async () => {
         setBusy(true);
-        const r = await post(`/projects/${encodeURIComponent(name)}/approve`, {});
+        const r = await outcome(actions.approve({ project: name }));
         setErr(r.ok ? null : r.error ?? 'The daemon refused it.');
         setBusy(false);
       }}>{busy ? 'Approving…' : `Approve ${money(budget)}`}</Button>

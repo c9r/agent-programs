@@ -55,6 +55,20 @@ test('the daemon renders each page for the owner and only for the owner', { skip
 
       const elsewhere = await fetch(`${d.ownerUrl}/`, { method: 'POST', headers: { ...owner, origin: 'http://127.0.0.1:1' } });
       assert.equal(elsewhere.status, 403, 'no change from another origin');
+
+      // The islands' acts, as Astro actions run by the daemon.
+      const act = (name: string, body: unknown, headers: Record<string, string> = owner) => fetch(`${d.ownerUrl}/_actions/${name}`, {
+        method: 'POST',
+        headers: { ...headers, origin: d.ownerUrl, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.equal((await act('approve', { project: 'nothing' }, {})).status, 401, 'only the owner acts');
+      const refusal = await act('approve', { project: 'nothing' });
+      assert.equal(refusal.status, 409, 'a refusal comes back as one');
+      assert.match(await refusal.text(), /nothing/, 'with its reason');
+      const settings = await act('changeSettings', { budget: 25 });
+      assert.equal(settings.status, 200, await settings.clone().text());
+      assert.equal(d.daemon.state.settings?.budget, 25, 'the owner changed the budget through an action');
     } finally {
       await d.close();
     }

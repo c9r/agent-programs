@@ -5,9 +5,9 @@ import App from '../layouts/App.astro';
 import { Chat } from '../components/Chat.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { LeadComposer } from '../islands/LeadComposer.tsx';
-import { viewOf } from '../lib/program.ts';
+import { programOf } from '../server/program.ts';
 
-const v = viewOf(Astro.locals);
+const v = programOf(Astro.locals).view();
 const lead = programLead(v.state);
 ---
 <App place="lead" title="Program lead">

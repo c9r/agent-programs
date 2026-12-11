@@ -7,6 +7,7 @@ import { navigate } from 'astro:transitions/client';
 import { formatTime } from '../design/Time.tsx';
 import { applyMode } from '../lib/theme.ts';
 import { refresh } from './live.ts';
+import { signOut } from './owner-token.ts';
 
 const each = <T extends Element>(selector: string, f: (el: T) => void) => document.querySelectorAll<T>(selector).forEach(f);
 /** The first segment of a path: the view it belongs to. */
@@ -149,11 +150,8 @@ function highlight(): void {
 
 // ---- Signing out: forget the token here ----
 
-document.addEventListener('click', async (e) => {
-  if (!(e.target as Element).closest('[data-sign-out]')) return;
-  await (await caches.open('ap-owner')).delete('/owner-token');
-  navigator.serviceWorker?.controller?.postMessage('token');
-  location.reload();
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('[data-sign-out]')) void signOut();
 });
 
 // ---- Page changes ----

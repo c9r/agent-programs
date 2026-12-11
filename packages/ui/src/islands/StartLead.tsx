@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Button, Callout, Field, Select, TextArea } from '../design/index.ts';
-import { post } from '../lib/program.ts';
+import { actions, outcome } from '../lib/act.ts';
 
 /** The owner's first act: brief the program lead and give it a goal. */
 export function StartLead() {
@@ -30,7 +30,7 @@ export function StartLead() {
         </Field>
         <Button variant="primary" disabled={busy || !brief.trim() || !goal.trim()} onClick={async () => {
           setBusy(true);
-          const r = await post('/lead', { name: 'lead', brief, goal, model });
+          const r = await outcome(actions.startLead({ name: 'lead', brief, goal, model }));
           setErr(r.ok ? null : r.error ?? 'The daemon refused it.');
           setBusy(false);
         }}>{busy ? 'Starting…' : 'Start'}</Button>

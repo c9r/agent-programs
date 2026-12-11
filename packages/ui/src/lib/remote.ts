@@ -63,6 +63,18 @@ export function remoteSource(base: string, token: string): { source: OwnerSource
       const r = await get(`/api/repos/${encodeURIComponent(repo)}/file?path=${encodeURIComponent(path)}`);
       return r.ok ? r.text() : null;
     },
+    act: {
+      approve: (project, budget) => send('POST', `/api/projects/${encodeURIComponent(project)}/approve`, { budget }),
+      startLead: (lead) => send('POST', '/api/lead', lead),
+      say: (text) => send('POST', '/api/lead/say', { text }),
+      steer: (condition) => send('POST', '/api/lead/goal', { condition }),
+      changeSettings: (patch) => send('PATCH', '/api/settings', patch),
+      stopAll: () => send('POST', '/api/stop', {}),
+    },
   };
+  async function send(method: string, path: string, body: unknown): Promise<void> {
+    const r = await fetch(`${base}${path}`, { method, headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? r.statusText);
+  }
   return { source, ready };
 }

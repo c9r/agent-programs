@@ -3,14 +3,15 @@
 import App from '../../layouts/App.astro';
 import { Repo, orderRepos } from '../../components/Repo.tsx';
 import { SignIn } from '../../components/SignIn.tsx';
-import { viewOf } from '../../lib/program.ts';
+import { programOf } from '../../server/program.ts';
 
-const v = viewOf(Astro.locals);
+const program = programOf(Astro.locals);
+const v = program.view();
 const owner = v.access === 'owner';
-const repos = owner ? orderRepos(await Astro.locals.program.repos()) : [];
+const repos = orderRepos(await program.repos());
 const asked = Astro.params.name ? decodeURIComponent(Astro.params.name) : undefined;
 const current = asked ?? repos[0] ?? 'program';
-const view = owner && repos.length ? await Astro.locals.program.repo(current) : null;
+const view = repos.length ? await program.repo(current) : null;
 ---
 <App place="repo" title={asked ?? 'Repository'}>
   {owner ? <Repo v={v} repos={repos} current={current} view={view} /> : <SignIn refused={v.access === 'refused'} />}

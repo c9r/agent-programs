@@ -1,4 +1,4 @@
-import { LIVE, emptyState, type Agent, type OwnerAccess, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { LIVE, type Agent, type OwnerAccess, type ProgramEvent, type ProgramState } from '@ap/shared';
 
 /**
  * The program as a page renders it, on the server: the daemon's own state and
@@ -11,15 +11,6 @@ export interface View {
   now: number;
 }
 
-/** The view for a request, from what the daemon handed the UI's server. */
-export function viewOf(locals: App.Locals): View {
-  const owner = locals.access === 'owner';
-  // A browser the daemon refuses is shown nothing of the program.
-  return owner
-    ? { state: locals.program.state, events: locals.program.events(), access: locals.access, now: Date.now() }
-    : { state: emptyState(), events: [], access: locals.access, now: Date.now() };
-}
-
 /**
  * What is ready for the owner, everywhere in the chrome: projects proposed,
  * and what the program has said to the owner since the owner last spoke.
@@ -30,16 +21,6 @@ export function readyForOwner(s: ProgramState) {
   const lastSaid = [...s.messages].reverse().find((m) => m.from === 'owner');
   const fresh = s.messages.filter((m) => m.to.includes('owner') && (!lastSaid || m.ts > lastSaid.ts));
   return { proposed, fresh };
-}
-
-/**
- * A change sent to the owner API, from an island. The page's service worker
- * adds the owner token, as it does to every request from this origin.
- */
-export async function post(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<{ ok: boolean; error?: string }> {
-  const r = await fetch(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (r.ok) return { ok: true };
-  return { ok: false, error: ((await r.json().catch(() => ({}))) as any).error ?? r.statusText };
 }
 
 // ---- Text and numbers, as the owner reads them ----

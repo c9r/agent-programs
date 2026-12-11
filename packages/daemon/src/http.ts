@@ -287,6 +287,15 @@ function ownerSource(daemon: Daemon, root: string): { read: OwnerSource; close: 
       files.set(key, { seq, text });
       return text;
     },
+    // The same operations the owner API runs; a refusal rejects with its reason.
+    act: {
+      approve: async (project, budget) => { daemon.approveProject(project, budget); },
+      startLead: async (lead) => { await daemon.startLead(lead); },
+      say: async (text) => { daemon.say(text); },
+      steer: async (condition) => { daemon.steer(condition); },
+      changeSettings: async (patch) => { daemon.changeSettings(patch); },
+      stopAll: () => daemon.stopAll('stopped by the owner'),
+    },
   };
   return { read, close: off };
 }

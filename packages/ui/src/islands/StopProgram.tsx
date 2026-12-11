@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Button, Callout, Dialog, Setting } from '../design/index.ts';
-import { post } from '../lib/program.ts';
+import { actions, outcome } from '../lib/act.ts';
 
 /** Stopping every agent: the owner's last resort, behind a confirmation. */
 export function StopProgram({ live }: { live: number }) {
@@ -17,7 +17,7 @@ export function StopProgram({ live }: { live: number }) {
         <Button autoFocus onClick={() => setOpen(false)}>Keep running</Button>
         <Button variant="danger" disabled={busy} onClick={async () => {
           setBusy(true);
-          const r = await post('/stop', {});
+          const r = await outcome(actions.stopAll());
           setBusy(false);
           setOpen(false);
           setErr(r.ok ? null : r.error ?? 'The daemon refused it.');

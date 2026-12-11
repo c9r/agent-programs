@@ -6,9 +6,9 @@ import { ProgramSettings, SessionSettings, Settings, sectionOf, standing } from 
 import { Appearance } from '../../islands/Appearance.tsx';
 import { LimitsForm } from '../../islands/Limits.tsx';
 import { StopProgram } from '../../islands/StopProgram.tsx';
-import { viewOf } from '../../lib/program.ts';
+import { programOf } from '../../server/program.ts';
 
-const v = viewOf(Astro.locals);
+const v = programOf(Astro.locals).view();
 const current = sectionOf(Astro.params.section);
 const at = standing(v);
 const limits = v.state.settings;

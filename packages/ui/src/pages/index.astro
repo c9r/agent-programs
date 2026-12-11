@@ -7,22 +7,21 @@ import { ApprovalCard, Facts, HomeBody } from '../components/Home.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { Approve } from '../islands/Approve.tsx';
 import { StartLead } from '../islands/StartLead.tsx';
-import { viewOf } from '../lib/program.ts';
-import { transcriptsOf } from '../lib/doing.ts';
+import { programOf } from '../server/program.ts';
 
-const v = viewOf(Astro.locals);
+const program = programOf(Astro.locals);
+const v = program.view();
 const owner = v.access === 'owner';
 const s = v.state;
 const lead = programLead(s);
 const pending = Object.values(s.projects).filter((p) => !p.approvedAt);
-const program = Astro.locals.program;
 
 // What Home reads besides the log: each repository's main, the lead's
 // STATUS.md, and the live agents' transcripts.
 const names = owner && lead ? await program.repos() : [];
 const repos = await Promise.all(names.map(async (name) => ({ name, view: await program.repo(name) })));
 const statusFile = owner && lead ? await program.file('program', 'STATUS.md') : null;
-const transcripts = owner && lead ? await transcriptsOf(program, Object.values(s.agents).filter((a) => LIVE.has(a.state))) : new Map();
+const transcripts = owner && lead ? await program.transcripts(Object.values(s.agents).filter((a) => LIVE.has(a.state))) : new Map();
 
 const query = Astro.url.searchParams;
 const range = query.get('range');
