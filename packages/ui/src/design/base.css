@@ -1,6 +1,6 @@
 /* The reset and the elements' defaults, then the type roles every view sets
-   text in: the serif for the program's own text, the sans for the interface,
-   mono for SHAs, branches and tool names. */
+   text in. Three voices: the serif for what agents and the owner wrote, the
+   grotesk for what the platform knows, mono for what git and tools name. */
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; block-size: 100%; }
@@ -12,24 +12,39 @@
 }
 
 @layer base {
+  html { background: var(--color-bg-chrome); }
   body {
-    background: var(--color-bg);
+    background: var(--color-bg-chrome);
     color: var(--color-text);
     font: var(--weight-normal) var(--text-md) / var(--leading-normal) var(--font-sans);
+    font-feature-settings: "ss01" 0;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
   a { color: inherit; text-underline-offset: var(--underline-offset); text-decoration-thickness: var(--border-width); }
-  code, kbd, samp, pre { font-family: var(--font-mono); font-size: var(--mono-scale); }
-  h1, h2, h3 {
+  code, kbd, samp, pre { font-family: var(--font-mono); font-size: var(--mono-scale); font-variant-ligatures: none; }
+  h1 {
     font-family: var(--font-serif);
-    font-weight: var(--weight-normal);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-display);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-display);
+    font-variation-settings: "opsz" 60;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-strong);
+    line-height: var(--leading-tight);
     letter-spacing: var(--tracking-heading);
     text-wrap: balance;
   }
-  h1 { font-size: var(--text-3xl); line-height: var(--leading-tight); }
-  h2 { font-size: var(--text-2xl); line-height: var(--leading-tight); }
-  h3 { font-size: var(--text-xl); line-height: var(--leading-tight); }
+  h3 {
+    font-size: var(--text-md);
+    font-weight: var(--weight-strong);
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
   ::selection { background: var(--color-accent-soft); }
 
   /* One focus ring for everything focusable, shown to the keyboard only. */
@@ -39,6 +54,10 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* Moving between views cross-fades (App starts a view transition on each
+     change of address), so the sheet changes rather than blinks. */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--duration-moderate); }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -46,15 +65,21 @@
 
 /* Type roles. A view names the role, never a size. */
 @layer components {
+  /* The program's own words: goals, reports, messages, a transcript's turns. */
   .t-prose {
     font-family: var(--font-serif);
     font-size: var(--text-lg);
     line-height: var(--leading-prose);
+    font-variation-settings: "opsz" 16;
+    text-wrap: pretty;
   }
+  /* In lists of many (messages, a transcript), a size down, so more fits. */
+  .t-prose--compact { font-size: var(--text-prose-sm); line-height: var(--leading-snug); }
   .t-lede {
     font-family: var(--font-serif);
     font-size: var(--text-lg);
     line-height: var(--leading-prose);
+    font-variation-settings: "opsz" 16;
     color: var(--color-text-secondary);
     max-inline-size: var(--size-measure);
     text-wrap: pretty;

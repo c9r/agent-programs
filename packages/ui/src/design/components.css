@@ -1,7 +1,8 @@
 /* The system's components, built on the tokens alone. Each has one state
    vocabulary: hover, active (pressed), focus-visible, disabled, and selected
-   where a choice is shown. The Preact components in this folder render these
-   classes; views compose the components and never restyle them. */
+   where a choice is shown, with one indicator per state. The Preact
+   components in this folder render these classes; views compose the
+   components and never restyle them. */
 @layer components {
   /* ---- Button ----
      secondary (the default) for most actions, primary for the one act a view
@@ -11,9 +12,10 @@
     flex: none;
     block-size: var(--size-control-md);
     padding-inline: var(--space-3);
-    border: var(--border-width) solid var(--color-border-strong);
+    border: 0;
     border-radius: var(--radius-md);
     background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
     color: var(--color-text);
     font-size: var(--text-md);
     font-weight: var(--weight-medium);
@@ -21,34 +23,34 @@
     white-space: nowrap;
     text-decoration: none;
     transition: background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+      box-shadow var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      scale var(--duration-fast) var(--ease-standard);
   }
-  .btn:hover:not(:disabled) { background: var(--color-surface-overlay); border-color: var(--color-border-hover); }
-  .btn:active:not(:disabled) { background: var(--color-surface-sunken); }
-  .btn:disabled { cursor: not-allowed; color: var(--color-text-disabled); background: transparent; border-color: var(--color-border); }
+  .btn:hover:not(:disabled) { background: var(--color-surface-overlay); box-shadow: var(--shadow-overlay); }
+  .btn:active:not(:disabled) { scale: 0.98; box-shadow: var(--shadow-raised); }
+  .btn:disabled { cursor: not-allowed; color: var(--color-text-disabled); background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border); }
 
-  .btn--primary { background: var(--color-inverse); border-color: var(--color-inverse); color: var(--color-text-on-inverse); }
-  .btn--primary:hover:not(:disabled) { background: var(--color-inverse-hover); border-color: var(--color-inverse-hover); }
-  .btn--primary:active:not(:disabled) { background: var(--color-inverse); }
-  .btn--primary:disabled { background: var(--color-surface-sunken); border-color: transparent; }
+  .btn--primary { background: var(--color-inverse); color: var(--color-text-on-inverse); box-shadow: none; }
+  .btn--primary:hover:not(:disabled) { background: var(--color-inverse-hover); box-shadow: var(--shadow-overlay); }
+  .btn--primary:disabled { background: var(--color-surface-sunken); box-shadow: none; }
 
   /* danger: an act that can't be taken back, such as stopping every agent. */
-  .btn--danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-text-on-inverse); }
-  .btn--danger:hover:not(:disabled) { background: var(--color-danger); border-color: var(--color-danger); filter: brightness(1.08); }
-  .btn--danger-quiet { color: var(--color-danger); border-color: var(--color-danger-border); }
-  .btn--danger-quiet:hover:not(:disabled) { background: var(--color-danger-soft); border-color: var(--color-danger); }
+  .btn--danger { background: var(--color-danger); color: var(--color-text-on-inverse); box-shadow: none; }
+  .btn--danger:hover:not(:disabled) { background: var(--color-danger); filter: brightness(1.08); }
+  .btn--danger-quiet { color: var(--color-danger); box-shadow: inset 0 0 0 var(--border-width) var(--color-danger-border); background: transparent; }
+  .btn--danger-quiet:hover:not(:disabled) { background: var(--color-danger-soft); box-shadow: inset 0 0 0 var(--border-width) var(--color-danger); }
 
-  .btn--ghost { background: transparent; border-color: transparent; color: var(--color-text-secondary); }
-  .btn--ghost:hover:not(:disabled) { background: var(--color-surface-hover); border-color: transparent; color: var(--color-text); }
-  .btn--ghost:active:not(:disabled) { background: var(--color-surface-pressed); }
-  .btn--ghost:disabled, .btn--text:disabled { background: transparent; border-color: transparent; }
+  .btn--ghost { background: transparent; box-shadow: none; color: var(--color-text-secondary); }
+  .btn--ghost:hover:not(:disabled) { background: var(--color-surface-hover); box-shadow: none; color: var(--color-text); }
+  .btn--ghost:active:not(:disabled) { background: var(--color-surface-pressed); box-shadow: none; }
+  .btn--ghost:disabled, .btn--text:disabled { background: transparent; box-shadow: none; }
   .btn--ghost[aria-expanded="true"] { background: var(--color-surface-pressed); color: var(--color-text); }
 
   /* text: an action inside running content, aligned to the text's edge. */
-  .btn--text { block-size: auto; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font-size: var(--text-sm); }
-  .btn--text:hover:not(:disabled) { background: none; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-border-hover); text-underline-offset: var(--underline-offset); }
-  .btn--text:active:not(:disabled) { background: none; }
+  .btn--text { block-size: auto; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-text-secondary); font-size: var(--text-sm); }
+  .btn--text:hover:not(:disabled) { background: none; box-shadow: none; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-border-hover); text-underline-offset: var(--underline-offset); }
+  .btn--text:active:not(:disabled) { background: none; scale: none; }
 
   .btn--sm { block-size: var(--size-control-sm); padding-inline: var(--space-2-5); font-size: var(--text-sm); border-radius: var(--radius-sm); }
   .btn--icon { inline-size: var(--size-control-md); padding-inline: 0; }
@@ -69,14 +71,16 @@
   .link:hover { color: var(--color-text); text-decoration-color: currentColor; }
   .agent { font-weight: var(--weight-strong); color: var(--color-text); text-decoration: none; }
   a.agent:hover { text-decoration: underline; text-decoration-color: var(--color-border-hover); }
+  /* An agent in a project is named in the project's hue; the owner in clay. */
+  .agent[data-project] { color: var(--color-hue-text); }
+  .agent--owner { color: var(--color-accent-text); }
 
   /* ---- Badge ---- */
   .badge {
     display: inline-flex; align-items: center; gap: var(--space-1); flex: none;
     block-size: var(--size-badge);
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-full);
-    border: var(--border-width) solid transparent;
+    padding-inline: var(--space-1-5);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-sunken);
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
@@ -84,61 +88,70 @@
     line-height: 1;
     white-space: nowrap;
   }
-  .badge--outline { background: transparent; border-color: var(--color-border-strong); color: var(--color-text-tertiary); }
+  .badge--outline { background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border-strong); color: var(--color-text-tertiary); }
   .badge--accent { background: var(--color-accent-soft); color: var(--color-accent-text); }
   .badge--success { background: var(--color-success-soft); color: var(--color-success); }
   .badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }
-  .badge--opus { background: var(--color-opus-bg); color: var(--color-opus-fg); }
-  .badge--sonnet { background: var(--color-sonnet-bg); color: var(--color-sonnet-fg); }
-  .badge--haiku { background: var(--color-haiku-bg); color: var(--color-haiku-fg); }
-  .badge--fable { background: var(--color-fable-bg); color: var(--color-fable-fg); }
-  .badge--count { min-inline-size: var(--size-badge); justify-content: center; padding-inline: var(--space-1-5); }
+  /* A model is named, not colored: the hue belongs to the project. */
+  .badge--opus, .badge--sonnet, .badge--haiku, .badge--fable {
+    background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border-strong);
+    color: var(--color-text-secondary);
+  }
+  .badge--count { min-inline-size: var(--size-badge); justify-content: center; padding-inline: var(--space-1-5); border-radius: var(--radius-full); font-variant-numeric: tabular-nums; }
 
-  /* ---- Status dot: the five agent states ----
-     working pulses, waiting is a ring (a turn held open, spending nothing),
-     idle is filled grey, stopped and retired a faint ring, failed red. */
+  /* ---- Status dot: an agent's state, as a mark in its project's hue ----
+     Working is filled and breathes a halo; starting is a ring with the same
+     breath; idle, a session between turns spending nothing, is a ring; stopped
+     and retired are a faint dash, off; failed is red. */
   .dot {
+    --dot: var(--color-hue, var(--color-text-secondary));
     display: inline-block; flex: none;
     inline-size: var(--size-dot); block-size: var(--size-dot);
     border-radius: var(--radius-full);
-    background: var(--color-state-idle);
+    background: var(--dot);
   }
-  /* Working is the most alive mark on the page: a saturated dot that stays
-     solid while a halo breathes out of it. */
-  .dot--working { background: var(--color-state-working); animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
-  .dot--starting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--color-state-working); }
-  .dot--idle { background: var(--color-state-idle); }
-  .dot--stopped, .dot--retired { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--color-state-ended); }
-  .dot--failed { background: var(--color-state-failed); }
+  .dot--working { animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
+  .dot--starting { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--dot); animation: dot-halo var(--duration-pulse) var(--ease-out) infinite; }
+  .dot--idle { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--dot); }
+  .dot--stopped, .dot--retired {
+    background: var(--color-state-ended);
+    block-size: var(--ring); border-radius: var(--radius-xs);
+    translate: 0 calc(-0.5 * (var(--size-dot) - var(--ring)));
+  }
+  .dot--failed { background: var(--color-state-failed); border-radius: var(--radius-xs); rotate: 45deg; scale: 0.85; }
   .dot--owner { background: var(--color-owner); }
   @keyframes dot-halo {
-    from { box-shadow: 0 0 0 0 var(--color-state-working-halo); }
-    to { box-shadow: 0 0 0 var(--size-halo) transparent; }
+    0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--dot) 55%, transparent), inset 0 0 0 var(--ring) var(--dot); }
+    100% { box-shadow: 0 0 0 var(--size-halo) transparent, inset 0 0 0 var(--ring) var(--dot); }
   }
 
-  /* ---- Card ---- */
+  /* ---- Card: a contained thing on the sheet, used sparingly ---- */
   .card {
     background: var(--color-surface);
-    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-raised);
     min-inline-size: 0;
     /* Clip without becoming a scroll container, so sticky parts inside work. */
     overflow: clip;
   }
-  .card--accent { border-color: var(--color-accent-border); }
+  .card--accent { box-shadow: inset 0 0 0 var(--border-width) var(--color-accent-border), var(--shadow-raised); }
   .card__body { padding: var(--space-4) var(--space-5); }
   .card__body + .card__body { border-block-start: var(--border-width) solid var(--color-border); }
 
-  /* ---- List: rows divided by hairlines, inside a card or on their own ---- */
+  /* ---- List: rows divided by hairlines, set straight on the sheet ---- */
   .list { display: flex; flex-direction: column; list-style: none; }
-  .list__row { padding: var(--space-3) var(--space-5); min-inline-size: 0; }
+  .list__row { padding: var(--space-3) 0; min-inline-size: 0; }
   .list__row + .list__row { border-block-start: var(--border-width) solid var(--color-border); }
   .list--dense .list__row { padding-block: var(--space-2); }
-  .list__row.list__day { padding-block: var(--space-2) var(--space-1-5); background: var(--color-surface-sunken); }
-  .list__foot { padding: var(--space-2-5) var(--space-5); border-block-start: var(--border-width) solid var(--color-border); }
+  .list__row.list__day {
+    padding-block: var(--space-4) var(--space-1-5);
+    border-block-start: 0;
+  }
+  .list__row.list__day + .list__row { border-block-start: 0; }
+  .list__foot { padding: var(--space-3) 0; border-block-start: var(--border-width) solid var(--color-border); }
 
-  /* ---- Tabs: views of one thing (a repository, an agent's record) ---- */
+  /* ---- Tabs: views of one thing (a repository, an agent's record) ----
+     The current tab is marked by a flat bar on the straight edge it sits on. */
   .tabs {
     display: flex; gap: var(--space-5);
     border-block-end: var(--border-width) solid var(--color-border);
@@ -171,11 +184,11 @@
     padding: var(--space-0-5);
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
-    border: var(--border-width) solid var(--color-border);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
   }
   .segmented__item {
     display: inline-flex; align-items: center; gap: var(--space-1-5);
-    block-size: calc(var(--size-control-md) - 3 * var(--space-0-5));
+    block-size: calc(var(--size-control-md) - 2 * var(--space-0-5));
     padding-inline: var(--space-2-5);
     border: 0; border-radius: var(--radius-sm);
     background: transparent;
@@ -187,14 +200,14 @@
   }
   .segmented__item:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-hover); }
   .segmented__item[aria-checked="true"] {
-    background: var(--color-surface);
+    background: var(--color-surface-overlay);
     color: var(--color-text);
-    box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-raised);
+    box-shadow: var(--shadow-raised);
   }
   .segmented__item:disabled { cursor: not-allowed; color: var(--color-text-disabled); }
   .segmented__item .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
   .segmented__item:disabled .t-num { color: inherit; }
-  .segmented--sm .segmented__item { block-size: calc(var(--size-control-sm) - 3 * var(--space-0-5)); padding-inline: var(--space-2); }
+  .segmented--sm .segmented__item { block-size: calc(var(--size-control-sm) - 2 * var(--space-0-5)); padding-inline: var(--space-2); font-size: var(--text-xs); }
 
   /* ---- Menu: a short list of actions or choices, opened from a button ---- */
   .menu-anchor { position: relative; }
@@ -204,12 +217,11 @@
     inline-size: max-content;
     min-inline-size: max(100%, var(--size-menu));
     padding: var(--space-1);
-    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface-overlay);
     box-shadow: var(--shadow-overlay);
     transform-origin: bottom center;
-    animation: menu-in var(--duration-moderate) var(--ease-out);
+    animation: menu-in var(--duration-slow) var(--ease-spring);
   }
   .menu--up { inset-block-end: calc(100% + var(--space-1-5)); }
   .menu--down { inset-block-start: calc(100% + var(--space-1-5)); transform-origin: top center; }
@@ -238,7 +250,7 @@
     display: inline-grid; place-items: center; flex: none;
     inline-size: var(--size-avatar); block-size: var(--size-avatar);
     border-radius: var(--radius-full);
-    background: var(--color-inverse);
+    background: var(--color-accent);
     color: var(--color-text-on-inverse);
   }
 
@@ -261,24 +273,26 @@
   .account__sub { font-size: var(--text-sm); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .account > .icon { color: var(--color-text-tertiary); }
 
-  /* ---- Nav list: the places in a view or in the app, one current ---- */
+  /* ---- Nav list: the places in a view or in the app, one current ----
+     The current place takes the sheet's own color, as if it were a tab of the
+     sheet beside it. */
   .nav-list { display: flex; flex-direction: column; gap: var(--space-0-5); list-style: none; }
   .nav-list__link {
-    display: flex; align-items: center; gap: var(--space-2);
+    display: flex; align-items: center; gap: var(--space-2-5);
     block-size: var(--size-control-md);
     padding-inline: var(--space-2-5);
     border-radius: var(--radius-md);
     color: var(--color-text-secondary);
+    font-weight: var(--weight-medium);
     text-decoration: none;
-    transition: background-color var(--duration-fast) var(--ease-standard);
+    transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
   }
+  .nav-list__link > .icon { color: var(--color-text-tertiary); }
   .nav-list__link:hover { background: var(--color-surface-hover); color: var(--color-text); }
   .nav-list__link:active { background: var(--color-surface-pressed); }
-  .nav-list__link[aria-current="page"] {
-    background: var(--color-surface-selected); color: var(--color-text);
-    box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-raised);
-  }
-  .nav-list__end { margin-inline-start: auto; font-size: var(--text-sm); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+  .nav-list__link[aria-current="page"] { background: var(--color-bg); color: var(--color-text); box-shadow: var(--shadow-raised); }
+  .nav-list__link[aria-current="page"] > .icon { color: var(--color-text); }
+  .nav-list__end { margin-inline-start: auto; font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
   /* ---- Choice cards: one choice among a few, each shown as what it gives */
   .choice-cards { display: flex; flex-wrap: wrap; gap: var(--space-4); }
@@ -320,14 +334,14 @@
   .dialog {
     inline-size: min(var(--size-dialog), calc(100vw - 2 * var(--space-6)));
     padding: 0;
-    border: var(--border-width) solid var(--color-border);
+    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-surface-overlay);
     color: var(--color-text);
     box-shadow: var(--shadow-dialog);
   }
-  .dialog::backdrop { background: var(--color-scrim); }
-  .dialog[open] { animation: menu-in var(--duration-moderate) var(--ease-out); }
+  .dialog::backdrop { background: var(--color-scrim); backdrop-filter: blur(2px); }
+  .dialog[open] { animation: menu-in var(--duration-slow) var(--ease-spring); }
   .dialog__body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-4); }
   .dialog__bar { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-4); }
 
@@ -353,19 +367,21 @@
   .input:focus-visible { border-color: var(--color-focus); outline-offset: 0; outline-width: var(--border-width); }
   .input:disabled { background: var(--color-surface-sunken); color: var(--color-text-disabled); cursor: not-allowed; }
   select.input { inline-size: auto; padding-inline-end: var(--space-8); }
+  /* A search field: the input with its icon inside, at the start. */
+  .search { position: relative; display: flex; align-items: center; }
+  .search > .icon { position: absolute; inset-inline-start: var(--space-2-5); color: var(--color-text-tertiary); pointer-events: none; }
+  .search > .input { padding-inline-start: calc(var(--space-2-5) + var(--size-icon) + var(--space-2)); }
 
   /* ---- Composer: the box the owner writes to the program lead in ---- */
   .composer {
     display: flex; flex-direction: column; gap: var(--space-2);
     padding: var(--space-3) var(--space-3) var(--space-2-5) var(--space-4);
-    border: var(--border-width) solid var(--color-border-strong);
     border-radius: var(--radius-xl);
-    background: var(--color-surface);
+    background: var(--color-surface-overlay);
     box-shadow: var(--shadow-composer);
-    transition: border-color var(--duration-fast) var(--ease-standard);
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
   }
-  .composer:hover { border-color: var(--color-border-hover); }
-  .composer:focus-within { border-color: var(--color-focus); }
+  .composer:focus-within { box-shadow: 0 0 0 var(--border-width) var(--color-focus), var(--shadow-composer); }
   .composer__input {
     inline-size: 100%;
     min-block-size: calc(2lh);
@@ -373,7 +389,9 @@
     padding: var(--space-1) 0;
     border: 0; outline: none; resize: none;
     background: transparent;
+    font-family: var(--font-serif);
     font-size: var(--text-lg);
+    font-variation-settings: "opsz" 16;
     line-height: var(--leading-normal);
     field-sizing: content;
   }
@@ -385,7 +403,6 @@
   .callout {
     display: flex; gap: var(--space-2-5); align-items: flex-start;
     padding: var(--space-3) var(--space-4);
-    border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface-sunken);
     color: var(--color-text-secondary);
@@ -394,13 +411,13 @@
   .callout > .icon { margin-block-start: var(--space-0-5); color: var(--color-text-tertiary); }
   .callout__body { flex: 1; min-inline-size: 0; }
   .callout__title { color: var(--color-text); font-weight: var(--weight-strong); }
-  .callout--accent { background: var(--color-accent-soft); border-color: var(--color-accent-border); }
+  .callout--accent { background: var(--color-accent-soft); }
   .callout--accent > .icon { color: var(--color-accent); }
-  .callout--danger { background: var(--color-danger-soft); border-color: var(--color-danger-border); }
+  .callout--danger { background: var(--color-danger-soft); }
   .callout--danger > .icon { color: var(--color-danger); }
 
   /* ---- Empty state: said plainly, where the content would be ---- */
-  .empty { padding: var(--space-4) var(--space-5); color: var(--color-text-tertiary); }
+  .empty { padding: var(--space-4) 0; color: var(--color-text-tertiary); }
   .empty__title { color: var(--color-text-secondary); font-weight: var(--weight-medium); }
 
   /* ---- Meter: spend against what was given ---- */
@@ -431,7 +448,7 @@
   }
   .disclosure > summary::-webkit-details-marker { display: none; }
   .disclosure > summary:hover { color: var(--color-text); }
-  .disclosure > summary .icon { align-self: center; transition: transform var(--duration-fast) var(--ease-standard); color: var(--color-text-tertiary); }
+  .disclosure > summary .icon { align-self: center; transition: transform var(--duration-moderate) var(--ease-spring); color: var(--color-text-tertiary); }
   .disclosure[open] > summary .icon { transform: rotate(90deg); }
   .disclosure__body { margin-block-start: var(--space-2); }
 
@@ -448,6 +465,7 @@
   .rich ol { list-style: decimal; }
   .rich li + li { margin-block-start: var(--flow-item); }
   .rich li::marker { color: var(--color-text-tertiary); }
+  .rich strong { font-weight: var(--weight-strong); }
   .rich code {
     padding: var(--code-pad);
     border-radius: var(--radius-xs);
@@ -471,7 +489,7 @@
   /* standalone: the line on its own, as the head of an agent's panel. */
   .doing--standalone { padding-inline-start: 0; font-size: var(--text-md); }
   .doing__verb { flex: none; color: var(--color-text-tertiary); }
-  .doing[data-running] .doing__verb { color: var(--color-state-working); font-weight: var(--weight-medium); }
+  .doing[data-running] .doing__verb { color: var(--color-hue-text, var(--color-text)); font-weight: var(--weight-medium); }
   .doing__tool { flex: none; color: var(--color-text-secondary); }
   .doing__text { flex: 1; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .doing__when { flex: none; color: var(--color-text-tertiary); }
@@ -486,7 +504,7 @@
     min-block-size: var(--size-control-sm);
   }
   /* The dot sits on the baseline, so it lines up with the name's x-height. */
-  .agent-row > .dot { align-self: baseline; }
+  .agent-row > .dot { align-self: center; }
   .agent-row__name { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; }
   .agent-row__spend { text-align: end; font-size: var(--text-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 }

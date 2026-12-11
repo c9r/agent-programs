@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LIVE, programLead } from '@ap/shared';
-import { Badge, ClockContext, Meter, NavList, StatusDot, Time } from '../design/index.ts';
+import { Badge, ClockContext, Meter, NavList, StatusDot, Time, type IconName } from '../design/index.ts';
 import { clockOf, money, useProgram, type View } from '../lib/program.ts';
 import { Home } from './Home.tsx';
 import { Org } from './Org.tsx';
@@ -10,6 +10,7 @@ import { Chat } from './Chat.tsx';
 import { Settings } from './Settings.tsx';
 import { SignIn } from './SignIn.tsx';
 import { Account } from './Account.tsx';
+import { ProgramContext, usualFamily } from './bits.tsx';
 
 type Route = { view: 'home' | 'org' | 'repo' | 'messages' | 'chat' | 'settings'; arg?: string; tab?: string };
 
@@ -22,7 +23,16 @@ function parse(hash: string): Route {
 export function useRoute(): Route {
   const [route, set] = useState(() => parse(location.hash));
   useEffect(() => {
-    const on = () => set(parse(location.hash));
+    // A change of view cross-fades where the browser can; a change within a
+    // view (another agent, another tab) swaps in place.
+    const on = () => {
+      const next = parse(location.hash);
+      const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
+      if (doc.startViewTransition && next.view !== parse(prev).view && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => set(next));
+      else set(next);
+      prev = location.hash;
+    };
+    let prev = location.hash;
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
@@ -74,18 +84,19 @@ export default function App() {
   useEffect(() => { document.querySelector('.main')?.scrollTo({ top: 0 }); }, [route.view]);
 
   const live = agents.filter((a) => LIVE.has(a.state)).length;
-  const nav: Array<{ key: Route['view']; label: string; count?: number; countLabel?: string; accent?: boolean }> = [
-    { key: 'home', label: 'Home' },
-    { key: 'org', label: 'Org chart', count: live || undefined, countLabel: `${live} live` },
-    { key: 'repo', label: 'Repository' },
-    { key: 'messages', label: 'Messages', count: s.messages.length || undefined, countLabel: `${s.messages.length} messages` },
-    { key: 'chat', label: 'Program lead', count: fresh.length || undefined, countLabel: `${fresh.length} new`, accent: true },
+  const nav: Array<{ key: Route['view']; label: string; icon: IconName; count?: number; countLabel?: string; accent?: boolean }> = [
+    { key: 'home', label: 'Home', icon: 'home' },
+    { key: 'org', label: 'Org chart', icon: 'org', count: live || undefined, countLabel: `${live} live` },
+    { key: 'repo', label: 'Repository', icon: 'branch' },
+    { key: 'messages', label: 'Messages', icon: 'messages', count: s.messages.length || undefined, countLabel: `${s.messages.length} messages` },
+    { key: 'chat', label: 'Program lead', icon: 'lead', count: fresh.length || undefined, countLabel: `${fresh.length} new`, accent: true },
   ];
   const spent = agents.reduce((t, a) => t + a.spent, 0);
   const budget = s.settings?.budget ?? 0;
 
   return (
     <ClockContext.Provider value={clockOf(v, now)}>
+    <ProgramContext.Provider value={{ s, usual: usualFamily(s) }}>
       <div class="shell">
         <aside class="sidebar">
           <header class="sidebar__brand">
@@ -104,6 +115,7 @@ export default function App() {
           <NavList label="Views" items={nav.map((n) => ({
             href: `#/${n.key}`,
             label: n.label,
+            icon: n.icon,
             current: route.view === n.key,
             end: n.count === undefined ? undefined : n.accent
               ? <Badge tone="accent" count title={n.countLabel}>{n.count}</Badge>
@@ -138,13 +150,19 @@ export default function App() {
         <main class="main">
           {route.view === 'settings' && <Settings v={v} section={route.arg} />}
           {out && route.view !== 'settings' && <SignIn />}
-          {!out && route.view === 'home' && <Home v={v} />}
-          {!out && route.view === 'org' && <Org v={v} selected={route.arg} tab={route.tab} />}
-          {!out && route.view === 'repo' && <Repo v={v} repo={route.arg} />}
-          {!out && route.view === 'messages' && <Messages v={v} />}
-          {!out && route.view === 'chat' && <Chat v={v} />}
+          {/* Until the log arrives there is nothing true to say about the
+              program, so no view claims an empty one. */}
+          {!out && route.view !== 'settings' && !v.connected && s.seq === 0 && (
+            <div class="page"><p class="loading t-meta">Reading the program’s record…</p></div>
+          )}
+          {!out && route.view === 'home' && (v.connected || s.seq > 0) && <Home v={v} />}
+          {!out && (v.connected || s.seq > 0) && route.view === 'org' && <Org v={v} selected={route.arg} tab={route.tab} />}
+          {!out && (v.connected || s.seq > 0) && route.view === 'repo' && <Repo v={v} repo={route.arg} />}
+          {!out && (v.connected || s.seq > 0) && route.view === 'messages' && <Messages v={v} agent={route.arg} />}
+          {!out && (v.connected || s.seq > 0) && route.view === 'chat' && <Chat v={v} />}
         </main>
       </div>
+    </ProgramContext.Provider>
     </ClockContext.Provider>
   );
 }

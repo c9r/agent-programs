@@ -25,6 +25,12 @@ const PATHS = {
   record: <><circle cx="8" cy="8" r="5.75" /><circle cx="8" cy="8" r="2" fill="currentColor" /></>,
   landed: <><circle cx="8" cy="8" r="2.25" /><path d="M8 1.75v4M8 10.25v4" /></>,
   goal: <><circle cx="8" cy="8" r="5.75" /><circle cx="8" cy="8" r="2.5" /></>,
+  home: <><path d="M2.75 7.25 8 2.75l5.25 4.5" /><path d="M4.25 6.25v6.5a.5.5 0 0 0 .5.5h6.5a.5.5 0 0 0 .5-.5v-6.5" /><path d="M6.75 13.25v-3.5h2.5v3.5" /></>,
+  org: <><rect x="6" y="2.25" width="4" height="3" rx=".75" /><rect x="2" y="10.75" width="4" height="3" rx=".75" /><rect x="10" y="10.75" width="4" height="3" rx=".75" /><path d="M8 5.25V8M4 10.75V8h8v2.75" /></>,
+  branch: <><circle cx="4.5" cy="3.75" r="1.5" /><circle cx="4.5" cy="12.25" r="1.5" /><circle cx="11.5" cy="5.5" r="1.5" /><path d="M4.5 5.25v5.5M11.5 7c0 2.5-3 2.75-6.25 4.25" /></>,
+  messages: <><path d="M2.25 3.75a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H6L3.75 10.5V8.75h-.5a1 1 0 0 1-1-1Z" /><path d="M10.75 6.25h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-.5V14L10 12.25H7.25a1 1 0 0 1-1-1v-.5" /></>,
+  lead: <><path d="M8 2.5 9.4 5.6l3.35.35-2.5 2.25.72 3.3L8 9.8l-2.97 1.7.72-3.3-2.5-2.25 3.35-.35Z" /></>,
+  search: <><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3.25 3.25" /></>,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof PATHS;

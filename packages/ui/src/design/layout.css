@@ -1,31 +1,47 @@
-/* The frame every view sits in: the sidebar, the main column, and the page
-   inside it with its header and sections. Pages are containers, so a view's
-   own layout answers to the room it has, not to the window. */
+/* The frame every view sits in. The chrome is the canvas; the main column is a
+   sheet laid on it, inset and lifted, so the program's content is the object
+   and the chrome recedes. Pages are containers, so a view's own layout answers
+   to the room it has, not to the window. */
 @layer layout {
   .shell {
     display: grid;
     grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
     block-size: 100dvh;
   }
-  .main { overflow-y: auto; container: main / inline-size; scrollbar-gutter: stable; }
+  .main {
+    margin: var(--size-sheet-gap) var(--size-sheet-gap) var(--size-sheet-gap) 0;
+    border-radius: var(--radius-sheet);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-sheet);
+    overflow-y: auto;
+    container: main / inline-size;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
 
   .page {
     max-inline-size: var(--size-page);
     margin-inline: auto;
-    padding: var(--space-8) var(--space-10) var(--space-16);
+    padding: var(--space-10) var(--space-10) var(--space-16);
   }
   .page--wide { max-inline-size: var(--size-page-wide); }
   @container main (inline-size < 760px) {
     .page { padding-inline: var(--space-6); }
   }
 
-  .page-head { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-6); }
+  .page-head { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-8); }
 
   .section { margin-block-start: var(--space-10); }
   .section:first-child { margin-block-start: 0; }
+  /* A section's head: its name, what it shows, and room for an action, over a
+     hairline that the section's rows continue from. */
   .section-head {
     display: flex; align-items: baseline; gap: var(--space-2-5);
-    margin-block-end: var(--space-3);
+    padding-block-end: var(--space-2-5);
+    margin-block-end: var(--space-1);
+    border-block-end: var(--border-width) solid var(--color-border-strong);
   }
   .section-head__aside { font-size: var(--text-sm); color: var(--color-text-tertiary); }
+  .section-head__end { margin-inline-start: auto; display: flex; align-items: baseline; gap: var(--space-3); }
 }

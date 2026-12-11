@@ -2,10 +2,20 @@
   "name": "@ap/ui",
   "private": true,
   "type": "module",
-  "scripts": { "build": "astro build", "dev": "astro dev" },
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev"
+  },
   "dependencies": {
     "@ap/shared": "workspace:*",
     "@astrojs/preact": "^6.1.6",
+    "@fontsource-variable/funnel-sans": "^5.3.1",
+    "@fontsource-variable/host-grotesk": "^5.3.1",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/spline-sans-mono": "^5.3.1",
     "astro": "^7.4.14",
     "preact": "^11.3.0"
   }

@@ -46,6 +46,16 @@ const sentence = (s: string) => {
  * from its description if it has one, else its file, pattern, command or
  * message.
  */
+/**
+ * An absolute path as the owner needs it: its last few parts. The rest is the
+ * agent's own folder, the same on every line.
+ */
+function shortPath(s: string): string {
+  if (!/^\/[^\s]+$/.test(s)) return s;
+  const parts = s.split('/').filter(Boolean);
+  return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : s;
+}
+
 export function toolCall(name: string, input: string): { tool: string; what: string } {
   const tool = name.replace(/^mcp__program__/, 'program.').replace(/^mcp__[^_]+__/, '');
   let args: Record<string, unknown> = {};
@@ -53,7 +63,7 @@ export function toolCall(name: string, input: string): { tool: string; what: str
   const pick = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : null);
   const what = pick('description') ?? pick('file_path') ?? pick('path') ?? pick('pattern') ?? pick('url')
     ?? (pick('command') ? firstLine(pick('command')!) : null) ?? pick('to') ?? pick('condition') ?? pick('text');
-  return { tool, what: what ? firstLine(what) : '' };
+  return { tool, what: what ? shortPath(firstLine(what)) : '' };
 }
 
 export function fromTranscript(entries: Entry[]): Doing | null {

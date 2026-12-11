@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
+import { Icon, type IconName } from './Icon.tsx';
 
-export interface NavItem { href: string; label: ComponentChildren; current?: boolean; end?: ComponentChildren }
+export interface NavItem { href: string; label: ComponentChildren; icon?: IconName; current?: boolean; end?: ComponentChildren }
 
 /** The places in the app or in a view, as links, the current one marked. */
 export function NavList({ label, items }: { label: string; items: NavItem[] }) {
@@ -10,6 +11,7 @@ export function NavList({ label, items }: { label: string; items: NavItem[] }) {
         {items.map((n) => (
           <li>
             <a class="nav-list__link" href={n.href} aria-current={n.current ? 'page' : undefined}>
+              {n.icon && <Icon name={n.icon} />}
               {n.label}
               {n.end !== undefined && <span class="nav-list__end">{n.end}</span>}
             </a>

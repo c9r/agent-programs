@@ -1,6 +1,7 @@
-import { branchOf, notifiedOf, type ProgramEvent } from '@ap/shared';
+import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState } from '@ap/shared';
 import { useContext } from 'preact/hooks';
-import { Badge, Card, ClockContext, Empty, Icon, InlineText, List, ListRow, Tabs, Time } from '../design/index.ts';
+import { Badge, ClockContext, Empty, Icon, InlineText, Tabs, Time } from '../design/index.ts';
+import { hueOf, hueStyle } from '../lib/hue.ts';
 import { nameOf, useFetch, type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
 
@@ -11,6 +12,21 @@ interface RepoView {
 }
 
 type Update = Extract<ProgramEvent, { type: 'repo.updated' }>;
+type Branch = RepoView['branches'][number];
+
+/** The project a branch belongs to, from its name: project/<name>, or the stream its author works in. */
+function projectOf(s: ProgramState, b: Branch): string | null {
+  const m = b.name.match(/^project\/([^/]+)/);
+  if (m && s.projects[m[1]!]) return m[1]!;
+  return agentByName(s, b.author)?.project ?? null;
+}
+
+const KINDS = [
+  { key: 'project', label: 'Project branches', note: 'each stream’s working record, merged into main by the lead' },
+  { key: 'proposal', label: 'Proposals', note: 'work offered for review' },
+  { key: 'other', label: 'Other branches', note: '' },
+] as const;
+const kindOf = (b: string) => (b.startsWith('project/') ? 'project' : b.startsWith('proposal/') ? 'proposal' : 'other');
 
 export function Repo({ v, repo }: { v: View; repo?: string }) {
   const s = v.state;
@@ -26,92 +42,115 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
   const main = (view?.main ?? []).filter((c) => clock.live || Date.parse(c.date) <= clock.now);
   const mine = updates.filter((u) => u.data.repo === current);
 
-  const kindOf = (b: string) => (b === 'main' ? 0 : b.startsWith('project/') ? 1 : 2);
-  const branches = [...(view?.branches ?? [])].filter((b) => b.name !== 'main')
-    .sort((a, b) => kindOf(a.name) - kindOf(b.name) || b.date.localeCompare(a.date));
+  const branches = [...(view?.branches ?? [])].filter((b) => b.name !== 'main').sort((a, b) => b.date.localeCompare(a.date));
   // A branch's merge request: the first message that quotes its tip.
   const reportOf = (sha: string) => s.messages.find((m) => m.text.includes(sha.slice(0, 7)));
+  const open = branches.filter((b) => b.ahead > 0);
+  const merged = branches.filter((b) => b.ahead === 0);
 
   return (
-    <div class="page">
+    <div class="page page--wide">
       <header class="page-head">
         <h1>Repository</h1>
         <p class="t-lede">
           {current === 'program'
-            ? 'The program repository holds whatever the program uses to organize its work. Workers propose, project leads merge into their project branches, and the program lead curates main.'
+            ? 'The program repository is the program’s memory: whatever it uses to organize its work. Every stream commits to its own branch as it works, and the program lead curates main.'
             : <><code>{current}</code> is a deliverable. It lives apart from the program repository, which refers to it by SHA.</>}
         </p>
       </header>
 
-      {names && !names.length ? <Card><Empty>No repositories on this machine.</Empty></Card> : <>
+      {names && !names.length ? <Empty>No repositories on this machine.</Empty> : <>
         {repos.length > 1 && (
           <div class="repo-tabs">
             <Tabs label="Repositories" current={current} href={(n) => `#/repo/${encodeURIComponent(n)}`}
-              items={repos.map((n) => ({ key: n, label: n === 'program' ? 'program' : n }))} />
+              items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
           </div>
         )}
 
         <div class="repo">
           <section class="repo__main" aria-labelledby="repo-main">
-            <div class="section-head"><h2 id="repo-main">main</h2><span class="section-head__aside">first-parent history, newest first</span></div>
-            <Card>
-              {!view ? <Empty>Loading…</Empty> : (
-                <List label="Commits on main">
-                  {main.map((c) => {
-                    const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
-                    const told = u ? notifiedOf(v.events, u) : [];
-                    return (
-                      <ListRow class="commit">
-                        <code class="commit__sha">{c.sha.slice(0, 7)}</code>
-                        <div class="commit__body">
-                          <p class="commit__subject" data-merge={c.parents.length > 1 || undefined}><InlineText text={c.subject} /></p>
-                          <p class="t-meta">{c.author} · <Time ts={c.date} /></p>
+            <div class="section-head"><h2 id="repo-main"><code>main</code></h2><span class="section-head__aside">first-parent history, newest first</span></div>
+            {!view ? <p class="loading-rows t-meta">Reading the history…</p> : (
+              <ol class="commits" role="list" aria-label="Commits on main">
+                {main.map((c) => {
+                  const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
+                  const told = u ? notifiedOf(v.events, u) : [];
+                  const by = agentByName(s, c.author);
+                  return (
+                    <li class="commit hued" style={hueStyle(hueOf(s, by?.project))}>
+                      <span class="commit__rail" aria-hidden="true"><span class="commit__node" data-merge={c.parents.length > 1 || undefined} /></span>
+                      <div class="commit__body">
+                        <p class="commit__subject" data-merge={c.parents.length > 1 || undefined}><InlineText text={c.subject} /></p>
+                        <p class="commit__meta t-meta">
+                          <code class="commit__sha" title={c.sha}>{c.sha.slice(0, 7)}</code>
+                          <span>{by ? <AgentLink name={c.author} /> : c.author} · <Time ts={c.date} /></span>
                           {u && (
-                            <p class="commit__landed t-small">
+                            <span class="commit__landed">
                               <Icon name="landed" size="sm" />
-                              <span>Landed by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /> · {told.length ? <>told <Names names={told} /></> : 'told no one'}</span>
-                            </p>
+                              {(u.data.pusher ?? nameOf(s, u.actor)) === c.author ? 'landed' : <>landed by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /></>} · {told.length ? <>told <Names names={told} /></> : 'told no one'}
+                            </span>
                           )}
-                        </div>
-                      </ListRow>
-                    );
-                  })}
-                </List>
-              )}
-            </Card>
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </section>
 
-          <div class="repo__side">
-            <section aria-labelledby="repo-branches">
-              <div class="section-head"><h2 id="repo-branches">Branches</h2>{branches.length > 0 && <span class="section-head__aside t-num">{branches.length}</span>}</div>
-              <Card>
-                {view && !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
-                  <List label="Branches">
-                    {branches.map((b) => {
-                      const report = reportOf(b.sha);
-                      return (
-                        <ListRow class="branch">
-                          <div class="branch__head">
-                            <code class="branch__name t-truncate" title={b.name}>{b.name}</code>
-                            {b.ahead
-                              ? <span class="t-meta t-num">{b.ahead} ahead{b.behind ? `, ${b.behind} behind` : ''}</span>
-                              : <Badge tone="success" title={b.behind ? `${b.behind} behind main` : undefined}>Merged</Badge>}
-                          </div>
-                          <p class="t-small t-secondary t-truncate" title={b.subject}><InlineText text={b.subject} /></p>
-                          <p class="t-meta">
-                            {b.author} · <Time ts={b.date} />
-                            {report && (report.from === b.author
-                              ? <> · reported to <Names names={report.to} /></>
-                              : <> · reported by <AgentLink name={report.from} /> to <Names names={report.to} /></>)}
-                          </p>
-                        </ListRow>
-                      );
-                    })}
-                  </List>
-                )}
-              </Card>
-            </section>
-          </div>
+          <section class="repo__side" aria-labelledby="repo-branches">
+            <div class="section-head">
+              <h2 id="repo-branches">Branches</h2>
+              {view && <span class="section-head__aside t-num">{open.length} open · {merged.length} merged</span>}
+            </div>
+            {!view ? <p class="loading-rows t-meta">Reading the branches…</p> : !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
+              KINDS.map((k) => {
+                const these = open.filter((b) => kindOf(b.name) === k.key);
+                if (!these.length) return null;
+                return (
+                  <div class="branch-group">
+                    <h3 class="branch-group__head"><span>{k.label}</span>{k.note && <span class="t-meta">{k.note}</span>}</h3>
+                    <ul class="branches" role="list">
+                      {these.map((b) => {
+                        const report = reportOf(b.sha);
+                        return (
+                          <li class="branch hued" style={hueStyle(hueOf(s, projectOf(s, b)))}>
+                            <div class="branch__head">
+                              <code class="branch__name t-truncate" title={b.name}>{b.name}</code>
+                              <span class="branch__distance t-num" title={`${b.ahead} ahead of main, ${b.behind} behind`}>
+                                <span class="branch__ahead">+{b.ahead}</span>{b.behind > 0 && <span class="branch__behind">−{b.behind}</span>}
+                              </span>
+                            </div>
+                            <p class="t-small t-secondary t-truncate" title={b.subject}><InlineText text={b.subject} /></p>
+                            <p class="t-meta">
+                              {b.author} · <Time ts={b.date} />
+                              {report && (report.from === b.author
+                                ? <> · reported to <Names names={report.to} /></>
+                                : <> · reported by <AgentLink name={report.from} /> to <Names names={report.to} /></>)}
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })
+            )}
+            {merged.length > 0 && (
+              <details class="disclosure branch-group branch-group--merged">
+                <summary><Icon name="chevronRight" size="sm" />{merged.length} merged into main <Badge tone="success">Merged</Badge></summary>
+                <ul class="branches disclosure__body" role="list">
+                  {merged.slice(0, 200).map((b) => (
+                    <li class="branch branch--merged hued" style={hueStyle(hueOf(s, projectOf(s, b)))}>
+                      <code class="branch__name t-truncate" title={b.name}>{b.name}</code>
+                      <span class="t-meta"><Time ts={b.date} /></span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
         </div>
       </>}
     </div>

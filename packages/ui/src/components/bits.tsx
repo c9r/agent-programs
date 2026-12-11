@@ -1,24 +1,46 @@
-import type { ComponentChildren } from 'preact';
+import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import { LIVE, type Agent } from '@ap/shared';
+import { LIVE, agentByName, emptyState, type Agent, type ProgramState } from '@ap/shared';
 import { Badge, ClockContext, InlineText, StatusDot, Time, type BadgeTone } from '../design/index.ts';
 import { family, money, type View } from '../lib/program.ts';
+import { hueOf, hueStyle } from '../lib/hue.ts';
 import { QUIET_MS, asOf, doingOf, type TranscriptState } from '../lib/doing.ts';
 
-/** An agent's model as a badge in its family's color. */
-export function ModelBadge({ model }: { model: string }) {
+/**
+ * The program as the views share it: its state, for the compositions here
+ * that color a name by its project, and the model family most of its agents
+ * run on, which goes without saying.
+ */
+export const ProgramContext = createContext<{ s: ProgramState; usual: string }>({ s: emptyState(), usual: '' });
+
+/** The model family most agents run on. */
+export function usualFamily(s: ProgramState): string {
+  const n = new Map<string, number>();
+  for (const a of Object.values(s.agents)) n.set(family(a.model), (n.get(family(a.model)) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
+/**
+ * An agent's model as a badge. Where most agents run on one family, only the
+ * exceptions are marked, unless `always` (an agent's own panel).
+ */
+export function ModelBadge({ model, always }: { model: string; always?: boolean }) {
+  const { usual } = useContext(ProgramContext);
   const f = family(model);
+  if (!always && f === usual) return null;
   const label = f === 'other' ? model : f[0]!.toUpperCase() + f.slice(1);
   return <Badge tone={f === 'other' ? 'neutral' : (f as BadgeTone)} title={model}>{label}</Badge>;
 }
 
 /**
- * An agent's name, linking to its place in the org chart. The owner and the
- * platform aren't agents, so they don't link.
+ * An agent's name, linking to its place in the org chart, in its project's
+ * hue. The owner and the platform aren't agents, so they don't link.
  */
 export function AgentLink({ name }: { name: string }) {
-  if (name === 'owner' || name === 'platform' || name === 'daemon') return <span class="agent">{name === 'daemon' ? 'platform' : name}</span>;
-  return <a class="agent" href={`#/org/${encodeURIComponent(name)}`}>{name}</a>;
+  const { s } = useContext(ProgramContext);
+  if (name === 'owner' || name === 'platform' || name === 'daemon') return <span class={`agent agent--${name === 'owner' ? 'owner' : 'platform'}`}>{name === 'daemon' ? 'platform' : name}</span>;
+  const a = agentByName(s, name);
+  return <a class="agent hued" style={hueStyle(hueOf(s, a?.project))} data-project={a?.project ? '' : undefined} href={`#/org/${encodeURIComponent(name)}`}>{name}</a>;
 }
 
 /** A list of names: "a, b and c". */
@@ -27,20 +49,22 @@ export function Names({ names }: { names: string[] }) {
 }
 
 /**
- * An agent as one line, the same wherever agents are listed: its state, its
- * name with a label of role where the role isn't obvious, its model and its
- * spend. The spend column is fixed, so rows line up down a list.
+ * An agent as one line, the same wherever agents are listed: its state in its
+ * project's hue, its name with a label of role where the role isn't obvious,
+ * its model where it isn't the usual one, and its spend. The spend column is
+ * fixed, so rows line up down a list.
  */
 export function AgentRow({ agent, role, children }: { agent: Agent; role?: string; children?: ComponentChildren }) {
+  const { s } = useContext(ProgramContext);
   return (
-    <div class="agent-row">
+    <div class="agent-row hued" style={hueStyle(hueOf(s, agent.project))}>
       <StatusDot state={agent.state} />
       <span class="agent-row__name">
         <AgentLink name={agent.name} />
         {role && <span class="t-meta t-truncate">{role}</span>}
         {children}
       </span>
-      <ModelBadge model={agent.model} />
+      <span class="agent-row__model"><ModelBadge model={agent.model} /></span>
       <span class="agent-row__spend">{money(agent.spent)}</span>
     </div>
   );
@@ -64,7 +88,7 @@ export function DoingLine({ v, agent, t, standalone }: { v: View; agent: Agent; 
   const verb = d.running && !live ? 'ran' : d.verb;
   const quiet = live && agent.state === 'working' && clock.live && clock.now - Date.parse(d.ts) > QUIET_MS;
   const source = d.source === 'transcript' ? 'From its transcript' : local && t?.status === 'absent'
-    ? 'From the event log: its transcript isn\u2019t on this machine' : 'From the event log';
+    ? 'From the event log: its transcript isn’t on this machine' : 'From the event log';
   return (
     <p class={cls} title={source} data-running={d.running && live ? '' : undefined}>
       <span class="doing__verb">{verb[0]!.toUpperCase() + verb.slice(1)}</span>
