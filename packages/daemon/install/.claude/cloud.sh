@@ -8,7 +8,7 @@
 [ -n "$CLAUDE_CODE_REMOTE_SESSION_ID" ] || exit 0
 dir="$CLAUDE_PROJECT_DIR"
 
-# The program-mod, from this repository's marketplace (E14).
+# The program-mod, from this repository's marketplace.
 claude plugin marketplace add "$dir" >/dev/null 2>&1 || true
 
 base=$(node -e 'const u = require(process.argv[1]).mcpServers.program.url; console.log(u.replace(/\/mcp$/, ""))' "$dir/.mcp.json" 2>/dev/null)

@@ -7,7 +7,7 @@
 // model request. The server identifies the agent from that connection, so the
 // mod holds no credential.
 //
-// The mod can start more than once in one session (E14). The platform hands
+// The mod can start more than once in one session. The platform hands
 // each item to a session once, whichever copy pulls it, and keeps it until the
 // mod acknowledges that the session took it in: an item the session never took
 // in, because it was dropped or the session ended first, is not lost.
@@ -62,7 +62,7 @@ function framed(item: Item): string {
  * Puts one item into the session: it enters the running turn, or starts one.
  * A goal arrives as a message from whoever set it. It is not a /goal: that
  * check sends an agent waiting on a message back about ten times per wait,
- * and no wording of the condition makes it reliably accept waiting (E16, E22).
+ * and no wording of the condition makes it reliably accept waiting.
  */
 async function deliver($: Api, item: Item): Promise<void> {
   // The owner's words read bare, as typed; anything else is framed as a
