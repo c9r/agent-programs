@@ -530,7 +530,7 @@
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
   /* ---- What a search found, marked in place ---- */
-  ::highlight(search) { background-color: var(--color-accent-soft); color: var(--color-accent-text); }
+  ::highlight(search) { background-color: var(--color-highlight); color: var(--color-text); }
 
   /* ---- Time ---- */
   .time { font-variant-numeric: tabular-nums; white-space: nowrap; }

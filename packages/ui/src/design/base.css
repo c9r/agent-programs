@@ -42,7 +42,7 @@
     line-height: var(--leading-tight);
     text-wrap: balance;
   }
-  ::selection { background: var(--color-accent-soft); }
+  ::selection { background: var(--color-highlight); }
 
   /* One focus ring for everything focusable, shown to the keyboard only. */
   :focus { outline: none; }
