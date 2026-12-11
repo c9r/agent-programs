@@ -253,3 +253,7 @@ The owner, on the reworked palette: "Good. It's looking more refined and polishe
 - **Medium weight for goals:** in the sans at reading size it turned a paragraph into a heading.
 
 **How it was judged.** githost's live log exported to JSONL at 59,297 events and served by the replay server; Home, the org chart (the lead's transcript and a worker's goal and brief), Messages, Repository, Settings and the chat, at rest and scrolled up, recorded and marked live in the browser so the composer shows (empty, and with text typed), at 1440 × 900 and 1100 × 860, light and dark, captured as screencast frames (E26). `pnpm typecheck` and `pnpm test` pass.
+
+## Body weight (December 11)
+
+The owner found body text "weirdly heavyweight". Funnel Sans is a dense grotesk: at 400 its running text read close to medium, so nothing below the headings felt light, and the weights that are meant to lead (medium for labels, the strong weight for heads) had little to step up from. Compared side by side at 400, 360 and 330 on Home's status and a chat turn, at full size, 360 read light but solid on the light page. On the dark page light text reads heavier, and 330 matched 360's color on light. So the normal weight is 360 in light and 330 in dark (`--weight-normal`, set per scheme in tokens.css); medium and strong are unchanged.

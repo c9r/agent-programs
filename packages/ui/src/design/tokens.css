@@ -149,7 +149,9 @@
     --leading-snug: 1.38;
     --leading-normal: 1.5;
     --leading-prose: 1.6;
-    --weight-normal: 400;
+    /* Funnel Sans is dense: at 400 its body text read heavy. Light text on a
+       dark ground reads heavier still, so dark goes a step lighter. */
+    --weight-normal: 360;
     --weight-medium: 500;
     --weight-strong: 600;
     --tracking-label: 0.06em;
@@ -289,6 +291,8 @@
   /* The owner's choice in Settings, on this browser. */
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --weight-normal: 330; } }
+  :root[data-theme="dark"] { --weight-normal: 330; }
 
   @media (prefers-reduced-motion: reduce) {
     :root {
