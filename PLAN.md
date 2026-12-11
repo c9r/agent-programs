@@ -134,7 +134,9 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 
 ## The platform as a service
 
-The daemon grew as a prototype: one class holding the gate, spawning, messaging, budgets, goals, roles and the process sweep, over one SQLite event store, with routes calling into it directly. A program that runs for months is a service, and it's rebuilt as one, to the owner's backend conventions (the `backend` skills: Domains decomposed into aspects, storage tiers, ops, routing, the actor queue, typed clients, tests).
+agent-programs becomes a complete product for running programs, open source under MIT, as githost and VizMode are: a Cloudflare application at its heart, run locally under Miniflare (`wrangler dev`) and deployed as a managed service on the owner's account, or self-hosted on anyone's. Agents' sessions run in pluggable runners: the local daemon, Cloudflare Containers running Claude Code or the Agent SDK, and Claude Code cloud sessions. It is built as a service, to the owner's backend conventions (the `backend` skills), because the daemon grew as a prototype: one class holding the gate, spawning, messaging, budgets, goals, roles and the process sweep, over one SQLite event store, with routes calling into it directly.
+
+**Open questions it has to answer:** where a deployed program's repositories live (githost, the git host built for agents, is the natural home, which makes each product the other's sharpest test), and which model credential a Container runner uses (the owner's subscription token, or an API key, which the charter reserves; a managed service's customers bring their own).
 
 **A Durable Object per program.** A program's state is small, scoped to the program, and single-writer, which is a Domain's shape. The composing aspect is the program (charter pointer, settings, owner); contributing aspects are agents, messages, goals, budget and metering, projects, roles, and the event log. The actor queue serializes what the daemon's single process serializes today.
 
