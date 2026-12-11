@@ -1,4 +1,4 @@
-// Opens a program's owner UI, signed in: `pnpm owner [program folder]`.
+// Opens a program's owner UI, signed in: `pnpm ui [program folder]`.
 // Without a folder, the program most recently started under ~/.agent-programs.
 // With --print, prints the address instead of opening it.
 import { execFileSync } from 'node:child_process';

@@ -108,7 +108,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const owner = ownerApp(daemon, opts.root, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
-  // Where `pnpm owner` finds the UI.
+  // Where `pnpm ui` finds the UI.
   writeFileSync(join(opts.root, 'owner-url'), ownerUrl + '\n');
 
   // Cloud agents reach the agents' port through the relay, on a channel this

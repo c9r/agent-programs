@@ -43,7 +43,7 @@ Start a daemon on the test program, then open its UI signed in:
 
 ```sh
 pnpm daemon --root ~/.agent-programs/my-program --fixture
-pnpm owner    # opens the most recently started program's UI, signed in
+pnpm ui    # opens the most recently started program's UI, signed in
 ```
 
 A browser stays signed in across daemon restarts until you sign it out.

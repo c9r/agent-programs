@@ -29,7 +29,7 @@ if (values.fixture && fresh) {
   const { FIXTURE_SETTINGS } = await import('../../../fixtures/setup.ts');
   d.daemon.createProgram(FIXTURE_SETTINGS);
 }
-console.log(`program at ${root}${d.relayUrl ? `\ncloud agents reach it at ${d.relayUrl}` : ''}\nowner UI: ${d.loginUrl()}\n(the link works once; pnpm owner opens the UI signed in at any time)`);
+console.log(`program at ${root}${d.relayUrl ? `\ncloud agents reach it at ${d.relayUrl}` : ''}\nowner UI: ${d.loginUrl()}\n(the link works once; pnpm ui opens the UI signed in at any time)`);
 
 let closing = false;
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {

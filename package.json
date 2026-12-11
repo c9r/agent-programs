@@ -11,7 +11,7 @@
     "daemon": "node packages/daemon/src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test 'fixtures/scripted/*.test.ts'",
-    "owner": "node packages/daemon/src/owner.ts"
+    "ui": "node packages/daemon/src/owner.ts"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

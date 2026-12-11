@@ -21,7 +21,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 - **Programs from the template** (`fixtures/runs/template-2026-12-11T18-08-06.*`, `notebooks/build.md`). A new program repository is a copy of `template/` plus the owner's charter and what the platform installs (`packages/daemon/src/found.ts`). Sessions load their role from `roles/<role>.md` on the program repository's `main`, and `spawn` names the role. The platform's own facts reach every session from `packages/daemon/guides/platform.md`, whatever the role says. A program without `roles/`, githost among them, gets the earlier guides unchanged. In the live run a fresh fixture program's lead read everything it inherited in its first four tool calls, landed the work, then made the template its own: it cut what didn't fit, adapted the roles and recorded why. That took three minutes and $0.98.
 - **Program plugins** (`ee9ede2`): each whole plugin a program keeps under `.claude/plugins/<name>/` loads in every session under its own name, beside the program's `.claude/{skills,agents,commands}`, rebuilt from the clone's HEAD without hooks or servers. githost keeps the owner's backend skills there (program `c8c00ef`), out of its public copy.
-- **The owner stays signed in** (`279ec70`): the owner token survives daemon restarts, and `pnpm owner` opens the most recently started program's UI signed in.
+- **The owner stays signed in** (`279ec70`): the owner token survives daemon restarts, and `pnpm ui` opens the most recently started program's UI signed in.
 
 ## In flight
 

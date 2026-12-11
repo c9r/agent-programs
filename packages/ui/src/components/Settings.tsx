@@ -217,7 +217,7 @@ function Session({ v }: { v: View }) {
         </>}
         {v.access === 'signed-out' && (
           <Setting name="This browser" hint="A browser stays signed in, across daemon restarts, until you sign it out.">
-            <span>Not signed in. On this machine, run <code>pnpm owner</code> in agent-programs: it opens this page signed in.</span>
+            <span>Not signed in. On this machine, run <code>pnpm ui</code> in agent-programs: it opens this page signed in.</span>
           </Setting>
         )}
         {v.access !== 'signed-out' && (

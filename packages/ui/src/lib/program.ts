@@ -36,7 +36,7 @@ function notify(): void {
 /** Where this browser keeps the owner token: its own origin's storage. */
 const TOKEN = 'ap_owner';
 
-// `pnpm owner` opens the UI with the token in the fragment, which never
+// `pnpm ui` opens the UI with the token in the fragment, which never
 // reaches a server or a log. Keep it, and take it out of the address bar and
 // the history at once.
 if (typeof location !== 'undefined' && location.hash.startsWith('#token=')) {
