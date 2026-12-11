@@ -117,6 +117,7 @@ It is scored by a battery: real git clients against it, concurrent pushes to one
 A program repository is a program's memory. A template repository that every new program's repository is cloned from is inherited memory: what earlier programs learned, carried to the next without a message. It holds, kept lean:
 - a start-here for the program lead: the case for judgment, where decisions belong (breadth high, depth low), and the repository as memory, with their reasons. The lead's first task is to read what it inherited and cut what doesn't fit its program;
 - reference charters for kinds of program (software, model development, research, business development, marketing, sales): what success is, what the deliverable is, what is typically reserved. The lead picks the nearest and adapts it with the owner;
+- templates for kinds of project (development, design, product, review, performance, operations, and kinds no program has run yet, such as marketing, sales and research, marked as unproven): what each is for, how it's staffed, what tends to work and how it has gone wrong. They show a new lead what a program can do, and programs keep and extend them;
 - lessons inherited from earlier programs, distilled;
 - structures that tend to work (notebooks, rounds, landing queues, what screenshots cost), as examples with their reasons, never requirements.
 
