@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import { useContext, useMemo, useState } from 'preact/hooks';
+import { useContext, useEffect, useMemo, useState } from 'preact/hooks';
 import { agentByName, type Message } from '@ap/shared';
 import { Button, ClockContext, Empty, Expandable, Icon, RichText, Segmented, Time, dayLabel } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
@@ -31,6 +31,7 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
   const rows = [...matching].reverse();
   const page = rows.slice(0, shown);
   const count = (d: Dir) => mine.filter((m) => m.direction === d).length;
+  useMatches(q, `${page.length} ${who ?? ''} ${filter}`);
 
   return (
     <div class="page">
@@ -79,6 +80,32 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
       ) : !q && <Empty>{s.messages.length ? 'No messages go this way.' : 'No messages yet.'}</Empty>}
     </div>
   );
+}
+
+/**
+ * Marks what the search found in the messages shown, with the CSS Custom
+ * Highlight API, so the text is never rewritten to mark it.
+ */
+function useMatches(q: string, shown: string): void {
+  useEffect(() => {
+    const registry = (globalThis.CSS as { highlights?: Map<string, unknown> } | undefined)?.highlights;
+    if (!registry || typeof Highlight === 'undefined') return;
+    registry.delete('search');
+    if (!q) return;
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(document.querySelector('.messages') ?? document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent?.toLowerCase() ?? '';
+      for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) {
+        const r = new Range();
+        r.setStart(n, i);
+        r.setEnd(n, i + q.length);
+        ranges.push(r);
+      }
+    }
+    registry.set('search', new Highlight(...ranges));
+    return () => { registry.delete('search'); };
+  }, [q, shown]);
 }
 
 function MessageRow({ v, m }: { v: View; m: Message }) {

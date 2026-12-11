@@ -483,6 +483,9 @@
     @starting-style { opacity: 0; translate: 0 calc(-1 * var(--space-1)); }
   }
 
+  /* ---- What a search found, marked in place ---- */
+  ::highlight(search) { background-color: var(--color-accent-soft); color: var(--color-accent-text); }
+
   /* ---- Time ---- */
   .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
