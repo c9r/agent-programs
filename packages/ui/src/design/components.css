@@ -54,6 +54,9 @@
 
   .btn--sm { block-size: var(--size-control-sm); padding-inline: var(--space-2-5); font-size: var(--text-sm); border-radius: var(--radius-sm); }
   .btn--icon { inline-size: var(--size-control-md); padding-inline: 0; }
+  /* Round and raised, over content: the composer's own material and edge. */
+  .btn--float { block-size: var(--size-control-lg); inline-size: var(--size-control-lg); border-radius: var(--radius-full); background: var(--color-float); box-shadow: var(--shadow-overlay); color: var(--color-text); }
+  .btn--float:hover:not(:disabled) { background: var(--color-float); box-shadow: var(--shadow-composer-focus), var(--shadow-overlay); }
   .btn--icon.btn--sm { inline-size: var(--size-control-sm); }
   .btn--block { inline-size: 100%; justify-content: flex-start; }
 
@@ -298,8 +301,7 @@
   .account > .icon { color: var(--color-text-tertiary); }
 
   /* ---- Nav list: the places in a view or in the app, one current ----
-     The current place takes the sheet's own color, as if it were a tab of the
-     sheet beside it. */
+     The current place is a pressed wash on whatever layer the list sits on. */
   .nav-list { display: flex; flex-direction: column; gap: var(--space-0-5); list-style: none; }
   .nav-list__link {
     display: flex; align-items: center; gap: var(--space-2-5);
@@ -314,9 +316,8 @@
   .nav-list__link > .icon { color: var(--color-text-tertiary); }
   .nav-list__link:hover { background: var(--color-surface-hover); color: var(--color-text); }
   .nav-list__link:active { background: var(--color-surface-pressed); }
-  .nav-list__link[aria-current="page"] { background: var(--color-bg); color: var(--color-text); box-shadow: var(--shadow-raised); }
+  .nav-list__link[aria-current="page"] { background: var(--color-surface-pressed); color: var(--color-text); }
   .nav-list__link[aria-current="page"] > .icon { color: var(--color-text); }
-  .nav-list--sheet .nav-list__link[aria-current="page"] { background: var(--color-surface-pressed); box-shadow: none; }
   .nav-list__end { margin-inline-start: auto; font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
   /* ---- Choice cards: one choice among a few, each shown as what it gives */
@@ -398,15 +399,23 @@
   .search > .input { padding-inline-start: calc(var(--space-2-5) + var(--size-icon) + var(--space-2)); }
 
   /* ---- Composer: the box the owner writes to the program lead in ---- */
+  /* Its own opaque box, floating over the conversation: an edge a shade
+     darker than the page in light (lighter in dark) and a soft lift, so it
+     sits on the turns passing under it rather than reading as a bordered
+     panel. Focus deepens the edge; the caret says where typing goes. */
   .composer {
     display: flex; flex-direction: column; gap: var(--space-2);
     padding: var(--space-3) var(--space-3) var(--space-2-5) var(--space-4);
     border-radius: var(--radius-xl);
-    background: var(--color-surface-overlay);
+    background: var(--color-composer);
     box-shadow: var(--shadow-composer);
     transition: box-shadow var(--duration-fast) var(--ease-standard);
   }
-  .composer:focus-within { box-shadow: 0 0 0 var(--border-width) var(--color-focus), var(--shadow-composer); }
+  .composer:focus-within { box-shadow: var(--shadow-composer-focus); }
+  .composer--note { flex-direction: row; gap: var(--space-2-5); align-items: flex-start; padding: var(--space-3) var(--space-4); color: var(--color-text-secondary); }
+  .composer--note > .icon { margin-block-start: var(--space-0-5); color: var(--color-text-tertiary); }
+  .composer__note-body { flex: 1; min-inline-size: 0; }
+  .composer__note-title { color: var(--color-text); font-weight: var(--weight-strong); }
   .composer__input {
     inline-size: 100%;
     min-block-size: calc(2lh);
@@ -415,7 +424,7 @@
     border: 0; outline: none; resize: none;
     background: transparent;
     font-family: var(--font-sans);
-    font-size: var(--text-talk);
+    font-size: var(--text-chat);
     line-height: var(--leading-normal);
     field-sizing: content;
   }
@@ -502,12 +511,11 @@
   .rich code {
     padding: var(--code-pad);
     border-radius: var(--radius-xs);
-    background: var(--color-surface-sunken);
+    background: var(--color-code);
     font-size: var(--code-scale);
     overflow-wrap: anywhere;
   }
   .rich--plain code { padding: 0; background: none; }
-  .t-prose .rich code, .rich.t-prose code { font-size: var(--code-scale-prose); }
   .rich.t-talk code { font-size: 0.9em; }
 
   /* ---- Arrival: a row new to a live list fades and settles into place ---- */

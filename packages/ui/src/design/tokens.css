@@ -8,43 +8,56 @@
   :root {
     color-scheme: light dark;
 
-    /* ---- Surfaces, from the canvas up ----
-       The canvas is the chrome the sheet sits on; the sheet is where a view's
-       content lives; wells are sunk into it; overlays float above it. The
-       grounds are neutral with a trace of warmth (chroma 0.004 at hue 80),
-       so the eye rests on them for hours and color is left to the few things
-       that mean something. The sheet is off-white, not white; the dark sheet
-       is a soft charcoal, not black, so light text doesn't glare on it. */
-    --color-bg-chrome: light-dark(oklch(0.935 0.005 80), oklch(0.195 0.004 80));
-    --color-bg: light-dark(oklch(0.978 0.0025 80), oklch(0.245 0.004 80));
-    --color-surface: light-dark(oklch(0.99 0.0015 80), oklch(0.273 0.004 80));
-    --color-surface-overlay: light-dark(oklch(0.995 0.001 80), oklch(0.297 0.004 80));
-    --color-surface-sunken: light-dark(oklch(0.948 0.005 80), oklch(0.223 0.004 80));
-    --color-surface-owner: light-dark(oklch(0.936 0.006 80), oklch(0.31 0.005 80));
-    --color-surface-selected: light-dark(oklch(0.99 0.0015 80), oklch(0.303 0.004 80));
+    /* ---- Surfaces: the page you read in, and the layers beside and above it ----
+       The main pane is the base: the ground the program's content is read on,
+       with the most contrast to its text, near white in light and near black
+       in dark. The sidebar is a layer of its own beside it, a step toward the
+       middle (a light grey; a lighter charcoal), and quieter for it: the eye
+       goes to the content and finds the chrome when it looks for it. Wells
+       sink into the page; cards, menus and the composer rise from it. The
+       grounds are neutral with a trace of warmth (hue 80), so color is left
+       to the few things that mean something. */
+    --color-bg: light-dark(oklch(0.993 0.0015 80), oklch(0.205 0.003 80));
+    --color-bg-chrome: light-dark(oklch(0.958 0.004 80), oklch(0.252 0.004 80));
+    --color-surface: light-dark(oklch(1 0 0), oklch(0.24 0.004 80));
+    --color-surface-overlay: light-dark(oklch(1 0 0), oklch(0.27 0.004 80));
+    --color-surface-sunken: light-dark(oklch(0.962 0.004 80), oklch(0.178 0.003 80));
+    --color-surface-owner: light-dark(oklch(0.944 0.005 80), oklch(0.292 0.004 80));
     --color-surface-hover: light-dark(oklch(0.3 0.016 80 / 0.05), oklch(0.98 0.008 80 / 0.055));
-    --color-surface-pressed: light-dark(oklch(0.3 0.016 80 / 0.09), oklch(0.98 0.008 80 / 0.095));
-    /* What a bar that stays put over scrolling content is made of: the sheet
+    --color-surface-pressed: light-dark(oklch(0.3 0.016 80 / 0.085), oklch(0.98 0.008 80 / 0.085));
+    /* Inline code: a wash, so it reads the same on the page, in a bubble or
+       on a card, a shade off whatever it sits on. */
+    --color-code: light-dark(oklch(0.3 0.016 80 / 0.06), oklch(0.98 0.008 80 / 0.075));
+    /* A thing raised on the sidebar's layer (a card ready for the owner):
+       lighter than the layer in both schemes. */
+    --color-surface-chrome: light-dark(oklch(0.993 0.0015 80), oklch(0.29 0.004 80));
+    /* The composer: its own box over the conversation, opaque, so the turns
+       slide under it and are never read through it. */
+    --color-composer: light-dark(oklch(1 0 0), oklch(0.255 0.004 80));
+    /* A round button floating over the turns: lighter than anything it can
+       pass over, a bubble included. */
+    --color-float: light-dark(oklch(1 0 0), oklch(0.37 0.004 80));
+    /* What a bar that stays put over scrolling content is made of: the page
        itself, opaque, so its title is never read over the text passing under
        it. */
     --color-material: var(--color-bg);
     --blur-scrim: 2px;
 
     /* ---- Text, by emphasis ---- */
-    --color-text: light-dark(oklch(0.225 0.006 80), oklch(0.93 0.004 80));
-    --color-text-secondary: light-dark(oklch(0.42 0.006 80), oklch(0.79 0.005 80));
-    --color-text-tertiary: light-dark(oklch(0.515 0.006 80), oklch(0.685 0.005 80));
+    --color-text: light-dark(oklch(0.2 0.006 80), oklch(0.955 0.003 80));
+    --color-text-secondary: light-dark(oklch(0.39 0.006 80), oklch(0.82 0.004 80));
+    --color-text-tertiary: light-dark(oklch(0.5 0.006 80), oklch(0.7 0.004 80));
     --color-text-disabled: light-dark(oklch(0.73 0.006 80), oklch(0.45 0.004 80));
 
     /* ---- Lines ---- */
-    --color-border: light-dark(oklch(0.9 0.006 80), oklch(0.325 0.004 80));
-    --color-border-strong: light-dark(oklch(0.838 0.008 80), oklch(0.395 0.004 80));
+    --color-border: light-dark(oklch(0.905 0.005 80), oklch(0.3 0.004 80));
+    --color-border-strong: light-dark(oklch(0.84 0.007 80), oklch(0.375 0.004 80));
     --color-border-hover: light-dark(oklch(0.74 0.008 80), oklch(0.505 0.004 80));
 
     /* ---- Inverse: the primary action, and a chosen segment ---- */
     --color-inverse: light-dark(oklch(0.24 0.006 80), oklch(0.92 0.004 80));
     --color-inverse-hover: light-dark(oklch(0.33 0.006 80), oklch(0.85 0.004 80));
-    --color-text-on-inverse: light-dark(oklch(0.978 0.0025 80), oklch(0.245 0.004 80));
+    --color-text-on-inverse: light-dark(oklch(0.993 0.0015 80), oklch(0.205 0.003 80));
 
     /* ---- The one accent, clay: what is ready for the owner, and the owner ----
        A clay of moderate chroma, a little deep in light and dusty in dark: it
@@ -90,10 +103,6 @@
     --color-meter-reserve: light-dark(oklch(0.72 0.008 80), oklch(0.55 0.004 80));
 
     /* ---- Elevation ---- */
-    --shadow-sheet:
-      0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.06), oklch(1 0 0 / 0.045)),
-      0 1px 2px light-dark(oklch(0.25 0.01 80 / 0.05), oklch(0 0 0 / 0.3)),
-      0 8px 24px -12px light-dark(oklch(0.25 0.01 80 / 0.12), oklch(0 0 0 / 0.5));
     --shadow-raised:
       0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.07), oklch(1 0 0 / 0.05)),
       0 1px 2px light-dark(oklch(0.25 0.01 80 / 0.06), oklch(0 0 0 / 0.35));
@@ -103,19 +112,25 @@
       0 16px 40px -12px light-dark(oklch(0.25 0.01 80 / 0.22), oklch(0 0 0 / 0.65));
     --shadow-dialog: 0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.08), oklch(1 0 0 / 0.07)), 0 28px 72px -16px light-dark(oklch(0.25 0.01 80 / 0.3), oklch(0 0 0 / 0.75));
     --color-scrim: light-dark(oklch(0.25 0.01 80 / 0.24), oklch(0 0 0 / 0.55));
+    /* The composer's edge and lift: a hairline and a soft, wide shadow that
+       is felt more than seen, so the box sits on the turns under it. */
     --shadow-composer:
-      0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.1), oklch(1 0 0 / 0.08)),
-      0 2px 4px light-dark(oklch(0.25 0.01 80 / 0.04), oklch(0 0 0 / 0.25)),
-      0 12px 32px -12px light-dark(oklch(0.25 0.01 80 / 0.18), oklch(0 0 0 / 0.55));
+      0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.1), oklch(1 0 0 / 0.085)),
+      0 1px 2px light-dark(oklch(0.25 0.01 80 / 0.03), oklch(0 0 0 / 0.2)),
+      0 6px 24px -4px light-dark(oklch(0.25 0.01 80 / 0.07), oklch(0 0 0 / 0.4));
+    --shadow-composer-focus:
+      0 0 0 1px light-dark(oklch(0.25 0.01 80 / 0.22), oklch(1 0 0 / 0.17)),
+      0 1px 2px light-dark(oklch(0.25 0.01 80 / 0.03), oklch(0 0 0 / 0.2)),
+      0 6px 24px -4px light-dark(oklch(0.25 0.01 80 / 0.09), oklch(0 0 0 / 0.45));
 
     /* ---- Type ----
-       Three voices. The serif is what the program's agents and its owner
-       wrote to be read: goals, status, reports, briefs. A conversation
-       (the chat with the lead, messages, a transcript's turns) is set in
-       the grotesk, as chat is everywhere: a serif there reads as a letter,
-       not a reply. The grotesk is what the
-       platform knows: names, states, numbers, times. Mono is what git and the
-       tools name: SHAs, branches, tool calls. */
+       The sans sets everything read: what agents wrote (goals, status,
+       reports, briefs) a little larger and more open, a conversation at
+       chat size, and what the platform knows (names, states, numbers,
+       times) at the interface's sizes. Mono is what git and the tools name:
+       SHAs, branches, tool calls. The serif is the program's name in the
+       sidebar, a wordmark, and nothing else: machine-written text in a
+       serif read as a letter. */
     --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
     --font-sans: "Funnel Sans Variable", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
@@ -123,15 +138,17 @@
     --text-xs: 11.5px;
     --text-sm: 12.5px;
     --text-md: 13.5px;
-    --text-prose-sm: 15.5px;
+    --text-prose: 15.5px;
     --text-talk: 15px;
     --text-talk-sm: 14px;
+    /* The chat with the lead, read for long stretches: a size up. */
+    --text-chat: 16px;
     --text-lg: 16.5px;
     --text-xl: 19px;
     --leading-tight: 1.15;
     --leading-snug: 1.38;
     --leading-normal: 1.5;
-    --leading-prose: 1.55;
+    --leading-prose: 1.6;
     --weight-normal: 400;
     --weight-medium: 500;
     --weight-strong: 600;
@@ -140,7 +157,6 @@
     /* Mono reads larger than the text around it; set inline, it shrinks. */
     --mono-scale: 0.88em;
     --code-scale: 0.84em;
-    --code-scale-prose: 0.8em;
     --code-pad: 0.05em 0.3em;
     --underline-offset: 0.2em;
     /* Rich text's rhythm, in ems so it follows the text it sets. */
@@ -171,7 +187,6 @@
     --radius-md: 8px;
     --radius-lg: 12px;
     --radius-xl: 20px;
-    --radius-sheet: 14px;
     --radius-full: 999px;
     --border-width: 1px;
     --border-width-strong: 2px;
@@ -181,6 +196,7 @@
     /* ---- Sizes ---- */
     --size-control-sm: 28px;
     --size-control-md: 32px;
+    --size-control-lg: 36px;
     --size-badge: 19px;
     --size-icon: 16px;
     --size-icon-sm: 14px;
@@ -203,7 +219,6 @@
     --size-preview: 148px;
     --size-preview-tall: 96px;
     --size-input-number: 112px;
-    --size-sheet-gap: 8px;
     /* The pulse: a lane per stream, a label column, the axis under them. */
     --size-pulse-lane: 36px;
     --size-pulse-label: 112px;

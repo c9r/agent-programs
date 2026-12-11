@@ -2,8 +2,9 @@
    here: placement, columns and gaps, in tokens. A view never restyles a
    component; if it needs a new look, that is a new variant in design/. */
 @layer views {
-  /* ---- Sidebar: the chrome, on the canvas beside the sheet ---- */
+  /* ---- Sidebar: the chrome, a quieter layer beside the page ---- */
   .sidebar {
+    background: var(--color-bg-chrome);
     display: flex; flex-direction: column; gap: var(--space-6);
     padding: var(--space-5) var(--space-3) var(--space-2);
     overflow-y: auto;
@@ -30,9 +31,9 @@
     display: flex; flex-direction: column; gap: var(--space-0-5);
     padding: var(--space-2) var(--space-2-5);
     border-radius: var(--radius-md);
-    /* A thing on the canvas, in the sheet's color; its kind in clay says it
-       is the owner's. A clay fill, five deep, was a stack of warnings. */
-    background: var(--color-bg);
+    /* A thing raised on the sidebar's layer; its kind in clay says it is the
+       owner's. A clay fill, five deep, was a stack of warnings. */
+    background: var(--color-surface-chrome);
     box-shadow: var(--shadow-raised);
     text-decoration: none;
     transition: box-shadow var(--duration-fast) var(--ease-standard);
@@ -258,7 +259,7 @@
 
   .agent-panel {
     display: flex; flex-direction: column;
-    max-block-size: calc(100dvh - 2 * var(--space-6) - 2 * var(--size-sheet-gap));
+    max-block-size: calc(100dvh - 2 * var(--space-6));
     border-radius: var(--radius-lg);
     background: var(--color-surface);
     box-shadow: var(--shadow-raised);
@@ -278,7 +279,7 @@
   .agent-panel__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); }
   .agent-panel__meta .link { display: inline-flex; align-items: center; gap: var(--space-1); }
   .agent-panel__goal { display: flex; flex-direction: column; padding-block-end: var(--space-5); }
-  .agent-panel__goal-text { font-family: var(--font-serif); font-size: var(--text-xl); line-height: var(--leading-snug); font-variation-settings: "opsz" 24; }
+  .agent-panel__goal-text { font-size: var(--text-lg); line-height: var(--leading-normal); }
   .agent-panel__scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .agent-panel__part { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-5) 0; }
   .agent-panel__earlier { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -399,14 +400,15 @@
   .messages__more { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-4); border-block-start: var(--border-width) solid var(--color-border); }
 
   /* ---- Program lead chat ----
-     A conversation, as in claude.ai: the lead's words set as prose on the
-     page, the owner's in a bubble on the right, the goals the owner set as
-     marked asides; the composer floats over the end of it. */
+     A conversation, as chat apps set one: the lead's words on the page, the
+     owner's in a bubble on the right, the goals the owner set as marked
+     asides. The composer floats over the end of it in its own opaque box. */
   .chat { display: flex; flex-direction: column; block-size: 100%; }
   .chat__column { inline-size: 100%; max-inline-size: var(--size-chat); margin-inline: auto; padding-inline: var(--space-6); }
   .chat__who { display: inline-flex; align-items: baseline; gap: var(--space-2); }
   .chat__scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; }
-  .chat__turns { list-style: none; display: flex; flex-direction: column; gap: var(--space-8); padding-block: var(--space-10) var(--space-8); }
+  .chat__turns { list-style: none; display: flex; flex-direction: column; gap: var(--space-8); padding-block: var(--space-10); }
+  .chat .t-talk, .turn__bubble .rich { font-size: var(--text-chat); line-height: var(--leading-prose); }
   .turn { display: flex; flex-direction: column; gap: var(--space-1-5); }
   .turn--owner, .turn--brief { align-items: flex-end; }
   .turn--owner > .t-meta, .turn--brief > .t-meta { padding-inline-end: var(--space-1); }
@@ -417,17 +419,22 @@
     border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
     background: var(--color-surface-owner);
   }
-  .turn__bubble .rich { font-family: var(--font-sans); font-size: var(--text-talk); line-height: var(--leading-normal); }
   .turn--lead .t-talk { max-inline-size: var(--size-measure); }
   .turn__by { display: flex; align-items: center; gap: var(--space-2); }
   .turn--goal { align-items: center; text-align: center; gap: var(--space-1-5); padding-block: var(--space-2); }
   .turn__marker { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); color: var(--color-accent-text); font-weight: var(--weight-medium); }
-  .turn__goal { font-family: var(--font-serif); font-style: italic; font-size: var(--text-xl); line-height: var(--leading-snug); font-variation-settings: "opsz" 24; color: var(--color-text); max-inline-size: 52ch; text-wrap: balance; }
+  .turn__goal { font-size: var(--text-chat); line-height: var(--leading-prose); color: var(--color-text); max-inline-size: 52ch; text-wrap: balance; }
   .turn--status { flex-direction: row; align-items: baseline; gap: var(--space-2); }
-  /* The composer's foot is the sheet itself, opaque, above a hairline: the
-     conversation ends at its edge instead of fading under the controls. */
-  .chat__foot { position: sticky; inset-block-end: 0; padding-block: var(--space-3) var(--space-5); background: var(--color-bg); border-block-start: var(--border-width) solid var(--color-border); }
-  .chat__foot .chat__column { display: flex; flex-direction: column; gap: var(--space-2); }
+  /* The composer's foot is the last thing in the conversation's scroll,
+     stuck to the bottom: at rest it sits after the last turn, so the end
+     always clears it; scrolled up, the turns pass under its box. The foot
+     itself has no ground, line or fade: only the box is opaque, and nothing
+     is read through it. */
+  .chat__foot { position: sticky; inset-block-end: 0; padding-block-end: var(--space-4); pointer-events: none; }
+  .chat__foot .chat__column { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
+  .chat__foot .chat__column > * { pointer-events: auto; }
+  /* Back to the latest turn, just over the composer, while scrolled up. */
+  .chat__latest { position: absolute; inset-block-end: calc(100% + var(--space-3)); inset-inline-start: 50%; translate: -50% 0; }
 }
 
 @layer views {
@@ -450,21 +457,21 @@
      colors are the real tokens, resolved under a fixed color-scheme. */
   .mini {
     display: flex; block-size: var(--size-preview-tall); inline-size: 100%;
-    background: var(--color-bg-chrome); overflow: clip;
+    background: var(--color-bg); overflow: clip;
   }
   .mini--light { color-scheme: light; }
   .mini--dark { color-scheme: dark; }
   .mini__side {
     display: flex; flex-direction: column; gap: var(--space-1);
     inline-size: var(--mini-side); padding: var(--space-2) var(--space-1-5);
+    background: var(--color-bg-chrome);
   }
   .mini__brand { block-size: var(--space-1-5); inline-size: var(--mini-brand); margin-block-end: var(--space-1); border-radius: var(--radius-xs); background: var(--color-text); }
   .mini__nav { block-size: var(--space-2); border-radius: var(--radius-xs); background: var(--color-border-strong); }
-  .mini__nav--on { background: var(--color-bg); box-shadow: var(--shadow-raised); }
+  .mini__nav--on { background: var(--color-text-tertiary); }
   .mini__main {
-    flex: 1; display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2);
-    margin: var(--space-1) var(--space-1) var(--space-1) 0; border-radius: var(--radius-sm);
-    background: var(--color-bg); box-shadow: var(--shadow-sheet);
+    flex: 1; display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-2-5);
+    background: var(--color-bg);
   }
   .mini__title { block-size: var(--space-2); inline-size: var(--mini-title); border-radius: var(--radius-xs); background: var(--color-text); }
   .mini__card {

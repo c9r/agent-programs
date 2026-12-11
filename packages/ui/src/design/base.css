@@ -1,6 +1,6 @@
 /* The reset and the elements' defaults, then the type roles every view sets
-   text in. Three voices: the serif for what agents and the owner wrote, the
-   grotesk for what the platform knows, mono for what git and tools name. */
+   text in. Two faces: the sans for everything read, mono for what git and
+   tools name; the serif is kept for the program's name, a wordmark. */
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; block-size: 100%; }
@@ -12,9 +12,9 @@
 }
 
 @layer base {
-  html { background: var(--color-bg-chrome); }
+  html { background: var(--color-bg); }
   body {
-    background: var(--color-bg-chrome);
+    background: var(--color-bg);
     color: var(--color-text);
     font: var(--weight-normal) var(--text-md) / var(--leading-normal) var(--font-sans);
     font-feature-settings: "ss01" 0;
@@ -62,16 +62,16 @@
 
 /* Type roles. A view names the role, never a size. */
 @layer components {
-  /* The program's own words, written to be read: goals, status, reports, briefs. */
+  /* What agents wrote to be read: goals, status, reports, briefs. The sans,
+     a little larger and more open than the interface around it, since it is
+     read in paragraphs; the serif made machine-written text read as a
+     letter. */
   .t-prose {
-    font-family: var(--font-serif);
-    font-size: var(--text-lg);
+    font-family: var(--font-sans);
+    font-size: var(--text-prose);
     line-height: var(--leading-prose);
-    font-variation-settings: "opsz" 16;
     text-wrap: pretty;
   }
-  /* In lists of many, a size down, so more fits. */
-  .t-prose--compact { font-size: var(--text-prose-sm); line-height: var(--leading-snug); }
   /* A conversation's turns: the chat with the lead, messages, a transcript. */
   .t-talk {
     font-family: var(--font-sans);
@@ -81,10 +81,9 @@
   }
   .t-talk--compact { font-size: var(--text-talk-sm); }
   .t-lede {
-    font-family: var(--font-serif);
-    font-size: var(--text-lg);
+    font-family: var(--font-sans);
+    font-size: var(--text-prose);
     line-height: var(--leading-prose);
-    font-variation-settings: "opsz" 16;
     color: var(--color-text-secondary);
     max-inline-size: var(--size-measure);
     text-wrap: pretty;

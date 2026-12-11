@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ComponentChildren } from 'preact';
 import { Icon, type IconName } from './Icon.tsx';
 
-type Variant = 'secondary' | 'primary' | 'ghost' | 'text' | 'danger' | 'danger-quiet';
+type Variant = 'secondary' | 'primary' | 'ghost' | 'text' | 'danger' | 'danger-quiet' | 'float';
 type Size = 'sm' | 'md';
 
 function classes(variant: Variant, size: Size, extra?: string): string {
@@ -20,7 +20,8 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'size' | 'type'
 
 /**
  * An action. Secondary by default; primary for the one act a view exists for;
- * ghost in chrome; text inside running content, such as "Show all".
+ * ghost in chrome; text inside running content, such as "Show all"; float for
+ * a round button that floats over content, as the composer does.
  */
 export function Button({ variant = 'secondary', size = 'md', icon, block, type = 'button', children, class: _c, ...rest }: ButtonProps) {
   return (
@@ -35,9 +36,9 @@ export function Button({ variant = 'secondary', size = 'md', icon, block, type =
  * A button that is only an icon. Its label is required: it is the button's name
  * and its tooltip.
  */
-export function IconButton({ icon, label, variant = 'ghost', size = 'md', ...rest }: Omit<ButtonProps, 'children' | 'icon'> & { icon: IconName; label: string }) {
+export function IconButton({ icon, label, variant = 'ghost', size = 'md', class: place, ...rest }: Omit<ButtonProps, 'children' | 'icon'> & { icon: IconName; label: string }) {
   return (
-    <button type="button" class={classes(variant, size, 'btn--icon')} aria-label={label} title={label} {...rest}>
+    <button type="button" class={classes(variant, size, place ? `btn--icon ${place}` : 'btn--icon')} aria-label={label} title={label} {...rest}>
       <Icon name={icon} size={size === 'sm' ? 'sm' : 'md'} />
     </button>
   );

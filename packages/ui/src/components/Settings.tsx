@@ -268,7 +268,7 @@ export function Settings({ v, section }: { v: View; section?: string }) {
     <ViewBar title="Settings" width="wide" />
     <div class="page page--wide">
       <div class="settings">
-        <NavList label="Settings" on="sheet" items={SECTIONS.map((x) => ({ href: `#/settings/${x.key}`, label: x.label, current: x.key === current }))} />
+        <NavList label="Settings" items={SECTIONS.map((x) => ({ href: `#/settings/${x.key}`, label: x.label, current: x.key === current }))} />
         <div class="settings__body">
           {current === 'appearance' && <Appearance />}
           {current === 'program' && <Program v={v} />}

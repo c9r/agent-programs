@@ -21,5 +21,5 @@ export { Disclosure } from './Disclosure.tsx';
 export { Expandable } from './Expandable.tsx';
 export { RichText, InlineText } from './RichText.tsx';
 export { Time, ClockContext, formatTime, dayLabel, type Clock, type TimeStyle } from './Time.tsx';
-export { Composer } from './Composer.tsx';
+export { Composer, ComposerNote } from './Composer.tsx';
 export { ViewBar } from './ViewBar.tsx';

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { programLead } from '@ap/shared';
-import { Callout, Composer, Icon, LinkButton, RichText, Segmented, StatusDot, Time, ViewBar } from '../design/index.ts';
+import { Callout, Composer, ComposerNote, Icon, IconButton, LinkButton, RichText, Segmented, StatusDot, Time, ViewBar } from '../design/index.ts';
 import { post, type View } from '../lib/program.ts';
 import { ModelBadge } from './bits.tsx';
+
+/** How far from the latest turn, in pixels, before the way back to it shows. */
+const AWAY = 240;
 
 type Turn = { ts: string; kind: 'brief' | 'owner' | 'lead' | 'goal'; text: string; via?: string };
 
@@ -19,7 +22,13 @@ export function Chat({ v }: { v: View }) {
   const [mode, setMode] = useState<'message' | 'goal'>('message');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Scrolled up from the latest turn by more than a few lines.
+  const [away, setAway] = useState(false);
+  const onScroll = () => {
+    const el = scroller.current;
+    if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight > AWAY);
+  };
 
   const opening = v.events.find((e) => e.type === 'agent.spawned' && e.actor === 'owner' && lead && e.data.agent.id === lead.id);
   const turns: Turn[] = !lead ? [] : [
@@ -31,7 +40,13 @@ export function Chat({ v }: { v: View }) {
   ].sort((a, b) => a.ts.localeCompare(b.ts));
 
   // Open at the latest turn, once the turns have laid out.
-  useEffect(() => { requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' })); }, [turns.length]);
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      const el = scroller.current;
+      if (el) el.scrollTop = el.scrollHeight;
+      onScroll();
+    });
+  }, [turns.length]);
 
   const send = async () => {
     if (!text.trim()) return;
@@ -51,7 +66,7 @@ export function Chat({ v }: { v: View }) {
         {lead?.url && <LinkButton href={lead.url} size="sm" variant="ghost" external>Open in Remote Control</LinkButton>}
       </ViewBar>
 
-      <div class="chat__scroll">
+      <div class="chat__scroll" ref={scroller} onScroll={onScroll}>
         <ol class="chat__column chat__turns" role="list" aria-label="Conversation">
           {turns.map((t) => (
             <li class={`turn turn--${t.kind}`}>
@@ -81,11 +96,11 @@ export function Chat({ v }: { v: View }) {
           )}
           {lead && !turns.length && <li class="t-meta">Nothing said yet.</li>}
         </ol>
-        <div ref={end} />
-      </div>
 
-      <footer class="chat__foot">
+        <footer class="chat__foot">
         <div class="chat__column">
+          {away && <IconButton class="chat__latest" variant="float" icon="down" label="Latest"
+            onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })} />}
           {v.live && lead ? (
             <>
               {err && <Callout tone="danger" title={mode === 'goal' ? 'The goal wasn’t set' : 'The message wasn’t sent'}>{err}</Callout>}
@@ -98,12 +113,13 @@ export function Chat({ v }: { v: View }) {
               </Composer>
             </>
           ) : (
-            <Callout icon="record" title={v.live ? 'No program lead yet' : 'A recorded run'}>
+            <ComposerNote icon="record" title={v.live ? 'No program lead yet' : 'A recorded run'}>
               {v.live ? 'Start it from Home; then you can talk to it here.' : 'You are reading what was said; nothing here reaches an agent.'}
-            </Callout>
+            </ComposerNote>
           )}
         </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }
