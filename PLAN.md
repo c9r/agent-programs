@@ -132,6 +132,21 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 
 **Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. Not yet run live: an agent started in a role the program defined, and a template met by a program large enough to keep its structures.
 
+## The platform as a service
+
+The daemon grew as a prototype: one class holding the gate, spawning, messaging, budgets, goals, roles and the process sweep, over one SQLite event store, with routes calling into it directly. A program that runs for months is a service, and it's rebuilt as one, to the owner's backend conventions (the `backend` skills: Domains decomposed into aspects, storage tiers, ops, routing, the actor queue, typed clients, tests).
+
+**A Durable Object per program.** A program's state is small, scoped to the program, and single-writer, which is a Domain's shape. The composing aspect is the program (charter pointer, settings, owner); contributing aspects are agents, messages, goals, budget and metering, projects, roles, and the event log. The actor queue serializes what the daemon's single process serializes today.
+
+**Split what must be local from what needn't be.**
+- *Control plane, on Workers:* the Program Domain, and a Service entrypoint that knows the owner, agents (scoped tokens) and runners. Agents' MCP connections, local and cloud, reach it directly, which retires the relay.
+- *Runner, on the machine:* what remains of the daemon, only what has to be local: starting and stopping Claude Code sessions, workspaces and the sandbox, the browser, the program's git repositories. It connects out to its program's Domain and carries out what the Domain asks.
+- *UI:* the server-first Astro app, on Astro's Cloudflare adapter, rendering from the Domain, reachable from any device.
+
+**Stages, githost running throughout:** (1) the Program Domain to the conventions, with the scripted milestones ported to it; (2) the runner against it; (3) the UI on Workers; (4) githost moved over once a fresh program has run end to end on the new platform. The current daemon serves githost until then.
+
+What would change this: the event log outgrowing a Domain's storage pushes the log to D1 or R2, not the plan back to a local daemon.
+
 ## Evaluation: the program-eval
 
 A program running for months, or indefinitely, is evaluated as it goes, the way a company is reviewed, not only at an end it may never reach. So evaluation is part of the platform, and its agent is a standing role beside the program lead: the **program-eval**. `notebooks/evals.md` is the reasoning about what it does: many small evals of decisions, steers and claims, found by search and composed up the tree, a lessons report with the weighted tree behind it, every finding linked to its evidence, revised with the owner.
