@@ -444,3 +444,16 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Means:**
 - The daemon knows an agent's processes by either variable, and a shell above them by what it started. A Claude Code session is `claude` or `…/claude/versions/<version>`. An unmarked top counts only when it is a system binary holding no session and not the daemon, so a terminal at the top of the tree is never taken for the agent's.
 - *Reverse if:* agents' commands come to run in their own process groups or containers that end with the session, which makes the sweep moot.
+
+## E26. Every headless Chrome screenshot holds the owner's display awake for its length
+
+*December 11, 2026. Measured on the machine running githost, with `pmset -g log`, and one probe: system Chrome with `--headless=new --screenshot`.*
+
+**Happened:**
+- The power log showed Chrome creating `NoDisplaySleepAssertion` locks 950 to 1,679 times an hour through the evening of December 10, from githost's gates (Chrome for Testing under `node --test`), its design studio's capture batches and this repository's own design agents. The display, set to sleep after 5 idle minutes, never got 5 minutes: after midnight the longest gap was about 4.
+- The probe's one screenshot created exactly one lock, named "Capturing", and released it when the capture ended. Launching Chrome and loading the page created none.
+- Asked about caffeinate earlier, the owner's side read `pmset -g assertions`, which shows only the locks held at that instant, saw none for the display, and said nothing held it awake. The log over time was the right instrument.
+
+**Means:**
+- On an owner's machine, screenshots have a cost beyond time: each one wakes the owner's display. A program that reviews UI by looking at it should count its captures, batch them, and skip them when nothing visible changed. No Chrome flag here avoids the lock.
+- *Reverse if:* agents' browsers move off the owner's display session (a container, a remote browser, or cloud agents).
