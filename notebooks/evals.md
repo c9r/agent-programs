@@ -307,6 +307,16 @@ A casebook finds the failures we already know. New ones come from reading withou
 
 The readers are Claude reading Claude, and they share the agents' defaults. This record shows it twice. The owner's side passed the identity's dated first round, and later backed the third round on its details without judging the page whole. It also corrected the lead's border rule in the wrong direction. Project Vend's manager agent, sharing its shopkeeper's blind spots, is the same failure in another setting. Expect readers to believe confident reports, to find deference reasonable, and to judge taste poorly. What helps is asking for the evidence and the counter-evidence behind every call, a second reader told to find what the first missed, rerunning claims instead of reading them, and leaving taste with the owner.
 
+## What an eval produces
+
+**Evidence, linked into the record.** Every eval, at every node of the tree, keeps its evidence as links to the exact place in the record: the event, the commit, the message, the line of a transcript, the frames. Links rather than excerpts, so a reader lands in the context around the evidence and can judge it for themselves. That asks the platform to keep the record, transcripts included, for as long as the eval matters.
+
+**A report, and the tree behind it.** The root eval agent writes a report whose point is the lessons: what worked, what didn't, why, and what to change in the program, its charter, the roles, the template or the platform. It's as long as what was learned, readable in one sitting, and every claim in it opens onto its evidence. Behind it is the weighted tree, which a reader can explore, reweight and follow down to single decisions.
+
+**Made with the owner, not delivered to them.** An eval is never objective or finished in one pass. The owner reads the report, contests a finding, asks for a closer look at something, or moves a weight, and the root eval agent revises and records why. Run that way, an eval is a small program of its own: the root eval agent leads it, the owner steers it, and it keeps a record. The owner's disagreements also calibrate the evals at the leaves for next time.
+
+**Lessons go where the next program will find them.** What an eval teaches belongs in the template's inherited lessons and in the platform's roles, so the next program starts from it rather than relearning it.
+
 ## Running it alongside a live program
 
 We're co-designing agent-programs while githost runs, so the eval can't wait for the end, and it mustn't quietly change what it measures.
