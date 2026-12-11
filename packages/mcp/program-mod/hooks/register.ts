@@ -122,10 +122,11 @@ async function meter($: Api, report: Record<string, unknown>): Promise<void> {
 }
 
 /**
- * Fetches the role guide, with the program's CLAUDE.md as it stands on main,
- * each time the system prompt is composed, so a change the program makes
- * reaches its running agents. The last one fetched stands in when the
- * platform can't be reached.
+ * Fetches the agent's guide each time the system prompt is composed: its role,
+ * `roles/<role>.md` as it stands on main of the program repository, the
+ * platform's own part, and the program's CLAUDE.md. So a change the program
+ * makes to a role reaches its running agents at their next compaction. The
+ * last one fetched stands in when the platform can't be reached.
  */
 async function loadGuide($: Api): Promise<void> {
   try {

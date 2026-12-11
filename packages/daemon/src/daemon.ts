@@ -7,9 +7,34 @@ import {
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
 import { allOf, strays, type Processes } from './processes.ts';
+import { frontMatter } from './roles.ts';
 import type { Store } from './store.ts';
 
+/**
+ * The platform's part of every session's prompt, `platform.md`: how the
+ * platform works, which no program can change, so rewriting a role can't drop
+ * it. And the guides programs founded before they defined their own roles
+ * still work under, in `without-roles/`.
+ */
 const GUIDES = new URL('../guides/', import.meta.url);
+
+/** The roles the platform starts its agents in when no other is named. */
+const DEFAULT_ROLE: Record<Agent['role'], string> = { 'program-lead': 'program-lead', 'project-lead': 'project-lead', worker: 'worker' };
+
+/** The role an agent works in. */
+export function roleOf(a: Agent): string {
+  return a.roleName ?? DEFAULT_ROLE[a.role];
+}
+
+/** What the daemon reads from the program repository, as it stands on `main`. */
+export interface ProgramRepository {
+  /** `CLAUDE.md` with its imports expanded, or null. */
+  programContext(): string | null;
+  /** The roles in `roles/`, with their descriptions; null when the program has no `roles/`. */
+  roles(): Array<{ name: string; description: string | null }> | null;
+  /** The text of `roles/<name>.md`, or null. */
+  role(name: string): string | null;
+}
 
 export interface LeadArgs {
   name: string;
@@ -89,7 +114,7 @@ export class Daemon implements Platform {
     return a;
   }
 
-  private refuse(caller: AgentId | 'owner', request: string, limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name', detail: string): never {
+  private refuse(caller: AgentId | 'owner', request: string, limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name' | 'role', detail: string): never {
     this.store.append(caller, { type: 'gate.refused', data: { request, limit, detail } });
     throw new Refusal(`Refused (${limit}): ${detail}`);
   }
@@ -214,7 +239,7 @@ export class Daemon implements Platform {
     if (agentByName(this.state, args.name)) this.refuse('owner', `start lead ${args.name}`, 'name', `the name ${args.name} is taken`);
     if (this.liveCount(false) >= settings.maxLocal) this.refuse('owner', `start lead ${args.name}`, 'concurrency', `${settings.maxLocal} local sessions are live`);
     const agent: Agent = {
-      id: id('ag_'), name: args.name, role: 'program-lead', project: null, supervisor: 'owner', depth: 0,
+      id: id('ag_'), name: args.name, role: 'program-lead', roleName: 'program-lead', project: null, supervisor: 'owner', depth: 0,
       backend: 'lead', sessionId: null, url: null, model: args.model ?? settings.defaultModel, brief: args.brief, goal: null,
       state: 'starting', budget: settings.budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
     };
@@ -368,9 +393,9 @@ export class Daemon implements Platform {
     const a = this.agent(caller);
     const sup = a.supervisor === 'owner' ? 'owner' : this.state.agents[a.supervisor]?.name ?? a.supervisor;
     const answer: WhoAmI = {
-      name: a.name, role: a.role, project: a.project, supervisor: sup, goal: a.goal, model: a.model,
+      name: a.name, role: roleOf(a), project: a.project, supervisor: sup, goal: a.goal, model: a.model,
       budget: { total: money(a.budget), spent: money(a.spent), delegated: money(a.delegated), headroom: money(headroom(a)) },
-      reports: reportsOf(this.state, a.id).map((r) => ({ name: r.name, role: r.role, state: r.state, project: r.project })),
+      reports: reportsOf(this.state, a.id).map((r) => ({ name: r.name, role: roleOf(r), state: r.state, project: r.project })),
     };
     this.store.append(caller, { type: 'whoami', data: { id: caller, answer } });
     return answer;
@@ -410,16 +435,38 @@ export class Daemon implements Platform {
       budget = args.budget;
       this.grant(caller, parent, budget, request);
     }
+    const roleName = args.role ?? DEFAULT_ROLE[role];
+    this.checkRole(caller, request, roleName);
 
     const agent: Agent = {
-      id: id('ag_'), name: args.name, role, project, supervisor: parent.id, depth, backend,
+      id: id('ag_'), name: args.name, role, roleName, project, supervisor: parent.id, depth, backend,
       sessionId: null, url: null, model: args.model ?? parent.model, brief: args.brief, goal: null,
       state: 'starting', budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
     };
     this.store.append(caller, { type: 'agent.spawned', data: { agent } });
     this.store.append(caller, { type: 'goal.set', data: { id: agent.id, condition: args.goal, item: id('g_') } });
     await this.launch(agent, false);
-    return `Started ${args.name} (${role}, ${agent.model}, budget ${money(budget)}). It will message you; you can message it with send.`;
+    return `Started ${args.name} (${roleName}${role === 'project-lead' ? `, leading ${project}` : ''}, ${agent.model}, budget ${money(budget)}). It will message you; you can message it with send.`;
+  }
+
+  /**
+   * Refuses a role the program doesn't define: one with no file in `roles/` on
+   * the program repository's `main`. An agent started anyway would work
+   * without the guidance it was meant to have, and nobody would know. A program
+   * founded before programs defined their roles has no `roles/`, and its agents
+   * work in the platform's three.
+   */
+  private checkRole(caller: AgentId, request: string, name: string): void {
+    const roles = this.repository?.roles() ?? null;
+    if (roles === null) {
+      if (!Object.values(DEFAULT_ROLE).includes(name)) {
+        this.refuse(caller, request, 'role', `this program has no roles/ on main of its repository, so its agents work as ${Object.values(DEFAULT_ROLE).join(', ')}`);
+      }
+      return;
+    }
+    if (roles.some((r) => r.name === name)) return;
+    const list = roles.map((r) => (r.description ? `${r.name} (${r.description})` : r.name)).join('; ');
+    this.refuse(caller, request, 'role', `there is no roles/${name}.md on main of the program repository. ${roles.length ? `Its roles: ${list}.` : 'It has no role files.'} Name one of those, or add roles/${name}.md to main first.`);
   }
 
   private async launch(agent: Agent, resume: boolean): Promise<void> {
@@ -469,7 +516,7 @@ export class Daemon implements Platform {
     this.live(caller);
     const self = this.agent(caller);
     const view = (a: Agent) => ({
-      name: a.name, role: a.role, project: a.project, state: a.state, model: a.model, goal: a.goal,
+      name: a.name, role: roleOf(a), project: a.project, state: a.state, model: a.model, goal: a.goal,
       budget: money(a.budget), spent: money(a.spent), delegated: money(a.delegated),
       reports: reportsOf(this.state, a.id).map((r) => r.name),
     });
@@ -648,20 +695,42 @@ export class Daemon implements Platform {
     if (taken.length) this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
   }
 
-  /**
-   * The program's own instructions, its `CLAUDE.md` on the program repository's
-   * `main`, for sessions that load nothing from their clone.
-   */
-  programContext: () => string | null = () => null;
+  /** The program repository, which roles and the program's instructions are read from. */
+  repository: ProgramRepository | null = null;
 
+  /**
+   * What the agent's session adds to its system prompt, read afresh each time
+   * the prompt is composed, at the session's start and after each compaction,
+   * so a change to its role on `main` reaches it: its role, `roles/<role>.md`
+   * without its front matter; the platform's part, which no role can drop; and
+   * the program's `CLAUDE.md`.
+   *
+   * A program with no `roles/` on `main` was founded before programs defined
+   * their roles, and its agents keep the platform's guides they started with.
+   */
   guide(caller: AgentId): string {
     const a = this.agent(caller);
-    const role = readFileSync(new URL(`${a.role}.md`, GUIDES), 'utf8');
+    const name = roleOf(a);
     // A cloud session reads the program's CLAUDE.md from its clone; any other
     // loads no settings from its clone, where agents could put hooks, so it
     // gets the program's instructions here, as they stand on main.
-    const program = a.backend === 'cloud' ? null : this.programContext();
-    return program ? `${role}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : role;
+    const program = a.backend === 'cloud' ? null : this.repository?.programContext() ?? null;
+    const withProgram = (text: string) => (program ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : text);
+    const roles = this.repository?.roles() ?? null;
+    if (roles === null) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
+
+    const file = this.repository!.role(name);
+    const platform = readFileSync(new URL('platform.md', GUIDES), 'utf8').trimEnd();
+    const where = file === null
+      ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of the program repository, so your brief is your guide.`
+      : `**Your role** is \`${name}\`. The guidance before this part is \`roles/${name}.md\` on \`main\` of the program repository, loaded when your session starts and after each compaction, so a change to it there reaches every session in the role.`;
+    // The owner starts the one program lead; any other role can be a report's.
+    const open = roles.filter((r) => r.name !== DEFAULT_ROLE['program-lead']);
+    const choices = a.depth < (this.state.settings?.maxDepth ?? 0) && open.length
+      ? ` The roles a report can be started in:\n${open.map((r) => `- \`${r.name}\`${r.description ? `: ${r.description}` : ''}`).join('\n')}`
+      : '';
+    const role = file === null ? '' : `${frontMatter(file).body.trimEnd()}\n\n`;
+    return withProgram(`${role}${platform}\n\n${where}${choices}`);
   }
 
   meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void {

@@ -3,7 +3,7 @@ import { branchOf } from '@ap/shared';
 import { Fragment } from 'preact';
 import { useContext, useState } from 'preact/hooks';
 import { Button, ClockContext, Empty, InlineText, List, ListFoot, ListRow, Time, dayLabel } from '../design/index.ts';
-import { ROLE, money, nameOf } from '../lib/program.ts';
+import { money, nameOf, roleLabel } from '../lib/program.ts';
 import { AgentLink } from './bits.tsx';
 
 /**
@@ -17,7 +17,7 @@ export function describe(s: ProgramState, e: ProgramEvent) {
     case 'settings.changed': return <>The owner changed the program's settings.</>;
     case 'agent.spawned': {
       const a = e.data.agent;
-      return <>{who} started <AgentLink name={a.name} />, {ROLE[a.role].toLowerCase()}{a.project ? ` for ${a.project}` : ''}, on {a.model} with {money(a.budget)}.</>;
+      return <>{who} started <AgentLink name={a.name} />, {roleLabel(a).toLowerCase()}{a.project ? ` for ${a.project}` : ''}, on {a.model} with {money(a.budget)}.</>;
     }
     case 'goal.set': return <>{who} set <AgentLink name={nameOf(s, e.data.id)} />'s goal: <span class="t-secondary"><InlineText text={e.data.condition} /></span></>;
     case 'project.created': return <>{who} proposed the project <b>{e.data.project.name}</b> with {money(e.data.project.budget)}.</>;

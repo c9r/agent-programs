@@ -16,6 +16,8 @@ export interface SpawnArgs {
   name: string;
   brief: string;
   goal: string;
+  /** The role it works in, `roles/<role>.md` in the program repository; by default `project-lead` for a project's lead and `worker` for anyone else. */
+  role?: string;
   project?: string;
   model?: string;
   budget?: number;

@@ -19,7 +19,7 @@ export type EventBody =
   | { type: 'budget.funded'; data: { id: AgentId; amount: number; fromProject?: boolean } }
   | { type: 'budget.exhausted'; data: { id: AgentId } }
   | { type: 'usage.metered'; data: { id: AgentId; usage: Usage; cost: number } }
-  | { type: 'gate.refused'; data: { request: string; limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name'; detail: string } }
+  | { type: 'gate.refused'; data: { request: string; limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name' | 'role'; detail: string } }
   | { type: 'project.created'; data: { project: Project } }
   | { type: 'project.approved'; data: { name: string; budget: number } }
   | { type: 'message.sent'; data: { id: string; to: string[]; text: string; asUser?: boolean; via?: string } }

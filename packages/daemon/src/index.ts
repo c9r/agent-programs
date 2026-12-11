@@ -23,6 +23,7 @@ import { Workspace, type Reach } from './workspace.ts';
 export { Daemon } from './daemon.ts';
 export { Store } from './store.ts';
 export { Workspace, git, type Reach } from './workspace.ts';
+export { TEMPLATE, createRepository, foundProgram } from './found.ts';
 export { readRelayConfig, type RelayConfig } from './relay.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
@@ -139,7 +140,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     if (relay) backends.cloud = new CloudBackend(ws, daemon.reporter, claude);
   }
 
-  daemon.programContext = () => ws.programContext();
+  daemon.repository = ws;
   ws.installHooks();
   const stopWatching = watchPushes(store, ws.pushLog);
   await daemon.resumeAll();

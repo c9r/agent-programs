@@ -1,0 +1,193 @@
+// Programs founded from the template, and roles from the program repository:
+// a session's guide is its role's file on main, the platform's part and the
+// program's CLAUDE.md; a lead starts an agent in a role the program defines,
+// and is refused one it doesn't; and a program founded before roles, with no
+// roles/, keeps the platform's guides it started with.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { TEMPLATE, git, startDaemon, type Script } from '../../packages/daemon/src/index.ts';
+import type { Agent } from '../../packages/shared/src/index.ts';
+import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+
+const GUIDES = new URL('../../packages/daemon/guides/', import.meta.url).pathname;
+const PLATFORM = readFileSync(join(GUIDES, 'platform.md'), 'utf8').trim();
+
+const DESIGNER = `---
+description: Designs what people see, and judges it whole.
+---
+
+# Designing in a program
+
+You design what people see. Look at every screen whole.
+`;
+
+/** Runs `scripts` against a fresh fixture program, its lead named `lead`, after `prepare` shapes its repository. */
+async function program(scripts: Record<string, Script>, prepare?: (root: string) => void) {
+  const root = mkdtempSync(join(tmpdir(), 'ap-roles-'));
+  createFixture(root);
+  prepare?.(root);
+  const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
+  d.daemon.createProgram(FIXTURE_SETTINGS);
+  return {
+    root, d,
+    async run(done: Promise<void>) {
+      try {
+        await d.daemon.startLead({ name: 'lead', brief: 'Lead the program.', goal: 'the test holds' });
+        await Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error(`timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join('; ')}`)), 30_000))]);
+        assert.deepEqual(d.scripted!.errors, []);
+        return d.daemon.store.events();
+      } finally {
+        await d.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  };
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: unknown) => void } {
+  let resolve!: () => void, reject!: (e: unknown) => void;
+  const promise = new Promise<void>((y, n) => { resolve = y; reject = n; });
+  return { promise, resolve, reject };
+}
+
+test('a program is founded from the template, with what the platform installs', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-found-'));
+  try {
+    const ws = createFixture(root);
+    const bare = join(ws.repos, 'program.git');
+    const files = git(bare, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    const template = git(TEMPLATE, 'ls-files', '.').split('\n');
+    for (const f of template) assert.ok(files.includes(f), `the template's ${f}`);
+    assert.ok(files.includes('roles/worker.md') && files.includes('START.md') && files.includes('charters/software.md'));
+    // The charter written from the owner's purpose, under the template's CLAUDE.md.
+    assert.match(git(bare, 'show', 'main:CHARTER.md'), /^# Charter: the pkg program/);
+    assert.equal(git(bare, 'show', 'main:CLAUDE.md'), readFileSync(join(TEMPLATE, 'CLAUDE.md'), 'utf8').trim());
+    // The program-mod and its settings, for cloud sessions.
+    for (const f of ['.claude/settings.json', '.claude/cloud.sh', '.claude-plugin/marketplace.json', 'plugins/program-mod/hooks/register.ts']) assert.ok(files.includes(f), f);
+    assert.equal(git(bare, 'log', '--format=%s', 'main'), 'program: founded from the template');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a lead starts an agent in a role the program defines, and its session loads that role from main', async () => {
+  const done = deferred();
+  const designerSaw = deferred();
+  let clone = '';
+  const scripts: Record<string, Script> = {
+    async lead(ctx) {
+      try {
+        // The lead's own guide: its role, the platform's part, the roles it can choose from, and CLAUDE.md.
+        const own = (await ctx.call('guide')).text;
+        assert.match(own, /^# Leading a program/);
+        assert.ok(own.includes(PLATFORM));
+        assert.match(own, /\*\*Your role\*\* is `program-lead`/);
+        assert.match(own, /- `worker`: Does one piece of a project's work/);
+        assert.match(own, /# The program's instructions[\s\S]*# Charter: the pkg program/);
+        assert.equal((await ctx.call('whoami')).json().role, 'program-lead');
+
+        // A role the program doesn't define is refused, naming those it does.
+        const refused = await ctx.call('spawn', { name: 'des', role: 'designer', brief: 'b', goal: 'g', budget: 1 });
+        assert.ok(refused.isError);
+        assert.match(refused.text, /Refused \(role\): there is no roles\/designer\.md on main/);
+        assert.match(refused.text, /worker \(Does one piece/);
+
+        // The lead adds the role to main, and starts an agent in it.
+        writeFileSync(join(clone, 'roles', 'designer.md'), DESIGNER);
+        await ctx.git('program', 'add', 'roles/designer.md');
+        await ctx.git('program', 'commit', '-q', '-m', 'roles: a designer');
+        await ctx.git('program', 'push', '-q', 'origin', 'main');
+        assert.match((await ctx.call('spawn', { name: 'des', role: 'designer', brief: 'Design.', goal: 'g', budget: 1 })).text, /Started des \(designer,/);
+        assert.match((await ctx.call('spawn', { name: 'wk', brief: 'Work.', goal: 'g', budget: 1 })).text, /Started wk \(worker,/);
+        const status = (await ctx.call('status')).json();
+        assert.deepEqual(status.reports.map((r: any) => [r.name, r.role]), [['des', 'designer'], ['wk', 'worker']]);
+
+        // A change to the role on main reaches the agent's next composed prompt.
+        await designerSaw.promise;
+        writeFileSync(join(clone, 'roles', 'designer.md'), DESIGNER.replace('Look at every screen whole.', 'Look at every screen whole, in both themes.'));
+        await ctx.git('program', 'commit', '-q', '-am', 'roles: designers look at both themes');
+        await ctx.git('program', 'push', '-q', 'origin', 'main');
+        await ctx.call('send', { to: ['des'], text: 'roles/designer.md changed' });
+        await ctx.receive((i) => i.kind === 'message' && i.from === 'des');
+        done.resolve();
+      } catch (err) {
+        done.reject(err);
+        throw err;
+      }
+    },
+    async des(ctx) {
+      try {
+        const guide = (await ctx.call('guide')).text;
+        // The role's text without its front matter, then the platform's part.
+        assert.ok(guide.startsWith('# Designing in a program\n\nYou design what people see. Look at every screen whole.\n\n# The platform'), guide.slice(0, 200));
+        assert.ok(!guide.includes('description:'));
+        assert.ok(guide.includes(PLATFORM));
+        assert.match(guide, /\*\*Your role\*\* is `designer`/);
+        // Above the depth limit, it may start reports, so it's shown the roles, its own among them.
+        assert.match(guide, /The roles a report can be started in:\n(- .*\n)*- `designer`: Designs what people see, and judges it whole\./);
+        assert.equal((await ctx.call('whoami')).json().role, 'designer');
+        designerSaw.resolve();
+        await ctx.receive((i) => i.kind === 'message' && i.from === 'lead');
+        assert.match((await ctx.call('guide')).text, /in both themes/);
+        await ctx.call('send', { to: ['lead'], text: 'seen' });
+      } catch (err) {
+        done.reject(err);
+        throw err;
+      }
+    },
+    async wk(ctx) {
+      assert.match((await ctx.call('guide')).text, /^# Working in a program/);
+    },
+  };
+  const p = await program(scripts);
+  clone = join(p.root, 'agents', 'lead', 'program');
+  const events = await p.run(done.promise);
+  const refusals = events.filter((e) => e.type === 'gate.refused');
+  assert.deepEqual(refusals.map((e) => e.type === 'gate.refused' && e.data.limit), ['role']);
+});
+
+test('a program without roles/ keeps the platform\'s guides', async () => {
+  const done = deferred();
+  const scripts: Record<string, Script> = {
+    async lead(ctx) {
+      try {
+        const own = (await ctx.call('guide')).text;
+        assert.ok(own.startsWith(readFileSync(join(GUIDES, 'without-roles', 'program-lead.md'), 'utf8')));
+        assert.ok(!own.includes(PLATFORM));
+        const refused = await ctx.call('spawn', { name: 'des', role: 'designer', brief: 'b', goal: 'g', budget: 1 });
+        assert.match(refused.text, /Refused \(role\): this program has no roles\/ on main/);
+        assert.match((await ctx.call('spawn', { name: 'wk', brief: 'Work.', goal: 'g', budget: 1 })).text, /Started wk \(worker,/);
+        assert.match((await ctx.call('spawn', { name: 'wk2', role: 'worker', brief: 'Work.', goal: 'g', budget: 1 })).text, /Started wk2 \(worker,/);
+        await ctx.receive((i) => i.kind === 'message' && i.from === 'wk');
+        done.resolve();
+      } catch (err) {
+        done.reject(err);
+        throw err;
+      }
+    },
+    async wk(ctx) {
+      // Exactly as before: the platform's worker guide, then the program's instructions.
+      const worker = readFileSync(join(GUIDES, 'without-roles', 'worker.md'), 'utf8');
+      const guide = (await ctx.call('guide')).text;
+      assert.ok(guide.startsWith(`${worker}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n`));
+      await ctx.call('send', { to: ['lead'], text: 'ok' });
+    },
+    async wk2() {},
+  };
+  // A program founded before roles: its main has no roles/.
+  const p = await program(scripts, (root) => {
+    const work = mkdtempSync(join(tmpdir(), 'ap-oldprogram-'));
+    try {
+      git(work, 'clone', '-q', join(root, 'repos', 'program.git'), '.');
+      git(work, 'rm', '-q', '-r', 'roles');
+      git(work, '-c', 'user.name=owner', '-c', 'user.email=owner@agents.invalid', 'commit', '-q', '-m', 'a program from before roles');
+      git(work, 'push', '-q', 'origin', 'main');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+  await p.run(done.promise);
+});

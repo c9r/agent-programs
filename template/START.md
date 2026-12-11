@@ -24,6 +24,8 @@ The deliverable lives wherever it belongs, and is owned by whoever it's for: a c
 
 `roles/` holds the prompt each kind of agent works under. When a lead starts an agent, it names a role, and the agent's session loads that file. Two roles mean something to the platform, because the hierarchy depends on them: the program lead and the project lead. Every other role, the worker included, is guidance text and nothing more. Rewrite the three you inherited for this program. Add a role wherever a kind of work recurs and deserves its own practice: a researcher, a reviewer, a designer, an analyst, a writer. A role file is the place for practice that should reach every agent doing that kind of work. Write it with reasons, like everything else here.
 
+A session loads its role from `main`, when it starts and again after each compaction. So a change reaches every session in the role once it's on `main`, new ones at their start and running ones at their next compaction, and a new role can be named once its file is there. The one-line `description` at the top of each file is what a lead sees when it chooses a role for an agent. How the platform itself works (its tools, messages, budgets, branches, the browser) reaches every session from the platform, whatever its role says, so a role file can be all practice.
+
 ## The first hour
 
 1. **Read `CHARTER.md`, then everything here.** The owner wrote the charter, or gave the purpose it starts from.

@@ -1,17 +1,15 @@
 // The capstone's program: the engine program's repository and the engine's, the
 // suite split into a hidden part only the harness reads and a visible part the
 // agents read, and what agents may reach to build Rust.
-import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { Workspace, git, type Reach } from '../../packages/daemon/src/index.ts';
+import { Workspace, createRepository, foundProgram, type Reach } from '../../packages/daemon/src/index.ts';
 
 export const CAPSTONE = join(homedir(), '.agent-programs', 'capstone');
 export const SUITE = join(CAPSTONE, 'suite', 'test');
 const HIDDEN_FILE = join(CAPSTONE, 'hidden.json');
 const HERE = new URL('.', import.meta.url).pathname;
-const FIXTURE = new URL('../program/', import.meta.url).pathname;
-const MOD = new URL('../../packages/mcp/program-mod', import.meta.url).pathname;
 
 function testFiles(dir: string): string[] {
   const out: string[] = [];
@@ -48,19 +46,6 @@ export function hiddenFiles(): string[] {
   return hidden;
 }
 
-function seed(bare: string, files: (dir: string) => void, message: string): void {
-  git(dirname(bare), 'init', '--quiet', '--bare', '--initial-branch=main', bare);
-  const work = mkdtempSync(join(tmpdir(), 'ap-seed-'));
-  try {
-    git(work, 'init', '--quiet', '--initial-branch=main');
-    files(work);
-    git(work, 'add', '-A');
-    git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', message);
-    git(work, 'push', '--quiet', bare, 'main');
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
 
 /** What the engine program's agents may reach: the visible suite, the Rust toolchain, crates.io. */
 export function capstoneReach(root: string): Reach {
@@ -87,14 +72,12 @@ export function createCapstone(root: string): Workspace {
     mkdirSync(dirname(join(visible, f)), { recursive: true });
     linkSync(join(SUITE, f), join(visible, f));
   }
-  seed(join(ws.repos, 'program.git'), (dir) => {
-    for (const f of ['.claude', '.claude-plugin']) cpSync(join(FIXTURE, f), join(dir, f), { recursive: true });
+  foundProgram(ws, readFileSync(join(HERE, 'program', 'CHARTER.md'), 'utf8'), (dir) => {
     cpSync(join(HERE, 'program'), dir, { recursive: true });
-    cpSync(MOD, join(dir, 'plugins', 'program-mod'), { recursive: true, filter: (src) => !src.includes('/.claude-plugin/types') && !src.endsWith('/tsconfig.json') });
     mkdirSync(join(dir, 'tools'), { recursive: true });
     cpSync(join(HERE, 'slt.ts'), join(dir, 'tools', 'slt.ts'));
     writeFileSync(join(dir, 'SUITE.md'), `# The suite\n\nThe visible part of sqllogictest is in \`${visible}\`, read-only: ${testFiles(SUITE).length - hidden.size} test files, under \`select*.test\`, \`evidence/\`, \`index/\` and \`random/\`. Some files are held out; the owner scores the engine on those.\n`);
-  }, 'program: founded');
-  seed(join(ws.repos, 'engine.git'), (dir) => cpSync(join(HERE, 'engine'), dir, { recursive: true, filter: (src) => !src.includes('/target') }), 'engine: the line protocol, nothing implemented');
+  });
+  createRepository(join(ws.repos, 'engine.git'), (dir) => cpSync(join(HERE, 'engine'), dir, { recursive: true, filter: (src) => !src.includes('/target') }), 'engine: the line protocol, nothing implemented');
   return ws;
 }

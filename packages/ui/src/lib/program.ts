@@ -186,6 +186,13 @@ export function family(model: string): string {
 
 export const ROLE: Record<Agent['role'], string> = { 'program-lead': 'Program lead', 'project-lead': 'Project lead', worker: 'Worker' };
 
+/** The role an agent works in, as a label: a program's own role by its name, `design-lead` as "Design lead". */
+export function roleLabel(a: Agent): string {
+  if (!a.roleName || a.roleName === a.role) return ROLE[a.role];
+  const words = a.roleName.replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export const STATE_WORD: Record<Agent['state'], string> = {
   starting: 'Starting', working: 'Working', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed',
 };

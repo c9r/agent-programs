@@ -4,6 +4,12 @@ export type AgentId = string;
 /** Who acts on the platform: an agent, the program owner, or the daemon itself. */
 export type Principal = AgentId | 'owner' | 'daemon';
 
+/**
+ * What an agent is to the platform: the program lead, a project's lead, or any
+ * other agent, `worker`. Only the two leads mean anything to the platform: the
+ * hierarchy and projects depend on them. The role an agent works in, as
+ * guidance, is `Agent.roleName`.
+ */
 export type Role = 'program-lead' | 'project-lead' | 'worker';
 
 /** `idle` is a session between turns: live, and spending nothing until a message starts its next turn. */
@@ -17,6 +23,12 @@ export interface Agent {
   /** Unique within the program; also the name other agents message it by. */
   name: string;
   role: Role;
+  /**
+   * The role it works in, `roles/<roleName>.md` on the program repository's
+   * `main`, which its session loads as guidance. Absent for agents started
+   * before programs defined their roles, whose role is `role`.
+   */
+  roleName?: string;
   project: string | null;
   /** The program lead's supervisor is the owner. */
   supervisor: AgentId | 'owner';

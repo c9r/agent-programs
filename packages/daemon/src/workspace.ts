@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '@ap/shared';
+import { ROLE_NAME, frontMatter } from './roles.ts';
 
 /** The program-mod's plugin directory, which local sessions load directly. */
 export const MOD_DIR = new URL('../../mcp/program-mod', import.meta.url).pathname;
@@ -169,20 +170,44 @@ done
    * none.
    */
   programContext(): string | null {
-    const bare = join(this.repos, 'program.git');
-    const show = (path: string): string | null => {
-      try {
-        return execFileSync('git', ['show', `main:${path}`], { cwd: bare, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      } catch {
-        return null;
-      }
-    };
-    const top = show('CLAUDE.md');
+    const top = this.onMain('CLAUDE.md');
     if (top === null) return null;
     return top.split('\n').map((line) => {
       const m = /^@(\S+)\s*$/.exec(line);
-      return m ? (show(m[1]!) ?? line) : line;
+      return m ? (this.onMain(m[1]!) ?? line) : line;
     }).join('\n');
+  }
+
+  /**
+   * The roles the program defines, the files `roles/<name>.md` on the program
+   * repository's `main`, with the one-line description each gives in its
+   * front matter. Null when `main` has no `roles/`: a program founded before
+   * programs defined their roles.
+   */
+  roles(): Array<{ name: string; description: string | null }> | null {
+    let listing: string;
+    try {
+      listing = execFileSync('git', ['ls-tree', '--name-only', 'main', 'roles/'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return null;
+    }
+    const names = listing.split('\n').map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1]).filter((n): n is string => !!n);
+    if (!names.length && !listing.trim()) return null;
+    return names.map((name) => ({ name, description: frontMatter(this.role(name) ?? '').fields.description ?? null }));
+  }
+
+  /** The text of `roles/<name>.md` on the program repository's `main`, or null. */
+  role(name: string): string | null {
+    return ROLE_NAME.test(name) ? this.onMain(`roles/${name}.md`) : null;
+  }
+
+  /** A file as it stands on the program repository's `main`, or null. */
+  private onMain(path: string): string | null {
+    try {
+      return execFileSync('git', ['show', `main:${path}`], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return null;
+    }
   }
 
   /** The deliverable repositories, every bare repository but the program's. */

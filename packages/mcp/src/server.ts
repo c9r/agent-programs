@@ -64,14 +64,16 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
   s.registerTool('spawn', {
     description:
       'Start a direct report: a new agent in its own Claude Code session, working toward `goal` until it holds. ' +
+      'It works in `role`, whose guidance its session loads from `roles/<role>.md` on main of the program repository, at its start and after each compaction. ' +
       'Its brief is its first message, so say who it reports to (you), what to do, and how to report back. ' +
       'For the program lead, naming an approved `project` starts that project\'s lead, funded from the project. ' +
       'Anyone else gives the report `budget` (notional USD) from their own headroom. ' +
-      'The platform refuses a spawn past the program\'s depth, concurrency or budget limits, and says which.',
+      'The platform refuses a spawn past the program\'s depth, concurrency or budget limits, or in a role with no file on main, and says which.',
     inputSchema: {
       name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).describe('Unique in the program, lowercase with dashes. Others message it by this name.'),
       brief: z.string().describe('Its first message.'),
       goal: z.string().describe('The condition it works toward until it holds; make it checkable.'),
+      role: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('The role it works in, a file `roles/<role>.md` on main of the program repository, such as `designer` for `roles/designer.md`. Defaults to `project-lead` for a project\'s lead and `worker` for anyone else.'),
       project: z.string().optional().describe('Program lead only: the approved project whose lead this is.'),
       model: z.string().optional().describe('Model alias, such as opus, sonnet or haiku. Defaults to your own model.'),
       budget: z.number().positive().optional().describe('Notional USD from your headroom. Required except for a project lead.'),

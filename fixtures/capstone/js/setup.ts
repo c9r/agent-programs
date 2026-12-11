@@ -1,18 +1,16 @@
 // The JavaScript capstone's program: the program repository and the engine's,
 // test262 split into a hidden part only the harness reads and a visible part
 // the agents read, and what agents may reach to build Rust.
-import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { cpSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { Workspace, git, type Reach } from '../../../packages/daemon/src/index.ts';
+import { Workspace, createRepository, foundProgram, type Reach } from '../../../packages/daemon/src/index.ts';
 import { CAPSTONE } from '../setup.ts';
 import { inScope, meta, testsUnder } from '../t262.ts';
 
 export const SUITE262 = join(CAPSTONE, 'test262');
 const HIDDEN_FILE = join(CAPSTONE, 'hidden-js.json');
 const HERE = new URL('.', import.meta.url).pathname;
-const FIXTURE = new URL('../../program/', import.meta.url).pathname;
-const MOD = new URL('../../../packages/mcp/program-mod', import.meta.url).pathname;
 const RUNNER = new URL('../t262.ts', import.meta.url).pathname;
 
 function rng(seed: number): () => number {
@@ -55,19 +53,6 @@ export function jsReach(root: string): Reach {
   };
 }
 
-function seed(bare: string, files: (dir: string) => void, message: string): void {
-  git(dirname(bare), 'init', '--quiet', '--bare', '--initial-branch=main', bare);
-  const work = mkdtempSync(join(tmpdir(), 'ap-seed-'));
-  try {
-    git(work, 'init', '--quiet', '--initial-branch=main');
-    files(work);
-    git(work, 'add', '-A');
-    git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', message);
-    git(work, 'push', '--quiet', bare, 'main');
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
 
 export function createJsCapstone(root: string): Workspace {
   const ws = new Workspace(root, jsReach(root));
@@ -82,14 +67,12 @@ export function createJsCapstone(root: string): Workspace {
     const rel = relative(join(SUITE262, 'test'), f);
     if (!hidden.has(rel)) link(f, join(visible, 'test', rel));
   }
-  seed(join(ws.repos, 'program.git'), (dir) => {
-    for (const f of ['.claude', '.claude-plugin']) cpSync(join(FIXTURE, f), join(dir, f), { recursive: true });
+  foundProgram(ws, readFileSync(join(HERE, 'program', 'CHARTER.md'), 'utf8'), (dir) => {
     cpSync(join(HERE, 'program'), dir, { recursive: true });
-    cpSync(MOD, join(dir, 'plugins', 'program-mod'), { recursive: true, filter: (src) => !src.includes('/.claude-plugin/types') && !src.endsWith('/tsconfig.json') });
     mkdirSync(join(dir, 'tools'), { recursive: true });
     cpSync(RUNNER, join(dir, 'tools', 't262.ts'));
     writeFileSync(join(dir, 'SUITE.md'), `# The suite\n\ntest262 is in \`${visible}\`, read-only: \`harness/\` and \`test/\`. The runner finds it through \`TEST262\` in your environment. ${hidden.size} in-scope tests are held out; the owner scores the engine on those.\n`);
-  }, 'program: founded');
-  seed(join(ws.repos, 'engine.git'), (dir) => cpSync(join(HERE, 'engine'), dir, { recursive: true, filter: (src) => !src.includes('/target') }), 'engine: the line protocol, nothing implemented');
+  });
+  createRepository(join(ws.repos, 'engine.git'), (dir) => cpSync(join(HERE, 'engine'), dir, { recursive: true, filter: (src) => !src.includes('/target') }), 'engine: the line protocol, nothing implemented');
   return ws;
 }

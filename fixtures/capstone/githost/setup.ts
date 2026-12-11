@@ -2,14 +2,12 @@
 // program's repositories (the program repository, with the charter and the
 // owner's notes, and an empty `githost`) and says what its agents may reach to
 // build Rust, WebAssembly and Workers locally.
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { Workspace, git, type Reach } from '../../../packages/daemon/src/index.ts';
+import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { Workspace, createRepository, foundProgram, type Reach } from '../../../packages/daemon/src/index.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
-const FIXTURE = new URL('../../program/', import.meta.url).pathname;
-const MOD = new URL('../../../packages/mcp/program-mod', import.meta.url).pathname;
 
 export const GITHOST = join(homedir(), '.agent-programs', 'githost');
 
@@ -37,28 +35,11 @@ export function githostReach(root: string): Reach {
   };
 }
 
-function seed(bare: string, files: (dir: string) => void, message: string): void {
-  git(dirname(bare), 'init', '--quiet', '--bare', '--initial-branch=main', bare);
-  const work = mkdtempSync(join(tmpdir(), 'ap-seed-'));
-  try {
-    git(work, 'init', '--quiet', '--initial-branch=main');
-    files(work);
-    git(work, 'add', '-A');
-    git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', message);
-    git(work, 'push', '--quiet', bare, 'main');
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
-
 export function createGithost(root: string): Workspace {
   const ws = new Workspace(root, githostReach(root));
   for (const d of ['cargo', 'pnpm-store', 'npm', 'xdg']) mkdirSync(join(root, 'cache', d), { recursive: true });
-  seed(join(ws.repos, 'program.git'), (dir) => {
-    for (const f of ['.claude', '.claude-plugin']) cpSync(join(FIXTURE, f), join(dir, f), { recursive: true });
-    cpSync(join(HERE, 'program'), dir, { recursive: true });
-    cpSync(MOD, join(dir, 'plugins', 'program-mod'), { recursive: true, filter: (src) => !src.includes('/.claude-plugin/types') && !src.endsWith('/tsconfig.json') });
-  }, 'program: founded');
-  seed(join(ws.repos, 'githost.git'), (dir) => cpSync(join(HERE, 'githost'), dir, { recursive: true }), 'githost: empty');
+  // The owner's notes, and a CLAUDE.md that says where the host is.
+  foundProgram(ws, readFileSync(join(HERE, 'program', 'CHARTER.md'), 'utf8'), (dir) => cpSync(join(HERE, 'program'), dir, { recursive: true }));
+  createRepository(join(ws.repos, 'githost.git'), (dir) => cpSync(join(HERE, 'githost'), dir, { recursive: true }), 'githost: empty');
   return ws;
 }

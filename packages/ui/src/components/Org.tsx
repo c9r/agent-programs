@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { LIVE, agentByName, programLead, reportsOf, type Agent, type ProgramState } from '@ap/shared';
 import { Button, ClockContext, Empty, Expandable, Icon, InlineText, ListFoot, Meter, RichText, StatusDot, Tabs, Time, ViewBar } from '../design/index.ts';
-import { ROLE, STATE_WORD, given, money, nameOf, type View } from '../lib/program.ts';
+import { STATE_WORD, given, money, nameOf, roleLabel, type View } from '../lib/program.ts';
 import { toolCall, useTranscripts, type TranscriptState } from '../lib/doing.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { activityOf, type Activity } from '../lib/pulse.ts';
@@ -132,7 +132,7 @@ function Panel({ v, a, tab: asked }: { v: View; a: Agent; tab?: string }) {
       <header class="agent-panel__head">
         <p class="agent-panel__kicker t-meta">
           <span class="swatch" />
-          <span>{ROLE[a.role]}{a.project ? <> of <span class="agent-panel__project">{a.project}</span></> : ''}</span>
+          <span>{roleLabel(a)}{a.project ? <> of <span class="agent-panel__project">{a.project}</span></> : ''}</span>
         </p>
         <div class="agent-panel__title">
           <h2>{a.name}</h2>
