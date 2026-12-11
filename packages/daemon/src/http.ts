@@ -11,6 +11,7 @@ import { LIVE, type AgentId, type ProgramEvent } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
 import type { Workspace } from './workspace.ts';
 import { gitHttp } from './githttp.ts';
+import { ownerChannel } from './store.ts';
 import { repoFile, repoNames, repoView, transcript } from './views.ts';
 
 const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
@@ -137,7 +138,10 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && origin && origin !== new URL(c.req.url).origin) {
       return c.json({ error: 'cross-origin request refused' }, 403);
     }
-    await next();
+    // Who the owner's acts come from, for the log: the UI's own pages, in a
+    // browser, which marks their requests same-origin in a header no page can
+    // set, or a tool holding the owner's token.
+    await ownerChannel.run({ channel: c.req.header('sec-fetch-site') === 'same-origin' ? 'ui' : 'api' }, next);
   });
 
   app.get('/api/state', (c) => c.json(store.state));

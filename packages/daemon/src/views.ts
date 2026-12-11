@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '@ap/shared';
+import { keptTranscripts } from './transcripts.ts';
 
 /** One entry of a session's transcript, as the owner reads it. */
 export type TranscriptEntry =
@@ -45,7 +46,10 @@ function textOf(content: unknown): string {
  */
 export function transcript(root: string, agent: Agent): TranscriptEntry[] {
   if (!agent.sessionId || agent.backend === 'cloud' || agent.backend === 'scripted') return [];
-  const file = findTranscript(join(root, 'agents', agent.name, 'program'), agent.sessionId);
+  // Claude Code's own file while it has one, which is current to the moment;
+  // the platform's copy once Claude Code has cleaned it up.
+  const kept = join(keptTranscripts(root, agent.name), `${agent.sessionId}.jsonl`);
+  const file = findTranscript(join(root, 'agents', agent.name, 'program'), agent.sessionId) ?? (existsSync(kept) ? kept : null);
   if (!file) return [];
   const out: TranscriptEntry[] = [];
   const tools = new Map<string, Extract<TranscriptEntry, { kind: 'tool' }>>();

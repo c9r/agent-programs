@@ -164,17 +164,26 @@ done
     }
   }
 
+  /** The commit the program repository's `main` stands at, or null. */
+  main(): string | null {
+    try {
+      return execFileSync('git', ['rev-parse', '--verify', '--quiet', 'main^{commit}'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
-   * The program repository's `CLAUDE.md` on `main`, with its `@path` imports
-   * expanded from `main` too, as Claude Code expands them. Null when there is
-   * none.
+   * The program repository's `CLAUDE.md` on `main`, or at commit `at`, with its
+   * `@path` imports expanded from the same commit, as Claude Code expands them.
+   * Null when there is none.
    */
-  programContext(): string | null {
-    const top = this.onMain('CLAUDE.md');
+  programContext(at = 'main'): string | null {
+    const top = this.onMain('CLAUDE.md', at);
     if (top === null) return null;
     return top.split('\n').map((line) => {
       const m = /^@(\S+)\s*$/.exec(line);
-      return m ? (this.onMain(m[1]!) ?? line) : line;
+      return m ? (this.onMain(m[1]!, at) ?? line) : line;
     }).join('\n');
   }
 
@@ -184,27 +193,27 @@ done
    * front matter. Null when `main` has no `roles/`: a program founded before
    * programs defined their roles.
    */
-  roles(): Array<{ name: string; description: string | null }> | null {
+  roles(at = 'main'): Array<{ name: string; description: string | null }> | null {
     let listing: string;
     try {
-      listing = execFileSync('git', ['ls-tree', '--name-only', 'main', 'roles/'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      listing = execFileSync('git', ['ls-tree', '--name-only', at, 'roles/'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     } catch {
       return null;
     }
     const names = listing.split('\n').map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1]).filter((n): n is string => !!n);
     if (!names.length && !listing.trim()) return null;
-    return names.map((name) => ({ name, description: frontMatter(this.role(name) ?? '').fields.description ?? null }));
+    return names.map((name) => ({ name, description: frontMatter(this.role(name, at) ?? '').fields.description ?? null }));
   }
 
-  /** The text of `roles/<name>.md` on the program repository's `main`, or null. */
-  role(name: string): string | null {
-    return ROLE_NAME.test(name) ? this.onMain(`roles/${name}.md`) : null;
+  /** The text of `roles/<name>.md` on the program repository's `main`, or at commit `at`, or null. */
+  role(name: string, at = 'main'): string | null {
+    return ROLE_NAME.test(name) ? this.onMain(`roles/${name}.md`, at) : null;
   }
 
-  /** A file as it stands on the program repository's `main`, or null. */
-  private onMain(path: string): string | null {
+  /** A file as it stands on the program repository's `main`, or at commit `at`, or null. */
+  private onMain(path: string, at = 'main'): string | null {
     try {
-      return execFileSync('git', ['show', `main:${path}`], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      return execFileSync('git', ['show', `${at}:${path}`], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     } catch {
       return null;
     }

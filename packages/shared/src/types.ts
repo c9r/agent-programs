@@ -76,14 +76,37 @@ export interface Settings {
   defaultModel: string;
 }
 
+/**
+ * How an act of the owner's reached the platform, which says who typed it. The
+ * daemon records it on every event the owner is the actor of; callers don't
+ * declare it, except a tool's name.
+ *
+ * - `ui`: the owner's UI, in a browser. The owner typed it.
+ * - `session`: typed straight into the agent's session, over Remote Control or
+ *   `claude attach`, and brought into the log from its transcript. The owner
+ *   typed it.
+ * - `api`: the owner API, from a client that isn't a browser: a tool acting for
+ *   the owner, such as the owner's own Claude Code session.
+ * - `script`: code running the daemon in its own process: a harness or a test
+ *   script playing the owner, such as a battery.
+ */
+export interface OwnerSource {
+  channel: 'ui' | 'session' | 'api' | 'script';
+  /** What a tool or script calls itself, such as `battery`, when it gives a name. */
+  name?: string;
+}
+
 export interface Message {
   id: string;
   from: Principal;
   to: string[];
   text: string;
+  /** When it was sent; for a message typed into a session, when it was typed. */
   ts: string;
-  /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner wrote it. */
+  /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner typed it. */
   via?: string;
+  /** For an owner's message, how it reached the platform. Absent from logs older than the record of it. */
+  channel?: OwnerSource['channel'];
   /** Which way it went in the org chart as it stood when it was sent, to its first recipient: up to a supervisor, down to a report, or across. */
   direction: 'up' | 'down' | 'across';
 }

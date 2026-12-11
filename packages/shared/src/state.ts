@@ -256,7 +256,22 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case 'message.sent': {
       const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
-      s.messages.push({ id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.ts, ...(e.data.via ? { via: e.data.via } : {}), direction: directionOf(s, from, e.data.to[0] ?? '') });
+      const typed = e.data.inSession;
+      const m: Message = {
+        id: e.data.id, from, to: e.data.to, text: e.data.text, ts: typed?.ts ?? e.ts,
+        ...(e.data.via ? { via: e.data.via } : {}), ...(e.source ? { channel: e.source.channel } : {}),
+        direction: directionOf(s, from, e.data.to[0] ?? ''),
+      };
+      // One typed into a session reaches the log after it was typed, from the
+      // transcript, and takes its place in time. It is in the session already,
+      // so there is nothing to deliver.
+      if (typed) {
+        let at = s.messages.length;
+        while (at > 0 && s.messages[at - 1]!.ts > m.ts) at--;
+        s.messages.splice(at, 0, m);
+        break;
+      }
+      s.messages.push(m);
       for (const name of e.data.to) {
         const r = agentByName(s, name);
         // A failed agent is resumed with its inbox: what arrived while it was
@@ -279,6 +294,8 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     case 'gate.refused':
     case 'whoami':
     case 'repo.updated':
+    case 'prompt.composed':
+    case 'transcript.kept':
       break;
   }
   return s;

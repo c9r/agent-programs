@@ -18,6 +18,7 @@ import { MachineProcesses } from './processes.ts';
 import { linkRelay, type RelayConfig, type RelayLink } from './relay.ts';
 import { Store } from './store.ts';
 import { watchPushes } from './pushes.ts';
+import { Transcripts } from './transcripts.ts';
 import { Workspace, type Reach } from './workspace.ts';
 
 export { Daemon } from './daemon.ts';
@@ -25,6 +26,7 @@ export { Store } from './store.ts';
 export { Workspace, git, type Reach } from './workspace.ts';
 export { TEMPLATE, createRepository, foundProgram } from './found.ts';
 export { readRelayConfig, type RelayConfig } from './relay.ts';
+export { Transcripts, keptTranscripts, projectFolder, typedByOwner } from './transcripts.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
 export interface DaemonOptions {
@@ -46,6 +48,8 @@ export interface DaemonOptions {
    * there are no cloud agents.
    */
   relay?: RelayConfig | null;
+  /** Where Claude Code files sessions' transcripts, which the platform keeps a copy of: `~/.claude/projects` unless a test says otherwise. */
+  transcripts?: string;
 }
 
 export interface RunningDaemon {
@@ -57,6 +61,8 @@ export interface RunningDaemon {
   relayUrl: string | null;
   loginUrl(): string;
   scripted?: ScriptedBackend;
+  /** Copies what agents' transcripts gained now, rather than at the next pass. */
+  keepTranscripts(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -157,14 +163,25 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     sweeping = true;
     daemon.sweepProcesses(STRAY_MS).catch((err) => console.error('process sweep failed', err)).finally(() => (sweeping = false));
   }, 60_000);
+  // Agents' transcripts, kept with the program as they grow, and what the
+  // owner typed straight into a session, brought into the log from them.
+  const transcripts = new Transcripts(opts.root, {
+    kept: (a, sessionId, path) => daemon.transcriptKept(a.id, sessionId, path),
+    typed: (a, text, at) => daemon.typedInSession(a.id, text, at),
+  }, { projects: opts.transcripts });
+  const keepTranscripts = () => transcripts.keep(Object.values(daemon.state.agents)).catch((err) => console.error('keeping transcripts failed', err));
+  void keepTranscripts();
+  const keeper = setInterval(keepTranscripts, TRANSCRIPT_MS);
 
   return {
     daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
     loginUrl: () => `${ownerUrl}/login/${owner.loginCode()}`,
+    keepTranscripts,
     async close() {
       stopWatching();
       clearInterval(liveness);
       clearInterval(sweeper);
+      clearInterval(keeper);
       relay?.close();
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {
@@ -175,10 +192,19 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       }
       owner.close();
       await browser?.close();
+      // What the transcripts gained since the last pass, before the log closes.
+      await keepTranscripts();
       store.close();
     },
   };
 }
+
+/**
+ * How often agents' transcripts are copied, and what the owner typed into a
+ * session reaches the log: often enough that the owner's side of a
+ * conversation shows beside the platform's messages while it is current.
+ */
+const TRANSCRIPT_MS = 30_000;
 
 /**
  * How long a live agent's process may run on after the command that started
