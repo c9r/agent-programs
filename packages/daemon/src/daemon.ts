@@ -706,7 +706,9 @@ export class Daemon implements Platform {
    * the program's `CLAUDE.md`.
    *
    * A program with no `roles/` on `main` was founded before programs defined
-   * their roles, and its agents keep the platform's guides they started with.
+   * their roles, and its agents keep the platform's guides they started with,
+   * as does an agent in one of the platform's three roles whose file the
+   * program hasn't written.
    */
   guide(caller: AgentId): string {
     const a = this.agent(caller);
@@ -720,6 +722,10 @@ export class Daemon implements Platform {
     if (roles === null) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
 
     const file = this.repository!.role(name);
+    // A program that has begun defining roles may not have written all three of
+    // the platform's own yet: an agent in one of those keeps the platform's
+    // guide rather than being left with only its brief.
+    if (file === null && name === DEFAULT_ROLE[a.role]) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
     const platform = readFileSync(new URL('platform.md', GUIDES), 'utf8').trimEnd();
     const where = file === null
       ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of the program repository, so your brief is your guide.`

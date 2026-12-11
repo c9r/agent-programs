@@ -5,7 +5,7 @@
 // roles/, keeps the platform's guides it started with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TEMPLATE, git, startDaemon, type Script } from '../../packages/daemon/src/index.ts';
@@ -184,6 +184,45 @@ test('a program without roles/ keeps the platform\'s guides', async () => {
       git(work, 'clone', '-q', join(root, 'repos', 'program.git'), '.');
       git(work, 'rm', '-q', '-r', 'roles');
       git(work, '-c', 'user.name=owner', '-c', 'user.email=owner@agents.invalid', 'commit', '-q', '-m', 'a program from before roles');
+      git(work, 'push', '-q', 'origin', 'main');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+  await p.run(done.promise);
+});
+
+test('a program that has written only some roles keeps the platform\'s guide for the rest', async () => {
+  const done = deferred();
+  const scripts: Record<string, Script> = {
+    async lead(ctx) {
+      try {
+        // roles/ has only product-lead.md: the lead keeps the platform's guide.
+        const own = (await ctx.call('guide')).text;
+        assert.ok(own.startsWith(readFileSync(join(GUIDES, 'without-roles', 'program-lead.md'), 'utf8')));
+        assert.match((await ctx.call('spawn', { name: 'pl', role: 'product-lead', brief: 'Own the product.', goal: 'g', budget: 1 })).text, /Started pl/);
+        await ctx.receive((i) => i.kind === 'message' && i.from === 'pl');
+        done.resolve();
+      } catch (err) {
+        done.reject(err);
+        throw err;
+      }
+    },
+    async pl(ctx) {
+      const guide = (await ctx.call('guide')).text;
+      assert.ok(guide.startsWith('# Leading the product'), 'the program-defined role loads from main');
+      await ctx.call('send', { to: ['lead'], text: 'ok' });
+    },
+  };
+  const p = await program(scripts, (root) => {
+    const work = mkdtempSync(join(tmpdir(), 'ap-partialroles-'));
+    try {
+      git(work, 'clone', '-q', join(root, 'repos', 'program.git'), '.');
+      git(work, 'rm', '-q', '-r', 'roles');
+      mkdirSync(join(work, 'roles'));
+      writeFileSync(join(work, 'roles', 'product-lead.md'), '---\ndescription: Owns the product.\n---\n# Leading the product\n\nDecide what gets built.\n');
+      git(work, 'add', '-A');
+      git(work, '-c', 'user.name=owner', '-c', 'user.email=owner@agents.invalid', 'commit', '-q', '-m', 'a product lead, before the other roles');
       git(work, 'push', '-q', 'origin', 'main');
     } finally {
       rmSync(work, { recursive: true, force: true });
