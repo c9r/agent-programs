@@ -124,6 +124,14 @@ So the unit to evaluate is the decision, with its context: who decided, what the
 
 The sample should cover every level, because the questions differ. For a worker, they are whether it decided what its brief left to it, checked its own result, and recorded what it found. For a project lead, whether it read its workers' work before passing it on and kept its decisions within its scope. For the program lead, how it shaped the program and what it let reach the owner. githost's leads saw their workers' failures as environmental more than judgmental (stale rules from early briefs, processes outliving their commands, exit codes trusted over result lines), and that is itself a claim a sample can test.
 
+### Evals compose up the tree
+
+A program eval is many small evals, composed the way the program is. At the leaves, each sampled decision is judged: was judgment used, was it made at the level with the context, did anyone look at the work. A project's eval is built from its workers' evals and its lead's, and the program's from its projects', an eval of evals of evals.
+
+Composing is a judgment, not an average. Each level adds what only it can see. A project can be made of sound decisions and still miss its purpose, because the parts didn't add up: work fell between two workers, two projects pulled in different directions, nobody owned what mattered most. So the evaluator at each level reads the evals below it, with their evidence, and asks the question that level answers: did this project serve its purpose, did this program serve its owner.
+
+The tree carries the risk the program's own hierarchy does. A summary of summaries drifts from the evidence, and a reading gets bigger or smaller as it travels up, like a relayed steer. Two things guard against it. Every conclusion cites the decisions under it, so the owner can follow any judgment down to what happened. And the leaves are calibrated against the owner's own verdicts before anything is built on them.
+
 ### The owner's questions, one by one
 
 The owner's questions are instincts and examples rather than a checklist, and they differ a lot in how observable they are. This is my judgment of each: what evidence it rests on, what an LLM reading the record can tell, and where a person has to look.
