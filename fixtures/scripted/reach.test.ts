@@ -24,6 +24,16 @@ test('by default agents reach the common hosts and the web', () => {
   assert.equal(s.trust, true);
 });
 
+test("a background session edits its own clone without Claude Code's worktree guard", () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
+  try {
+    const s = new Workspace(root).settings({ root: join(root, 'agents', 'lead'), cwd: join(root, 'agents', 'lead', 'program'), extra: [] }) as any;
+    assert.deepEqual(s.worktree, { bgIsolation: 'none' });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a program can close the common hosts and the web, keeping only its own', () => {
   const s = session({ domains: ['crates.io'], common: false, web: false });
   assert.deepEqual(s.domains.sort(), ['127.0.0.1', 'crates.io']);

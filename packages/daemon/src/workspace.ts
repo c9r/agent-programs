@@ -336,6 +336,12 @@ done
       // Inline shell in skills and commands runs as they load; the program
       // plugin strips it, and this is the second lock on the same door.
       disableSkillShellExecution: true,
+      // Claude Code refuses a background session's edits to a git checkout
+      // until it enters a worktree, so it doesn't disturb whoever else uses the
+      // checkout. An agent's clones are its own, so the guard only sends the
+      // program lead into a worktree its clone never sees, on a branch it then
+      // pushes by mistake.
+      worktree: { bgIsolation: 'none' },
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
