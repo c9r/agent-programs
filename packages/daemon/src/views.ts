@@ -101,15 +101,13 @@ export function repoView(root: string, name: string): RepoView | null {
   const dir = join(root, 'repos', `${name}.git`);
   if (!existsSync(dir)) return null;
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } }).trim();
-  const refs = git('for-each-ref', '--format=%(refname:short)%09%(objectname)%09%(subject)%09%(authorname)%09%(authordate:iso-strict)', 'refs/heads');
+  // One pass for every branch's distance from main (git 2.41+), rather than a
+  // rev-list per branch, which took seconds on a program with hundreds.
+  const refs = git('for-each-ref', '--format=%(refname:short)%09%(objectname)%09%(subject)%09%(authorname)%09%(authordate:iso-strict)%09%(ahead-behind:main)', 'refs/heads');
   const branches = refs.split('\n').filter(Boolean).map((l) => {
-    const [branch = '', sha = '', subject = '', author = '', date = ''] = l.split('\t');
-    let ahead = 0, behind = 0;
-    if (branch !== 'main') {
-      const [b, a] = git('rev-list', '--left-right', '--count', `main...${branch}`).split(/\s+/).map(Number);
-      behind = b ?? 0; ahead = a ?? 0;
-    }
-    return { name: branch, sha, subject, author, date, ahead, behind };
+    const [branch = '', sha = '', subject = '', author = '', date = '', distance = ''] = l.split('\t');
+    const [a = 0, b = 0] = distance.split(' ').map(Number);
+    return { name: branch, sha, subject, author, date, ahead: branch === 'main' ? 0 : a, behind: branch === 'main' ? 0 : b };
   });
   const log = git('log', '--first-parent', '-n', '40', '--format=%H%x09%s%x09%an%x09%aI%x09%P', 'main');
   const main = log.split('\n').filter(Boolean).map((l) => {
