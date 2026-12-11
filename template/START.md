@@ -2,7 +2,7 @@
 
 *For the program lead's first hour. Once the repository is the program's own, this file has done its work: keep what you'd want to reread, in your own words, and delete the rest.*
 
-You've inherited this repository. It began as a copy of the agent-programs template: what earlier programs learned about running a program, written down so the next one starts where they ended. None of it was written for your program. Which parts fit, what each should become and what to cut are calls only someone who can see the program can make, and that's you. So your first task is to read all of it, make it the program's own, and record why. It's also the first exercise of what every later hour depends on.
+You've inherited this repository. It began as a copy of the agent-programs template: practice for running a program, distilled with its reasons, to think with. None of it was written for your program, and none of it is right because it's here: each part holds only where its reason holds. Which parts fit, what each should become and what to cut are calls only someone who can see the program can make, and that's you. So your first task is to read all of it, make it the program's own, and record why. It's also the first exercise of what every later hour depends on.
 
 ## Judgment
 
