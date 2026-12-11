@@ -207,6 +207,7 @@ A third session listed its tools.
 - A channel can wake an idle local interactive session and deliver a message labeled with its source.
 - A custom channel needs `--dangerously-load-development-channels` and a terminal to acknowledge it. Claude Code's documentation says the flag is ignored with `-p` and in the Agent SDK, so it doesn't reach the prototype's local agents, which are SDK sessions.
 - A cloud session runs the server but doesn't register it as a channel, and drops its events silently. Channels can't deliver to cloud agents.
+- *Since:* E27 measured the local sessions again on 2.1.346. A background session delivers channels, but only from an approved plugin; an SDK session registers none; `MCP_PROTOCOL_NEGOTIATION=legacy` is no longer needed.
 
 ## E13. A mod delivers the program's messages and goals into a local session
 
@@ -458,3 +459,40 @@ The agent was then asked to add the marketplace from the clone's own path and in
 **Means:**
 - On an owner's machine, screenshots have a cost beyond time: each one wakes the owner's display. Capture with screencast frames, which take no lock, and only as often as there's something to look at. The role guides say so where they describe the program's browser.
 - *Reverse if:* agents' browsers move off the owner's display session (a container, a remote browser, or cloud agents).
+
+## E27. Channels reach a background session from an approved plugin, and never an Agent SDK session
+
+*December 11, 2026. Claude Code CLI 2.1.346, and the SDK's `query()` (0.3.337) pointed at that CLI, as the daemon runs it. Haiku throughout, on the subscription login.*
+
+**Why:** the program-mod delivers every message by submitting it as text (`$.prompt.submit`), with the sender's name written into it (E13). Channels are Claude Code's own way to bring messages from several sources into a session, each labeled with its source. E12 found they worked only in a local interactive session, behind `--dangerously-load-development-channels` and a terminal acknowledgement. Cloud no longer matters here, and Claude Code has changed since, so the question was open again for the two kinds of local session the platform runs: Agent SDK sessions for agents, and a `claude --bg` background session for the program lead.
+
+**Ran:** a dependency-free stdio MCP server that declares `claude/channel` and, when a trigger file appears, pushes one `notifications/claude/channel` event with `meta: { sender: 'alice', kind: 'message' }`. The event asks Claude to reply PINEAPPLE and quote back the whole message it received. Each session first answered a one-word prompt, then sat idle for 5 to 10 s before the push; delivery was read from the session's JSONL and its `--debug-file`, whose MCP lines name each channel's gate verdict.
+1. **Interactive, as E12's baseline:** `claude --dangerously-load-development-channels server:chan` under expect, with the warning acknowledged.
+2. **Agent SDK, idle with its input open:** with `extraArgs` carrying the development flag; then `--channels server:chan`; then `--channels plugin:fakechat@claude-plugins-official`, Anthropic's approved demo channel, installed at project scope in the scratch folder.
+3. **`claude -p --input-format stream-json`**, stdin held open, with the approved fakechat channel.
+4. **Background:** `claude --bg` with the daemon's lead flags (`--permission-mode dontAsk`, `--setting-sources`, `--mcp-config`, `--strict-mcp-config`): with the development flag; with `--channels plugin:fakechat@claude-plugins-official`.
+5. **A custom channel shipped in a plugin**, as the program-mod is shipped: a directory marketplace `e27-mkt` holding plugin `e27chan`, whose `.mcp.json` runs the same server, installed at project scope. In a background session with `--channels plugin:e27chan@e27-mkt`, alone and then with the hidden host flag `--managed-settings '{"channelsEnabled":true,"allowedChannelPlugins":[{"marketplace":"e27-mkt","plugin":"e27chan"}]}'`, the CLI form of the SDK's documented `managedSettings` option.
+6. **Acknowledged, then backgrounded:** the interactive session of run 1, sent to the background with `/background` after its first turn.
+
+**Happened:**
+- **Handshake:** 2.1.346 first probes a stdio server with `server/discover` for protocol revision 2026-07-28. A server that answers "method not found" gets the earlier `initialize` and stays a channel. `MCP_PROTOCOL_NEGOTIATION=legacy`, which E12 needed, no longer is.
+- **Interactive:** the warning still needs the terminal ("WARNING: Loading development channels … I am using this for local development"). The event woke the idle session within a second. The TUI showed `← chan: Reply with exactly the word PINEAPPLE…`. The JSONL holds a user entry with `origin: { kind: 'channel', server: 'chan' }` and `isMeta: true`, whose content Claude quoted back exactly:
+  ```
+  <channel source="chan" sender="alice" kind="message">
+  Reply with exactly the word PINEAPPLE, then on a new line quote verbatim …
+  </channel>
+  ```
+- **Agent SDK, every variant:** no turn in 30 s. The server connected, but the debug log has no channel verdict for any server, the approved fakechat included: the gate that every other session runs ("Channel notifications registered", or "skipped: …") never runs in a non-interactive session. Neither the development flag nor `--channels` changes that.
+- **`claude -p`:** the same: no verdict, no turn. The channels guide's sentence about running channels "in non-interactive mode with `-p`" didn't hold on 2.1.346.
+- **Background, development flag:** started without any prompt, then logged "stripped respawnFlags token(s) that a restart does not re-apply: --dangerously-load-development-channels server:chan" and "Channel notifications skipped: server chan not in --channels list for this session". The event never arrived.
+- **Background, approved plugin:** "Channel notifications registered". The event woke the idle session, entered as `origin: { kind: 'channel', server: 'plugin:fakechat:fakechat' }`, `isMeta: true`, and read `<channel source="plugin:fakechat:fakechat" chat_id="web" message_id="…" user="web" ts="…">`. The plugin's server ran with the background service's environment, not the caller's (`FAKECHAT_PORT` was ignored, as in E18).
+- **Custom plugin:** "skipped: plugin e27chan@e27-mkt is not on the approved channels allowlist (use --dangerously-load-development-channels for local dev)", with or without `--managed-settings`. That flag logged "left out of the policy tier: … none of its keys was kept": a host may add restrictive policy, and widening the allowlist isn't restrictive.
+- **Backgrounded:** `/background` moved the conversation into a fresh process (a `claude bg-spare`), which restarted the channel server. The event went out and the transcript shows nothing after the first turn: the acknowledgement didn't travel with the session.
+
+**Not tested:** the machine's own managed settings (`/Library/Application Support/ClaudeCode/managed-settings.json`, written as root) carrying `channelsEnabled` and `allowedChannelPlugins`, which the guide describes for Team, Enterprise and Console organizations, not for a personal Ultra plan. How Remote Control's view on claude.ai shows a channel entry. Events arriving while a turn runs: the guide says they wait and arrive together on the next turn.
+
+**Means:**
+- Channels can't replace the program-mod's delivery today. Agents are SDK sessions, and an SDK session never registers a channel, approved or not. The lead is a background session, which delivers channels only from plugins on the approved list. Anthropic's list holds only its own demo and chat plugins, and only an administrator's machine settings can add one. The development flag that admits a custom channel needs a terminal, and `--bg` drops it.
+- What a channel would add is smaller than it looks. The engine stamps only `source`, from the MCP server's configured name (`plugin:program-mod:program`, say), the same thing the mod's `{ kind: 'plugin', name: 'program-mod' }` origin says. The sender and kind would arrive as tag attributes, but `meta` is whatever the server writes, the same claim the mod makes today in "Message from X:". It is structured, not verified. The mod's message reads `The program-mod plugin sent a message:\nMessage from X:\n\n…` as a plain user entry (`isMeta` unset); a channel's reads `<channel source="…" sender="X">…</channel>` as a meta entry. If attributes help agents parse a sender, the mod can write the same tag into its text.
+- What a channel would cost: a stdio server per session in place of the existing HTTP connection, a process the platform would have to track (E25), and the allowlist or the terminal on every start.
+- *Reverse if:* Claude Code registers channels in SDK or `-p` sessions, keeps the development flag through `--bg`, or lets a host's managed settings approve a channel plugin. The first alone would cover the agents. The lead would also need one of the other two.
