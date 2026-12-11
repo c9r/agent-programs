@@ -22,7 +22,6 @@ const PATHS = {
   across: <path d="M3 8h10M9 4l4 4-4 4" />,
   info: <><circle cx="8" cy="8" r="5.75" /><path d="M8 7.25V11M8 5v.01" /></>,
   alert: <><path d="M8 2.5 14 13H2L8 2.5Z" /><path d="M8 6.5v3M8 11.25v.01" /></>,
-  record: <><circle cx="8" cy="8" r="5.75" /><circle cx="8" cy="8" r="2" fill="currentColor" /></>,
   landed: <><circle cx="8" cy="8" r="2.25" /><path d="M8 1.75v4M8 10.25v4" /></>,
   goal: <><circle cx="8" cy="8" r="5.75" /><circle cx="8" cy="8" r="2.5" /></>,
   home: <><path d="M2.75 7.25 8 2.75l5.25 4.5" /><path d="M4.25 6.25v6.5a.5.5 0 0 0 .5.5h6.5a.5.5 0 0 0 .5-.5v-6.5" /><path d="M6.75 13.25v-3.5h2.5v3.5" /></>,

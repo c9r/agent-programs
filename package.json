@@ -9,7 +9,6 @@
   "scripts": {
     "build": "pnpm --filter @ap/ui build",
     "daemon": "node packages/daemon/src/main.ts",
-    "replay": "node packages/daemon/src/replay.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test 'fixtures/scripted/*.test.ts'"
   },

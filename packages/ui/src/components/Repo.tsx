@@ -1,6 +1,5 @@
 import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState } from '@ap/shared';
-import { useContext } from 'preact/hooks';
-import { Badge, ClockContext, Empty, Icon, InlineText, Tabs, Time, ViewBar } from '../design/index.ts';
+import { Badge, Empty, Icon, InlineText, Tabs, Time, ViewBar } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { nameOf, useFetch, type View } from '../lib/program.ts';
 import { AgentLink, Names } from './bits.tsx';
@@ -36,10 +35,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
   const current = repo ?? repos[0] ?? 'program';
   const updates = v.events.filter((e): e is Update => e.type === 'repo.updated');
   const view = useFetch<RepoView>(names?.length ? `/api/repos/${encodeURIComponent(current)}` : null, updates.length);
-  // A recorded run replayed in time reads the repository as it ended, so
-  // commits after the replay's position are left out.
-  const clock = useContext(ClockContext);
-  const main = (view?.main ?? []).filter((c) => clock.live || Date.parse(c.date) <= clock.now);
+  const main = view?.main ?? [];
   const mine = updates.filter((u) => u.data.repo === current);
 
   const branches = [...(view?.branches ?? [])].filter((b) => b.name !== 'main').sort((a, b) => b.date.localeCompare(a.date));

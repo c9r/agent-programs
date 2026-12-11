@@ -92,7 +92,6 @@
     line-height: 1;
     white-space: nowrap;
   }
-  .badge--outline { background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border-strong); color: var(--color-text-tertiary); }
   .badge--accent { background: var(--color-accent-soft); color: var(--color-accent-text); }
   .badge--success { background: var(--color-success-soft); color: var(--color-success); }
   .badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }

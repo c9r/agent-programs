@@ -124,7 +124,6 @@ function Program({ v }: { v: View }) {
   const agents = Object.values(s.agents);
   const live = agents.filter((a) => LIVE.has(a.state));
   const spent = agents.reduce((t, a) => t + a.spent, 0);
-  const editable = v.access === 'owner';
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -145,16 +144,12 @@ function Program({ v }: { v: View }) {
   const liveLocal = live.filter((a) => a.backend !== 'cloud').length;
   const liveCloud = live.filter((a) => a.backend === 'cloud').length;
   const field = (k: keyof Draft, label: string, hint: ComponentChildren, prefix?: string) => (
-    <Setting name={label} hint={hint} id={editable ? `limit-${k}` : undefined}>
-      {editable
-        ? <>
-            <span class="setting__input">{prefix && <span class="t-secondary">{prefix}</span>}
-              <TextInput narrow id={`limit-${k}`} inputMode={k === 'budget' ? 'decimal' : 'numeric'} value={d[k]} onInput={set(k)}
-                aria-invalid={bad[k] ? true : undefined} aria-describedby={bad[k] ? `limit-${k}-err` : undefined} />
-            </span>
-            {bad[k] && <span class="t-small t-danger" id={`limit-${k}-err`}>{bad[k]}</span>}
-          </>
-        : <span class="setting__value">{prefix}{Number.isFinite(Number(d[k])) ? Number(d[k]).toLocaleString('en-US') : d[k]}</span>}
+    <Setting name={label} hint={hint} id={`limit-${k}`}>
+      <span class="setting__input">{prefix && <span class="t-secondary">{prefix}</span>}
+        <TextInput narrow id={`limit-${k}`} inputMode={k === 'budget' ? 'decimal' : 'numeric'} value={d[k]} onInput={set(k)}
+          aria-invalid={bad[k] ? true : undefined} aria-describedby={bad[k] ? `limit-${k}-err` : undefined} />
+      </span>
+      {bad[k] && <span class="t-small t-danger" id={`limit-${k}-err`}>{bad[k]}</span>}
     </Setting>
   );
   return (
@@ -164,7 +159,6 @@ function Program({ v }: { v: View }) {
         The hard limits the daemon enforces on <span class="t-strong">{limits.name}</span>. Everything inside them is the agents' judgment.
         {changed && <> Last set <Time ts={changed.ts} format="clock" /> by the owner.</>}
       </p>
-      {v.access === 'recorded' && <Callout icon="record" title="A recorded run">These are the limits it ran with. A recording can't be changed.</Callout>}
       <div class="settings-group">
         <Setting name="Name" hint="Set when the program was created.">
           <span class="setting__value">{limits.name}</span>
@@ -173,33 +167,27 @@ function Program({ v }: { v: View }) {
         {field('maxDepth', 'Deepest level', <>How deep an agent may sit: the program lead is 0, a project lead 1, its workers 2.{deepest >= 0 ? ` The deepest live agent is at ${deepest}.` : ''}</>)}
         {field('maxLocal', 'Live local sessions', <>Sessions on this machine at once, the program lead included. {liveLocal} live now.</>)}
         {field('maxCloud', 'Live cloud sessions', <>Claude Code cloud sessions at once. {liveCloud} live now.</>)}
-        <Setting name="Default model" hint="What the program lead runs on when you name no model: Opus, since programs take on work that turns on judgment. Every other agent defaults to its supervisor's model." id={editable ? 'limit-defaultModel' : undefined}>
-          {editable
-            ? <Select id="limit-defaultModel" value={d.defaultModel} onChange={set('defaultModel')}>
-                {[...new Set([...MODELS, d.defaultModel])].map((m) => <option value={m}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
-              </Select>
-            : <span class="setting__value">{d.defaultModel[0]!.toUpperCase() + d.defaultModel.slice(1)}</span>}
+        <Setting name="Default model" hint="What the program lead runs on when you name no model: Opus, since programs take on work that turns on judgment. Every other agent defaults to its supervisor's model." id="limit-defaultModel">
+          <Select id="limit-defaultModel" value={d.defaultModel} onChange={set('defaultModel')}>
+            {[...new Set([...MODELS, d.defaultModel])].map((m) => <option value={m}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
+          </Select>
         </Setting>
       </div>
-      {editable && (
-        <div class="settings__bar">
-          {result && <span class={result.ok ? 't-small t-secondary' : 't-small t-danger'} role="status">{result.text}</span>}
-          <Button variant="ghost" disabled={!dirty || busy} onClick={() => { setDraft(null); setResult(null); }}>Revert</Button>
-          <Button variant="primary" disabled={!dirty || busy || Object.keys(bad).length > 0} onClick={async () => {
-            setBusy(true);
-            const patch: Partial<Limits> = { budget: Number(d.budget), maxDepth: Number(d.maxDepth), maxLocal: Number(d.maxLocal), maxCloud: Number(d.maxCloud), defaultModel: d.defaultModel };
-            const r = await post('/settings', patch, 'PATCH');
-            setBusy(false);
-            if (r.ok) { setDraft(null); setResult({ ok: true, text: 'Saved. The daemon holds every request to the new limits from now on.' }); }
-            else setResult({ ok: false, text: r.error ?? 'The daemon refused it.' });
-          }}>{busy ? 'Saving…' : 'Save changes'}</Button>
-        </div>
-      )}
-      {editable && (
-        <div class="settings-group settings-group--danger">
-          <StopProgram live={live} />
-        </div>
-      )}
+      <div class="settings__bar">
+        {result && <span class={result.ok ? 't-small t-secondary' : 't-small t-danger'} role="status">{result.text}</span>}
+        <Button variant="ghost" disabled={!dirty || busy} onClick={() => { setDraft(null); setResult(null); }}>Revert</Button>
+        <Button variant="primary" disabled={!dirty || busy || Object.keys(bad).length > 0} onClick={async () => {
+          setBusy(true);
+          const patch: Partial<Limits> = { budget: Number(d.budget), maxDepth: Number(d.maxDepth), maxLocal: Number(d.maxLocal), maxCloud: Number(d.maxCloud), defaultModel: d.defaultModel };
+          const r = await post('/settings', patch, 'PATCH');
+          setBusy(false);
+          if (r.ok) { setDraft(null); setResult({ ok: true, text: 'Saved. The daemon holds every request to the new limits from now on.' }); }
+          else setResult({ ok: false, text: r.error ?? 'The daemon refused it.' });
+        }}>{busy ? 'Saving…' : 'Save changes'}</Button>
+      </div>
+      <div class="settings-group settings-group--danger">
+        <StopProgram live={live} />
+      </div>
     </section>
   );
 }
@@ -227,11 +215,6 @@ function Session({ v }: { v: View }) {
             <Button onClick={signOut}>Sign out of this browser</Button>
           </Setting>
         </>}
-        {v.access === 'recorded' && (
-          <Setting name="This browser" hint="The replay server serves a recorded run read-only and asks no one to sign in.">
-            <span>Reading a recorded run. Nothing here reaches an agent.</span>
-          </Setting>
-        )}
         {v.access === 'signed-out' && (
           <Setting name="This browser" hint="Each login link works once, and a daemon restart signs every browser out.">
             <span>Not signed in. Open the login link the daemon printed when it started, or start it again for a new one.</span>

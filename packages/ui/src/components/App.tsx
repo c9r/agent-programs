@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LIVE, programLead } from '@ap/shared';
 import { Badge, ClockContext, Meter, NavList, StatusDot, Time, type IconName } from '../design/index.ts';
-import { clockOf, money, useProgram, type View } from '../lib/program.ts';
+import { money, useProgram, type View } from '../lib/program.ts';
 import { Home } from './Home.tsx';
 import { Org } from './Org.tsx';
 import { Repo } from './Repo.tsx';
@@ -52,17 +52,13 @@ export function readyForOwner(v: View) {
   return { proposed, fresh };
 }
 
-/**
- * Now, ticking every half minute while the program is live, so "4m ago" stays
- * true.
- */
-function useNow(live: boolean): number {
+/** Now, ticking every half minute, so "4m ago" stays true. */
+function useNow(): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!live) return;
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
-  }, [live]);
+  }, []);
   return now;
 }
 
@@ -71,12 +67,11 @@ const SHOWN_READY = 3;
 export default function App() {
   const v = useProgram();
   const route = useRoute();
-  const now = useNow(v.live);
+  const now = useNow();
   const s = v.state;
   const lead = programLead(s);
   const agents = Object.values(s.agents);
   const { proposed, fresh } = readyForOwner(v);
-  const recorded = v.access === 'recorded';
   // A browser the daemon refuses sees how to sign in, and its own settings.
   const out = v.access === 'signed-out';
   useEffect(() => { document.title = s.settings ? `${s.settings.name} · Program` : 'Program'; }, [s.settings?.name]);
@@ -95,7 +90,7 @@ export default function App() {
   const budget = s.settings?.budget ?? 0;
 
   return (
-    <ClockContext.Provider value={clockOf(v, now)}>
+    <ClockContext.Provider value={{ now }}>
     <ProgramContext.Provider value={{ s, usual: usualFamily(s) }}>
       <div class="shell">
         <aside class="sidebar">
@@ -103,12 +98,11 @@ export default function App() {
             <div class="sidebar__name">{s.settings?.name ?? 'Program'}</div>
             <div class="sidebar__status">
               {out ? <span>Not signed in</span>
-                : v.live && !v.connected && s.seq > 0
+                : !v.connected && s.seq > 0
                 ? <span class="t-danger">Reconnecting…</span>
                 : lead
                   ? <><StatusDot state={lead.state} /><span class="t-truncate">{lead.name} · {lead.state}</span></>
                   : <span>No program lead yet</span>}
-              {recorded && <Badge tone="outline" title="A recorded run, replayed read-only">Recorded</Badge>}
             </div>
           </header>
 

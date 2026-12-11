@@ -5,7 +5,6 @@ import type { View } from '../lib/program.ts';
 /** Who is at this screen, as honestly as the UI can say: it has no names. */
 export function accessWords(v: View): string {
   return v.access === 'owner' ? 'Signed in on this browser'
-    : v.access === 'recorded' ? 'Reading a recorded run'
     : v.access === 'signed-out' ? 'Not signed in'
     : 'Checking…';
 }

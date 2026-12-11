@@ -91,7 +91,7 @@ export function Chat({ v }: { v: View }) {
               )}
             </li>
           ))}
-          {lead?.state === 'working' && v.live && (
+          {lead?.state === 'working' && (
             <li class="turn turn--status"><StatusDot state="working" /><span class="t-small shimmer">{lead.name} is working</span></li>
           )}
           {lead && !turns.length && <li class="t-meta">Nothing said yet.</li>}
@@ -101,7 +101,7 @@ export function Chat({ v }: { v: View }) {
         <div class="chat__column">
           {away && <IconButton class="chat__latest" variant="float" icon="down" label="Latest"
             onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })} />}
-          {v.live && lead ? (
+          {lead ? (
             <>
               {err && <Callout tone="danger" title={mode === 'goal' ? 'The goal wasn’t set' : 'The message wasn’t sent'}>{err}</Callout>}
               <Composer value={text} onInput={setText} onSend={send} busy={busy}
@@ -113,9 +113,7 @@ export function Chat({ v }: { v: View }) {
               </Composer>
             </>
           ) : (
-            <ComposerNote icon="record" title={v.live ? 'No program lead yet' : 'A recorded run'}>
-              {v.live ? 'Start it from Home; then you can talk to it here.' : 'You are reading what was said; nothing here reaches an agent.'}
-            </ComposerNote>
+            <ComposerNote icon="lead" title="No program lead yet">Start it from Home; then you can talk to it here.</ComposerNote>
           )}
         </div>
         </footer>

@@ -100,7 +100,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     });
     ws.browser = `ws://127.0.0.1:${agents.port}/browser`;
   }
-  const owner = ownerApp(store, opts.root, daemon, ownerToken);
+  const owner = ownerApp(daemon, opts.root, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
 

@@ -4,7 +4,7 @@ import { LIVE, agentByName, emptyState, type Agent, type ProgramState } from '@a
 import { Badge, ClockContext, InlineText, StatusDot, Time, type BadgeTone } from '../design/index.ts';
 import { family, money, type View } from '../lib/program.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
-import { QUIET_MS, asOf, doingOf, type TranscriptState } from '../lib/doing.ts';
+import { QUIET_MS, doingOf, type TranscriptState } from '../lib/doing.ts';
 
 /**
  * The program as the views share it: its state, for the compositions here
@@ -80,13 +80,13 @@ export function DoingLine({ v, agent, t, standalone }: { v: View; agent: Agent; 
   const cls = standalone ? 'doing doing--standalone' : 'doing';
   const clock = useContext(ClockContext);
   const live = LIVE.has(agent.state);
-  const d = doingOf(v, agent, asOf(t, clock));
+  const d = doingOf(v, agent, t);
   const local = agent.backend !== 'cloud' && agent.backend !== 'scripted';
   if (!d) {
     return <p class={`${cls} t-meta`}>{t?.status === 'loading' ? 'Reading its transcript…' : 'Nothing yet.'}</p>;
   }
   const verb = d.running && !live ? 'ran' : d.verb;
-  const quiet = live && agent.state === 'working' && clock.live && clock.now - Date.parse(d.ts) > QUIET_MS;
+  const quiet = live && agent.state === 'working' && clock.now - Date.parse(d.ts) > QUIET_MS;
   const source = d.source === 'transcript' ? 'From its transcript' : local && t?.status === 'absent'
     ? 'From the event log: its transcript isn’t on this machine' : 'From the event log';
   return (

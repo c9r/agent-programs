@@ -161,6 +161,7 @@ The event log records what the platform does, and nothing else.
 - The owner talks to the program lead in its session, over Remote Control or in the UI's program lead chat.
 - The UI reads local agents' transcripts through the daemon. For a cloud agent it links to the session at claude.ai.
 - The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. It reaches the owner's browser through a one-time login link.
+- The UI is for a running program and reads only a live daemon. A replay server that served recorded event logs to the UI, and the read-only mode the UI grew for it, were removed on December 11: the owner never asked for them, and a running program's UI has no business showing recorded runs. To review the UI on real data, `fixtures/review-ui.ts` starts a daemon on a copy of a program's record with every agent an idle script.
 - The subscription login is checked once when the daemon starts (E7).
 
 ## Cloud setup for development

@@ -1,6 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve, type ServerType } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
@@ -8,18 +7,11 @@ import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Refusal, programServer, replacedSession } from '@ap/mcp';
-import { LIVE, type AgentId, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { LIVE, type AgentId, type ProgramEvent } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
 import type { Workspace } from './workspace.ts';
 import { gitHttp } from './githttp.ts';
 import { repoFile, repoNames, repoView, transcript } from './views.ts';
-
-/** What the owner's read API serves from: a live daemon's store, or a recorded run. */
-export interface ReadSource {
-  readonly state: ProgramState;
-  events(after?: number): ProgramEvent[];
-  subscribe(l: (e: ProgramEvent) => void): () => void;
-}
 
 const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
 
@@ -116,12 +108,12 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
 /**
  * The owner's port: the UI, and the only way to approve a project, change the
  * program's settings, or steer the program lead. Its token lives only in the
- * daemon's memory; a browser gets it through a one-time login link. Without a
- * daemon it serves a recorded run, read-only.
+ * daemon's memory; a browser gets it through a one-time login link.
  */
-export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null, token: string | null): { app: Hono; loginCode: () => string; close: () => void } {
+export function ownerApp(daemon: Daemon, root: string, token: string): { app: Hono; loginCode: () => string; close: () => void } {
   const app = new Hono();
-  const ui = uiSnapshot(daemon ? root : tmpdir());
+  const store = daemon.store;
+  const ui = uiSnapshot(root);
   const codes = new Set<string>();
 
   // The token goes to the page, which keeps it in this origin's localStorage
@@ -129,7 +121,7 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
   // port on the host, agents' dev servers included, and storage is per origin.
   app.get('/login/:code', (c) => {
     const code = c.req.param('code');
-    if (!token || !codes.delete(code)) return c.text('This login link has been used or never existed.', 403);
+    if (!codes.delete(code)) return c.text('This login link has been used or never existed.', 403);
     // Only a path on this origin: a login link is never a redirect elsewhere.
     const asked = c.req.query('next') ?? '/';
     const next = asked.startsWith('/') && !asked.startsWith('//') && !asked.includes('\\') ? asked : '/';
@@ -139,7 +131,7 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
   });
 
   app.use('/api/*', async (c, next) => {
-    if (token && !same(bearer(c), token)) return c.json({ error: 'owner token required' }, 401);
+    if (!same(bearer(c), token)) return c.json({ error: 'owner token required' }, 401);
     // A change comes only from this origin's own pages.
     const origin = c.req.header('origin');
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && origin && origin !== new URL(c.req.url).origin) {
@@ -148,15 +140,15 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     await next();
   });
 
-  app.get('/api/state', (c) => c.json({ ...source.state, live: daemon !== null }));
-  app.get('/api/events', (c) => c.json(source.events(Number(c.req.query('after') ?? 0))));
+  app.get('/api/state', (c) => c.json(store.state));
+  app.get('/api/events', (c) => c.json(store.events(Number(c.req.query('after') ?? 0))));
   app.get('/api/events/stream', (c) => streamSSE(c, async (stream) => {
     let after = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0);
     const queue: ProgramEvent[] = [];
     let wake: (() => void) | null = null;
-    const off = source.subscribe((e) => { queue.push(e); wake?.(); });
+    const off = store.subscribe((e) => { queue.push(e); wake?.(); });
     stream.onAbort(() => { off(); wake?.(); });
-    for (const e of source.events(after)) {
+    for (const e of store.events(after)) {
       await stream.writeSSE({ id: String(e.seq), data: JSON.stringify(e) });
       after = e.seq;
     }
@@ -170,7 +162,7 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     }
   }));
   app.get('/api/transcript/:name', (c) => {
-    const agent = Object.values(source.state.agents).find((a) => a.name === c.req.param('name'));
+    const agent = Object.values(store.state.agents).find((a) => a.name === c.req.param('name'));
     return agent ? c.json(transcript(root, agent)) : c.json({ error: 'no such agent' }, 404);
   });
   app.get('/api/repos', (c) => c.json(repoNames(root)));
@@ -183,21 +175,19 @@ export function ownerApp(source: ReadSource, root: string, daemon: Daemon | null
     return view ? c.json(view) : c.json({ error: 'no such repository' }, 404);
   });
 
-  if (daemon) {
-    app.post('/api/program', async (c) => op(c, async () => daemon.createProgram((await body(c)).settings)));
-    app.patch('/api/settings', async (c) => op(c, async () => daemon.changeSettings(await body(c))));
-    app.post('/api/lead', async (c) => op(c, async () => daemon.startLead(await body(c))));
-    // `via` names a tool sending on the owner's behalf, so the record tells it
-    // from what the owner wrote.
-    app.post('/api/lead/say', async (c) => op(c, async () => {
-      const b = await body(c);
-      return daemon.say(b.text, typeof b.via === 'string' && b.via.trim() ? b.via.trim().slice(0, 40) : undefined);
-    }));
-    app.post('/api/lead/goal', async (c) => op(c, async () => daemon.steer((await body(c)).condition)));
-    app.post('/api/lead/resume', async (c) => op(c, async () => ({ text: await daemon.resumeLead() })));
-    app.post('/api/projects/:name/approve', async (c) => op(c, async () => daemon.approveProject(c.req.param('name'), (await body(c)).budget)));
-    app.post('/api/stop', async (c) => op(c, async () => daemon.stopAll('stopped by the owner')));
-  }
+  app.post('/api/program', async (c) => op(c, async () => daemon.createProgram((await body(c)).settings)));
+  app.patch('/api/settings', async (c) => op(c, async () => daemon.changeSettings(await body(c))));
+  app.post('/api/lead', async (c) => op(c, async () => daemon.startLead(await body(c))));
+  // `via` names a tool sending on the owner's behalf, so the record tells it
+  // from what the owner wrote.
+  app.post('/api/lead/say', async (c) => op(c, async () => {
+    const b = await body(c);
+    return daemon.say(b.text, typeof b.via === 'string' && b.via.trim() ? b.via.trim().slice(0, 40) : undefined);
+  }));
+  app.post('/api/lead/goal', async (c) => op(c, async () => daemon.steer((await body(c)).condition)));
+  app.post('/api/lead/resume', async (c) => op(c, async () => ({ text: await daemon.resumeLead() })));
+  app.post('/api/projects/:name/approve', async (c) => op(c, async () => daemon.approveProject(c.req.param('name'), (await body(c)).budget)));
+  app.post('/api/stop', async (c) => op(c, async () => daemon.stopAll('stopped by the owner')));
 
   app.use('/*', serveStatic({ root: ui, rewriteRequestPath: (p) => p }));
   app.get('*', serveStatic({ root: ui, path: 'index.html' }));

@@ -25,7 +25,7 @@ A program's agents are organized like a team: a program lead, which works out wh
 - **Real Claude Code sessions.** Workers and project leads are Agent SDK sessions. The program lead is a background session with Remote Control, so you can talk to it from the Claude app. Any agent can run in a Claude Code cloud session instead, and no credential enters the container.
 - **Hard limits, enforced:** depth, concurrency, and budgets that nest: what a lead gives its reports comes out of its own. The owner approves new projects and keeps the reserved calls the charter names.
 - **Messages and goals.** Agents message each other by name, and each works toward a goal its lead sets. Steering means changing a goal, and each lead passes a change on to the reports it concerns.
-- **An event log of everything,** in SQLite. The program's state is a fold over the log, and the owner's UI reads it live or replays a recorded run.
+- **An event log of everything,** in SQLite. The program's state is a fold over the log, and the owner's UI follows it as it grows.
 
 ![The org chart for githost: the program lead, its six workers with their models and spend, and the selected agent's details](docs/screenshots/org.dark.png)
 
@@ -49,11 +49,7 @@ pnpm daemon --root ~/.agent-programs/my-program --fixture
 
 Home offers to start the program lead with a brief and a goal. The lead proposes projects, which you approve in the UI, and from there you follow and steer it in the program lead's chat.
 
-Live runs of each milestone play the owner from a script and record their event log in `fixtures/runs/`, for a dollar or two of notional usage each. `node fixtures/live/m1.ts` runs a program lead, a project lead and two workers. To look at a recorded run:
-
-```sh
-pnpm replay fixtures/runs/m2-2026-12-09T03-15-21.jsonl    # then open http://127.0.0.1:7703
-```
+Live runs of each milestone play the owner from a script and record their event log in `fixtures/runs/`, for a dollar or two of notional usage each. `node fixtures/live/m1.ts` runs a program lead, a project lead and two workers.
 
 ## Where it stands
 

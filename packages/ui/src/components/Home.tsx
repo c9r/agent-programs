@@ -96,14 +96,12 @@ function Approval({ v, p, by }: { v: View; p: Project; by: string }) {
         <RichText class="t-prose" text={p.purpose} />
         {err && <Callout tone="danger" title="The approval didn't go through">{err}</Callout>}
       </div>
-      {v.live && (
-        <Button variant="primary" disabled={busy} onClick={async () => {
-          setBusy(true);
-          const r = await post(`/projects/${encodeURIComponent(p.name)}/approve`, {});
-          setErr(r.ok ? null : r.error ?? 'The daemon refused it.');
-          setBusy(false);
-        }}>{busy ? 'Approving…' : `Approve ${money(p.budget)}`}</Button>
-      )}
+      <Button variant="primary" disabled={busy} onClick={async () => {
+        setBusy(true);
+        const r = await post(`/projects/${encodeURIComponent(p.name)}/approve`, {});
+        setErr(r.ok ? null : r.error ?? 'The daemon refused it.');
+        setBusy(false);
+      }}>{busy ? 'Approving…' : `Approve ${money(p.budget)}`}</Button>
     </article>
   );
 }
@@ -170,10 +168,7 @@ function LandedRepo({ v, name }: { v: View; name: string }) {
   const s = v.state;
   const updates = v.events.filter((e) => e.type === 'repo.updated' && e.data.repo === name);
   const view = useFetch<RepoView>(`/api/repos/${encodeURIComponent(name)}`, updates.length);
-  // A recorded run replayed in time reads the repositories as they ended, so
-  // commits after the replay's position are left out.
-  const clock = useContext(ClockContext);
-  const main = (view?.main ?? []).filter((c) => clock.live || Date.parse(c.date) <= clock.now);
+  const main = view?.main ?? [];
   const commits = main.slice(0, LANDED_SHOWN);
   return (
     <li class="landed__repo">
@@ -331,7 +326,7 @@ export function Home({ v }: { v: View }) {
     <div class="page page--wide">
       {s.settings && lead && <Facts v={v} lead={lead} />}
 
-      {v.live && s.settings && !lead && <div class="section"><StartLead /></div>}
+      {s.settings && !lead && <div class="section"><StartLead /></div>}
 
       {pending.length > 0 && (
         <section class="section approvals" aria-label="Proposed projects">
@@ -339,7 +334,7 @@ export function Home({ v }: { v: View }) {
         </section>
       )}
 
-      {lead ? (
+      {lead && (
         <>
           <div class="section"><Pulse v={v} /></div>
           {/* Two columns for the owner's two questions: on the left, is it
@@ -363,8 +358,6 @@ export function Home({ v }: { v: View }) {
             </div>
           </div>
         </>
-      ) : !v.live && (
-        <div class="section"><Empty>No program lead in this run.</Empty></div>
       )}
     </div>
     </>

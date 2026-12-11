@@ -8,18 +8,16 @@ import { apply, emptyState, LIVE, type Agent, type ProgramEvent, type ProgramSta
 export interface View {
   state: ProgramState;
   events: ProgramEvent[];
-  live: boolean;
   connected: boolean;
   /**
-   * Who is reading: the signed-in owner of a live program, anyone reading a
-   * recorded run (the replay server asks no one to sign in), or a browser the
-   * daemon refuses, because it never signed in or the daemon has restarted
-   * since and minted a new token.
+   * Who is reading: the signed-in owner, or a browser the daemon refuses,
+   * because it never signed in or the daemon has restarted since and minted a
+   * new token.
    */
-  access: 'checking' | 'owner' | 'recorded' | 'signed-out';
+  access: 'checking' | 'owner' | 'signed-out';
 }
 
-let view: View = { state: emptyState(), events: [], live: false, connected: false, access: 'checking' };
+let view: View = { state: emptyState(), events: [], connected: false, access: 'checking' };
 const listeners = new Set<() => void>();
 let started = false;
 let pending = false;
@@ -64,9 +62,7 @@ async function check(): Promise<boolean> {
     notify();
     return false;
   }
-  const s = await r.json();
-  view.live = Boolean(s.live);
-  view.access = view.live ? 'owner' : 'recorded';
+  view.access = 'owner';
   notify();
   return true;
 }
@@ -75,16 +71,6 @@ async function start(): Promise<void> {
   if (started) return;
   started = true;
   if (!(await check().catch(() => true))) return;
-  // ?static loads the log once, for screenshots and for reading a recorded run
-  // without a stream.
-  if (new URLSearchParams(location.search).has('static')) {
-    api('/api/events').then((r) => r.json()).then((events: ProgramEvent[]) => {
-      for (const e of events) { apply(view.state, e); view.events.push(e); }
-      view.connected = true;
-      notify();
-    }).catch(() => {});
-    return;
-  }
   void stream();
 }
 
@@ -171,16 +157,6 @@ export function money(n: number): string {
   if (n === 0) return '$0';
   if (n < 0.01) return '<$0.01';
   return `$${n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/**
- * When the page reads time from: now in a live program, the last event in a
- * recorded run.
- */
-export function clockOf(v: View, now: number): { live: boolean; now: number } {
-  if (v.live) return { live: true, now };
-  const last = v.events[v.events.length - 1];
-  return { live: false, now: last ? Date.parse(last.ts) : now };
 }
 
 /**

@@ -146,7 +146,7 @@ export function Pulse({ v }: { v: View }) {
               <g class="pulse__axis" transform={`translate(0 ${laneH * (lanes.length + 1) + 15})`}>
                 {axis.map((t) => <text x={x(t)} text-anchor="middle">{tickLabel(t, step)}</text>)}
               </g>
-              {clock.live && <line class="pulse__now" x1={width - 0.75} x2={width - 0.75} y1={0} y2={laneH * (lanes.length + 1)} />}
+              <line class="pulse__now" x1={width - 0.75} x2={width - 0.75} y1={0} y2={laneH * (lanes.length + 1)} />
               {hover !== null && <line class="pulse__hover" x1={hover} x2={hover} y1={0} y2={laneH * (lanes.length + 1)} />}
             </svg>
           )}

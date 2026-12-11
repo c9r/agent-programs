@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'preact/hooks';
 import { LIVE, agentByName, programLead, reportsOf, type Agent, type ProgramState } from '@ap/shared';
 import { Button, ClockContext, Empty, Expandable, Icon, InlineText, ListFoot, Meter, RichText, StatusDot, Tabs, Time, ViewBar } from '../design/index.ts';
 import { ROLE, STATE_WORD, given, money, nameOf, type View } from '../lib/program.ts';
-import { asOf, toolCall, useTranscripts, type TranscriptState } from '../lib/doing.ts';
+import { toolCall, useTranscripts, type TranscriptState } from '../lib/doing.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { activityOf, type Activity } from '../lib/pulse.ts';
 import { AgentLink, DoingLine, ModelBadge, Names } from './bits.tsx';
@@ -52,7 +52,7 @@ const SHOWN = 40;
  */
 function Transcript({ a, t: read }: { a: Agent; t: TranscriptState | undefined }) {
   const [all, setAll] = useState(false);
-  const t = asOf(read, useContext(ClockContext));
+  const t = read;
   if (a.backend === 'cloud') {
     return <Empty>A cloud agent's transcript lives in its session at claude.ai, not on this machine.{a.url && <> <a class="link" href={a.url} target="_blank" rel="noreferrer">Open it</a>.</>}</Empty>;
   }
@@ -237,7 +237,7 @@ export function Org({ v, selected, tab }: { v: View; selected?: string; tab?: st
           <section class="org-tree" aria-label="Org chart">
             <div class="org-tree__head t-meta">
               <span class="org-tree__owner"><StatusDot state="owner" />owner</span>
-              <span class="org-tree__axis"><span>{to - from >= 86_400_000 ? '−24h' : 'start'}</span><span>{clock.live ? 'now' : 'end'}</span></span>
+              <span class="org-tree__axis"><span>{to - from >= 86_400_000 ? '−24h' : 'start'}</span><span>now</span></span>
               <span class="org-tree__spend">spent</span>
             </div>
             <ul class="org-tree__group org-tree__group--root" role="list">

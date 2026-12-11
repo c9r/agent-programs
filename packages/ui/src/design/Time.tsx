@@ -2,26 +2,24 @@ import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 
 /**
- * When the page reads time from. In a live program that is now, and times read
- * as "4m ago". In a recorded run "now" means nothing, so times read as the
- * clock time they happened, with the date where it isn't the run's last.
+ * Now, as the page reads it, ticking so that "4m ago" stays true.
  */
-export interface Clock { live: boolean; now: number }
-export const ClockContext = createContext<Clock>({ live: true, now: Date.now() });
+export interface Clock { now: number }
+export const ClockContext = createContext<Clock>({ now: Date.now() });
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 export type TimeStyle = 'relative' | 'clock' | 'clock-seconds' | 'time';
 
 /**
- * relative: "4m ago" when live, else the clock. clock: "11:52 PM", with the
+ * relative: "4m ago" within the day, else the clock. clock: "11:52 PM", with the
  * date when it isn't the reference day. clock-seconds: the same, to the second,
  * for logs. time: the clock alone, for lists grouped under dates.
  */
 export function formatTime(ts: string, clock: Clock, style: TimeStyle): string {
   const t = new Date(ts);
   const ref = new Date(clock.now);
-  if (style === 'relative' && clock.live) {
+  if (style === 'relative') {
     const s = Math.max(0, Math.round((clock.now - t.getTime()) / 1000));
     if (s < 45) return 'just now';
     if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m ago`;
@@ -33,14 +31,14 @@ export function formatTime(ts: string, clock: Clock, style: TimeStyle): string {
 }
 
 /**
- * A day, as a heading over the times under it: "Today", "Yesterday" or "Dec 8"
- * live; "Dec 8" in a recorded run.
+ * A day, as a heading over the times under it: "Today", "Yesterday" or
+ * "Tue, Dec 8".
  */
 export function dayLabel(ts: string, clock: Clock): string {
   const t = new Date(ts);
   const ref = new Date(clock.now);
-  if (clock.live && sameDay(t, ref)) return 'Today';
-  if (clock.live && sameDay(t, new Date(clock.now - 86_400_000))) return 'Yesterday';
+  if (sameDay(t, ref)) return 'Today';
+  if (sameDay(t, new Date(clock.now - 86_400_000))) return 'Yesterday';
   return t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 

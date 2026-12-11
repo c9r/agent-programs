@@ -144,18 +144,6 @@ export function useTranscripts(agents: Agent[]): Map<string, TranscriptState> {
   return out;
 }
 
-/**
- * A transcript as of the page's clock. A live program's transcript can't run
- * ahead of it, but a recorded run replayed in time reads the transcript as it
- * ended, so entries past the replay's position are cut.
- */
-export function asOf(t: TranscriptState | undefined, clock: { live: boolean; now: number }): TranscriptState | undefined {
-  if (!t || t.status !== 'read' || clock.live) return t;
-  const until = new Date(clock.now).toISOString();
-  const entries = t.entries.filter((e) => !e.ts || e.ts <= until);
-  return entries.length ? { status: 'read', entries } : { status: 'absent' };
-}
-
 /** The newer of the transcript's answer and the platform's. */
 export function doingOf(v: View, a: Agent, t: TranscriptState | undefined): Doing | null {
   const fromT = t?.status === 'read' ? fromTranscript(t.entries) : null;
