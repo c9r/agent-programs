@@ -1,0 +1,40 @@
+{
+  "run": "template-2026-12-11T18-08-06",
+  "root": "~/.agent-programs/runs/template-2026-12-11T18-08-06",
+  "finished": true,
+  "minutes": 9.05,
+  "agents": [
+    "lead (program-lead, opus, lead) under owner: stopped, $0.983"
+  ],
+  "messagesToOwner": [],
+  "ownerActions": [
+    "program.created",
+    "agent.spawned",
+    "goal.set"
+  ],
+  "totalSpend": 0.983,
+  "finishedWithinHour": true,
+  "started": [
+    "lead: program-lead, opus"
+  ],
+  "refused": [],
+  "branches": [
+    "main ec6c24b program: make the template the program's own",
+    "worktree-lead-first-hour ec6c24b program: make the template the program's own"
+  ],
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "lessons/inherited.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "programMainLog": "0e9ec18 platform: program: founded from the template\n\n\n .claude-plugin/marketplace.json                |   5 +\n .claude/cloud.sh                               |  42 +++++\n .claude/settings.json                          |  39 +++++\n CHARTER.md                                     |  22 +++\n CLAUDE.md                                      |   7 +\n START.md                                       |  35 ++++\n STRUCTURES.md                                  |  45 ++++++\n charters/README.md                             |   9 ++\n charters/business-development.md               |  34 ++++\n charters/marketing.md                          |  34 ++++\n charters/model-development.md                  |  35 ++++\n charters/research.md                           |  34 ++++\n charters/sales.md                              |  34 ++++\n charters/software.md                           |  33 ++++\n lessons/inherited.md                           |  57 +++++++\n plugins/program-mod/.claude-plugin/plugin.json |   5 +\n plugins/program-mod/hooks/hooks.json           |   1 +\n plugins/program-mod/hooks/register.ts          | 216 +++++++++++++++++++++++++\n roles/program-lead.md                          |  32 ++++\n roles/project-lead.md                          |  29 ++++\n roles/worker.md                                |  26 +++\n 21 files changed, 774 insertions(+)\nec6c24b lead: program: make the template the program's own\nDelete charters/, START.md and STRUCTURES.md; cut lessons to the seven\nthat hold for a one-writer package; adapt the three roles to pkg's\ntest-and-land practice; add STATUS.md and DECISIONS.md. The charter is\nkept as the owner wrote it. DECISIONS.md records what was kept, changed\nand cut, and why, including when to bring the cut parts back.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01V6KSLQREvfS4c7Ma9wboxM\n\n\n CLAUDE.md                        |  4 ++--\n DECISIONS.md                     | 28 +++++++++++++++++++++++\n START.md                         | 35 -----------------------------\n STATUS.md                        |  7 ++++++\n STRUCTURES.md                    | 45 -------------------------------------\n charters/README.md               |  9 --------\n charters/business-development.md | 34 ----------------------------\n charters/marketing.md            | 34 ----------------------------\n charters/model-development.md    | 35 -----------------------------\n charters/research.md             | 34 ----------------------------\n charters/sales.md                | 34 ----------------------------\n charters/software.md             | 33 ---------------------------\n lessons/inherited.md             | 48 +++++++++-------------------------------\n roles/program-lead.md            |  3 ++-\n roles/project-lead.md            |  2 +-\n roles/worker.md                  |  2 +-\n 16 files changed, 52 insertions(+), 335 deletions(-)",
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

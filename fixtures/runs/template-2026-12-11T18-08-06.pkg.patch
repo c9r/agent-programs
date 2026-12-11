@@ -1,0 +1,61 @@
+commit 9cce5e6407bf9d661845a3270be9fd680f419c94
+Author: lead <lead@agents.invalid>
+Date:   Fri Dec 11 10:09:34 2026 -0800
+
+    pkg: slugify
+    
+    Lowercase words joined by single dashes. A word is a run of Unicode
+    letters or digits; accents are stripped first (NFKD), so non-Latin
+    scripts survive and Latin text comes out ASCII.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01V6KSLQREvfS4c7Ma9wboxM
+
+diff --git a/src/index.ts b/src/index.ts
+index ee5559e..00dbc61 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -2,3 +2,17 @@
+ export function capitalize(s: string): string {
+   return s.charAt(0).toUpperCase() + s.slice(1);
+ }
++
++/**
++ * Returns `s` as a URL slug: its words in lower case, joined by single dashes.
++ * A word is a run of letters or digits; everything else separates words.
++ * Accents are dropped first, so "Crème brûlée" becomes "creme-brulee".
++ */
++export function slugify(s: string): string {
++  const words = s
++    .normalize('NFKD')
++    .replace(/\p{M}/gu, '')
++    .toLowerCase()
++    .match(/[\p{L}\p{N}]+/gu);
++  return words ? words.join('-') : '';
++}
+diff --git a/test/index.test.ts b/test/index.test.ts
+index bcac1ba..2036e1c 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -1,8 +1,20 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { capitalize } from '../src/index.ts';
++import { capitalize, slugify } from '../src/index.ts';
+ 
+ test('capitalize', () => {
+   assert.equal(capitalize('pkg'), 'Pkg');
+   assert.equal(capitalize(''), '');
+ });
++
++test('slugify', () => {
++  assert.equal(slugify('Hello World'), 'hello-world');
++  assert.equal(slugify('  Hello,   World!  '), 'hello-world');
++  assert.equal(slugify('already-a-slug'), 'already-a-slug');
++  assert.equal(slugify('snake_case and--dashes'), 'snake-case-and-dashes');
++  assert.equal(slugify('Version 2.0 Release'), 'version-2-0-release');
++  assert.equal(slugify('Crème Brûlée'), 'creme-brulee');
++  assert.equal(slugify('東京 Tower'), '東京-tower');
++  assert.equal(slugify('!!!'), '');
++  assert.equal(slugify(''), '');
++});

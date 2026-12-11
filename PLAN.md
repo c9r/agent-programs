@@ -129,7 +129,7 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 - `spawn` takes a role, by default `project-lead` or `worker`, and refuses one with no file on `main`. Each session's prompt is its role from `main`, without its front matter, read again after each compaction, then a platform part no role can drop: the tools, messages, budgets, branches, the sandbox and the browser. The template's roles no longer repeat those facts.
 - A program with no `roles/` on `main`, such as githost, keeps the platform's guides it started with, in `packages/daemon/guides/without-roles/`.
 
-Next: the live run of a fresh fixture program from the template (notebooks/build.md), and what its lead's first hour says about the template.
+**Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. Not yet run live: an agent started in a role the program defined, and a template met by a program large enough to keep its structures.
 
 ## Evaluation: the program-eval
 
