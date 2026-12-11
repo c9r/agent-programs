@@ -39,7 +39,7 @@ export function Messages({ v, agent }: { v: View; agent?: string }) {
       <div class="messages-bar">
         <label class="search">
           <Icon name="search" size="sm" />
-          <input class="input" type="search" placeholder="Search the messages" value={query} aria-label="Search the messages"
+          <input class="input" type="search" placeholder="Search" value={query} aria-label="Search the messages"
             onInput={(e) => { setQuery((e.target as HTMLInputElement).value); setShown(PAGE); }} />
         </label>
         <select class="input messages-bar__who" aria-label="Whose messages" value={who ?? ''}

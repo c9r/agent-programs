@@ -114,9 +114,6 @@
     --text-prose-sm: 15.5px;
     --text-lg: 16.5px;
     --text-xl: 19px;
-    --text-2xl: 24px;
-    --text-3xl: 34px;
-    --text-display: 52px;
     --leading-tight: 1.15;
     --leading-snug: 1.38;
     --leading-normal: 1.5;
@@ -124,11 +121,8 @@
     --weight-normal: 400;
     --weight-medium: 500;
     --weight-strong: 600;
-    --weight-display: 450;
     --tracking-label: 0.06em;
     --tracking-heading: -0.012em;
-    --tracking-display: -0.025em;
-    --tracking-figure: -0.02em;
     /* Mono reads larger than the text around it; set inline, it shrinks. */
     --mono-scale: 0.88em;
     --code-scale: 0.84em;
@@ -204,12 +198,10 @@
     --size-pulse-axis: 22px;
     --size-lane: 120px;
     --size-mark: 6px;
-    --size-dot-lg: 11px;
-    --size-halo-lg: 7px;
     --size-figure-min: 240px;
-    --size-search-min: 180px;
+    --size-search-min: 120px;
     --size-search: 320px;
-    --size-select-min: 140px;
+    --size-select-min: 120px;
     /* Strokes in a drawing, unitless as SVG takes them. */
     --stroke-hair: 1;
     --stroke-line: 1.25;
