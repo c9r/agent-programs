@@ -32,6 +32,8 @@ Every one of those principles rests on judgment, and judgment is the thing a hie
 
 It can't be fixed with a rule, because "use judgment" decreed is one more rule, forgotten at the first compaction or obeyed literally. It has to be understood: the platform makes the case, with its reasons and its evidence, in what every agent reloads every session and after every compaction (its role guide, in the system prompt, and its program's charter), and writes those as purpose and reasons rather than prohibitions. Whoever briefs, steers or relays does the same: pass on what was noticed and why, not authority. Keeping judgment alive through the hierarchy is part of the platform's job, as much as enforcing its limits.
 
+Judgment also decides where a decision is made. The agents lower down are often better placed: they can see the work. A call made too high up is the same failure as deference, in the other direction; on githost the design calls were made by leads through rules, and the page improved when a designer made them. Each level judges which calls need its vantage (what crosses projects, what the program is for, what to spend) and hands the rest down with the purpose and the reasons, as the owner does with the program lead.
+
 ## Structure
 
 ### A program is a collection of Claude Code projects
