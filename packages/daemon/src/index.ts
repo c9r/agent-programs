@@ -156,7 +156,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const liveness = setInterval(() => void daemon.reviveQuiet(QUIET_MS, watchedSince), 30_000);
   // What agents' commands leave running, which only the platform can see and
   // stop. Scripted runs start no agent processes.
+  // And, once an agent has ended and nothing of its runs, the disk its folder
+  // holds that can be rebuilt or recovered.
   if (!opts.scripts) daemon.processes = new MachineProcesses(ws.agents);
+  daemon.folders = ws;
   let sweeping = false;
   const sweeper = setInterval(() => {
     if (sweeping) return;

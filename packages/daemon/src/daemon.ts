@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   LIVE, agentByName, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
@@ -7,7 +8,8 @@ import {
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
-import { allOf, strays, type Processes } from './processes.ts';
+import { allOf, strays, type Processes, type Snapshot } from './processes.ts';
+import { GRACE_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RETIRED_GRACE_MS, freeBytes, reclaim, type AgentFolders } from './reclaim.ts';
 import { frontMatter } from './roles.ts';
 import { currentOwnerSource, type Store } from './store.ts';
 
@@ -230,6 +232,78 @@ export class Daemon implements Platform {
         },
       });
     }
+    // Then the disk of agents that ended with nothing running. An agent whose
+    // processes were just ended had them in this reading, and waits for the next.
+    await this.reclaimDisk(snap);
+  }
+
+  /** Agents' folders, which the daemon reclaims disk from once their agents have ended. */
+  folders: AgentFolders | null = null;
+  /** Free space on the volume holding a folder; a test says otherwise. */
+  freeSpace: (dir: string) => Promise<number> = freeBytes;
+  /** Each agent's folder being reclaimed now, which its next session waits for. */
+  private readonly reclaiming = new Map<AgentId, Promise<void>>();
+  /**
+   * When each ended agent ended, by the log, and the ended agents whose folders
+   * were reclaimed since: read from the log once, then from where it was left.
+   */
+  private ends: { seq: number; at: Map<AgentId, number>; done: Set<AgentId> } | null = null;
+
+  /**
+   * Reclaims the disk an ended agent's folder holds that can be rebuilt or
+   * recovered (`reclaim`), once none of its processes is running in `snap`
+   * and a grace period has passed since it ended. On one machine, dozens of
+   * agents' build output fills the disk within days, and only the platform
+   * knows when an agent has ended and has nothing running. Each folder is
+   * reclaimed once per end, and recorded when anything was removed or a clone
+   * kept for its work.
+   */
+  async reclaimDisk(snap: Snapshot, now = Date.now()): Promise<void> {
+    if (!this.folders) return;
+    const ends = (this.ends ??= { seq: 0, at: new Map(), done: new Set() });
+    for (const e of this.store.events(ends.seq)) {
+      ends.seq = e.seq;
+      const ended = e.type === 'agent.stopped' || e.type === 'agent.retired' || (e.type === 'agent.state' && e.data.state === 'failed');
+      if (ended) {
+        ends.at.set(e.data.id, Date.parse(e.ts));
+        ends.done.delete(e.data.id);
+      } else if (e.type === 'agent.resumed') {
+        ends.at.delete(e.data.id);
+        ends.done.delete(e.data.id);
+      } else if (e.type === 'disk.reclaimed') {
+        ends.done.add(e.data.id);
+      }
+    }
+    const pressed = (await this.freeSpace(this.folders.agents)) < PRESSURE_BYTES;
+    for (const a of Object.values(this.state.agents)) {
+      if (LIVE.has(a.state) || a.backend === 'cloud' || ends.done.has(a.id)) continue;
+      const ended = ends.at.get(a.id);
+      const grace = pressed ? PRESSED_GRACE_MS : a.state === 'retired' ? RETIRED_GRACE_MS : GRACE_MS;
+      if (ended === undefined || now - ended < grace) continue;
+      if (allOf(snap, a.name).length) continue;
+      // Once per end, even when it fails: retrying every minute would only
+      // repeat the failure, which the daemon's own log keeps.
+      ends.done.add(a.id);
+      const pass = this.reclaimFolder(a).catch((err) => console.error(`reclaiming ${a.name}'s folder failed`, err));
+      this.reclaiming.set(a.id, pass);
+      try {
+        await pass;
+      } finally {
+        this.reclaiming.delete(a.id);
+      }
+    }
+  }
+
+  private async reclaimFolder(a: Agent): Promise<void> {
+    const folders = this.folders!;
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)) return;
+    const root = join(folders.agents, a.name);
+    if (!existsSync(root)) return;
+    const before = await this.freeSpace(root);
+    const { removed, kept } = await reclaim(root, ['program', ...folders.deliverables()], (repo) => join(folders.repos, `${repo}.git`), () => !LIVE.has(this.agent(a.id).state));
+    if (!removed.length && !kept.length) return;
+    const after = await this.freeSpace(root);
+    this.store.append('daemon', { type: 'disk.reclaimed', data: { id: a.id, removed, kept, free: { before, after } } });
   }
 
   private backendFor(kind: Backend): SessionBackend {
@@ -543,6 +617,9 @@ export class Daemon implements Platform {
   }
 
   private async launch(agent: Agent, resume: boolean): Promise<void> {
+    // A pass over its folder finishes first, and stops at its next step now
+    // that the agent is live: the session then clones what it took.
+    await this.reclaiming.get(agent.id);
     const kind = this.forceBackend ?? agent.backend;
     // Every new session gets a token of its own, so one it replaces can't take
     // the agent's messages or act for it. A resumed cloud session is the same

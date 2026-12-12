@@ -126,7 +126,9 @@ export class Transcripts {
   private folders(agent: Agent, listing: string[]): string[] {
     const cwd = join(this.root, 'agents', agent.name, 'program');
     const names = new Set([projectFolder(cwd)]);
-    try { names.add(projectFolder(realpathSync(cwd))); } catch { /* no clone yet */ }
+    // Resolved through the agent's folder, which outlives a clone the platform
+    // reclaimed.
+    try { names.add(projectFolder(join(realpathSync(join(this.root, 'agents', agent.name)), 'program'))); } catch { /* no folder yet */ }
     return listing.filter((d) => [...names].some((n) => d === n || d.startsWith(`${n}--claude-worktrees-`)));
   }
 

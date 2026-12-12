@@ -38,11 +38,35 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       const tip = <><code>{e.data.after.slice(0, 7)}</code>{e.data.subject ? <> · <span class="t-secondary"><InlineText text={e.data.subject} /></span></> : null}</>;
       return curated ? <>{by} landed {tip} on <code>{e.data.repo}:{b}</code></> : <>{by} pushed <code>{e.data.repo}:{b}</code> at {tip}</>;
     }
+    case 'disk.reclaimed': {
+      const { removed, kept } = e.data;
+      const what = [
+        ...removed.filter((r) => r.kind === 'build').map((r) => r.path),
+        ...(removed.some((r) => r.kind === 'tmp') ? ['its temporary files'] : []),
+        ...removed.filter((r) => r.kind === 'clone').map((r) => `its ${r.path} clone`),
+      ];
+      const shown = what.length > 4 ? [...what.slice(0, 3), `${what.length - 3} more`] : what;
+      return (
+        <>
+          {removed.length
+            ? <>The platform reclaimed {size(removed.reduce((n, r) => n + r.bytes, 0))} from <AgentLink name={nameOf(s, e.data.id)} />'s folder: {shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0]}.</>
+            : <>The platform left <AgentLink name={nameOf(s, e.data.id)} />'s folder as it was.</>}
+          {kept.map((k) => <Fragment key={k.path}> It kept <code>{k.path}</code>, which holds {k.reason}.</Fragment>)}
+        </>
+      );
+    }
     case 'agent.state':
       return e.data.state === 'failed' ? <><AgentLink name={nameOf(s, e.data.id)} /> failed: {e.data.reason}</> : null;
     default:
       return null;
   }
+}
+
+/** A size on disk, as du counts it. */
+function size(bytes: number): string {
+  if (bytes >= 2 ** 30) return `${(bytes / 2 ** 30).toFixed(1)} GB`;
+  if (bytes >= 2 ** 20) return `${Math.round(bytes / 2 ** 20)} MB`;
+  return `${Math.max(1, Math.round(bytes / 2 ** 10))} KB`;
 }
 
 /**

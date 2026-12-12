@@ -296,6 +296,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     case 'repo.updated':
     case 'prompt.composed':
     case 'transcript.kept':
+    case 'disk.reclaimed':
       break;
   }
   return s;

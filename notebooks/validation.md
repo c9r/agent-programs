@@ -525,3 +525,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **What was there:** githost's agents had written about thirty such notes since December 9 (the lead's "judgment-not-rules", "program-repo-branches" and "github-mirror", code-lead's "landing-order-before-go", ci-runner's "stop-gates-with-term", and so on), and the cadence lead wrote one on the owner's publication answer. Each loads into every later session whose folder has the same path, so an agent revived or replaced under the same name reads its predecessor's private notes, and no other agent, supervisor or owner sees them.
 
 **Means:** auto-memory is a second, private memory beside the program repository, written outside the agent's sandbox. It hides from the record what an agent believes it learned, and it confounds githost's test of whether the program repository works as memory, since a successor under the same name inherits notes the repository never held. Every session's settings now turn it off (`Workspace.settings`). githost's agents keep theirs until the program restarts on this code; the notes already written stay where they are, as evidence. *Reverse if:* Claude Code lets the memory folder be set inside the agent's own folder (`autoMemoryDirectory`) and the program wants per-agent notes there, in view.
+
+## E31. Deleting a file APFS cloned frees nothing, and pnpm's `node_modules` here are clones of its store
+
+*December 11, 2026. Measured on the owner's machine, with githost running, by `df -k` around each deletion, in this repository's worktree.*
+
+- **pnpm's files:** every file under this repository's `node_modules/.pnpm` had a link count of 1, so pnpm 12 cloned them from its store (`~/Library/pnpm/store/v11`) rather than hard-linking them. du counted the tree at 927 MB.
+- **Deleting it:** five times, each time reinstalled in 2 seconds from the store. Free space moved by −399, +36, −145, +191 and +94 MB, against back-to-back readings that differed by up to 1 MB with nothing deleted. So nowhere near du's 927 MB: what the deletion freed was lost in other agents' writes during it.
+- **A clone alone:** a 512 MiB file of random bytes and its `cp -c` clone. Deleting the clone moved free space by −1 MB; deleting the original then freed 513 MiB.
+
+**Means:** reclaiming an agent's pnpm `node_modules` frees little on this machine, though it costs nothing to rebuild; its Rust `target/`, which the agent's own compiler wrote, frees in full. So `disk.reclaimed` reports du's size for each thing removed and the volume's free space before and after, and claims no total freed (design.md, Disk). *Reverse if:* pnpm's import method or the volume changes, so `node_modules` holds copies or hard links.

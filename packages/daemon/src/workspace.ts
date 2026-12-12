@@ -1,9 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '@ap/shared';
+import type { Heads } from './reclaim.ts';
 import { ROLE_NAME, frontMatter } from './roles.ts';
 
 /** The program-mod's plugin directory, which local sessions load directly. */
@@ -264,7 +265,10 @@ done
     ].join('\n'), { mode: 0o600 });
     const clone = (repo: string): string => {
       const dir = join(root, repo);
-      if (!existsSync(dir)) git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
+      if (!existsSync(dir)) {
+        git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
+        restoreHeads(dir, join(root, '.session', 'reclaimed', `${repo}.json`));
+      }
       git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
       return dir;
     };
@@ -398,6 +402,44 @@ done
         ...((this.reach.web ?? true) ? { enableWeakerNetworkIsolation: true } : {}),
       },
     };
+  }
+}
+
+/**
+ * Puts a fresh clone back on the branches the clone it replaces had, as
+ * `reclaim` recorded them when it removed that one: every local branch whose
+ * commit the clone has, and HEAD where it was. A branch whose commit lives only
+ * under `refs/archive/` isn't fetched, and stays where the clone put it. The
+ * record goes once used, so a later clone starts from `main` again.
+ */
+function restoreHeads(dir: string, record: string): void {
+  if (!existsSync(record)) return;
+  try {
+    const { head, commit, branches } = JSON.parse(readFileSync(record, 'utf8')) as Heads;
+    const has = (sha: string): boolean => {
+      try {
+        git(dir, 'cat-file', '-e', `${sha}^{commit}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // The branch checked out, which `git branch --force` can't move.
+    let on: string | null = git(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD');
+    if (head && branches[head] && has(branches[head])) {
+      git(dir, 'checkout', '--quiet', '--no-track', '-B', head, branches[head]);
+      on = head;
+    } else if (!head && commit && has(commit)) {
+      git(dir, 'checkout', '--quiet', '--detach', commit);
+      on = null;
+    }
+    for (const [name, sha] of Object.entries(branches)) {
+      if (name !== on && has(sha)) git(dir, 'branch', '--quiet', '--force', '--no-track', name, sha);
+    }
+  } catch (err) {
+    console.error(`restoring the branches of ${dir} failed`, err);
+  } finally {
+    rmSync(record, { force: true });
   }
 }
 
