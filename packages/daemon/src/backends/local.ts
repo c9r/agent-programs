@@ -102,8 +102,11 @@ export class LocalBackend implements SessionBackend {
       }
     })();
     // A resumed session sends nothing until its mod delivers something, so
-    // don't wait for init.
-    if (!spec.resume) await ready;
+    // don't wait for init. Nothing awaits its start then, and one stopped
+    // before it starts must not end the daemon with an unhandled rejection:
+    // its end is reported above.
+    if (spec.resume) ready.catch(() => {});
+    else await ready;
   }
 
   async stop(agent: Agent): Promise<void> {
