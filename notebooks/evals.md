@@ -439,6 +439,17 @@ The owner's side's own record needed the same checking as the program's. This no
 - **Run listed and unlisted readers together,** and read windows chosen at random as well as where the owner looked.
 - **Cost:** about 1.5 million tokens for six readers, of the order of one pass over the record's messages and transcripts in this notebook's table, and around one percent of the program's spend. The owner's part is reading the review and settling the weighting disagreements, which `calibration.md` lists.
 
+## December 12, later: the record's gaps closed
+
+Four of the six gaps "What the record still lacks" lists are closed. Each is now something the log records (notebooks/design.md, Event log), shown live in `fixtures/runs/record-smoke-2026-12-12T22-47-12/`, a Haiku program on the test fixture:
+- **The lead's side of the conversation.** Each response of the lead's model that has text is the lead's `message.sent` to the owner, with `inSession`. Reading githost's lead transcripts for it found a gap in the owner's side too: what the owner typed while the lead was mid-turn is a `queued_command` attachment, not a user entry, and 54 of about 340 typed messages had never reached the log. They do now.
+- **One clock.** A message read from a transcript carries `sentAt`, when it was sent by the session's clock, beside `ts`, when the platform read it. Live, the owner's messages were sent 6 s before the platform read them. On githost, 76 were sent more than a second before Claude Code even wrote the entry, the longest 191 s, because they waited for the lead's turn to end.
+- **When an agent last acted:** `lastActed` in the state, in `status` and on the agent's panel. Live, it showed the worker 17 s since its last act while its 45 s command ran, with its state still `working`.
+- **Whether a message was read:** `inbox.seen` names the first model response made with an item in context, the owner's typed messages included. Delivered without seen now means the model was never asked again. Live, the platform's acknowledgement of a mid-turn delivery arrived 17 s after the model had answered it, so `inbox.delivered`'s time is the later one.
+- **Budgets:** `budgets` on every fund, pause, stop and resume records the agent's, its supervisor's and its project's state after the change.
+
+A daemon on this code reads every kept transcript again once, so githost's log gains its history at its next restart. Still open: the machine's process table, and what only the owner's side can write (intent lines, verdicts tied to SHAs, phase snapshots).
+
 ## Sources outside this repository
 
 - Backlund and Petersson, [Vending-Bench: A Benchmark for Long-Term Coherence of Autonomous Agents](https://arxiv.org/abs/2502.15840), Andon Labs, 2025.

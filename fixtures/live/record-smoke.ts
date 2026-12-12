@@ -57,7 +57,7 @@ await d.daemon.startLead({
   name: 'lead', model: 'haiku',
   brief: [
     'This is a live check of the platform. Keep everything you write to one short sentence. In order:',
-    '1. Spawn one worker named w1, model haiku, budget 0.5, goal "You have sent your supervisor a message containing DONE.", with this brief: "Run `sleep 45` with Bash in the foreground. Then send your supervisor one message that says DONE, with any word a later message asks you to include. Then end your turn."',
+    '1. Spawn one worker named w1, model haiku, budget 0.5, goal "You have sent your supervisor a message containing DONE.", with this brief: "Run `node -e \"setTimeout(() => console.log(\'waited\'), 45000)\"` with Bash in the foreground (not in the background). Then send your supervisor one message that says DONE, with any word a later message asks you to include. Then end your turn."',
     '2. Right after spawning it, send w1 this message: "Also include the word KIWI in your DONE message."',
     '3. End your turn. The owner may type to you directly in this session: answer the owner here, in your session, not with send.',
     '4. When w1\'s DONE message arrives: fund w1 with 0.25, then stop w1, then resume w1 with 0.1, then stop w1 again. Then write CYCLE DONE here in your session and end your turn.',
@@ -67,20 +67,31 @@ await d.daemon.startLead({
 const lead = () => agentByName(d.daemon.state, 'lead')!;
 const w1 = () => agentByName(d.daemon.state, 'w1');
 
-/** Types `text` into the lead's background session as a person would, in `claude attach`, and leaves the session running. */
+/**
+ * Types `text` into the lead's background session as a person would, in
+ * `claude attach`, and leaves the session running. The screen is read the
+ * whole time: an attach whose output nobody reads stops at "Attaching…".
+ */
+const typing = join(root, 'type.exp');
+writeFileSync(typing, `
+  set claude [lindex $argv 0]
+  set short [lindex $argv 1]
+  set text [lindex $argv 2]
+  set stty_init "rows 40 columns 120"
+  log_user 0
+  spawn $claude attach $short
+  set timeout 12
+  expect { -re "NEVERMATCHES" {} timeout {} eof { exit 2 } }
+  send -- $text
+  set timeout 2
+  expect { -re "NEVERMATCHES" {} timeout {} eof { exit 3 } }
+  send "\\r"
+  set timeout 6
+  expect { -re "NEVERMATCHES" {} timeout {} eof { exit 4 } }
+`);
 function type(text: string): void {
-  const short = lead().sessionId!.slice(0, 8);
   const claude = spawnSync('which', ['claude'], { encoding: 'utf8' }).stdout.trim();
-  const script = `
-    set timeout 30
-    spawn {${claude}} attach ${short}
-    sleep 8
-    send -- {${text}}
-    sleep 1
-    send "\\r"
-    sleep 4
-  `;
-  const r = spawnSync('expect', ['-c', script], { env: scrubbed(), encoding: 'utf8' });
+  const r = spawnSync('expect', [typing, claude, lead().sessionId!.slice(0, 8), text], { env: { ...scrubbed(), TERM: 'xterm-256color' }, encoding: 'utf8' });
   log(`typed into the lead's session (expect exit ${r.status}): ${text}`);
 }
 
@@ -103,7 +114,7 @@ log(`lead answered in its session: ${await until(() => said().length >= 1 && typ
 
 // Then typed while it runs a command: the second message enters the running turn.
 await until(() => lead().state === 'idle', 180_000);
-type('Owner here. Run sleep 25 with Bash, then tell me in one sentence the word in my next message.');
+type('Owner here. Run this with Bash in the foreground: node -e "setTimeout(() => 0, 40000)". Then tell me in one sentence the word in my next message.');
 await until(() => lead().state === 'working', 30_000);
 await new Promise((r) => setTimeout(r, 6000));
 type('Owner here. The word is PEAR.');

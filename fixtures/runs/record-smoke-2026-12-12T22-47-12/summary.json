@@ -1,0 +1,251 @@
+{
+  "name": "record-smoke-2026-12-12T22-47-12",
+  "root": "~/.agent-programs/runs/record-smoke-2026-12-12T22-47-12",
+  "conversation": [
+    {
+      "from": "lead",
+      "to": [
+        "owner"
+      ],
+      "sentAt": "2026-12-12T22:47:43.105Z",
+      "ts": "2026-12-12T22:47:45.268Z",
+      "kind": "7e6f1101-23a4-4d31-9fa7-aa796eb1bd93",
+      "text": "Spawned w1 and sent it the KIWI message; it has not reported DONE yet, so I'm waiting before funding, stopping, and resuming it."
+    },
+    {
+      "from": "owner",
+      "to": [
+        "lead"
+      ],
+      "sentAt": "2026-12-12T22:48:12.285Z",
+      "ts": "2026-12-12T22:48:18.671Z",
+      "kind": "cdda8dd7-d4ea-4a53-b61b-13dcdea3579a",
+      "text": "Owner here. In one sentence, what is w1 doing right now?"
+    },
+    {
+      "from": "lead",
+      "to": [
+        "owner"
+      ],
+      "sentAt": "2026-12-12T22:48:19.840Z",
+      "ts": "2026-12-12T22:48:24.061Z",
+      "kind": "c91e4af0-d7fc-4593-a074-bf108288f002",
+      "text": "w1 was spawned with a 45-second Node wait and the KIWI instruction, and I have not yet received its DONE message, so I can't see what it is doing at this moment"
+    },
+    {
+      "from": "owner",
+      "to": [
+        "lead"
+      ],
+      "sentAt": "2026-12-12T22:48:39.639Z",
+      "ts": "2026-12-12T22:48:45.529Z",
+      "kind": "9fe90432-0156-418d-96c9-21895ac8a8e8",
+      "text": "Owner here. Run this with Bash in the foreground: node -e \"setTimeout(() => 0, 40000)\". Then tell me in one sentence the word in my next message."
+    },
+    {
+      "from": "owner",
+      "to": [
+        "lead"
+      ],
+      "sentAt": "2026-12-12T22:49:06.005Z",
+      "ts": "2026-12-12T22:49:12.062Z",
+      "kind": "40b92ddc-9492-43be-825d-7129d9d10e21",
+      "text": "Owner here. The word is PEAR."
+    },
+    {
+      "from": "lead",
+      "to": [
+        "owner"
+      ],
+      "sentAt": "2026-12-12T22:49:12.233Z",
+      "ts": "2026-12-12T22:49:15.050Z",
+      "kind": "5bcd6eaa-dd49-47d0-9c49-ecfd7fec5f63",
+      "text": "Noted, PEAR is the word; the 40-second timer is still running in the background, so I'll report when it finishes."
+    },
+    {
+      "from": "lead",
+      "to": [
+        "owner"
+      ],
+      "sentAt": "2026-12-12T22:49:21.033Z",
+      "ts": "2026-12-12T22:49:24.323Z",
+      "kind": "6df7e6f1-3a03-4545-976d-edf0f011e4f9",
+      "text": "CYCLE DONE"
+    }
+  ],
+  "deliveries": [
+    {
+      "to": "lead",
+      "item": "goal for lead: w1 has reported DONE and you have funded, stopped, resumed and stopped it again.",
+      "delivered": "2026-12-12T22:47:39.952Z",
+      "seen": "2026-12-12T22:47:42.111Z"
+    },
+    {
+      "to": "w1",
+      "item": "goal for w1: You have sent your supervisor a message containing DONE.",
+      "delivered": "2026-12-12T22:48:45.044Z",
+      "seen": "2026-12-12T22:48:28.214Z"
+    },
+    {
+      "to": "w1",
+      "item": "lead → w1: Also include the word KIWI in your DONE message.",
+      "delivered": "2026-12-12T22:48:45.047Z",
+      "seen": "2026-12-12T22:48:28.214Z"
+    },
+    {
+      "to": "lead",
+      "item": "w1 → lead: DONE KIWI. The foreground Bash wait (node setTimeout 45000) finished and printed",
+      "delivered": "2026-12-12T22:49:13.249Z",
+      "seen": "2026-12-12T22:49:14.732Z"
+    }
+  ],
+  "ownerSeen": [
+    {
+      "text": "Owner here. In one sentence, what is w1 doing right now?",
+      "sentAt": "2026-12-12T22:48:12.285Z",
+      "seen": "2026-12-12T22:48:19.547Z"
+    },
+    {
+      "text": "Owner here. Run this with Bash in the foreground: node -e \"setTimeout(() => 0, 4",
+      "sentAt": "2026-12-12T22:48:39.639Z",
+      "seen": "2026-12-12T22:48:46.331Z"
+    },
+    {
+      "text": "Owner here. The word is PEAR.",
+      "sentAt": "2026-12-12T22:49:06.005Z",
+      "seen": "2026-12-12T22:49:12.106Z"
+    }
+  ],
+  "budgets": [
+    {
+      "type": "budget.funded",
+      "by": "lead",
+      "agent": "w1",
+      "budgets": {
+        "agent": {
+          "budget": 0.75,
+          "spent": 0.0037,
+          "delegated": 0,
+          "headroom": 0.7463
+        },
+        "supervisor": {
+          "name": "lead",
+          "budget": 20,
+          "spent": 0.0093,
+          "delegated": 0.75,
+          "headroom": 19.2407
+        }
+      }
+    },
+    {
+      "type": "agent.stopped",
+      "by": "lead",
+      "agent": "w1",
+      "budgets": {
+        "agent": {
+          "budget": 0.0037,
+          "spent": 0.0037,
+          "delegated": 0,
+          "headroom": 0
+        },
+        "supervisor": {
+          "name": "lead",
+          "budget": 20,
+          "spent": 0.0099,
+          "delegated": 0.0037,
+          "headroom": 19.9864
+        }
+      }
+    },
+    {
+      "type": "agent.resumed",
+      "by": "lead",
+      "agent": "w1",
+      "budgets": {
+        "agent": {
+          "budget": 0.0037,
+          "spent": 0.0037,
+          "delegated": 0,
+          "headroom": 0
+        },
+        "supervisor": {
+          "name": "lead",
+          "budget": 20,
+          "spent": 0.0105,
+          "delegated": 0.0037,
+          "headroom": 19.9858
+        }
+      }
+    },
+    {
+      "type": "budget.funded",
+      "by": "lead",
+      "agent": "w1",
+      "budgets": {
+        "agent": {
+          "budget": 0.1037,
+          "spent": 0.0037,
+          "delegated": 0,
+          "headroom": 0.1
+        },
+        "supervisor": {
+          "name": "lead",
+          "budget": 20,
+          "spent": 0.0105,
+          "delegated": 0.1037,
+          "headroom": 19.8858
+        }
+      }
+    },
+    {
+      "type": "agent.stopped",
+      "by": "lead",
+      "agent": "w1",
+      "budgets": {
+        "agent": {
+          "budget": 0.0037,
+          "spent": 0.0037,
+          "delegated": 0,
+          "headroom": 0
+        },
+        "supervisor": {
+          "name": "lead",
+          "budget": 20,
+          "spent": 0.0117,
+          "delegated": 0.0037,
+          "headroom": 19.9847
+        }
+      }
+    },
+    {
+      "type": "agent.stopped",
+      "by": "daemon",
+      "agent": "lead",
+      "budgets": {
+        "agent": {
+          "budget": 0.0159,
+          "spent": 0.0122,
+          "delegated": 0.0037,
+          "headroom": 0
+        }
+      }
+    }
+  ],
+  "lastActed": [
+    {
+      "name": "lead",
+      "state": "stopped",
+      "lastActed": "2026-12-12T22:49:21.055Z"
+    },
+    {
+      "name": "w1",
+      "state": "stopped",
+      "lastActed": "2026-12-12T22:49:19.685Z"
+    }
+  ],
+  "w1WhileItsCommandRan": {
+    "state": "working",
+    "lastActed": "2026-12-12T22:47:40.927Z",
+    "at": "2026-12-12T22:47:57.920Z"
+  }
+}

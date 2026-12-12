@@ -41,13 +41,13 @@ Steering works only if a message reaches the agent while it works.
 - **Mid-turn and idle.** A message must reach a session in the middle of a turn, and must start a turn in an idle one. agent-programs' program-mod polls the inbox every few seconds and submits each item into the session (prototype.md, "Messaging"). Claude Code's own channels don't reach SDK sessions (E27), so the plugin has to do it.
 - **Labeled as the platform's.** A delivered message must be labeled as the platform's, never the owner's, or the agent treats it as the owner's instruction (E13).
 - **Goals.** A goal change arrives the same way. The plugin keeps the current goal in the session's context, so steering reaches the agents it concerns without anyone directing them (charter criterion 6).
-- **Proof of reading.** The record should show whether a message delivered mid-turn was read. The first eval couldn't tell (evals.md, December 12).
+- **Proof of reading.** The record should show whether a message delivered mid-turn was read. The first eval couldn't tell (evals.md, December 12); agent-programs now records the model's first response after each message entered (`inbox.seen`).
 
 ### 4. The person's live conversation with a lead
 
 The owner talks to the program lead live, by Remote Control from a phone or laptop, and that conversation is where most steering happens: 136 owner messages in three days (the review of December 12).
 - **The link must survive restarts.** Every harness restart today gives the lead a new Remote Control link, which the owner has to find again. On December 12 that happened twice in twenty minutes.
-- **Both sides are in the record.** Today the owner's side is captured and the lead's side isn't (evals.md, December 12).
+- **Both sides are in the record.** agent-programs reads both from the lead's transcript since December 12 (evals.md). On githost, transcripts stay off the host; what the record keeps from the conversation is the decisions, committed as files or as the githost acts themselves.
 - **githost comes to the conversation, not the other way round** (the owner, December 12). The conversation stays in Remote Control, where Anthropic already solves live conversation. githost doesn't host it or its transcripts. githost's MCP server brings interactive views into it: an approval with what's being approved, a project's status, a branch, a run's evidence. Each view deep-links into githost for the whole picture.
 
 ### 5. Identity, the tree and authority (V2, V11)
@@ -60,7 +60,7 @@ agent-programs answers `whoami` with an agent's supervisor and reports, reassign
 ### 6. Spend (V9)
 
 - **Metering comes from inside the session.** Claude Code doesn't report a cloud session's usage to anyone (E5). agent-programs' plugin reports usage on every model request. On a subscription login no proxy can witness the spend, so the plugin's report is the only meter, and the record should say the figure was reported, not witnessed.
-- **The rest is already in V9:** exhaustion pauses and tells the lead, and unspent amounts return on stop and retire. The eval asked for one addition: budget state recorded at each fund, stop and resume.
+- **The rest is already in V9:** exhaustion pauses and tells the lead, and unspent amounts return on stop and retire. The eval asked for one addition: budget state recorded at each fund, stop and resume, which agent-programs now records on those events.
 
 ### 7. The record a program needs (throughout)
 
@@ -68,11 +68,11 @@ The first eval of githost read agent-programs' record and found what it still la
 - who typed each owner act, and from where (agent-programs has this now);
 - the prompt each session ran with, and its version (agent-programs has this now);
 - every session's transcript, kept as the run's artifact (agent-programs has this now);
-- both sides of the person's conversation with a lead (missing);
-- the true time of messages imported from Remote Control (missing);
-- when each agent last acted (missing; V2 has "last active");
-- whether a mid-turn message was read (missing);
-- budget state at each change (missing).
+- both sides of the person's conversation with a lead (agent-programs has this now, December 12);
+- the true time of messages imported from Remote Control (agent-programs has this now);
+- when each agent last acted (agent-programs has this now; V2 has "last active");
+- whether a mid-turn message was read: delivered and then seen by the model (agent-programs has this now);
+- budget state at each change (agent-programs has this now).
 
 An eval run needs read access to all of it under a grant of its own. The first eval couldn't read the bare repositories, because the session it ran in refused git aimed outside its folder.
 
@@ -106,8 +106,8 @@ Running a fleet on one person's machine needs housekeeping that containers make 
 
   The program runs on the local runner, so V8 can retire the daemon only once the local runner exists, whatever containers can do.
 - **V10** needs mid-turn delivery and the platform label (E13), not only "a mention reaches its running session".
-- **The live conversation with a lead** (requirement 4) belongs in V10: the plugin's views in Remote Control, and a link that survives restarts. The owner feels the link part every day.
-- **No step names the record's gaps** (requirement 7). Each is small, and V12 depends on all of them.
+- **The live conversation with a lead** (requirement 4) belongs in V10: the plugin's views in Remote Control, and a link that survives restarts. The owner feels the link part every day. agent-programs now keeps the link (E36) and shows a first view, `show_status` (E37).
+- **No step names the record's gaps** (requirement 7). Each is small, agent-programs has closed them for itself, and V12 depends on all of them.
 
 ## The order, from this side
 

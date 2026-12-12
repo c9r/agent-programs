@@ -1,0 +1,56 @@
+    0s program.created owner {"settings":{"name":"pkg-program","budget":20,"maxDepth":2,"maxLocal":6,"maxCloud":0,"defaultModel":"haiku"}}
+    0s agent.spawned owner {"agent":{"id":"ag_bb6695959f29","name":"lead","role":"program-lead","roleName":"program-lead","project":null,"supervisor":"owner","depth":0,"backend":"lead","sessionId":null,"url":null,"model":"haiku","brief":"This is a live check of the platform. Keep everything you write to one short sentence. In
+    0s goal.set owner {"id":"ag_bb6695959f29","condition":"w1 has reported DONE and you have funded, stopped, resumed and stopped it again.","item":"g_22c7dd4c4b54"}
+   22s agent.spawned lead {"agent":{"id":"ag_70c30c70a9d1","name":"w1","role":"worker","roleName":"worker","project":null,"supervisor":"ag_bb6695959f29","depth":1,"backend":"local","sessionId":null,"url":null,"model":"haiku","brief":"Run `node -e \"setTimeout(() => console.log('waited'), 45000)\"` with Bash in the foreground
+   22s goal.set lead {"id":"ag_70c30c70a9d1","condition":"You have sent your supervisor a message containing DONE.","item":"g_c0adf66c00ed"}
+   23s spawned w1: true
+   24s prompt.composed w1 {"id":"ag_70c30c70a9d1","role":"worker","commit":"9385f6bd5c2396e6659ee00a93d9ef713961b1c0","platform":"61f08392dd82d834eeffdd9373a23f38a34c0ba6","digest":"c2b4672af81088ca"}
+   25s agent.state daemon {"id":"ag_70c30c70a9d1","state":"working"}
+   25s inbox.delivered daemon {"to":"ag_bb6695959f29","items":["g_22c7dd4c4b54"]}
+   27s message.sent lead {"id":"m_4c7f80ec1634","to":["w1"],"text":"Also include the word KIWI in your DONE message."}
+   28s KIWI sent to w1: true
+   30s agent.state daemon {"id":"ag_bb6695959f29","state":"idle"}
+   30s inbox.seen daemon {"to":"ag_bb6695959f29","items":["g_22c7dd4c4b54"],"inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"c755614c-42eb-42e3-915c-030c0157a96a","ts":"2026-12-12T22:47:42.111Z"}}
+   30s message.sent lead {"id":"m_5b8d3fbfd7df","to":["owner"],"text":"Spawned w1 and sent it the KIWI message; it has not reported DONE yet, so I'm waiting before funding, stopping, and resuming it.","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"7e6f1101-23a4-4d31-9fa7-aa796eb1bd93","ts":"2026-12-
+   43s w1 while its command runs: {"state":"working","lastActed":"2026-12-12T22:47:40.927Z","at":"2026-12-12T22:47:57.920Z"}
+   43s lead idle: true
+   63s typed into the lead's session (expect exit 0): Owner here. In one sentence, what is w1 doing right now?
+   63s agent.state daemon {"id":"ag_bb6695959f29","state":"working"}
+   64s prompt.composed lead {"id":"ag_bb6695959f29","role":"program-lead","commit":"9385f6bd5c2396e6659ee00a93d9ef713961b1c0","platform":"61f08392dd82d834eeffdd9373a23f38a34c0ba6","digest":"5a05c1de48825ca0"}
+   64s message.sent owner {"id":"m_e3cee352df19","to":["lead"],"text":"Owner here. In one sentence, what is w1 doing right now?","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"cdda8dd7-d4ea-4a53-b61b-13dcdea3579a","ts":"2026-12-12T22:48:12.285Z"},"sentAt":"2026-12-12T22:48:12.285Z"}
+   67s agent.state daemon {"id":"ag_bb6695959f29","state":"idle"}
+   69s inbox.seen daemon {"to":"ag_bb6695959f29","items":["m_e3cee352df19"],"inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"b4dc0619-4279-4dcd-a111-c0e96182ddb4","ts":"2026-12-12T22:48:19.547Z"}}
+   69s message.sent lead {"id":"m_ab59cd7bc23c","to":["owner"],"text":"w1 was spawned with a 45-second Node wait and the KIWI instruction, and I have not yet received its DONE message, so I can't see what it is doing at this moment.","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"c91e4af0-d7fc-4593-
+   70s lead answered in its session: true
+   90s typed into the lead's session (expect exit 0): Owner here. Run this with Bash in the foreground: node -e "setTimeout(() => 0, 40000)". Then tell me in one sentence the word in my next message.
+   90s inbox.delivered daemon {"to":"ag_70c30c70a9d1","items":["g_c0adf66c00ed"]}
+   90s inbox.delivered daemon {"to":"ag_70c30c70a9d1","items":["m_4c7f80ec1634"]}
+   90s whoami w1 {"id":"ag_70c30c70a9d1","answer":{"name":"w1","role":"worker","project":null,"supervisor":"lead","goal":"You have sent your supervisor a message containing DONE.","model":"haiku","budget":{"total":0.5,"spent":0.0025,"delegated":0,"headroom":0.4975},"reports":[]}}
+   90s agent.state daemon {"id":"ag_bb6695959f29","state":"working"}
+   91s message.sent owner {"id":"m_d9eb46037d0a","to":["lead"],"text":"Owner here. Run this with Bash in the foreground: node -e \"setTimeout(() => 0, 40000)\". Then tell me in one sentence the word in my next message.","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"9fe90432-0156-418d-96c9-21895ac8a8
+   91s inbox.seen daemon {"to":"ag_70c30c70a9d1","items":["g_c0adf66c00ed","m_4c7f80ec1634"],"inSession":{"sessionId":"a4aa78c7-1f76-408d-8d43-5208f868e4f6","uuid":"dfc2f7d0-3fe9-4106-bf3f-d86915a0d0cb","ts":"2026-12-12T22:48:28.214Z"}}
+   91s message.sent w1 {"id":"m_61fd39f2001e","to":["lead"],"text":"DONE KIWI. The foreground Bash wait (node setTimeout 45000) finished and printed \"waited\"."}
+   92s agent.state daemon {"id":"ag_70c30c70a9d1","state":"idle"}
+   96s inbox.seen daemon {"to":"ag_bb6695959f29","items":["m_d9eb46037d0a"],"inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"35694af2-0a45-4ce3-8858-89c7e1dd5abd","ts":"2026-12-12T22:48:46.331Z"}}
+  117s typed into the lead's session (expect exit 0): Owner here. The word is PEAR.
+  117s message.sent owner {"id":"m_c5678b77217f","to":["lead"],"text":"Owner here. The word is PEAR.","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"40b92ddc-9492-43be-825d-7129d9d10e21","ts":"2026-12-12T22:49:06.005Z"},"sentAt":"2026-12-12T22:49:06.005Z"}
+  118s agent.state daemon {"id":"ag_bb6695959f29","state":"idle"}
+  118s inbox.delivered daemon {"to":"ag_bb6695959f29","items":["m_61fd39f2001e"]}
+  118s agent.state daemon {"id":"ag_bb6695959f29","state":"working"}
+  120s budget.funded lead {"id":"ag_70c30c70a9d1","amount":0.25,"budgets":{"agent":{"budget":0.75,"spent":0.0037,"delegated":0,"headroom":0.7463},"supervisor":{"name":"lead","budget":20,"spent":0.0093,"delegated":0.75,"headroom":19.2407}}}
+  120s inbox.seen daemon {"to":"ag_bb6695959f29","items":["m_c5678b77217f"],"inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"3faa9353-ae21-4f9d-81e0-c7376061efa7","ts":"2026-12-12T22:49:12.106Z"}}
+  120s message.sent lead {"id":"m_75bf6291811a","to":["owner"],"text":"Noted, PEAR is the word; the 40-second timer is still running in the background, so I'll report when it finishes.","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"5bcd6eaa-dd49-47d0-9c49-ecfd7fec5f63","ts":"2026-12-12T22:49:12.233
+  120s inbox.seen daemon {"to":"ag_bb6695959f29","items":["m_61fd39f2001e"],"inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"505f33ea-7dd9-4cd2-8c46-2f636f86a7ed","ts":"2026-12-12T22:49:14.732Z"}}
+  121s agent.stopped lead {"id":"ag_70c30c70a9d1","reason":"stopped by lead","budgets":{"agent":{"budget":0.0037,"spent":0.0037,"delegated":0,"headroom":0},"supervisor":{"name":"lead","budget":20,"spent":0.0099,"delegated":0.0037,"headroom":19.9864}}}
+  121s lead answered with PEAR: true
+  121s w1 reported DONE: true
+  122s agent.resumed lead {"id":"ag_70c30c70a9d1","by":"ag_bb6695959f29","budgets":{"agent":{"budget":0.0037,"spent":0.0037,"delegated":0,"headroom":0},"supervisor":{"name":"lead","budget":20,"spent":0.0105,"delegated":0.0037,"headroom":19.9858}}}
+  122s agent.state daemon {"id":"ag_70c30c70a9d1","state":"idle"}
+  122s budget.funded lead {"id":"ag_70c30c70a9d1","amount":0.1,"budgets":{"agent":{"budget":0.1037,"spent":0.0037,"delegated":0,"headroom":0.1},"supervisor":{"name":"lead","budget":20,"spent":0.0105,"delegated":0.1037,"headroom":19.8858}}}
+  122s message.sent daemon {"id":"m_9cd544276402","to":["w1"],"text":"You were stopped, and lead resumed your session with its memory. Carry on toward your goal."}
+  125s prompt.composed w1 {"id":"ag_70c30c70a9d1","role":"worker","commit":"9385f6bd5c2396e6659ee00a93d9ef713961b1c0","platform":"61f08392dd82d834eeffdd9373a23f38a34c0ba6","digest":"c2b4672af81088ca"}
+  125s agent.stopped lead {"id":"ag_70c30c70a9d1","reason":"stopped by lead","budgets":{"agent":{"budget":0.0037,"spent":0.0037,"delegated":0,"headroom":0},"supervisor":{"name":"lead","budget":20,"spent":0.0117,"delegated":0.0037,"headroom":19.9847}}}
+  126s the lead funded, stopped, resumed and stopped w1: true
+  129s agent.state daemon {"id":"ag_bb6695959f29","state":"idle"}
+  129s message.sent lead {"id":"m_915764426c16","to":["owner"],"text":"CYCLE DONE","inSession":{"sessionId":"d75d8701-5cd5-4998-92bc-664be79ce95c","uuid":"6df7e6f1-3a03-4545-976d-edf0f011e4f9","ts":"2026-12-12T22:49:21.033Z"},"sentAt":"2026-12-12T22:49:21.033Z"}
+  130s agent.stopped daemon {"id":"ag_bb6695959f29","reason":"record smoke finished","budgets":{"agent":{"budget":0.0159,"spent":0.0122,"delegated":0.0037,"headroom":0}}}

@@ -181,9 +181,10 @@ The event log records what the platform does, and what the owner does. It is the
   - turns and spend
   - projects created and approved, and changes to the program's settings
   - pushes and merges, as refs and SHAs, reported by the repositories' hooks
-  - messages sent with `send`: sender, recipients and text, and their delivery
+  - messages sent with `send`: sender, recipients and text, their delivery, and whether the recipient's model saw them (`inbox.seen`, below)
   - `whoami` calls with the answer given
-  - what the owner typed straight into a session (below)
+  - both sides of the owner's conversation with the lead: what the owner typed into its session, and what the lead wrote there (below)
+  - the budgets each fund, pause, stop and resume left (below)
   - what each session was given as its role and the program's instructions, by commit (`prompt.composed`, under Roles)
   - where each session's transcript is kept (`transcript.kept`, below)
 - **What it doesn't record:** transcripts and file contents. The platform keeps each session's transcript beside the log, and the repositories hold the files.
@@ -213,10 +214,24 @@ The owner types into the lead's session over Remote Control, and none of it pass
 
 They are imported into the log rather than read in place. The log is where every other act of the owner's is, so an eval sees the owner's attention and steering in one place, and the UI's chat shows the whole conversation with no change. The lead's transcripts are hundreds of megabytes across a dozen sessions, each resumed session repeating what came before, so finding the owner's side in them is the platform's job once rather than every reader's.
 
-- **The event:** `message.sent` from the owner to the agent, with `source.channel` `session` and `inSession`: the session, the entry's `uuid` and when it was typed. The reducer files it in the state's messages at that time and queues nothing: the session has it.
-- **What counts:** a user entry marked `human` or `bridge`, but not the session's opening prompt (the brief the platform passed it, which the log has), not what the `program-mod` submits (marked as a plugin's), and not tool results, hook text or compaction summaries. Each entry is recorded once, by `uuid`, however many transcripts repeat it.
+- **The event:** `message.sent` from the owner to the agent, with `source.channel` `session` and `inSession`: the session, the entry's `uuid` and its time. The reducer files it in the state's messages at the time it was sent and queues nothing: the session has it.
+- **What counts:** a prompt marked `human` or `bridge`: a user entry when it starts a turn, and a `queued_command` attachment when it enters a running turn (before December 12 these were missed: 54 of about 340 the owner had typed into githost's lead by then). Not the session's opening prompt (the brief the platform passed it, which the log has), not what the `program-mod` submits (marked as a plugin's), and not tool results, hook text or compaction summaries. Each entry is recorded once, by `uuid`, however many transcripts repeat it.
+- **The lead's side** (December 12): each response of the program lead's model that has text is recorded as the lead's `message.sent` to the owner, with `inSession` at the response. The owner reads the lead's whole session over Remote Control, not only its answers to the owner's own turns, so all of its text is the conversation. On githost that is about 1,400 responses over four days, read once each however many resumed transcripts repeat them. Other agents' sessions have no reader, and their text stays in their transcripts.
+- **Two clocks:** such a message reaches the log after it was sent, so `ts` is when the platform read it, and `sentAt` when it was sent by the session's clock: Claude Code's `sentAtMs` on a prompt, which can precede the entry by seconds, or the entry's own time. Readers order messages by `sentAt ?? ts`; the state and the UI do.
 - **When:** the same pass that keeps transcripts reads what each gained, every 30 seconds and when the daemon stops. Any agent's session is read the same way; only the lead's takes typing today.
-- **The lead's replies** stay in its transcript: the `uuid` opens the transcript at the owner's message, with the replies around it.
+
+### Whether a message was seen
+
+`inbox.delivered` says the session took an item in: the `program-mod` submitted it and it entered the running turn or started one (E23). It doesn't say the model read it: a turn can end, or a session stop, before the model is asked again. `inbox.seen` says that: the first model response written after the item's prompt in the transcript, which was made with it in context. A reader can then tell a message read and set aside (seen, no change in what followed) from one never seen (delivered, no `inbox.seen`).
+
+- **Matching:** the transcript has the prompt's text, not the item's id. The owner's typed messages are matched by entry; the `program-mod`'s by the text it submitted, which ends with the message's or goal's own text, against the oldest item the session took in and hasn't been seen to respond to. The mod acknowledges an item when `prompt.submit` resolves, which can come after the model has answered it (17 s later in the live check of December 12), so a response read before its item's delivery waits for it, and the delivery settles it. `inbox.delivered`'s `ts` is when the acknowledgement arrived, not when the item entered the turn; the transcript's times are the truer ones.
+- **A response** is an assistant entry with a request id on the main thread; Claude Code's own stand-ins (`<synthetic>`) and API errors aren't one.
+- **What it is:** the session's record, read by the platform. A reader who doubts it opens the transcript at `inSession.uuid`.
+
+### Budgets and activity
+
+- **Budgets at each change:** `budget.funded`, `budget.exhausted`, `agent.stopped`, `agent.retired` and `agent.resumed` carry `budgets`, worked out by applying the event to a copy of the state: the agent's budget, spent, delegated and headroom; its supervisor's (absent for the program lead); and for a project lead, its project's budget and what no lead of it holds. So a stop's return of a project lead's remainder to its project, and a resumed lead's taking it up again, are in the record. `spent` is priced from usage the session's `program-mod` reports: reported, not witnessed.
+- **Last acted:** each agent's `lastActed` is folded from the events it is the actor of, its model requests metered above all, and for what is read from its transcript, `sentAt`. It is in the state, `status` and the agent panel, so a supervisor can tell an agent that works without spending from one that has stopped.
 
 ### Transcripts
 
