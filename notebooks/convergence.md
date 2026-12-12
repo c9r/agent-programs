@@ -1,6 +1,6 @@
 # githost as the home of agent programs: a proposal
 
-*December 11, 2026, the owner's side, for the owner. A proposal, nothing built. It follows the owner's direction of the same evening: agent-programs and githost converge, githost is the primary, and agent-programs stays the bootstrap that builds it until githost can run its own programs.*
+*December 11–12, 2026, the owner's side. The owner's decision: the product is githost. This began as a proposal and is now the direction, shaped with githost's lead and product lead, whose decisions (the five mechanisms, the sentence, conversations in git) are recorded in githost's product notebooks and VISION.md.*
 
 ## The claim
 
