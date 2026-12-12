@@ -28,12 +28,12 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 ## In flight
 
 - **The githost program is running,** toward its charter and the owner's direction: githost is the product, the home where people delegate work to agents (VISION.md on its program repository's main carries the convergence: projects, grants, runs, conversations and the record; conversations in git; mods; tenants isolated). Budget $10,000, about $3,000 spent; the lead may start projects within its budget by the owner's grant (leadStartsProjects).
-  - **The harness runs on its own,** detached: pid 82248, on agent-programs `383208b`, which brings the server-rendered UI and its design system, the record's capture (who typed each owner act, the owner's Remote Control turns, prompt commits, kept transcripts), roles from the program repository with the platform's guide as fallback, the disk cleanup after agents end, and E28–E30's session settings.
+  - **The harness runs on its own,** detached: pid 88681, started 07:01 UTC December 12 on agent-programs `383208b` (the work merged since, keeping an ended agent's unpushed work and the reclaim fix of E32, goes live at its next restart), which brings the server-rendered UI and its design system, the record's capture (who typed each owner act, the owner's Remote Control turns, prompt commits, kept transcripts), roles from the program repository with the platform's guide as fallback, the disk cleanup after agents end, and E28–E30's session settings.
   - **GitHub:** the lead publishes both repositories with deploy keys in `agents/lead/.github/`; githost's key was re-added under a token with the workflow scope on December 12.
   - **The owner's side** watches budgets, failures, pauses, messages to the owner and the harness; the platform now stops leftover processes and reclaims disk itself.
-- **Overnight, December 12, two agents of the owner's side are working, each in its own worktree:**
-  - the first eval of githost: a hand-built casebook of its decisions, blind readers compared with it, and a review of how the program has been led (`evals/githost/`), per notebooks/evals.md;
-  - the second memory check, on a fresh program: a worker retired mid-work and a successor started from the repository alone, now that auto-memory is off (E30).
+- **Done overnight, December 12:**
+  - the first eval of githost: `evals/githost/review-2026-12-12.md`, with its casebook, six blind readers and the calibration; method notes in notebooks/evals.md;
+  - the second memory check, on quill: notebooks/build.md, "The second memory check: quill, with auto-memory off", and `fixtures/runs/memory-2026-12-12T06-45-55/`.
 
 ## Built
 
