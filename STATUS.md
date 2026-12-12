@@ -50,7 +50,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 ## Next
 
 1. **The Remote Control link and the record gaps** (in flight), then put live on githost.
-2. **The owner runs githost from the UI** (PLAN.md, "Intent"): find what still sends the owner to Remote Control instead, and fix it.
+2. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
 3. **The program-eval as a role:** with the capture complete, run it on githost periodically, read-only, with its review linked into the record (notebooks/evals.md).
 4. **Test the revised worker role live:** workers push as the work goes and keep the handover line on what's in progress (the memory check's fix, not yet run).
 5. **A program that isn't software,** once the owner has said what they have in mind.
