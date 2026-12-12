@@ -1,0 +1,40 @@
+serveStatic: root path '~/.agent-programs/runs/view-smoke-2026-12-12T22-44-44/ui-bw0Z6N/client' is not found, are you sure it's correct?
+   0.0s program.created {"settings":{"name":"pkg-program","budget":20,"maxDepth":2,"maxLocal":6,"maxCloud":0,"defaultModel":"opus"}}
+   0.0s agent.spawned {"agent":{"id":"ag_42dc3b14565d","name":"lead","role":"program-lead","roleName":"program-lead","project":null,"supervisor":"owner","depth":0,"backend":"lead","s
+   0.0s goal.set {"id":"ag_42dc3b14565d","condition":"After the owner approved docs, you showed the owner the program with show_status and told them in one sentence what changed
+  15.5s agent.session {"id":"ag_42dc3b14565d","sessionId":"3be1b074-808d-4196-85e5-c619b0253ce8","url":null}
+  18.7s project.created {"project":{"name":"docs","budget":1,"purpose":"Document pkg's functions","createdBy":"ag_42dc3b14565d","createdAt":"2026-12-12T22:45:05.434Z","approvedAt":null
+  18.9s project.created {"project":{"name":"tests","budget":1,"purpose":"Cover pkg with tests","createdBy":"ag_42dc3b14565d","createdAt":"2026-12-12T22:45:05.610Z","approvedAt":null}}
+  19.1s agent.session {"id":"ag_42dc3b14565d","sessionId":"3be1b074-808d-4196-85e5-c619b0253ce8","url":"https://claude.ai/code/session_01NeoCLvGCUki3HPnbJhTZGM"}
+  15.5s proposed: true
+  19.5s project.approved {"name":"docs","budget":1}
+  19.5s message.sent {"id":"m_e8b9ae3f0d91","to":["lead"],"text":"I approved docs. Show me the program with the program tool show_status, then tell me in one sentence what changed."
+  22.5s agent.state {"id":"ag_42dc3b14565d","state":"idle"}
+  22.5s inbox.delivered {"to":"ag_42dc3b14565d","items":["g_fc9a312c2678"]}
+  22.5s inbox.delivered {"to":"ag_42dc3b14565d","items":["m_e8b9ae3f0d91"]}
+  22.5s agent.state {"id":"ag_42dc3b14565d","state":"working"}
+  23.0s prompt.composed {"id":"ag_42dc3b14565d","role":"program-lead","commit":"b8af4818d022bb8ac675892d8f91e1a27da67b54","platform":"32ee870a95f17b2e002970d33d6123c2ba530ddc","digest"
+  24.7s whoami {"id":"ag_42dc3b14565d","answer":{"name":"lead","role":"program-lead","project":null,"supervisor":"owner","goal":"After the owner approved docs, you showed the 
+  19.5s called show_status: true {"result":"{\"view\":\"status\",\"at\":\"2026-12-12T22:45:11.416Z\",\"agent\":{\"name\":\"lead\",\"role\":\"program-lead\",\"project\":null,\"goal\":\"After the owner approved docs, you showed the owner the program with show_status an","structured":true,"isError":false}
+  25.1s url: true
+{
+  "run": "view-smoke-2026-12-12T22-44-44",
+  "root": "~/.agent-programs/runs/view-smoke-2026-12-12T22-44-44",
+  "lead": {
+    "sessionId": "3be1b074-808d-4196-85e5-c619b0253ce8",
+    "url": "https://claude.ai/code/session_01NeoCLvGCUki3HPnbJhTZGM",
+    "state": "working",
+    "spent": 0.00516409
+  },
+  "showStatus": {
+    "result": "{\"view\":\"status\",\"at\":\"2026-12-12T22:45:11.416Z\",\"agent\":{\"name\":\"lead\",\"role\":\"program-lead\",\"project\":null,\"goal\":\"After the owner approved docs, you showed the owner the program with show_status an",
+    "structured": true,
+    "isError": false
+  },
+  "ownerUrl": "http://127.0.0.1:52223"
+}
+
+Open https://claude.ai/code/session_01NeoCLvGCUki3HPnbJhTZGM and look for the view.
+Stop with: kill 68377
+  28.0s agent.state {"id":"ag_42dc3b14565d","state":"idle"}
+  30.0s transcript.kept {"id":"ag_42dc3b14565d","sessionId":"3be1b074-808d-4196-85e5-c619b0253ce8","path":"transcripts/lead/3be1b074-808d-4196-85e5-c619b0253ce8.jsonl"}

@@ -1,0 +1,16 @@
+{
+  "run": "view-smoke-2026-12-12T22-44-44",
+  "root": "~/.agent-programs/runs/view-smoke-2026-12-12T22-44-44",
+  "lead": {
+    "sessionId": "3be1b074-808d-4196-85e5-c619b0253ce8",
+    "url": "https://claude.ai/code/session_01NeoCLvGCUki3HPnbJhTZGM",
+    "state": "working",
+    "spent": 0.00516409
+  },
+  "showStatus": {
+    "result": "{\"view\":\"status\",\"at\":\"2026-12-12T22:45:11.416Z\",\"agent\":{\"name\":\"lead\",\"role\":\"program-lead\",\"project\":null,\"goal\":\"After the owner approved docs, you showed the owner the program with show_status an",
+    "structured": true,
+    "isError": false
+  },
+  "ownerUrl": "http://127.0.0.1:52223"
+}
