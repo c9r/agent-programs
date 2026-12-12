@@ -97,6 +97,7 @@ export class Transcripts {
   private readonly ledgerFile: string;
   private readonly ledger: Ledger;
   private running: Promise<void> | null = null;
+  private queued: Promise<void> | null = null;
 
   constructor(root: string, reports: TranscriptReports, opts: { projects?: string; links?: boolean } = {}) {
     this.root = root;
@@ -110,11 +111,20 @@ export class Transcripts {
 
   /**
    * Keeps what each agent's transcripts gained since the last pass. One pass
-   * runs at a time; a call while one runs waits for it.
+   * runs at a time. A call while one runs gets the pass after it, since the
+   * running one may have started before what the caller wants kept was
+   * written; calls meanwhile share that next pass.
    */
   keep(agents: Agent[]): Promise<void> {
-    this.running ??= this.pass(agents).finally(() => (this.running = null));
-    return this.running;
+    if (!this.running) {
+      this.running = this.pass(agents).finally(() => (this.running = null));
+      return this.running;
+    }
+    this.queued ??= this.running.then(() => {
+      this.queued = null;
+      return this.keep(agents);
+    });
+    return this.queued;
   }
 
   /**
