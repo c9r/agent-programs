@@ -5,11 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
-import { MachineProcesses, allOf, parseElapsed, strays, type Proc, type Processes, type Snapshot } from '../../packages/daemon/src/processes.ts';
+import { MachineProcesses, allOf, parseElapsed, strays, usersOf, type Proc, type Processes, type Snapshot } from '../../packages/daemon/src/processes.ts';
 import { programLead } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
 
@@ -120,7 +120,7 @@ test('processes: a live agent hears what was stopped; a stopped agent\'s are all
       proc(504, 500, 45, '/bin/zsh -c gate'),
     ], { lead: [501, 502, 503, 504] });
     const killed: number[][] = [];
-    const fake: Processes = { list: () => snap, kill: async (ps) => void killed.push([...ps].sort()) };
+    const fake: Processes = { list: () => snap, withFiles: async () => snap, kill: async (ps) => void killed.push([...ps].sort()) };
     d.daemon.processes = fake;
     await d.daemon.sweepProcesses(30 * min);
     assert.deepEqual(killed, [[501, 502]]);
@@ -138,6 +138,36 @@ test('processes: a live agent hears what was stopped; a stopped agent\'s are all
     assert.equal(d.daemon.state.messages.length, before);
   } finally {
     await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('processes: what is using a folder, read from this machine', async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ap-users-')));
+  const crate = join(root, 'crate');
+  const target = join(crate, 'target');
+  for (const d of [join(target, 'debug'), join(crate, 'src'), join(root, 'other', 'target')]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(target, 'debug', '.cargo-lock'), '');
+  const wait = 'setTimeout(() => {}, 300000)';
+  // A file held open under target, as cargo holds its lock.
+  const holder = spawn(process.execPath, ['-e', `require('fs').openSync(${JSON.stringify(join(target, 'debug', '.cargo-lock'))}, 'r'); ${wait}`], { stdio: 'ignore' });
+  // Working in the crate, between steps of a build.
+  const between = spawn(process.execPath, ['-e', wait], { cwd: join(crate, 'src'), stdio: 'ignore' });
+  // Naming target on its command line, as rustc names where it writes.
+  const naming = spawn(process.execPath, ['-e', wait, '--', `--out-dir=${target}/debug/deps`], { stdio: 'ignore' });
+  // Working beside the crate, in another, and naming a folder whose name begins with target's: none of target's business.
+  const beside = spawn(process.execPath, ['-e', wait, `${target}-old`], { cwd: join(root, 'other'), stdio: 'ignore' });
+  try {
+    await new Promise((r) => setTimeout(r, 1000));
+    const snap = await new MachineProcesses(join(root, 'agents')).withFiles();
+    assert.ok(snap.open!.some((f) => f.pid === between.pid && f.cwd && f.path === join(crate, 'src')));
+    const users = usersOf(snap, [target], [crate]);
+    assert.deepEqual(users.map((u) => `${u.pid} ${u.how}`).sort(), [`${holder.pid} open file`, `${between.pid} working directory`, `${naming.pid} command line`].sort());
+    assert.deepEqual(usersOf(snap, [join(root, 'other', 'target')], [join(root, 'other', 'target')]), []);
+    // Without a reading of open files, nothing says a folder is unused.
+    assert.ok(usersOf({ all: snap.all, byAgent: snap.byAgent }, [target], [crate]).length > 3);
+  } finally {
+    for (const p of [holder, between, naming, beside]) p.kill('SIGKILL');
     rmSync(root, { recursive: true, force: true });
   }
 });

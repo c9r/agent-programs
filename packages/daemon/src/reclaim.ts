@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, rmdir, statfs, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -22,6 +22,15 @@ export const RETIRED_GRACE_MS = 30 * 60_000;
  */
 export const PRESSURE_BYTES = 20 * 2 ** 30;
 export const PRESSED_GRACE_MS = 30 * 60_000;
+/**
+ * When ended agents' folders don't free enough, build output that idle agents
+ * hold is reclaimed too (`regenerable`), largest first, until the volume has
+ * this much more free than `PRESSURE_BYTES`: enough that the next pass isn't
+ * due within the hour, while most idle agents keep their warm builds.
+ */
+export const RELIEF_BYTES = 10 * 2 ** 30;
+/** Under pressure that persists, how long after a pass over idle agents' folders the next waits. */
+export const IDLE_PASS_MS = 10 * 60_000;
 
 /** Where agents' folders and the bare repositories are: the program's `Workspace`. */
 export interface AgentFolders {
@@ -68,20 +77,12 @@ export async function reclaim(root: string, clones: string[], bare: (repo: strin
   const trash = join(root, '.reclaiming');
   await rm(trash, { recursive: true, force: true });
   const discard = async (path: string, kind: Reclaimed['removed'][number]['kind']): Promise<void> => {
-    try {
-      await mkdir(trash, { recursive: true });
-      const to = join(trash, randomBytes(6).toString('hex'));
-      await rename(path, to);
-      const bytes = await sizeOf(to);
-      await rm(to, { recursive: true, force: true, maxRetries: 3 });
-      out.removed.push({ path: relative(root, path), kind, bytes });
-    } catch (err) {
-      // Left for the next pass, after this agent's next end.
-      console.error(`reclaiming ${path} failed`, err);
-    }
+    // Left for the next pass, after this agent's next end, when it fails.
+    const bytes = await remove(root, path);
+    if (bytes !== null) out.removed.push({ path: relative(root, path), kind, bytes });
   };
 
-  for (const dir of await findBuildOutput(root)) {
+  for (const { path: dir } of await findBuildOutput(root, false)) {
     if (!ended()) return out;
     await discard(dir, 'build');
   }
@@ -108,8 +109,58 @@ export async function reclaim(root: string, clones: string[], bare: (repo: strin
   return out;
 }
 
+/**
+ * Removes `path`, in the agent's folder `root`, by renaming it into
+ * `.reclaiming/` there first, and returns the space it took on disk, or null
+ * when it couldn't. Once renamed it is out of reach of anything that opens it
+ * by name, so a build starting then makes a fresh one.
+ */
+export async function remove(root: string, path: string): Promise<number | null> {
+  try {
+    const trash = join(root, '.reclaiming');
+    await mkdir(trash, { recursive: true });
+    const to = join(trash, randomBytes(6).toString('hex'));
+    await rename(path, to);
+    const bytes = await sizeOf(to);
+    await rm(to, { recursive: true, force: true, maxRetries: 3 });
+    // Gone once empty, unless another removal is under way.
+    await rmdir(trash).catch(() => {});
+    return bytes;
+  } catch (err) {
+    console.error(`reclaiming ${path} failed`, err);
+    return null;
+  }
+}
+
+/** Build output in a live agent's folder, the folder it is the output of, and the space it takes. */
+export interface Regenerable {
+  path: string;
+  /** The repository holding it, or the folder it sits in outside any repository: where a process working builds it. */
+  home: string;
+  bytes: number;
+}
+
+/**
+ * The build output in a live agent's folder that its next build regenerates
+ * by itself, largest first: what `reclaim` takes from an ended agent's folder,
+ * less what the agent's commands run from. Dependencies (`node_modules`, a
+ * Python environment, `.tox`) stay, since without them the next build fails
+ * until the agent reinstalls them; `node_modules/.cache` goes. Its temporary
+ * folder is searched too, for test instances' output, but only build output
+ * there goes: the rest may be its session's own.
+ */
+export async function regenerable(root: string): Promise<Regenerable[]> {
+  const out: Regenerable[] = [];
+  for (const f of await findBuildOutput(root, true)) out.push({ ...f, bytes: await sizeOf(f.path) });
+  return out.sort((a, b) => b.bytes - a.bytes);
+}
+
 /** Folders at the top of an agent's folder that are never build output: its session's controls, and what `reclaim` handles itself. */
 const OWN = new Set(['.session', 'tmp', '.reclaiming']);
+/** The same for a live agent, whose temporary folder `reclaim` doesn't empty. */
+const LIVE_OWN = new Set(['.session', '.reclaiming']);
+/** Rebuilt by a tool, but what a live agent's commands run from: removing them breaks its next build rather than slowing it. */
+const RUN_FROM = new Set(['node_modules', '.tox']);
 /** Folders that hold only what a tool regenerates: dependencies, compiler output and caches. */
 const REBUILT = new Set([
   'node_modules', '.next', '.nuxt', '.svelte-kit', '.astro', '.turbo', '.parcel-cache', '.nyc_output', 'coverage',
@@ -126,18 +177,27 @@ const IGNORED_OUTPUT = new Set(['dist', 'build', 'out']);
  * virtual environment (`pyvenv.cfg`), say so themselves; and `dist`, `build`
  * and `out` count when their repository ignores them. Inside a repository, a
  * folder holding anything tracked is never build output, whatever its name.
+ * For a `live` agent, what its commands run from (`RUN_FROM`, a virtual
+ * environment) is left whole and not searched, apart from `node_modules/.cache`.
  */
-async function findBuildOutput(root: string): Promise<string[]> {
-  const found: string[] = [];
+async function findBuildOutput(root: string, live: boolean): Promise<Array<{ path: string; home: string }>> {
+  const found: Array<{ path: string; home: string }> = [];
+  const own = live ? LIVE_OWN : OWN;
   const walk = async (dir: string, repo: string | null, depth: number): Promise<void> => {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     const names = new Set(entries.map((e) => e.name));
     const here = names.has('.git') ? dir : repo;
+    const home = here ?? dir;
     for (const e of entries) {
       // A Dirent for a symlink is never a directory: links aren't followed.
-      if (!e.isDirectory() || e.name === '.git' || (depth === 0 && OWN.has(e.name))) continue;
+      if (!e.isDirectory() || e.name === '.git' || (depth === 0 && own.has(e.name))) continue;
       const path = join(dir, e.name);
-      if (await isBuildOutput(path, e.name, names, here)) found.push(path);
+      if (live && (RUN_FROM.has(e.name) || existsSync(join(path, 'pyvenv.cfg')))) {
+        const cache = join(path, '.cache');
+        if (e.name === 'node_modules' && (await lstat(cache).catch(() => null))?.isDirectory() && await isBuildOutput(cache, '.cache', new Set(), here)) found.push({ path: cache, home });
+        continue;
+      }
+      if (await isBuildOutput(path, e.name, names, here)) found.push({ path, home });
       else if (depth < 24) await walk(path, here, depth + 1);
     }
   };
@@ -147,6 +207,7 @@ async function findBuildOutput(root: string): Promise<string[]> {
 
 async function isBuildOutput(path: string, name: string, siblings: Set<string>, repo: string | null): Promise<boolean> {
   const marked = REBUILT.has(name)
+    || (name === '.cache' && basename(dirname(path)) === 'node_modules')
     || (name === 'target' && (siblings.has('Cargo.toml') || siblings.has('pom.xml')))
     || existsSync(join(path, 'CACHEDIR.TAG'))
     || existsSync(join(path, 'pyvenv.cfg'));

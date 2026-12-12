@@ -42,15 +42,18 @@ export type EventBody =
   /** Where the platform keeps a session's transcript, relative to the program's folder: named once for each session. */
   | { type: 'transcript.kept'; data: { id: AgentId; sessionId: string; path: string } }
   /**
-   * What the platform removed from an ended agent's folder, which nothing
-   * running of its used any more and a resumed session rebuilds or clones
-   * again: build output, its temporary folder's contents, and clones holding
-   * no work, each with the space it took (du's count: files pnpm cloned from
-   * its store share their blocks with it, and free little). `kept` names the
+   * What the platform removed from an agent's folder, which nothing running
+   * used and a later build or resumed session rebuilds or clones again: build
+   * output, its temporary folder's contents, and clones holding no work, each
+   * with the space it took (du's count: files pnpm cloned from its store share
+   * their blocks with it, and free little). `kept` names the
    * clones left whole because they hold work, and what work. `free` is the
    * volume's free space before and after, which other agents' writes move too.
+   * `idle` marks build output taken under disk pressure from an agent that was
+   * live and idle, which its next build regenerates; `inUse` names its folders
+   * left because a process was using them, and which.
    */
-  | { type: 'disk.reclaimed'; data: { id: AgentId; removed: Array<{ path: string; kind: 'build' | 'tmp' | 'clone'; bytes: number }>; kept: Array<{ path: string; reason: string }>; free: { before: number; after: number } } }
+  | { type: 'disk.reclaimed'; data: { id: AgentId; removed: Array<{ path: string; kind: 'build' | 'tmp' | 'clone'; bytes: number }>; kept: Array<{ path: string; reason: string }>; free: { before: number; after: number }; idle?: true; inUse?: Array<{ path: string; by: string }> } }
   /**
    * What an agent's clones held that the platform's repositories lacked when
    * it ended, branches never pushed at their tips and uncommitted changes,

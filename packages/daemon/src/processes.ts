@@ -1,5 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { basename } from 'node:path';
+import { execFile, execFileSync } from 'node:child_process';
+import { basename, sep } from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 /** A process on this machine, as ps reports it. */
 export interface Proc {
@@ -15,6 +18,12 @@ export interface Snapshot {
   all: Map<number, Proc>;
   /** The processes each agent is known by, by agent name. */
   byAgent: Map<string, number[]>;
+  /**
+   * Every file the processes had open, their working directories and the
+   * executables they run included, as lsof reports them: read only when the
+   * platform is about to remove a folder something could be using.
+   */
+  open?: Array<{ pid: number; path: string; cwd: boolean }>;
 }
 
 /**
@@ -25,6 +34,8 @@ export interface Snapshot {
  */
 export interface Processes {
   list(): Snapshot;
+  /** `list()` with every process's open files and working directory (`Snapshot.open`). */
+  withFiles(): Promise<Snapshot>;
   /** Ends these processes: TERM, so they can clean up, then KILL what's left. */
   kill(pids: number[]): Promise<void>;
 }
@@ -113,6 +124,41 @@ function isClaude(command: string): boolean {
   return basename(exe) === 'claude' || /\/claude\/versions\/[^/]+$/.test(exe);
 }
 
+/** A process using a folder, and how. */
+export interface User {
+  pid: number;
+  command: string;
+  how: 'open file' | 'working directory' | 'command line';
+}
+
+/**
+ * The processes in `snap` using a folder the platform means to remove, `dir`,
+ * which sits in `home`, the repository or folder it is the output of. Each is
+ * given as every path it is known by (its real path besides), since lsof
+ * reports real paths and a command line names whichever it was given.
+ *
+ * A process uses it when it has a file open under it, its executable
+ * included; when its command line names it, as a compiler's does the folder it
+ * writes into; or when its working directory is under `home`, where a build or
+ * a gate script working between steps is about to write to it without holding
+ * anything open. Needs `snap.open`: without it every process is taken to use
+ * it, since nothing says otherwise.
+ */
+export function usersOf(snap: Snapshot, dir: string[], home: string[]): User[] {
+  const within = (path: string, roots: string[]) => roots.some((r) => path === r || path.startsWith(r.endsWith(sep) ? r : r + sep));
+  const named = dir.map((d) => new RegExp(`${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`));
+  const out = new Map<number, User>();
+  const add = (pid: number, how: User['how']) => {
+    if (!out.has(pid) && pid !== process.pid) out.set(pid, { pid, command: snap.all.get(pid)?.command ?? '(ended or started since)', how });
+  };
+  if (!snap.open) for (const p of snap.all.values()) add(p.pid, 'open file');
+  // Each process is given by the most direct of its uses.
+  for (const f of snap.open ?? []) if (!f.cwd && within(f.path, dir)) add(f.pid, 'open file');
+  for (const p of snap.all.values()) if (named.some((r) => r.test(p.command))) add(p.pid, 'command line');
+  for (const f of snap.open ?? []) if (f.cwd && within(f.path, home)) add(f.pid, 'working directory');
+  return [...out.values()];
+}
+
 /** `[[dd-]hh:]mm:ss`, as ps prints a process's elapsed time. */
 export function parseElapsed(etime: string): number {
   const [days, rest] = etime.includes('-') ? etime.split('-') as [string, string] : ['0', etime];
@@ -162,6 +208,33 @@ export class MachineProcesses implements Processes {
       byAgent.set(agent, list);
     }
     return { all, byAgent };
+  }
+
+  /**
+   * Read with lsof after ps, so a process started between the two is still
+   * seen by its files. lsof exits non-zero when it can't read some process,
+   * which it skips; what it printed stands.
+   */
+  async withFiles(): Promise<Snapshot> {
+    const snap = this.list();
+    let stdout: string;
+    try {
+      ({ stdout } = await execFileAsync('lsof', ['-n', '-P', '-w', '-u', String(process.getuid!()), '-F', 'pfn'], { encoding: 'utf8', maxBuffer: 512 << 20 }));
+    } catch (err) {
+      stdout = (err as { stdout?: string }).stdout ?? '';
+      if (!stdout) throw err;
+    }
+    const open: NonNullable<Snapshot['open']> = [];
+    let pid = 0;
+    let fd = '';
+    for (const line of stdout.split('\n')) {
+      const v = line.slice(1);
+      if (line[0] === 'p') pid = Number(v);
+      else if (line[0] === 'f') fd = v;
+      else if (line[0] === 'n' && v.startsWith('/')) open.push({ pid, path: v, cwd: fd === 'cwd' });
+    }
+    snap.open = open;
+    return snap;
   }
 
   async kill(pids: number[]): Promise<void> {

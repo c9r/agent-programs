@@ -39,7 +39,7 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       return curated ? <>{by} landed {tip} on <code>{e.data.repo}:{b}</code></> : <>{by} pushed <code>{e.data.repo}:{b}</code> at {tip}</>;
     }
     case 'disk.reclaimed': {
-      const { removed, kept } = e.data;
+      const { removed, kept, idle, inUse } = e.data;
       const what = [
         ...removed.filter((r) => r.kind === 'build').map((r) => r.path),
         ...(removed.some((r) => r.kind === 'tmp') ? ['its temporary files'] : []),
@@ -49,9 +49,10 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       return (
         <>
           {removed.length
-            ? <>The platform reclaimed {size(removed.reduce((n, r) => n + r.bytes, 0))} from <AgentLink name={nameOf(s, e.data.id)} />'s folder: {shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0]}.</>
+            ? <>{idle ? 'The disk was nearly full, so the platform' : 'The platform'} reclaimed {size(removed.reduce((n, r) => n + r.bytes, 0))} from <AgentLink name={nameOf(s, e.data.id)} />'s folder{idle ? ' while it was idle' : ''}: {shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0]}.</>
             : <>The platform left <AgentLink name={nameOf(s, e.data.id)} />'s folder as it was.</>}
           {kept.map((k) => <Fragment key={k.path}> It kept <code>{k.path}</code>, which holds {k.reason}.</Fragment>)}
+          {inUse?.map((u) => <Fragment key={u.path}> It left <code>{u.path}</code>, which a running process was using.</Fragment>)}
         </>
       );
     }

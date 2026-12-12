@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { join, relative } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   LIVE, agentByName, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
@@ -8,8 +9,11 @@ import {
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
-import { allOf, strays, type Processes, type Snapshot } from './processes.ts';
-import { GRACE_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RETIRED_GRACE_MS, freeBytes, keepWork, reclaim, type AgentFolders, type KeptWork } from './reclaim.ts';
+import { allOf, strays, usersOf, type Processes, type Snapshot, type User } from './processes.ts';
+import {
+  GRACE_MS, IDLE_PASS_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RELIEF_BYTES, RETIRED_GRACE_MS,
+  freeBytes, keepWork, reclaim, regenerable, remove, type AgentFolders, type KeptWork, type Regenerable,
+} from './reclaim.ts';
 import { frontMatter } from './roles.ts';
 import { currentOwnerSource, type Store } from './store.ts';
 
@@ -241,6 +245,11 @@ export class Daemon implements Platform {
   folders: AgentFolders | null = null;
   /** Free space on the volume holding a folder; a test says otherwise. */
   freeSpace: (dir: string) => Promise<number> = freeBytes;
+  /** Below this much free space the disk is under pressure, and reclaiming from idle agents stops `relief` above it; a check says otherwise. */
+  pressure = PRESSURE_BYTES;
+  relief = RELIEF_BYTES;
+  /** When the next pass over idle agents' folders may run. */
+  private idleNext = 0;
   /** Each agent's folder being reclaimed now, which its next session waits for. */
   private readonly reclaiming = new Map<AgentId, Promise<void>>();
   /**
@@ -270,11 +279,11 @@ export class Daemon implements Platform {
       } else if (e.type === 'agent.resumed') {
         ends.at.delete(e.data.id);
         ends.done.delete(e.data.id);
-      } else if (e.type === 'disk.reclaimed') {
+      } else if (e.type === 'disk.reclaimed' && !e.data.idle) {
         ends.done.add(e.data.id);
       }
     }
-    const pressed = (await this.freeSpace(this.folders.agents)) < PRESSURE_BYTES;
+    const pressed = (await this.freeSpace(this.folders.agents)) < this.pressure;
     for (const a of Object.values(this.state.agents)) {
       if (LIVE.has(a.state) || a.backend === 'cloud' || ends.done.has(a.id)) continue;
       const ended = ends.at.get(a.id);
@@ -291,6 +300,67 @@ export class Daemon implements Platform {
       } finally {
         this.reclaiming.delete(a.id);
       }
+    }
+    if (pressed) await this.reclaimIdle(now);
+  }
+
+  /**
+   * Under disk pressure that ended agents' folders didn't relieve, reclaims
+   * the build output idle agents hold that their next build regenerates
+   * (`regenerable`), largest first, until the volume has `relief` more free
+   * than `pressure`. On the owner's machine most of the disk is the owner's
+   * own, and idle agents' Rust `target/` folders, gigabytes each, were most of
+   * what could go. A folder anything is using stays (`usersOf`), read afresh
+   * just before each removal: a build an idle agent's gate or background
+   * command runs fails if its output goes from under it. No pass runs without
+   * a reading of processes, since nothing would say a folder is unused. Each
+   * agent hears in one line what went, so a cold build is no surprise.
+   */
+  private async reclaimIdle(now: number): Promise<void> {
+    const folders = this.folders!;
+    const processes = this.processes;
+    if (!processes || now < this.idleNext) return;
+    if ((await this.freeSpace(folders.agents)) >= this.pressure) return;
+    this.idleNext = now + IDLE_PASS_MS;
+    const goal = this.pressure + this.relief;
+    const idle = (a: Agent) => this.agent(a.id).state === 'idle';
+    const found: Array<Regenerable & { agent: Agent; root: string }> = [];
+    for (const a of Object.values(this.state.agents)) {
+      if (a.state !== 'idle' || a.backend === 'cloud' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)) continue;
+      const root = join(folders.agents, a.name);
+      if (!existsSync(root)) continue;
+      for (const r of await regenerable(root)) found.push({ ...r, agent: a, root });
+    }
+    found.sort((x, y) => y.bytes - x.bytes);
+    const passes = new Map<AgentId, { agent: Agent; before: number; removed: Array<{ path: string; kind: 'build'; bytes: number }>; inUse: Array<{ path: string; by: string }> }>();
+    for (const f of found) {
+      const free = await this.freeSpace(folders.agents);
+      if (free >= goal) break;
+      if (!idle(f.agent)) continue;
+      let pass = passes.get(f.agent.id);
+      if (!pass) passes.set(f.agent.id, (pass = { agent: f.agent, before: free, removed: [], inUse: [] }));
+      const path = relative(f.root, f.path);
+      const users = usersOf(await processes.withFiles(), await aliases(f.path), await aliases(f.home));
+      if (users.length) {
+        pass.inUse.push({ path, by: describeUsers(users) });
+        continue;
+      }
+      if (!idle(f.agent)) continue;
+      const bytes = await remove(f.root, f.path);
+      if (bytes !== null) pass.removed.push({ path, kind: 'build', bytes });
+    }
+    for (const [agentId, { agent: a, before, removed, inUse }] of passes) {
+      if (!removed.length) {
+        if (inUse.length) console.error(`disk pressure: left ${a.name}'s ${inUse.map((u) => `${u.path} (${u.by})`).join(', ')}, in use`);
+        continue;
+      }
+      const after = await this.freeSpace(folders.agents);
+      this.store.append('daemon', { type: 'disk.reclaimed', data: { id: agentId, removed, kept: [], free: { before, after }, idle: true, ...(inUse.length ? { inUse } : {}) } });
+      const list = removed.map((r) => `${r.path} (${size(r.bytes)})`).join(', ');
+      this.store.append('daemon', {
+        type: 'message.sent',
+        data: { id: id('m_'), to: [a.name], text: `The disk was nearly full, so the platform removed build output nothing was using from your folder: ${list}. Your next build there starts cold.` },
+      });
     }
   }
 
@@ -944,6 +1014,25 @@ export class Daemon implements Platform {
     }
     if (report.state) this.setState(a.id, report.state);
   }
+}
+
+/** A path and its real path, which lsof reports. */
+async function aliases(path: string): Promise<string[]> {
+  const real = await realpath(path).catch(() => path);
+  return real === path ? [path] : [path, real];
+}
+
+/** Who uses a folder, in a few words for the record. */
+function describeUsers(users: User[]): string {
+  const shown = users.slice(0, 2).map((u) => `pid ${u.pid} ${u.command.length > 80 ? u.command.slice(0, 80) + '…' : u.command} (${u.how})`);
+  return shown.join('; ') + (users.length > 2 ? `; ${users.length - 2} more` : '');
+}
+
+/** A size on disk, as du counts it. */
+function size(bytes: number): string {
+  if (bytes >= 2 ** 30) return `${(bytes / 2 ** 30).toFixed(1)} GB`;
+  if (bytes >= 2 ** 20) return `${Math.round(bytes / 2 ** 20)} MB`;
+  return `${Math.max(1, Math.round(bytes / 2 ** 10))} KB`;
 }
 
 /** What an ended agent left unpushed and the platform kept, for the supervisor that ended it. */

@@ -2,18 +2,19 @@
 // repositories what its clones held unpushed, so a successor can reach it.
 // Later it reclaims what can be rebuilt or recovered (build output, its
 // temporary folder, clones holding no work) once nothing of the agent's runs
-// and a grace period has passed, and keeps everything that holds work. Real
-// folders and git repositories throughout.
+// and a grace period has passed, and keeps everything that holds work. Under
+// disk pressure it also takes idle agents' build output that nothing is using.
+// Real folders and git repositories throughout.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
 import { gitAsync } from '../../packages/daemon/src/workspace.ts';
-import { keepWork, reclaim } from '../../packages/daemon/src/reclaim.ts';
-import type { Snapshot } from '../../packages/daemon/src/processes.ts';
+import { PRESSURE_BYTES, keepWork, reclaim } from '../../packages/daemon/src/reclaim.ts';
+import type { Proc, Processes, Snapshot } from '../../packages/daemon/src/processes.ts';
 import { LIVE, agentByName, programLead, type EventOf } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
 
@@ -27,6 +28,7 @@ const put = (path: string, text = 'x'): void => {
   writeFileSync(path, text);
 };
 const GB = 2 ** 30;
+const MB = 2 ** 20;
 const hour = 3600_000;
 const nothing: Snapshot = { all: new Map(), byAgent: new Map() };
 
@@ -359,6 +361,152 @@ test('keepWork: a retired agent\'s unpushed work reaches its supervisor\'s answe
     const env = { env: { ...ENV, GIT_CONFIG_GLOBAL: join(w2, '.session', 'gitconfig') } };
     await gitAsync(join(w2, 'program'), 'fetch', '--quiet', 'origin', ref, env);
     assert.equal(await gitAsync(join(w2, 'program'), 'show', 'FETCH_HEAD:notes/w1.md', env), 'half a finding');
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('reclaim: under disk pressure, idle agents\' build output goes, largest first, until enough is free, and none that a process uses', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-reclaim-idle-'));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: () => idle });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    const lead = programLead(d.daemon.state)!;
+    await d.daemon.spawn(lead.id, { name: 'w1', brief: 'b', goal: 'g', budget: 2 });
+    await d.daemon.spawn(lead.id, { name: 'w2', brief: 'b', goal: 'g', budget: 2 });
+    const w1 = join(root, 'agents', 'w1');
+    const w2 = join(root, 'agents', 'w2');
+    // lsof reports real paths: the temporary folder is behind a link on macOS.
+    const real = (p: string) => join(realpathSync(root), relative(root, p));
+    const sized = (path: string, mb: number) => {
+      mkdirSync(path, { recursive: true });
+      writeFileSync(join(path, 'CACHEDIR.TAG'), 'Signature: 8a477f597d28d172789f06886806bc55');
+      writeFileSync(join(path, 'blob'), Buffer.alloc(mb * MB, 1));
+    };
+    const crate = (dir: string) => {
+      put(join(dir, 'Cargo.toml'), '[package]');
+      put(join(dir, 'src', 'main.rs'), 'fn main() {}');
+      put(join(dir, '.gitignore'), 'target/\ntarget-*/\n.astro/\nnode_modules/\n');
+      git(dir, 'init', '--quiet', '-b', 'main');
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '--quiet', '-m', 'seed');
+    };
+
+    // app: build output of three sizes beside tracked files, uncommitted work and dependencies.
+    const app = join(w1, 'app');
+    crate(app);
+    put(join(app, 'dist', 'keep.js'), 'tracked, though named like output');
+    git(app, 'add', '-A');
+    git(app, 'commit', '--quiet', '-m', 'dist');
+    put(join(app, 'src', 'main.rs'), 'fn main() { /* edited, not committed */ }');
+    put(join(app, 'notes.md'), 'new, not committed');
+    sized(join(app, 'target'), 4);
+    sized(join(app, 'web', '.astro'), 2);
+    sized(join(app, 'web', 'node_modules', '.cache'), 1);
+    put(join(app, 'web', 'node_modules', 'pkg', 'index.js'), 'a dependency');
+    put(join(app, '.venv', 'pyvenv.cfg'), 'home = /usr/bin');
+    // Three crates whose output a process is using: by a file open in it, as
+    // cargo holds its lock; by a working directory in the crate, as a gate
+    // script between steps; and by naming it, as rustc does where it writes.
+    for (const c of ['locked', 'between', 'named']) crate(join(w1, c));
+    sized(join(w1, 'locked', 'target'), 6);
+    sized(join(w1, 'between', 'target'), 5);
+    sized(join(w1, 'named', 'target-ci'), 3);
+    // w2 is working: its output is never touched, however large.
+    crate(join(w2, 'big'));
+    sized(join(w2, 'big', 'target'), 10);
+
+    const snap: Snapshot = {
+      all: new Map<number, Proc>([
+        [501, { pid: 501, ppid: 1, ageMs: 0, command: 'cargo build' }],
+        [502, { pid: 502, ppid: 1, ageMs: 0, command: '/bin/zsh -c ./gate.sh' }],
+        [503, { pid: 503, ppid: 1, ageMs: 0, command: `rustc --crate-name named --out-dir ${join(w1, 'named', 'target-ci')}/debug/deps src/main.rs` }],
+        // Names a folder whose name begins with another's: not a use of that one.
+        [504, { pid: 504, ppid: 1, ageMs: 0, command: `ls ${join(app, 'target')}-old` }],
+      ]),
+      byAgent: new Map(),
+      open: [
+        { pid: 501, path: real(join(w1, 'locked')), cwd: true },
+        { pid: 501, path: real(join(w1, 'locked', 'target', 'debug', '.cargo-lock')), cwd: false },
+        { pid: 502, path: real(join(w1, 'between', 'src')), cwd: true },
+        { pid: 504, path: real(app), cwd: false },
+      ],
+    };
+    const processes: Processes = { list: () => snap, withFiles: async () => snap, kill: async () => {} };
+
+    // Free space as the removals move it.
+    const sizes: Array<[string, number]> = [
+      [join(app, 'target'), 4], [join(app, 'web', '.astro'), 2], [join(app, 'web', 'node_modules', '.cache'), 1],
+      [join(w1, 'locked', 'target'), 6], [join(w1, 'between', 'target'), 5], [join(w1, 'named', 'target-ci'), 3], [join(w2, 'big', 'target'), 10],
+    ];
+    const freed = () => sizes.reduce((n, [p, mb]) => n + (existsSync(p) ? 0 : mb), 0) * MB;
+    let base = PRESSURE_BYTES + GB;
+    d.daemon.freeSpace = async () => base + freed();
+    d.daemon.relief = 4 * MB;
+    d.daemon.setState(agentByName(d.daemon.state, 'w1')!.id, 'idle');
+    const reclaimed = () => d.daemon.store.events().filter((e): e is EventOf<'disk.reclaimed'> => e.type === 'disk.reclaimed');
+    const told = () => d.daemon.state.messages.filter((m) => m.from === 'platform' && m.to.includes('w1') && m.text.startsWith('The disk was nearly full'));
+
+    // Without pressure, nothing goes; nor under pressure without a reading of processes.
+    d.daemon.processes = processes;
+    await d.daemon.reclaimDisk(nothing);
+    d.daemon.processes = null;
+    base = PRESSURE_BYTES - MB;
+    await d.daemon.reclaimDisk(nothing);
+    assert.deepEqual(reclaimed(), []);
+    assert.ok(existsSync(join(app, 'target', 'blob')));
+
+    // Under pressure, short of the goal by 5 MB: the largest that nothing
+    // uses, then the next, and no more once enough is free.
+    d.daemon.processes = processes;
+    const t0 = Date.now();
+    await d.daemon.reclaimDisk(nothing, t0);
+    const [e, ...more] = reclaimed();
+    assert.ok(e);
+    assert.deepEqual(more, []);
+    assert.equal(e.data.id, agentByName(d.daemon.state, 'w1')!.id);
+    assert.equal(e.data.idle, true);
+    assert.deepEqual(e.data.removed.map((r) => `${r.kind} ${r.path}`), ['build app/target', 'build app/web/.astro']);
+    assert.ok(e.data.removed[0]!.bytes >= 4 * MB);
+    assert.deepEqual(e.data.kept, []);
+    assert.deepEqual(e.data.free, { before: PRESSURE_BYTES - MB, after: PRESSURE_BYTES + 5 * MB });
+    const inUse = Object.fromEntries(e.data.inUse!.map((u) => [u.path, u.by]));
+    assert.deepEqual(Object.keys(inUse).sort(), ['between/target', 'locked/target', 'named/target-ci']);
+    assert.match(inUse['locked/target']!, /^pid 501 cargo build \(open file\)$/);
+    assert.match(inUse['between/target']!, /^pid 502 .*\(working directory\)$/);
+    assert.match(inUse['named/target-ci']!, /^pid 503 rustc .*\(command line\)$/);
+    assert.equal(existsSync(join(app, 'target')), false);
+    assert.equal(existsSync(join(app, 'web', '.astro')), false);
+    assert.equal(existsSync(join(w1, '.reclaiming')), false);
+    // What was in use, what wasn't needed, dependencies and work all stay.
+    for (const f of ['locked/target/blob', 'between/target/blob', 'named/target-ci/blob', 'app/web/node_modules/.cache/blob', 'app/web/node_modules/pkg/index.js', 'app/.venv/pyvenv.cfg', 'app/dist/keep.js', 'app/notes.md']) {
+      assert.ok(existsSync(join(w1, f)), f);
+    }
+    assert.equal(readFileSync(join(app, 'src', 'main.rs'), 'utf8'), 'fn main() { /* edited, not committed */ }');
+    assert.equal(git(app, 'status', '--porcelain'), 'M src/main.rs\n?? .venv/\n?? notes.md');
+    assert.ok(existsSync(join(w2, 'big', 'target', 'blob')));
+    // w1 hears what went, in one line.
+    const [m] = told();
+    assert.ok(m);
+    assert.match(m.text, /^The disk was nearly full, so the platform removed build output nothing was using from your folder: app\/target \(4 MB\), app\/web\/\.astro \(2 MB\)\. Your next build there starts cold\.$/);
+
+    // Still pressed: the next pass waits ten minutes, then takes what nothing uses any more.
+    base = PRESSURE_BYTES - 20 * MB;
+    await d.daemon.reclaimDisk(nothing, t0 + 60_000);
+    assert.equal(reclaimed().length, 1);
+    snap.open = [];
+    snap.all.clear();
+    await d.daemon.reclaimDisk(nothing, t0 + 11 * 60_000);
+    assert.equal(reclaimed().length, 2);
+    assert.deepEqual(reclaimed()[1]!.data.removed.map((r) => r.path), ['locked/target', 'between/target', 'named/target-ci', 'app/web/node_modules/.cache']);
+    assert.ok(existsSync(join(app, 'web', 'node_modules', 'pkg', 'index.js')));
+    assert.ok(existsSync(join(w2, 'big', 'target', 'blob')));
+    assert.equal(told().length, 2);
+    assert.ok(LIVE.has(agentByName(d.daemon.state, 'w1')!.state));
   } finally {
     await d.daemon.stopAll('test over');
     await d.close();
