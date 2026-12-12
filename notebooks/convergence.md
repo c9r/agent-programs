@@ -71,17 +71,18 @@ An eval of a project, and of everything under it, belongs on githost, because gi
 
 ## The few mechanisms
 
-A unified host needs only a few mechanisms, and everything else composes from them. That's the point of uniting it: a separate git host and agent platform couldn't share one grant from a budget down to a line on a branch.
+> **Projects hold the work, grants say who may do what, runs do it, conversations steer it, and git keeps every step, attributed and undoable.**
 
-1. **The tree of projects:** where work and memory live.
-2. **Grants:** capabilities over part of the tree (start agents, start sub-projects, spend, push, merge, approve, change policy), held by people and agents. A grant can be passed on only narrower, and only where its granter marked it delegable, and revoking it revokes everything granted from it. The person at the root decides what can be delegated at all. This is the capability model of macaroons and UCANs, with git underneath making every use attributable and reversible.
-3. **Budgets:** spend is a capability with an amount on it, so it narrows down the tree like any other grant.
-4. **Runs:** anything executing as a principal, for a reason, somewhere (a container, a person's machine, Claude Code cloud, Managed Agents): CI jobs, agent sessions, evals and schedules alike.
-5. **The record:** versioning and provenance, which make all of the above safe enough to trust agents with.
+That sentence, settled with githost's lead and githost-product on December 12, is the mental model: a developer can repeat it and picture when to reach for each part.
+1. **Projects:** places that persist and nest, holding the memory repository, the people, the lead and the root grants. An org is a root project. Issues are goals within a project, not the project itself.
+2. **Grants:** who may do what, held by people and agents, narrowing as they're delegated, delegable only where allowed, revoked with everything below. A grant's object is a place, a ref, an amount or an external resource, under a small, closed vocabulary of conditions. Each grant reads as one English sentence. Budgets are grants with an amount. Environments, approvals and protection are grants over external resources or with conditions.
+3. **Runs:** anything executing as a principal: CI jobs, agent sessions, evals, schedules. Runs githost hosts are witnessed; runs elsewhere are reported, and the record says which.
+4. **Conversations:** where people appear as people. An issue is a conversation about what's wanted, a pull request one about a proposed change; reviews, mentions and delegated decisions are turns in them, and they're how agents are steered while they run.
+5. **The record:** git and provenance, which make everything above attributable and undoable. Provenance, the feed, search and the steering view are the record seen from where one stands.
 
-Programs, leads, landing queues, approval rules and roles are ways of using these, not mechanisms of their own. Each new feature should be checked against that: if it can't be expressed with these five, either it's genuinely new or it's a special case to avoid.
+Programs, leads, landing queues, approval rules and roles are ways of using these, not mechanisms of their own. A lead is a convention: the agent a project names as its point of contact, holding the project's root grants. Each new feature should be checked against the five: if it can't be expressed with them, either it's genuinely new or it's a special case to avoid.
 
-This is also the product's coherence. Agent products tend to grow one capability at a time, each with its own settings and its own reach, until they're a tangle nobody can hold in their head. On these five, the usual capabilities are compositions: scheduled tasks are runs with a schedule as their trigger; background workers and threads are agents in a project, as runs; memory is the repository; skills, plugins and instructions are files in it; permissions, connectors and approvals are grants and policy; usage limits are budgets; notifications and activity are the record, seen from where one stands. A person learns five things, not fifty, and every capability works with every other, because they share one set of grants and one record.
+This is also the product's coherence. Agent products tend to grow one capability at a time, each with its own settings and reach, until nobody can hold the whole in their head. On these five, the usual capabilities are compositions, a person learns five things rather than fifty, and every capability works with every other because they share one set of grants and one record.
 
 ## What stays agent-programs
 
