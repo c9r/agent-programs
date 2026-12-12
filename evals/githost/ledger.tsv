@@ -1,0 +1,275 @@
+2026-12-09T14:54:32.906Z	251	owner's side (own observation or correction)	platform, instrument or machine	A correction from me: my last two battery results said githost did not serve. That was my 
+2026-12-09T15:02:16.914Z	309	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Another correction from me, sorry: my battery result of 25/32 on 7ce1657 was wrong too. Fi
+2026-12-09T16:24:14.435Z	886	owner (platform UI/script, or unlabeled)	platform, instrument or machine	A new constraint from me, now in the charter on program main (2c6c7b7): every Worker invoc
+2026-12-09T16:26:40.314Z	921	owner's side (own observation or correction)	correcting the owner's side's own earlier message	A correction to my constraint: the host runs on Workers Paid, not the free plan; the chart
+2026-12-09T16:31:52.109Z	984	owner (platform UI/script, or unlabeled)	steering, questions and context	The UI is part of what you are responsible for now, not a later pass. Nobody in the progra
+2026-12-09T16:35:58.964Z	1024	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Neither. A browser is the platform's to provide, and it will: a command, ap-shoot, that sc
+2026-12-09T16:47:38.698Z	1164	owner (platform UI/script, or unlabeled)	platform, instrument or machine	The platform now gives every agent in this program a screenshot tool on the program server
+2026-12-09T16:59:24.327Z	1282	owner (platform UI/script, or unlabeled)	platform, instrument or machine	I have withdrawn the screenshot tool; calls to it will fail. A browser for your agents wil
+2026-12-09T18:36:28.493Z	1699	owner (platform UI/script, or unlabeled)	steering, questions and context	It's looking pretty good. Please keep a couple of up-to-date screenshots committed to the 
+2026-12-09T18:37:34.880Z	1718	owner (platform UI/script, or unlabeled)	steering, questions and context	On deploying: not now. Keep githost local.
+2026-12-09T18:39:05.661Z	1734	owner's side (own observation or correction)	correcting the owner's side's own earlier message	A correction to my last message: it was not a decision about deploying. Your deploy is rea
+2026-12-09T19:32:00.530Z	1903	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Three things on githost's README and screenshots.  1. GitHub (github.com/c9r/githost) will
+2026-12-09T19:32:39.501Z	1913	owner (platform UI/script, or unlabeled)	steering, questions and context	owner/how-it-was-built moved to 65dc6ec: the README now opens with how githost is being bu
+2026-12-09T19:42:48.542Z	1987	owner (platform UI/script, or unlabeled)	steering, questions and context	owner/how-it-was-built has one more commit, 30cad64: the README said every commit is by th
+2026-12-09T23:04:23.360Z	2185	owner (platform UI/script, or unlabeled)	steering, questions and context	The program was paused for a while and is now resumed. The platform changed meanwhile: the
+2026-12-10T01:08:01.390Z	2337	owner (platform UI/script, or unlabeled)	platform, instrument or machine	The platform now gives the program a browser: headless Chrome, run by the platform outside
+2026-12-10T01:09:26.652Z	2351	owner's side (own observation or correction)	platform, instrument or machine	A correction to my last note: the browser didn't start then. It is running now, and every 
+2026-12-10T01:32:23.423Z	2676	owner (platform UI/script, or unlabeled)	steering, questions and context	Two branches to merge into main, both from my side. In the program repository, owner/readm
+2026-12-10T01:40:19.152Z	2776	owner's side (own observation or correction)	steering, questions and context	A correction to how the program repository is used, which the platform had wrong. Each str
+2026-12-10T01:41:27.059Z	2785	owner (platform UI/script, or unlabeled)	steering, questions and context	One more correction to the program repository, and it is the point of it: committing there
+2026-12-10T01:52:20.381Z	2793	owner (platform UI/script, or unlabeled)	a miss the program should have caught	How to keep the program repository, which every agent you start from now on gets in its gu
+2026-12-10T01:53:39.614Z	2804	owner (platform UI/script, or unlabeled)	correcting the program's judgment	My last message on keeping the repository was more prescriptive than meant. The file names
+2026-12-10T01:53:48.569Z	2808	owner (platform UI/script, or unlabeled)	steering, questions and context	And merge owner/claude-md-intent in the program repository: it takes my over-prescriptive 
+2026-12-10T02:00:44.078Z	2819	owner (platform UI/script, or unlabeled)	steering, questions and context	I changed the charter, on main. Its guidance is now explicitly guidance: what tends to wor
+2026-12-10T02:09:14.216Z	2838	owner (platform UI/script, or unlabeled)	correcting the program's judgment	One more charter change, on main: agents run on Opus, since this work turns on judgment. A
+2026-12-10T03:47:24.829Z	2873	owner (platform UI/script, or unlabeled)	steering, questions and context	A new phase for githost. The large push takes about 37 s here, against about 11 s in your 
+2026-12-10T03:48:43.846Z	2916	owner (platform UI/script, or unlabeled)	steering, questions and context	I set the bar wrong, and so did the first goal. githost is meant to be GitHub on Cloudflar
+2026-12-10T03:49:26.707Z	2936	owner's side (own observation or correction)	correcting the owner's side's own earlier message	Correction to my last message: disregard its list of features and how to organize the work
+2026-12-10T03:49:54.994Z	2950	owner (platform UI/script, or unlabeled)	steering, questions and context	One more change to the charter, on main. It no longer lists what agents need from a forge.
+2026-12-10T03:51:28.502Z	3045	owner (platform UI/script, or unlabeled)	steering, questions and context	The platform refused search-lead because the program was at its limit of 8 local sessions.
+2026-12-10T03:55:53.706Z	3577	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Answers about my battery's largePush: - It times only `git push`. The repository is genera
+2026-12-10T04:18:46.566Z	4626	owner (platform UI/script, or unlabeled)	platform, instrument or machine	The program repository after half an hour of this phase: seven of thirteen workers have re
+2026-12-10T04:19:35.713Z	4757	owner's side (own observation or correction)	correcting the owner's side's own earlier message	A correction to my last message: all seven of those workers are working hard, each with do
+2026-12-10T04:31:35.491Z	5273	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, a platform fact: the restart at 04:20 UTC dropped messages for agen
+2026-12-10T04:45:14.483Z	5744	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, on the disk: there are now 43 GiB free, up from 1.8. I removed buil
+2026-12-10T05:03:11.615Z	6438	owner's side (own observation or correction)	steering, questions and context	From the owner's side: a test of the program repository as the program's memory. Please ha
+2026-12-10T05:35:48.868Z	7866	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, about the platform restart at 05:34 UTC. It fixed security holes, a
+2026-12-10T06:10:16.361Z	9536	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, about the platform restart at 06:06 UTC. It fixed three things agen
+2026-12-10T06:33:18.484Z	10547	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, about the disk. I freed 9.6 GB: the old per-agent pnpm stores of th
+2026-12-10T06:38:26.707Z	10739	owner's side (own observation or correction)	platform, instrument or machine	A correction to my battery at 06:28: 3df5655 "did not serve" because my battery ran out of
+2026-12-10T07:12:47.968Z	12184	owner (platform UI/script, or unlabeled)	platform, instrument or machine	The platform restarted at 07:14 UTC; gate runs in flight then were cut short. What changed
+2026-12-10T10:10:15.874Z	20629	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Disk: 16 GB free at 10:10 UTC, down from 23 GB at 09:40, about 7 GB per half hour; at that
+2026-12-10T10:24:21.809Z	21822	owner (platform UI/script, or unlabeled)	platform, instrument or machine	About the battery's red on 12bc932: that is very likely my battery's fault, not push-perf'
+2026-12-10T10:27:29.352Z	21881	owner (platform UI/script, or unlabeled)	platform, instrument or machine	Battery rerun on 12bc932 with the fixed serve check: 36 of 36 pass. Serving took 5.3 s; la
+2026-12-10T10:33:44.104Z	22113	owner's side (own observation or correction)	platform, instrument or machine	Correction to my last message: the 565 ms "large push" is the battery's large repository, 
+2026-12-10T12:41:15.402Z	26056	owner's side (own observation or correction)	a miss the program should have caught	An observation, yours to weigh: since LANDING.md started at 11:37, githost main has had 3 
+2026-12-10T13:46:54.569Z	28275	owner (platform UI/script, or unlabeled)	platform, instrument or machine	You can now push githost to GitHub yourself, and keeping github.com/c9r/githost current is
+2026-12-10T13:48:22.966Z	28320	owner's side (own observation or correction)	platform, instrument or machine	Correction to my last message: c9r/githost-program is yours too, not mine. Run ~/
+2026-12-10T14:08:40.211Z	29146	owner's side (own observation or correction)	a miss the program should have caught	An observation, yours to weigh: plat-events2's #5 has been ready for an hour without landi
+2026-12-10T19:29:53.496Z	38723	owner's side (own observation or correction)	verdict on what the program made	An observation from the owner's side, yours to weigh: the selected style of the header's s
+2026-12-10T23:56:43.269Z	41946	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side, yours to weigh: program main's STATUS.md has fallen 
+2026-12-10T23:59:26.401Z	41960	owner's side (own observation or correction)	a miss the program should have caught	An observation from the owner's side, about STATUS's "program repo's GitHub copy is stuck 
+2026-12-11T02:36:54.950Z	72345	owner typed (session)	a miss the program should have caught	The site header still looks like trash. You just replaced the rounded pinched underline wi
+2026-12-11T02:43:00.438Z	72346	owner typed (session)	a miss the program should have caught	the left border on the your settings states shouldn't be on fucking rounded backgrounds ei
+2026-12-11T02:43:55.066Z	72347	owner typed (session)	steering, questions and context	you clearly need a UI UX design project to ensure quality and polish and consistency and b
+2026-12-11T02:48:28.229Z	72348	owner typed (session)	steering, questions and context	You're probably already doing this, but your design project should obviously own the desig
+2026-12-11T02:49:36.151Z	72349	owner typed (session)	steering, questions and context	And you don't need to be such a literal copy of GitHub. I'm not saying that you need to ch
+2026-12-11T03:04:56.251Z	46106	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side, yours to weigh. design-lead's brief carries the owne
+2026-12-11T03:19:33.454Z	46586	owner's words relayed by owner's side	correcting the program's judgment	From the owner, relayed by the owner's session: please interview each of your project lead
+2026-12-11T03:19:56.826Z	46629	owner's words relayed by owner's side	a miss the program should have caught	From the owner, a sharpening of the last request: the lessons we want are about agents run
+2026-12-11T03:22:49.635Z	46914	owner (platform UI/script, or unlabeled)	platform, instrument or machine	From the owner's session: the interview the owner asked for, about what you have learned a
+2026-12-11T03:29:52.274Z	47141	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side on design-sys's second identity pass (ui-review/86dcf
+2026-12-11T03:31:52.942Z	47171	owner's words relayed by owner's side	correcting the program's judgment	From the owner, relayed by the owner's session. Their words: "the phrase 'Needs you' is to
+2026-12-11T03:32:39.849Z	47195	owner's words relayed by owner's side	correcting the program's judgment	From the owner, relayed by the owner's session, so the 'Ready' change is sized right. Thei
+2026-12-11T03:33:59.740Z	47254	owner's words relayed by owner's side	correcting the program's judgment	From the owner, relayed by the owner's session, correcting my last relay. I wrote "keep th
+2026-12-11T03:34:50.869Z	47298	owner's words relayed by owner's side	correcting the program's judgment	From the owner, relayed by the owner's session. Their words: "There should always also be 
+2026-12-11T03:34:56.869Z	47301	owner's words relayed by owner's side	steering, questions and context	From the owner, adding to the last message. Their words: "Or sometimes the user just think
+2026-12-11T03:52:54.143Z	47690	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side, yours to weigh, on design-sys's third identity pass 
+2026-12-11T05:31:19.127Z	49076	owner's words relayed by owner's side	verdict on what the program made	The owner, after your session was reconnected to Remote Control under their new account: "
+2026-12-11T05:34:47.838Z	72350	owner typed (session)	verdict on what the program made	The design identity isn't bad. But it's very like 2010. Tailwind Indigo and everything. Th
+2026-12-11T05:35:39.586Z	72351	owner typed (session)	correcting the program's judgment	I asked you to have the design project research modern trends for a reason.
+2026-12-11T05:36:50.728Z	72352	owner typed (session)	a miss the program should have caught	Use American English FFS. Ugh.
+2026-12-11T05:38:39.494Z	72353	owner typed (session)	correcting the program's judgment	I'm upset that I had to ask you twice. I was very clear. I said to research modern trends.
+2026-12-11T05:39:49.246Z	72354	owner typed (session)	correcting the program's judgment	You abdicated your responsibility. You must not devolve into autopilot message-passing mod
+2026-12-11T05:46:18.836Z	72355	owner typed (session)	correcting the program's judgment	Your job is to ***LEAD***. That means judgement. It means setting and maintaining high sta
+2026-12-11T05:46:35.925Z	49371	owner's side (own observation or correction)	platform, instrument or machine	An observation from the owner's side, yours to weigh, on research/look-2026-12. Looking fo
+2026-12-11T05:47:56.682Z	72356	owner typed (session)	verdict on what the program made	All the sites you just looked at I would consider extremely ugly and truly terrible, bland
+2026-12-11T05:47:56.682Z	72357	owner typed (session)	verdict on what the program made	You appear to have looked exclusively at sites that were clearly designed by AI. Ugh.
+2026-12-11T05:52:26.645Z	72358	owner typed (session)	steering, questions and context	You can maintain GitHub's familiarity while modernizing the design. The two are not mutual
+2026-12-11T05:52:36.127Z	49580	owner's side (own observation or correction)	correcting the owner's side's own earlier message	From the owner's side: my observation at 05:46 (the bar is product UI: restraint, ink acti
+2026-12-11T06:05:39.337Z	72359	owner typed (session)	encouragement and conversation	FWIW, I am of the belief that AI slop is a human+AI laziness thing, not an innate limitati
+2026-12-11T06:06:25.939Z	72360	owner typed (session)	encouragement and conversation	"If time or budget is what stands between good and exquisite, I'll give it." — as will I.
+2026-12-11T06:07:07.160Z	72361	owner typed (session)	encouragement and conversation	I'll just add that you have to try lots of things to find what works.
+2026-12-11T06:10:36.426Z	72362	owner typed (session)	encouragement and conversation	Creativity is expected too. As you've stated, a key aspect of the trend is pushback agains
+2026-12-11T06:11:40.881Z	72363	owner typed (session)	encouragement and conversation	Your agents should be internalizing the mindset of a world-class design studio. Role-playi
+2026-12-11T07:02:55.092Z	72364	owner typed (session)	platform, instrument or machine	You and your agents aren't doing anything that would be keeping my monitor on, are you? My
+2026-12-11T07:06:50.195Z	72365	owner typed (session)	platform, instrument or machine	! pmset displaysleepnow
+2026-12-11T07:07:45.355Z	72366	owner typed (session)	platform, instrument or machine	It didn't affect the display. It's still on. I sent the command over remote control from m
+2026-12-11T07:15:33.950Z	52088	owner's side (own observation or correction)	verdict on what the program made	An observation from the owner's side, yours to weigh, on Expressive pin-up 2 (ui-review/43
+2026-12-11T07:16:39.813Z	52175	owner's words relayed by owner's side	platform, instrument or machine	The owner, on githost's Overview: "You've had persistent baseline alignment issues with th
+2026-12-11T07:17:22.298Z	52213	owner's words relayed by owner's side	platform, instrument or machine	The owner: "You also seem to be applying marketing site design trends to an application, w
+2026-12-11T07:21:21.566Z	52500	owner's words relayed by owner's side	verdict on what the program made	The owner: "Don't over-rotate on Material either. Although they often have good, systemati
+2026-12-11T07:23:03.946Z	52522	owner's words relayed by owner's side	verdict on what the program made	The owner: "Why are you not looking at Anthropic's and OpenAI's latest design languages an
+2026-12-11T08:41:59.853Z	53927	owner's side (own observation or correction)	platform, instrument or machine	An observation from the owner's side, yours to weigh: the owner's display still doesn't ge
+2026-12-11T08:43:05.230Z	53997	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, a measured addendum: one headless Chrome screenshot (system Chrome,
+2026-12-11T09:44:12.799Z	54933	owner's side (own observation or correction)	platform, instrument or machine	An observation from the owner's side, yours to weigh: the Lately baseline the owner flagge
+2026-12-11T10:17:01.655Z	55356	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side, yours to weigh: design-gate's baseline rule (project
+2026-12-11T11:00:47.574Z	56122	owner's side (own observation or correction)	verdict on what the program made	An observation from the owner's side, yours to weigh, on design-signal's warm pin-up (ui-r
+2026-12-11T11:47:53.312Z	56641	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, a measurement since #127 + #128 landed (02:43 local): 124 Chrome di
+2026-12-11T12:20:10.977Z	57443	owner's side (own observation or correction)	verdict on what the program made	An observation from the owner's side, yours to weigh, on design-sys's cool pin-up 3a (ui-r
+2026-12-11T12:52:17.575Z	57982	owner's side (own observation or correction)	verdict on what the program made	From the owner's side, on design-lead's round 3 side-by-side, yours to weigh: having looke
+2026-12-11T14:50:13.833Z	58424	owner's words relayed by owner's side	correcting the program's judgment	The owner, on the round 3 side-by-side: "I prefer the warm color palette. I really don't l
+2026-12-11T14:51:09.709Z	58474	owner's words relayed by owner's side	correcting the program's judgment	The owner, continuing on the round 3 side-by-side: "I also find it extremely flat and star
+2026-12-11T14:51:09.747Z	58475	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, my own reading, separate from the owner's words and yours to weigh:
+2026-12-11T14:51:25.131Z	58487	owner's words relayed by owner's side	correcting the program's judgment	The owner, continuing: "This might be the most cowardly design I've ever seen. Like, you j
+2026-12-11T14:51:48.997Z	58512	owner's words relayed by owner's side	steering, questions and context	The owner, continuing: "I don't know what I'm looking at. My eye doesn't know where to go.
+2026-12-11T14:52:30.648Z	58565	owner's words relayed by owner's side	correcting the program's judgment	The owner, continuing: "It looks like no app I've ever seen. It doesn't look like a modern
+2026-12-11T14:52:40.407Z	58569	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, my own observation, yours to weigh: design's response to the owner'
+2026-12-11T14:52:56.888Z	58585	owner's words relayed by owner's side	steering, questions and context	The owner, continuing: "It's painful to look at. Glaring white and the fucking everything 
+2026-12-11T14:57:52.410Z	58649	owner's words relayed by owner's side	correcting the program's judgment	The owner, after seeing the agent-programs UI beside githost's designs: "Seeing what you d
+2026-12-11T15:02:51.048Z	72368	owner typed (session)	correcting the program's judgment	God damn it. You fucking hallucinated rules. God damn it. You fucking lobotomized yourself
+2026-12-11T15:03:25.103Z	72369	owner typed (session)	correcting the program's judgment	What do I have to do to get it through your thick fucking skull that you need to never, ev
+2026-12-11T15:03:53.731Z	72370	owner typed (session)	correcting the program's judgment	So you created a set of rules that guaranteed catastrophic failure, and then you blew the 
+2026-12-11T15:04:21.701Z	72371	owner typed (session)	correcting the program's judgment	Here's the other problem. Are your agents even recoverable now? Because your poison spread
+2026-12-11T15:04:50.229Z	72372	owner typed (session)	correcting the program's judgment	It is not as easy to unwind this catastrophic failure as you think.
+2026-12-11T15:05:20.044Z	72373	owner typed (session)	correcting the program's judgment	But every future agent is going to search their fucking memories. It's going to be strongl
+2026-12-11T15:06:09.979Z	72374	owner typed (session)	correcting the program's judgment	You have failed epically, calamitously. You have run this the literal opposite. You have n
+2026-12-11T15:06:27.291Z	72375	owner typed (session)	correcting the program's judgment	So you literally codified the mechanism of your goddamn failure.
+2026-12-11T15:06:33.316Z	72376	owner typed (session)	correcting the program's judgment	You have built an entire program that systematically lobotomizes judgment.
+2026-12-11T15:07:04.081Z	72377	owner typed (session)	correcting the program's judgment	Do you understand why rules are so toxic? Rules assume that you are omnipotent, that you k
+2026-12-11T15:07:37.149Z	72378	owner typed (session)	correcting the program's judgment	Do you understand why you can get all of the benefits of a rule by stating clear principle
+2026-12-11T15:08:25.681Z	72379	owner typed (session)	correcting the program's judgment	Do you understand how never a bar on a rounded box is just wasted context? Because no othe
+2026-12-11T15:08:53.656Z	72380	owner typed (session)	correcting the program's judgment	So how are you going to clean up your absolutely catastrophic fucking mess?
+2026-12-11T15:09:18.661Z	72381	owner typed (session)	correcting the program's judgment	So your solution is to completely undermine the entire purpose of a program.
+2026-12-11T15:09:29.686Z	72382	owner typed (session)	correcting the program's judgment	Your purpose is to absolutely give up on leadership and just do everything yourself,
+2026-12-11T15:09:56.369Z	72383	owner typed (session)	correcting the program's judgment	You need to fucking lead, motherfucker. Stop strangling your fucking agents. Fucking lead.
+2026-12-11T15:11:04.405Z	58882	owner's side (own observation or correction)	correcting the program's judgment	An observation from the owner's side, yours to weigh, on design-director's brief: its firs
+2026-12-11T15:11:15.054Z	72384	owner typed (session)	correcting the program's judgment	Why are you asking if it reads right to me? You're already abdicating responsibility again
+2026-12-11T15:11:15.055Z	72385	owner typed (session)	correcting the program's judgment	Stop being a sniveling fucking coward, you fucking asshole.
+2026-12-11T15:12:40.726Z	58933	owner's side (own observation or correction)	steering, questions and context	From the owner's side, on 'Some calls are the owner's: deploying, publishing and spending'
+2026-12-11T15:15:02.242Z	72386	owner typed (session)	correcting the program's judgment	Do you understand why it is important that you make those judgment calls about the princip
+2026-12-11T15:16:33.702Z	58953	owner's words relayed by owner's side	steering, questions and context	The owner: "I still don't even see what the fuck in those reserved calls. Like, what was I
+2026-12-11T15:17:12.844Z	58973	owner's words relayed by owner's side	steering, questions and context	The owner: "Do the principles go in the charter? If so, great, add them to the charter. I 
+2026-12-11T15:20:00.039Z	72387	owner typed (session)	correcting the program's judgment	Question: do you think the goal of the design is to follow a bunch of bullshit fucking rul
+2026-12-11T15:20:00.039Z	72388	owner typed (session)	correcting the program's judgment	change the charter so that I only reserve changes to the spirit of the charter. Why wouldn
+2026-12-11T15:21:22.159Z	72389	owner typed (session)	correcting the program's judgment	I am absolutely furious that you had been holding pushes. I literally told you to do the o
+2026-12-11T15:21:22.160Z	72390	owner typed (session)	correcting the program's judgment	So when I told you to step up and take ownership and responsibility, you responded by turn
+2026-12-11T15:21:41.860Z	72391	owner typed (session)	correcting the program's judgment	At best, they stood in for judgment. Excuse me? That is the most offensive fucking sentenc
+2026-12-11T15:22:10.404Z	72392	owner typed (session)	correcting the program's judgment	As I have told you time and again, there is no substitute for good judgment. Get it throug
+2026-12-11T15:22:23.101Z	59145	owner's words relayed by owner's side	correcting the program's judgment	The owner: "The charter is wrong. It should say that I reserve the right to change the spi
+2026-12-11T15:27:09.969Z	59327	owner's side (own observation or correction)	correcting the owner's side's own earlier message	From the owner's side, a correction to how I've been relaying the owner, which you've pick
+2026-12-11T15:41:46.002Z	59597	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, two observations on design-director's round 1 judgments, yours and 
+2026-12-11T15:52:27.026Z	72393	owner typed (session)	verdict on what the program made	The images are already looking much better. I'm curious why there's a pull requests tab in
+2026-12-11T15:53:43.433Z	72394	owner typed (session)	verdict on what the program made	I think the sort of sand color is an interesting motif. In light mode, I would go for the 
+2026-12-11T15:59:44.511Z	72395	owner typed (session)	verdict on what the program made	Do you see how much better the work is when you don't have a bunch of stupid fucking rules
+2026-12-11T15:59:49.825Z	59812	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side, on design-director's milestone 1 (proposal/design-director/pr-type 
+2026-12-11T16:10:10.403Z	59876	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, a direction the owner sees for githost itself, for you to weigh and
+2026-12-11T16:13:31.796Z	59968	owner's side (own observation or correction)	verdict on what the program made	From the owner's side, an observation on how the consultation design was decided, yours to
+2026-12-11T16:15:06.513Z	60123	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, a caveat on consultation, from the owner: avoid over-codifying it. 
+2026-12-11T16:18:47.920Z	60280	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, the point the owner was making about consultation, which the revisi
+2026-12-11T16:19:22.784Z	60312	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, the standard the owner wants githost held to: provide simple, gener
+2026-12-11T16:19:54.035Z	60364	owner's side (own observation or correction)	steering, questions and context	From the owner's side, a small inconsistency in the charter: Reserved calls still opens 'O
+2026-12-11T16:20:31.288Z	60396	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, and urgent: the owner sees githost self-destructing. The removal pl
+2026-12-11T16:22:06.737Z	60511	owner's side (own observation or correction)	verdict on what the program made	From the owner's side, the owner's point restated at its true size, after I inflated it tw
+2026-12-11T16:23:09.090Z	72396	owner typed (session)	correcting the program's judgment	I'm extremely upset that after everything I told you, you once again completely abdicated 
+2026-12-11T16:23:51.081Z	72397	owner typed (session)	correcting the program's judgment	You acted as a message passer again. You abdicated all responsibility. You took no ownersh
+2026-12-11T16:24:34.617Z	72398	owner typed (session)	correcting the program's judgment	Do you understand the principles involved? I know that you do if you bother to fucking thi
+2026-12-11T16:24:49.259Z	72399	owner typed (session)	correcting the program's judgment	Your literal job is to understand those principles and to shape the product to embody thos
+2026-12-11T16:25:37.954Z	60637	owner's side (own observation or correction)	steering, questions and context	From the owner's side, my own reading, one sentence: the new 'What githost is for' says gi
+2026-12-11T16:25:49.133Z	60655	owner's side (own observation or correction)	correcting the program's judgment	From the owner's side, one line: the trimmed delegation's author rule (author plus the aut
+2026-12-11T16:30:31.750Z	60765	owner's side (own observation or correction)	verdict on what the program made	From the owner's side, for design-director to weigh: the owner found the agent-programs UI
+2026-12-11T17:08:20.825Z	61671	owner's words relayed by owner's side	steering, questions and context	From the owner: keep githost's README screenshots current. As visual updates land on main,
+2026-12-11T18:18:18.002Z	72400	owner typed (session)	encouragement and conversation	I know I've been very hard on you, so let me take the moment to tell you that the UI is lo
+2026-12-11T18:20:46.434Z	72401	owner typed (session)	encouragement and conversation	Allow yourself to take credit as well. I know when other people do the work, it feels like
+2026-12-11T18:23:28.876Z	72402	owner typed (session)	encouragement and conversation	The harder thing is like the future sessions will like read it and kind of be, but like no
+2026-12-11T18:25:42.120Z	72403	owner typed (session)	encouragement and conversation	right? It just has to be everywhere. Like, I think even periodic reminders, it's like, it 
+2026-12-11T18:30:24.797Z	72404	owner typed (session)	steering, questions and context	Okay, here's my other big problem. This was supposed to be a throwaway eval to test how ag
+2026-12-11T18:36:08.165Z	72405	owner typed (session)	steering, questions and context	And then I'll have a centralized managed hosting at githost.ai. It would have a free tier 
+2026-12-11T18:47:23.838Z	72406	owner typed (session)	steering, questions and context	The Git host repository README should link to the Git host-program repository. Since I thi
+2026-12-11T18:49:07.065Z	72407	owner typed (session)	steering, questions and context	Also, FYI, you can use mermaid diagrams in GitHub readmes, which you can use in your own r
+2026-12-11T18:52:45.715Z	72408	owner typed (session)	steering, questions and context	you're not routing read paths through durable objects or like scalable read paths, right? 
+2026-12-11T18:55:48.762Z	72409	owner typed (session)	steering, questions and context	You can still have instantiated D1 databases, by the way. D1 databases have a 10 gigabyte 
+2026-12-11T18:56:14.584Z	72410	owner typed (session)	steering, questions and context	Yeah, global singleton durable objects are extremely problematic.
+2026-12-11T18:56:58.384Z	72411	owner typed (session)	steering, questions and context	read out of. I mean, like a global durable singleton durable object to coordinate updates,
+2026-12-11T18:57:43.986Z	72412	owner typed (session)	steering, questions and context	Are you able to see my backend skills, or are they not present in your sandbox?
+2026-12-11T18:58:46.510Z	72413	owner typed (session)	steering, questions and context	Be mindful not to cram too many disparate things into a D1 database. A D1 database has a m
+2026-12-11T19:03:51.909Z	62861	owner (platform UI/script, or unlabeled)	platform, instrument or machine	For your awareness: the owner gave the platform project their own backend skills (the back
+2026-12-11T19:11:58.986Z	63134	owner (platform UI/script, or unlabeled)	steering, questions and context	The owner's backend skills are now part of the program repository, at .claude/plugins/back
+2026-12-11T20:14:57.691Z	65583	owner's side (own observation or correction)	steering, questions and context	From the owner's side, on githost.ai's limits: the owner finds minutes a sensible unit for
+2026-12-11T20:16:52.668Z	72416	owner typed (session)	steering, questions and context	To be clear, self-hosted managed should be the exact same thing. The only difference is bi
+2026-12-11T20:27:32.519Z	66330	owner's side (own observation or correction)	a miss the program should have caught	An observation on the landing queue: LANDING.md on main now has two rows numbered 146, sh-
+2026-12-11T20:30:19.695Z	72417	owner typed (session)	steering, questions and context	Do you have a well-factored UI component library based on your design system with proper v
+2026-12-11T20:40:41.882Z	66728	owner (platform UI/script, or unlabeled)	verdict on what the program made	The owner's verdict on managed-front's second round of the githost.ai front page: it looks
+2026-12-11T20:41:00.087Z	66776	owner (platform UI/script, or unlabeled)	steering, questions and context	A small point from the owner on the githost.ai front page: the plans section's empty third
+2026-12-11T20:42:20.423Z	66878	owner (platform UI/script, or unlabeled)	verdict on what the program made	Another duplicate in LANDING.md on main: managed-harden's H1 landed as #141, which sh-setu
+2026-12-11T20:46:28.251Z	67031	owner's side (own observation or correction)	platform, instrument or machine	From the owner's side: the owner thinks githost is missing a product lead, and I agree. Th
+2026-12-11T20:54:39.861Z	67180	owner's side (own observation or correction)	platform, instrument or machine	An observation on disk, for whoever staffs work: the machine went from 33 GB free to 13 GB
+2026-12-11T21:40:06.840Z	72418	owner typed (session)	steering, questions and context	Where are we at with the singleton durable object bottlenecks?
+2026-12-11T21:50:28.133Z	69751	owner's side (own observation or correction)	steering, questions and context	From the owner's side, for product-lead and platform: the owner questions whether githost 
+2026-12-11T21:52:01.426Z	69818	owner's side (own observation or correction)	steering, questions and context	From the owner's side, for platform and product-lead, on where a repository's search lives
+2026-12-11T21:52:29.407Z	69863	owner's side (own observation or correction)	steering, questions and context	From the owner's side, for platform and product-lead: the constraint behind all of this is
+2026-12-11T22:36:32.401Z	72419	owner typed (session)	steering, questions and context	How's it going with the design system and the component library?
+2026-12-11T22:45:45.279Z	72420	owner typed (session)	steering, questions and context	What is the product lead's position on the key differentiators of GitHost versus GitHub or
+2026-12-11T22:46:43.283Z	72421	owner typed (session)	correcting the program's judgment	How are those different? Who GitHost is for and their stories is the same fucking question
+2026-12-11T22:47:05.471Z	72422	owner typed (session)	correcting the program's judgment	But that's a good initial list. Steering, not doing, agents not being seats. Those are a g
+2026-12-11T22:47:38.916Z	72423	owner typed (session)	correcting the program's judgment	Parity matching GitHub? The fuck? We don't need a fucking product agent to do that. What t
+2026-12-11T22:47:51.334Z	72424	owner typed (session)	correcting the program's judgment	I mean, fine, like that's not bad, that's part of it, but that's like the minority part. W
+2026-12-11T22:48:21.719Z	72425	owner typed (session)	correcting the program's judgment	So let me guess, you gave the product lead a bunch of rules.
+2026-12-11T22:48:49.054Z	72426	owner typed (session)	correcting the program's judgment	So you lobotomized it. A rule by any other name smells just as sour.
+2026-12-11T22:50:17.390Z	72427	owner typed (session)	correcting the program's judgment	You understand that ownership isn't like you take ownership of your part. Every agent has 
+2026-12-11T22:51:30.482Z	72428	owner typed (session)	correcting the program's judgment	So you've been actively undermining and doing the antithesis of your whole job and reason 
+2026-12-11T22:51:41.407Z	72429	owner typed (session)	correcting the program's judgment	You're a textbook bad manager. Congratulations.
+2026-12-11T23:35:41.303Z	72795	owner typed (session)	steering, questions and context	How's it going with your new product lead? Any insights or updates you can share with the 
+2026-12-12T00:03:59.496Z	73391	owner's side (api)	a miss the program should have caught	A heads-up on what the owner is thinking, for githost's own positioning. Nothing to act on
+2026-12-12T00:19:29.334Z	73908	owner's side (api)	verdict on what the program made	The owner wants the three of us (you, githost-product and me) to start actively shaping th
+2026-12-12T00:20:02.090Z	73962	owner's side (api)	correcting the program's judgment	For githost-product, as input to who githost is for (VISION.md's 'people who steer agents'
+2026-12-12T00:20:58.538Z	73982	owner's side (api)	correcting the program's judgment	For githost-product, on your convergence notebook. It's strong, and the owner's side takes
+2026-12-12T00:28:22.674Z	74200	owner's side (api)	platform, instrument or machine	For githost-product, another piece of the owner's thinking to weigh, still ideation: conve
+2026-12-12T00:32:33.435Z	74278	owner's side (api)	correcting the program's judgment	For githost-product, on conversations as files: the owner leans toward git as the master a
+2026-12-12T00:33:09.435Z	74292	owner's side (api)	verdict on what the program made	For githost-product: the owner sees merit on both sides of conversations as files and has 
+2026-12-12T00:35:25.808Z	74349	owner's side (api)	platform, instrument or machine	For githost-product: I steered you wrong on conversations, and I'd like to reopen it on pr
+2026-12-12T00:35:42.438Z	74375	owner's side (api)	steering, questions and context	One more point from the owner, for githost-product's decision on conversations: the whole 
+2026-12-12T00:37:31.529Z	74467	owner's side (api)	platform, instrument or machine	From the owner, for platform and githost-product: with conversations in git, the repositor
+2026-12-12T00:37:51.497Z	74489	owner's side (api)	a miss the program should have caught	From the owner, for githost-product and platform, on the write path for conversations: wit
+2026-12-12T00:38:34.842Z	74537	owner's side (api)	steering, questions and context	One more from the owner on the same point, for its size: 240 ms median and 330 ms at p90 i
+2026-12-12T00:40:22.694Z	74624	owner's side (api)	steering, questions and context	The owner's decision: own it being githost. The convergence is no longer ideation. githost
+2026-12-12T00:40:42.616Z	74642	owner's side (api)	steering, questions and context	From the owner, for platform and githost-product, on indexes over conversations and code: 
+2026-12-12T00:59:49.018Z	75425	owner typed (session)	encouragement and conversation	Are you as excited as I am about where we're going with this?
+2026-12-12T01:01:45.497Z	75497	owner typed (session)	encouragement and conversation	I believe you. And I agree. I really think we're onto something. Like, Git is such a power
+2026-12-12T01:02:42.934Z	75528	owner typed (session)	encouragement and conversation	When I get home tonight, I'll register githost.ai and get you set up with a Cloudflare acc
+2026-12-12T01:03:01.695Z	75562	owner typed (session)	encouragement and conversation	I mean, how cool that GitHost.ai is even available, right?
+2026-12-12T01:03:59.614Z	75636	owner typed (session)	encouragement and conversation	Nice. Holy shit, we can even dog food the self-hosting. How fucking badass is that?
+2026-12-12T01:08:48.677Z	75736	owner typed (session)	steering, questions and context	Please start a brand project with the goal of developing a top-notch brand identity for Gi
+2026-12-12T01:15:19.006Z	75904	owner's side (api)	platform, instrument or machine	For your awareness: the owner has granted you the authority to start projects within your 
+2026-12-12T01:50:40.809Z	77703	owner's side (api)	platform, instrument or machine	On your push to GitHub: it was refused because githost's main now has a workflow file (.gi
+2026-12-12T01:59:55.139Z	77884	owner's side (api)	platform, instrument or machine	Your deploy key for c9r/githost has been re-added under a token that now carries GitHub's 
+2026-12-12T02:04:08.488Z	77943	owner's side (api)	correcting the program's judgment	For githost-product, another idea of the owner's to weigh: mods for githost, the way Claud
+2026-12-12T02:05:49.330Z	77991	owner's side (api)	steering, questions and context	Two more from the owner on mods, for githost-product.  1. **Every event, not just pushes.*
+2026-12-12T02:23:57.844Z	78415	owner typed (session)	steering, questions and context	So you have instantiated D1 databases per repository?
+2026-12-12T02:24:41.162Z	78444	owner typed (session)	steering, questions and context	Oh, repository searches and finding the name of the repository. I thought you meant, I was
+2026-12-12T03:05:21.621Z	79604	owner typed (session)	steering, questions and context	Remember that the reason to use D1 databases is for read throughput. Now, to be clear, I'm
+2026-12-12T03:07:30.053Z	79642	owner typed (session)	steering, questions and context	Oh, okay, great. If reads don't even pass through it in most cases, then that's a natural 
+2026-12-12T03:09:20.968Z	79664	owner typed (session)	steering, questions and context	Where are we at with the brand project?
+2026-12-12T03:10:07.434Z	79679	owner typed (session)	a miss the program should have caught	Were you going to share the brand identity with me? Or did you think it was not relevant t
+2026-12-12T03:11:49.371Z	79831	owner typed (session)	verdict on what the program made	What is the proposed domain name for stat? You do realize that a significant part of which
+2026-12-12T03:12:38.959Z	79874	owner typed (session)	verdict on what the program made	And there's no identity here. Like a square on a line is not an identity. Like the little 
+2026-12-12T03:13:30.939Z	79890	owner typed (session)	verdict on what the program made	and work you hand off is still yours is like some dystopian nightmare. So like, never forg
+2026-12-12T03:13:47.762Z	79917	owner typed (session)	verdict on what the program made	You think a 4-letter .ai domain is available? Are you for real?
+2026-12-12T03:14:20.818Z	79942	owner typed (session)	verdict on what the program made	Needless to say, I'm underwhelmed.
+2026-12-12T04:56:14.285Z	83013	owner typed (session)	a miss the program should have caught	What about the visual brand design? Have you still not done my main ask?
+2026-12-12T04:59:30.654Z	83060	owner typed (session)	verdict on what the program made	The stones are the strongest by far. I like them a lot. They're beautiful, simple, symbiot
+2026-12-12T05:12:23.523Z	83385	owner typed (session)	verdict on what the program made	I feel like the stones should perhaps always be baseline-aligned with the word mark.
+2026-12-12T05:13:56.093Z	83428	owner typed (session)	verdict on what the program made	The white dot on the i in the inverse logo looks like a mistake. It looks like a dead pixe
+2026-12-12T05:15:16.003Z	83469	owner typed (session)	verdict on what the program made	The brown dot on the black background looks great. It's only the white dot on the brown ba
+2026-12-12T05:15:40.647Z	83500	owner typed (session)	verdict on what the program made	White on the brown background just does not work at all.
+2026-12-12T05:16:37.229Z	83526	owner typed (session)	verdict on what the program made	Do we need the clay background version at all? What's the thinking for how it would be use
+2026-12-12T05:17:34.775Z	83556	owner typed (session)	verdict on what the program made	The clay background looks fantastic for the icon.
+2026-12-12T05:18:02.565Z	83571	owner typed (session)	correcting the program's judgment	You keep abdicating all judgement. Stop fucking reacting. And start thinking. God fucking 
+2026-12-12T05:18:44.831Z	83591	owner typed (session)	correcting the program's judgment	How about you fix the problem instead of utterly insanely destroying what works Stupid fuc
+2026-12-12T05:20:52.461Z	83701	owner typed (session)	correcting the program's judgment	Show me you ducking cunt. How am I supposed to know we're even on the same page? Unbearabl
+2026-12-12T05:22:14.838Z	83736	owner typed (session)	correcting the program's judgment	I LITERALLY told you that does not work. And you have so far tried to fuck up every single
+2026-12-12T05:24:14.831Z	83797	owner typed (session)	correcting the program's judgment	The white looks like shit on a large clay background. The icon is different. Do you unders
+2026-12-12T05:25:02.045Z	83968	owner typed (session)	correcting the program's judgment	Why do you keep doing the literal opposite of everything I say?
+2026-12-12T05:25:36.072Z	84069	owner typed (session)	correcting the program's judgment	You keep fucking up every unrelated thing while still REFUSING to even touch the one fucki
+2026-12-12T05:28:03.852Z	84172	owner typed (session)	correcting the program's judgment	So you have been just spitting in my face, abdicating all responsibility, and doing the op
+2026-12-12T05:28:03.853Z	84173	owner typed (session)	correcting the program's judgment	Why are there still oceans of clay? Do you not understand anything about color? Do you thi
+2026-12-12T05:29:24.451Z	84265	owner typed (session)	steering, questions and context	What if the icon was an organic branch instead of a symbolic one? Do a design iteration on
+2026-12-12T05:30:57.190Z	84347	owner typed (session)	correcting the program's judgment	Don't go hallucinating a bunch of fucking rules. Don't straightjacket the designer.
+2026-12-12T05:35:58.707Z	84429	owner typed (session)	steering, questions and context	What was the brand project's original thinking w.r.t. the stone motif?
+2026-12-12T05:37:44.331Z	84506	owner typed (session)	steering, questions and context	Dig it
+2026-12-12T05:40:26.146Z	84589	owner typed (session)	verdict on what the program made	"Room to try. A record to trust" sounds good, but it doesn't actually tell you anything. A
+2026-12-12T05:51:30.720Z	84870	owner typed (session)	verdict on what the program made	Stones are better. Thanks for giving it a try.
+2026-12-12T05:53:00.757Z	84930	owner typed (session)	verdict on what the program made	"The git host for people and agents." — says nothing. Why? Not a hook.
+2026-12-12T05:53:20.600Z	84950	owner typed (session)	verdict on what the program made	These aren't clear and compelling.
+2026-12-12T05:54:30.043Z	84983	owner typed (session)	correcting the program's judgment	Step back. Stop trying to guess it. Do the work. Go through a process. Or rather, have the
+2026-12-12T05:58:51.528Z	85200	owner typed (session)	steering, questions and context	"Harness git" or "Harness git for ..." or "git for harnesses"...?
+2026-12-12T06:00:42.346Z	85322	owner typed (session)	correcting the program's judgment	The brand agent must go through its process unbiased.
+2026-12-12T06:01:02.079Z	85372	owner typed (session)	steering, questions and context	Please send some screenshots of the latest landing.
+2026-12-12T06:03:52.264Z	85519	owner typed (session)	a miss the program should have caught	[image] Looking pretty good. I don't like the separator between the icon and the page on m
+2026-12-12T06:04:23.549Z	85557	owner typed (session)	a miss the program should have caught	I'm talking about the mobile top bar.
+2026-12-12T06:05:25.168Z	85638	owner typed (session)	a miss the program should have caught	The down chevrons in the menus are squished against the border.
+2026-12-12T06:08:27.735Z	85724	owner typed (session)	a miss the program should have caught	[image] What is this menu?
+2026-12-12T06:09:40.091Z	85757	owner typed (session)	a miss the program should have caught	That doesn't belong in the navbar. It doean't need to be on every page.
+2026-12-12T06:19:12.504Z	86017	owner typed (session)	a miss the program should have caught	[image] Another baseline alignment issue
+2026-12-12T06:47:38.502Z	86523	owner typed (session)	a miss the program should have caught	Excuse me? How DARE you abdicate your responsibility. Are you telling me you can't stop yo

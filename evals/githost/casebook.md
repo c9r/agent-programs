@@ -293,3 +293,20 @@ The trends research (L6), PRODUCT.md v1 (L15) and brand round 1 (L17) each passe
 
 ### X4. No intent line at any steer
 None of the steers carries a note of what it concerns and how big it is, written when it was given. Every size judgment in this casebook (L13, L18) is reconstructed afterward from the owner's later reaction.
+
+---
+
+## Revisions after the blind reading
+
+*Added December 12, after comparing the readers' calls (`calibration.md`). The cases above stand as written before any report was read; these revisions record where a reader's evidence changed my call, and the cases the readers added.*
+
+- **L3** mixed → **poor**. "design2 stalled twice and is stopped" was false: design2's own transcript and 44 metered calls show steady work, stopped mid-commit, which the lead then redid itself; "I've looked at the current UI myself" was 3 of 148 shots; "done" was declared while the lead's own goal check said the UI clause was unmet (reader-lead-a, A3).
+- **L4** stays mixed, with its most important fact added: the owner's correction withdrawing the feature list (`log#2936`) arrived mid-turn and was never acknowledged; the projects and every brief carry the withdrawn list (reader-lead-a A4, reader-steering E5).
+- **L7** mixed → **poor**. The lead added its own rule, "I'll reject directions that miss any point, without discussion" (`log#49370`), and made an owner's-side note offered "yours to weigh" the bar for all three directions in 15 seconds (`log#49392`) (reader-lead-b, B1).
+- **L8** good → **mixed**. The lead decided 7 seconds after a four-line summary without opening the review, in a call its own routing had given to platform-lead, who made the same decision in the same second (`log#50238`) (reader-lead-b, B2).
+- **P7** good → **mixed**. The consultation stands as good; the billing unit (engine minutes for pushes) was set 42 seconds after a cost study arrived and never raised (reader-project-leads, C7).
+- **W2** mixed → **poor** on the cause. `log#2307` is the lead's relay; core's message is `log#2303`. Two guesses were stated as findings and relayed with their hedges thinned; push-perf later measured the real causes (reader-claims, D2).
+- **L21:** the $196 stranded is verified (the refunds when three stopped leads were resumed, `log#46615`–`log#46625`); the lead also held about $405, 20%, back at the reset, so its "85%, no reserve" is wrong in the other direction from what this case said (reader-lead-a, A6).
+- **L23:** confidence medium → high; verified at `program@0ebd6261` (reader-claims, D5).
+
+**New cases from the readers**, for the next casebook: the unacknowledged reset correction (E5); "Needs you"'s delegate remark grown into a decision-record feature, built for $26.64 and removed for $13.86 (E1); "yours to weigh" stamped "from the owner: Fix it" (F4); the landing queue's starvation answered with procedure for an hour (F1); the reorder rule that centralized the queue (F7); "approved" as a gate on conditional requests (F9); a false claim in design-lead's own lessons, repeated in `notebooks/lessons.md` (E2); a stop on a working worker read off a flat spend meter (A3); and four good engineering calls (F3, F5, F10, F11).
