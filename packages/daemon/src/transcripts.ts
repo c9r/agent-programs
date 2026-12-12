@@ -25,42 +25,111 @@ function textOf(content: unknown): string {
 }
 
 /**
- * What the owner typed, if a transcript entry is something the owner typed
- * straight into the session, over Remote Control or `claude attach`: a user
- * entry Claude Code marks as coming from a person (`human`) or through the
- * bridge Remote Control uses (`bridge`). Not the session's opening prompt, the
- * brief the platform passed it, which the log has already; not what the
- * program-mod submits, which it marks as a plugin's; and not tool results,
- * hook text or compaction summaries.
+ * A prompt that entered a session, as its transcript records it: what the
+ * owner typed into it, over Remote Control or `claude attach`, or what the
+ * program-mod submitted from the agent's inbox. `sentAt` is when it was sent,
+ * by the session's clock: Claude Code's `sentAtMs` where it records one, and
+ * otherwise the entry's time, which for a prompt taken into a running turn is
+ * when it was queued.
  */
+export interface Prompt {
+  by: 'owner' | 'platform';
+  text: string;
+  uuid: string;
+  ts: string;
+  sentAt: string;
+}
+
+/**
+ * The prompt a transcript entry records, if it records one. A prompt that
+ * starts a turn is a user entry; one that enters a running turn is an
+ * attachment, `queued_command`, written as the turn takes it in. The owner's
+ * are marked as coming from a person (`human`) or through the bridge Remote
+ * Control uses (`bridge`); the program-mod's as that plugin's, with the text
+ * it submitted. Not the session's opening prompt, the brief the platform
+ * passed it, which the log has already; not tool results, hook text or
+ * compaction summaries.
+ */
+export function promptOf(d: any, brief: string): Prompt | null {
+  if (!d || d.isSidechain || typeof d.uuid !== 'string') return null;
+  let origin: any;
+  let text: string;
+  if (d.type === 'user') {
+    if (d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly) return null;
+    const content = d.message?.content;
+    if (Array.isArray(content) && content.some((c: any) => c?.type === 'tool_result')) return null;
+    origin = d.origin;
+    text = typeof d.pluginPrompt?.text === 'string' ? d.pluginPrompt.text : textOf(content);
+  } else if (d.type === 'attachment' && d.attachment?.type === 'queued_command') {
+    origin = d.attachment.origin;
+    text = textOf(d.attachment.prompt);
+  } else {
+    return null;
+  }
+  const kind = origin?.kind;
+  const by = kind === 'human' || kind === 'bridge' ? 'owner' : kind === 'plugin' && origin.name === 'program-mod' ? 'platform' : null;
+  text = text.trim();
+  if (!by || !text || (by === 'owner' && text === brief.trim())) return null;
+  const ts = String(d.timestamp ?? '');
+  const sentAt = typeof d.sentAtMs === 'number' ? new Date(d.sentAtMs).toISOString() : ts;
+  return { by, text, uuid: d.uuid, ts, sentAt };
+}
+
+/** What the owner typed, if a transcript entry is something the owner typed straight into the session. */
 export function typedByOwner(d: any, brief: string): string | null {
-  if (d?.type !== 'user' || d.isMeta || d.isSidechain || d.isCompactSummary || d.isVisibleInTranscriptOnly) return null;
-  const kind = d.origin?.kind;
-  if (kind !== 'human' && kind !== 'bridge') return null;
+  const p = promptOf(d, brief);
+  return p?.by === 'owner' ? p.text : null;
+}
+
+/**
+ * The text of a model's response on the session's main thread, '' for one
+ * with no text (only thinking or tool calls); null for any other entry: a
+ * subagent's, an API error, or an answer Claude Code made up in the model's
+ * place (`<synthetic>`), which carries no request id.
+ */
+export function responseOf(d: any): string | null {
+  if (d?.type !== 'assistant' || d.isSidechain || d.isApiErrorMessage || typeof d.uuid !== 'string') return null;
+  if (typeof d.requestId !== 'string' || d.message?.model === '<synthetic>') return null;
   const content = d.message?.content;
-  if (Array.isArray(content) && content.some((c: any) => c?.type === 'tool_result')) return null;
-  const text = textOf(content).trim();
-  if (!text || text === brief.trim() || typeof d.uuid !== 'string') return null;
-  return text;
+  if (!Array.isArray(content)) return '';
+  return content.filter((c: any) => c?.type === 'text' && typeof c.text === 'string').map((c: any) => c.text).join('\n\n').trim();
 }
 
 /** What the keeper reports, as the runner reports it to the platform. */
 export interface TranscriptReports {
   /** A session's transcript is kept at `path`, relative to the program's folder: once for each. */
   kept(agent: Agent, sessionId: string, path: string): void;
-  /** An entry the owner typed into an agent's session, as it is first read. */
-  typed(agent: Agent, text: string, at: TranscriptRef): void;
+  /** An entry the owner typed into an agent's session, as it is first read, and when the owner sent it. */
+  typed(agent: Agent, text: string, at: TranscriptRef, sentAt: string): void;
+  /**
+   * What the program lead's model wrote in its session, where the owner reads
+   * it over Remote Control: each response with text, as it is first read.
+   */
+  said?(agent: Agent, text: string, at: TranscriptRef): void;
+  /** Prompts that entered a session, and the first response its model made with them in its context. */
+  seen?(agent: Agent, prompts: Prompt[], reply: TranscriptRef): void;
 }
 
 /**
  * What the keeper remembers between passes, in `transcripts/.ledger.json`:
- * whether it keeps by hard link or by copy, and how far it has read each
- * linked session's transcript for what the owner typed.
+ * whether it keeps by hard link or by copy; how far it has read each linked
+ * session's transcript; the prompts in each that no response has followed
+ * yet; and the version of the reading, so a reading that learns to find more
+ * reads every kept transcript again, once.
  */
 interface Ledger {
   mode: 'link' | 'copy';
   read: Record<string, number>;
+  pending?: Record<string, Prompt[]>;
+  version?: number;
 }
+
+/**
+ * The reading's version. 2 finds prompts taken into a running turn, the
+ * program-mod's prompts and the responses that follow them, and the lead's
+ * text.
+ */
+const READING = 2;
 
 function sameFile(a: Stats, b: Stats): boolean {
   return a.ino === b.ino && a.dev === b.dev;
@@ -87,8 +156,10 @@ function sameFile(a: Stats, b: Stats): boolean {
  * across volumes, it copies instead, appending what each transcript gained up
  * to its last complete line.
  *
- * Each pass also reads what each session's transcript gained for what the
- * owner typed into it, which reaches the platform no other way.
+ * Each pass also reads what each session's transcript gained for what reaches
+ * the platform no other way: what the owner typed into it, what the program
+ * lead wrote back where the owner reads it, and whether the model was given
+ * each prompt that entered the session, which is so only once it responds.
  */
 export class Transcripts {
   private readonly root: string;
@@ -106,8 +177,19 @@ export class Transcripts {
     this.ledgerFile = join(root, 'transcripts', '.ledger.json');
     let kept: Ledger | null = null;
     try { kept = JSON.parse(readFileSync(this.ledgerFile, 'utf8')); } catch { /* the first pass */ }
-    this.ledger = kept ?? { mode: opts.links === false ? 'copy' : 'link', read: {} };
+    this.ledger = kept ?? { mode: opts.links === false ? 'copy' : 'link', read: {}, version: READING };
+    // Transcripts an earlier reading read are read again from their start,
+    // once: the log records each entry once, however often it's read.
+    this.reread = (this.ledger.version ?? 1) < READING;
+    if (this.reread) {
+      this.ledger.read = {};
+      this.ledger.pending = {};
+    }
+    this.ledger.version = READING;
   }
+
+  /** Whether the next pass reads every kept transcript again from its start. */
+  private reread: boolean;
 
   /**
    * Keeps what each agent's transcripts gained since the last pass. One pass
@@ -167,18 +249,44 @@ export class Transcripts {
       for (const s of sessions) {
         const sessionId = basename(s.file, '.jsonl');
         const dst = join(into, `${sessionId}.jsonl`);
-        await this.keepFile(s.file, dst, `${agent.name}/${sessionId}.jsonl`, (line) => {
-          if (!line.includes('"kind":"human"') && !line.includes('"kind":"bridge"')) return;
-          let d: any;
-          try { d = JSON.parse(line); } catch { return; }
-          const text = typedByOwner(d, agent.brief);
-          if (text !== null) this.reports.typed(agent, text, { sessionId, uuid: d.uuid, ts: String(d.timestamp ?? '') });
-        });
+        const rel = `${agent.name}/${sessionId}.jsonl`;
+        await this.keepFile(s.file, dst, rel, (line) => this.read(agent, sessionId, rel, line));
         if (existsSync(dst)) this.reports.kept(agent, sessionId, relative(this.root, dst));
       }
     }
+    this.reread = false;
     mkdirSync(dirname(this.ledgerFile), { recursive: true });
     await writeFile(this.ledgerFile, JSON.stringify(this.ledger));
+  }
+
+  /**
+   * Reads one line a session's transcript gained: a prompt that entered the
+   * session, which waits for the model's next response; or that response.
+   * The program lead's responses are read for their text, which the owner
+   * reads; any other session's only while a prompt waits on one. A line that
+   * can be neither isn't parsed.
+   */
+  private read(agent: Agent, sessionId: string, rel: string, line: string): void {
+    const waiting = this.ledger.pending?.[rel];
+    const prompt = line.includes('"kind":"human"') || line.includes('"kind":"bridge"') || line.includes('"name":"program-mod"');
+    const response = line.includes('"type":"assistant"') && (agent.backend === 'lead' || !!waiting?.length);
+    if (!prompt && !response) return;
+    let d: any;
+    try { d = JSON.parse(line); } catch { return; }
+    const p = prompt ? promptOf(d, agent.brief) : null;
+    if (p) {
+      if (p.by === 'owner') this.reports.typed(agent, p.text, { sessionId, uuid: p.uuid, ts: p.ts }, p.sentAt);
+      ((this.ledger.pending ??= {})[rel] ??= []).push(p);
+      return;
+    }
+    const text = responseOf(d);
+    if (text === null) return;
+    const at: TranscriptRef = { sessionId, uuid: d.uuid, ts: String(d.timestamp ?? '') };
+    if (waiting?.length) {
+      this.reports.seen?.(agent, waiting, at);
+      delete this.ledger.pending![rel];
+    }
+    if (text && agent.backend === 'lead') this.reports.said?.(agent, text, at);
   }
 
   /** Keeps every file under a session's folder. */
@@ -243,6 +351,8 @@ export class Transcripts {
       await rename(dst, aside(dst));
       at = 0;
     }
+    // What was copied before, read again once when the reading changed.
+    if (this.reread && at > 0 && each) await readLines(dst, 0, at, null, each);
     await readLines(src, at, s.size, dst, each);
   }
 }

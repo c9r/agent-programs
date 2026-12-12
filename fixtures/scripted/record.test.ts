@@ -266,6 +266,159 @@ test("agents' transcripts are kept with the program, and what the owner typed in
   }
 });
 
+/** A model's response, as Claude Code writes it: one entry per content block, each with the request's id. */
+const reply = (uuid: string, ts: string, content: unknown[], more: Record<string, unknown> = {}) =>
+  entry({ type: 'assistant', uuid, timestamp: ts, requestId: `req_${uuid}`, message: { role: 'assistant', model: 'claude-haiku-5-5', content }, ...more });
+
+/** A prompt taken into a running turn, as Claude Code writes it once the turn takes it in. */
+const queued = (uuid: string, ts: string, prompt: string, origin: unknown) =>
+  entry({ type: 'attachment', uuid, timestamp: ts, attachment: { type: 'queued_command', prompt, origin, commandMode: 'prompt', timestamp: ts } });
+
+const MOD = { kind: 'plugin', name: 'program-mod' };
+
+test("both sides of the owner's conversation with the lead, when each was sent, and whether the model was given each message", async () => {
+  const projects = mkdtempSync(join(tmpdir(), 'ap-record-projects-'));
+  const { root, d } = await program({ transcripts: projects });
+  let open = d;
+  try {
+    const lead = programLead(d.daemon.state)!;
+    const own = join(projects, projectFolder(realpathSync(join(root, 'agents', 'lead', 'program'))));
+    mkdirSync(own, { recursive: true });
+    const file = join(own, `${lead.sessionId}.jsonl`);
+
+    // What the platform carries: the owner's words through the UI, a steer,
+    // and a later steer; the program-mod takes the first two in, as it does
+    // once `prompt.submit` resolves.
+    d.daemon.say('Hold the queue until the release.');
+    d.daemon.steer('ship 1.0');
+    const items = () => d.daemon.state.inbox[lead.id]!;
+    const said = items().find((i) => i.kind === 'message');
+    const goal = items().find((i) => i.kind === 'goal' && i.condition === 'ship 1.0');
+    d.daemon.ack(lead.id, [said!.id, goal!.id]);
+    d.daemon.steer('ship 1.1');
+    const late = items().find((i) => i.kind === 'goal' && i.condition === 'ship 1.1')!;
+    d.daemon.ack(lead.id, [late.id]);
+    assert.deepEqual(d.daemon.store.events().filter((e) => e.type === 'inbox.delivered').flatMap((e) => (e as EventOf<'inbox.delivered'>).data.items), [said!.id, goal!.id, late.id]);
+
+    writeFileSync(file, [
+      // The owner types while the lead is idle: the turn starts with it. Sent
+      // 4 s before Claude Code wrote it.
+      user('o1', '2026-12-01T10:00:04.000Z', 'Where does the release stand?', { kind: 'human' }, { promptSource: 'queued', sentAtMs: Date.parse('2026-12-01T10:00:00.000Z') }),
+      reply('r1', '2026-12-01T10:00:06.000Z', [{ type: 'thinking', thinking: '...' }]),
+      reply('r2', '2026-12-01T10:00:07.000Z', [{ type: 'tool_use', id: 't1', name: 'status', input: {} }]),
+      user('t1r', '2026-12-01T10:00:08.000Z', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }]),
+      // Mid-turn, the owner types again and the mod submits the owner's words
+      // from the UI: both taken into the running turn.
+      queued('o2', '2026-12-01T10:00:09.000Z', 'Also: no new features.', { kind: 'human' }),
+      queued('p1', '2026-12-01T10:00:09.500Z', 'Hold the queue until the release.', { ...MOD, asUser: true }),
+      // Claude Code's own stand-in answer is no response from the model.
+      entry({ type: 'assistant', uuid: 'syn', timestamp: '2026-12-01T10:00:10.000Z', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'No response requested.' }] } }),
+      reply('r3', '2026-12-01T10:00:12.000Z', [{ type: 'text', text: 'The release is green; holding the queue, and no new features.' }]),
+      // A goal starts the next turn, and the lead answers it.
+      user('p2', '2026-12-01T10:01:00.000Z', 'The program-mod plugin sent a message:\nMessage from owner:\n\nYour goal is now: ship 1.0\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns.', MOD,
+        { pluginPrompt: { name: 'program-mod', text: 'Message from owner:\n\nYour goal is now: ship 1.0' } }),
+      reply('r4', '2026-12-01T10:01:03.000Z', [{ type: 'text', text: 'Goal taken: ship 1.0.' }]),
+      // The next goal enters a turn that ends before the model is asked again.
+      queued('p3', '2026-12-01T10:02:00.000Z', 'Message from owner:\n\nYour goal is now: ship 1.1', MOD),
+    ].join(''));
+    await d.keepTranscripts();
+
+    const sent = () => d.daemon.store.events().filter((e): e is EventOf<'message.sent'> => e.type === 'message.sent' && !!e.data.inSession);
+    // Both sides, in the order the session has them, each at the time it was
+    // sent by the session's clock.
+    assert.deepEqual(sent().map((e) => [e.actor === 'owner' ? 'owner' : e.actor === lead.id ? 'lead' : e.actor, e.data.to, e.data.text, e.data.inSession!.uuid, e.data.sentAt]), [
+      ['owner', ['lead'], 'Where does the release stand?', 'o1', '2026-12-01T10:00:00.000Z'],
+      ['owner', ['lead'], 'Also: no new features.', 'o2', '2026-12-01T10:00:09.000Z'],
+      ['lead', ['owner'], 'The release is green; holding the queue, and no new features.', 'r3', '2026-12-01T10:00:12.000Z'],
+      ['lead', ['owner'], 'Goal taken: ship 1.0.', 'r4', '2026-12-01T10:01:03.000Z'],
+    ]);
+    const typedAt = sent()[0]!;
+    assert.notEqual(typedAt.ts, typedAt.data.sentAt, '`ts` is when the platform read it');
+    assert.ok(sent().filter((e) => e.actor === 'owner').every((e) => e.source?.channel === 'session'));
+    // The UI's chat has the conversation whole, in the order it was had.
+    const chat = d.daemon.state.messages.filter((m) => (m.from === 'owner' && m.to.includes('lead')) || (m.from === 'lead' && m.to.includes('owner')));
+    assert.deepEqual(chat.map((m) => m.text), [
+      'Where does the release stand?', 'Also: no new features.', 'The release is green; holding the queue, and no new features.', 'Goal taken: ship 1.0.',
+      'Hold the queue until the release.',
+    ]);
+    assert.ok(chat.slice(0, 4).every((m, i, all) => i === 0 || all[i - 1]!.ts <= m.ts));
+
+    // What the model was given, and when it first responded with it.
+    const seen = () => d.daemon.store.events().filter((e): e is EventOf<'inbox.seen'> => e.type === 'inbox.seen').map((e) => [e.data.to, e.data.items, e.data.inSession.uuid]);
+    const [o1, o2] = sent().map((e) => e.data.id);
+    assert.deepEqual(seen(), [
+      [lead.id, [o1], 'r1'],
+      [lead.id, [o2, said!.id], 'r3'],
+      [lead.id, [goal!.id], 'r4'],
+    ]);
+    // The last goal was delivered and never seen: delivered, with no `inbox.seen`.
+    assert.ok(!seen().some((s) => (s[1] as string[]).includes(late.id)));
+    // The lead acted when its model last wrote, by the session's clock, though the platform read it later.
+    assert.equal(d.daemon.state.agents[lead.id]!.lastActed! >= '2026-12-01T10:01:03.000Z', true);
+
+    // A response read in a later pass still settles what waits on it.
+    appendFileSync(file, reply('r5', '2026-12-01T10:02:05.000Z', [{ type: 'text', text: 'On 1.1.' }]));
+    await d.keepTranscripts();
+    assert.deepEqual(seen().at(-1), [lead.id, [late.id], 'r5']);
+
+    // A daemon on this reading, opening a ledger an earlier one wrote, reads
+    // every kept transcript again from its start, and records nothing twice.
+    const count = d.daemon.store.events().length;
+    await d.daemon.stopAll('restart');
+    await d.close();
+    const ledger = join(root, 'transcripts', '.ledger.json');
+    const old = JSON.parse(readFileSync(ledger, 'utf8'));
+    delete old.version;
+    delete old.pending;
+    writeFileSync(ledger, JSON.stringify(old));
+    open = await startDaemon({ root, scripts: () => idle, transcripts: projects });
+    await open.keepTranscripts();
+    const after = open.daemon.store.events().slice(count).filter((e) => (e.type === 'message.sent' && e.data.inSession) || e.type === 'inbox.seen');
+    assert.deepEqual(after, []);
+    assert.equal(JSON.parse(readFileSync(ledger, 'utf8')).version, 2);
+  } finally {
+    await open.daemon.stopAll('test finished');
+    await open.close();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(projects, { recursive: true, force: true });
+  }
+});
+
+test('a transcript read before this reading gains what it missed: the lead\'s side, and the owner\'s words taken in mid-turn', async () => {
+  const projects = mkdtempSync(join(tmpdir(), 'ap-record-projects-'));
+  const { root, d } = await program({ transcripts: projects });
+  let open = d;
+  try {
+    const lead = programLead(d.daemon.state)!;
+    const sessionId = lead.sessionId!;
+    // The earlier reading found only the owner's words that started a turn.
+    d.daemon.typedInSession(lead.id, 'First.', { sessionId, uuid: 'o1', ts: '2026-12-01T10:00:00.000Z' });
+    await d.daemon.stopAll('restart');
+    await d.close();
+    const own = join(projects, projectFolder(realpathSync(join(root, 'agents', 'lead', 'program'))));
+    mkdirSync(own, { recursive: true });
+    const text = [
+      user('o1', '2026-12-01T10:00:00.000Z', 'First.', { kind: 'human' }),
+      reply('r1', '2026-12-01T10:00:02.000Z', [{ type: 'text', text: 'One.' }]),
+      queued('o2', '2026-12-01T10:00:03.000Z', 'Second, mid-turn.', { kind: 'human' }),
+      reply('r2', '2026-12-01T10:00:05.000Z', [{ type: 'text', text: 'Two.' }]),
+    ].join('');
+    writeFileSync(join(own, `${sessionId}.jsonl`), text);
+    // Its ledger had read all of it, and has no version.
+    writeFileSync(join(root, 'transcripts', '.ledger.json'), JSON.stringify({ mode: 'link', read: { [`lead/${sessionId}.jsonl`]: Buffer.byteLength(text) } }));
+
+    open = await startDaemon({ root, scripts: () => idle, transcripts: projects });
+    await open.keepTranscripts();
+    const sent = open.daemon.store.events().filter((e): e is EventOf<'message.sent'> => e.type === 'message.sent' && !!e.data.inSession);
+    assert.deepEqual(sent.map((e) => [e.data.inSession!.uuid, e.data.text]), [['o1', 'First.'], ['r1', 'One.'], ['o2', 'Second, mid-turn.'], ['r2', 'Two.']]);
+  } finally {
+    await open.daemon.stopAll('test finished');
+    await open.close();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(projects, { recursive: true, force: true });
+  }
+});
+
 test('where links can\'t be made, transcripts are copied as they grow, and a replaced one is set aside', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ap-record-copy-'));
   const projects = mkdtempSync(join(tmpdir(), 'ap-record-projects-'));

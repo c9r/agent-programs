@@ -59,12 +59,15 @@ export function activityOf(s: ProgramState, events: ProgramEvent[]): Activity {
       landings.push({ ts: t, repo: e.data.repo, sha: e.data.after, subject: e.data.subject, pusher: e.data.pusher, deliverable: e.data.repo !== 'program' });
     } else if (e.type === 'message.sent') {
       const from = e.actor === 'owner' ? 'owner' : s.agents[e.actor]?.name;
-      if (e.actor === 'owner' && !e.data.via && e.data.to.some((n) => leadNames.has(n))) words.push({ ts: t, from: 'owner', text: e.data.text });
-      else if (from && leadNames.has(from) && e.data.to.includes('owner')) words.push({ ts: t, from: 'lead', text: e.data.text });
+      const sent = e.data.sentAt ? Date.parse(e.data.sentAt) : t;
+      if (e.actor === 'owner' && !e.data.via && e.data.to.some((n) => leadNames.has(n))) words.push({ ts: sent, from: 'owner', text: e.data.text });
+      else if (from && leadNames.has(from) && e.data.to.includes('owner')) words.push({ ts: sent, from: 'lead', text: e.data.text });
     }
   }
   const first = events.length ? Date.parse(events[0]!.ts) : 0;
   const last = events.length ? Date.parse(events[events.length - 1]!.ts) : 0;
+  // What was read from a transcript arrives after it was said.
+  words.sort((x, y) => x.ts - y.ts);
   const activity: Activity = { working, open, landings, words, first, last };
   memo = { length: events.length, last: lastSeq, activity };
   return activity;

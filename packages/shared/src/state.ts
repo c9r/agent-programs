@@ -131,6 +131,12 @@ function commonAncestor(s: ProgramState, a: Agent, b: Agent): Agent | undefined 
 /** Applies one event to the state, in place. Events must arrive in `seq` order. */
 export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
   s.seq = e.seq;
+  // Every event an agent is the actor of is something it did.
+  const actor = s.agents[e.actor];
+  if (actor) {
+    const at = e.type === 'message.sent' ? e.data.sentAt ?? e.ts : e.ts;
+    if (!actor.lastActed || at > actor.lastActed) actor.lastActed = at;
+  }
   switch (e.type) {
     case 'program.created':
     case 'settings.changed': {
@@ -258,13 +264,13 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
       const typed = e.data.inSession;
       const m: Message = {
-        id: e.data.id, from, to: e.data.to, text: e.data.text, ts: typed?.ts ?? e.ts,
+        id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.data.sentAt ?? typed?.ts ?? e.ts,
         ...(e.data.via ? { via: e.data.via } : {}), ...(e.source ? { channel: e.source.channel } : {}),
         direction: directionOf(s, from, e.data.to[0] ?? ''),
       };
-      // One typed into a session reaches the log after it was typed, from the
-      // transcript, and takes its place in time. It is in the session already,
-      // so there is nothing to deliver.
+      // One read from a session's transcript reaches the log after it was
+      // sent, and takes its place in time. It is in the session already, so
+      // there is nothing to deliver.
       if (typed) {
         let at = s.messages.length;
         while (at > 0 && s.messages[at - 1]!.ts > m.ts) at--;
@@ -291,6 +297,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       break;
     }
     case 'budget.exhausted':
+    case 'inbox.seen':
     case 'gate.refused':
     case 'whoami':
     case 'repo.updated':

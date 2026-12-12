@@ -48,6 +48,13 @@ export interface Agent {
   /** Budget handed to direct reports, and to projects for the program lead. */
   delegated: number;
   createdAt: string;
+  /**
+   * When the agent last acted: the latest event it is the actor of, such as a
+   * model request metered, a tool call on the platform or a push, or, for what
+   * the log has from its transcript, when the session wrote it. Absent until it
+   * first acts.
+   */
+  lastActed?: string;
 }
 
 export interface Project {
@@ -107,7 +114,7 @@ export interface Message {
   from: Principal;
   to: string[];
   text: string;
-  /** When it was sent; for a message typed into a session, when it was typed. */
+  /** When it was sent; for one read from a session's transcript, when the session sent it. */
   ts: string;
   /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner typed it. */
   via?: string;
@@ -131,6 +138,33 @@ export interface Usage {
   cache_creation_input_tokens: number;
   ephemeral_5m_input_tokens?: number;
   ephemeral_1h_input_tokens?: number;
+}
+
+/**
+ * An agent's budget at a moment, in notional USD. `spent` is priced from the
+ * usage its session's program-mod reports for each model request: reported by
+ * the session, not witnessed by the platform.
+ */
+export interface BudgetState {
+  budget: number;
+  spent: number;
+  /** Handed to its reports, and to projects for the program lead. */
+  delegated: number;
+  /** `budget − spent − delegated`: what it can still spend or hand on. */
+  headroom: number;
+}
+
+/**
+ * The budgets a change left, recorded on the event that made it: the agent's;
+ * its supervisor's, whose headroom a grant came from and an unspent remainder
+ * goes back to (absent for the program lead, whose supervisor is the owner);
+ * and its project's, for a project lead, whose budget a stopped lead's
+ * remainder returns to and a resumed or later lead draws from first.
+ */
+export interface BudgetsAfter {
+  agent: BudgetState;
+  supervisor?: BudgetState & { name: string };
+  project?: { name: string; budget: number; unallocated: number };
 }
 
 /** One line in a repository's history as a hook reports it. */

@@ -95,7 +95,7 @@ export function programServer(platform: Platform, caller: AgentId, opts: ServerO
   }, (a) => run(() => platform.goal(caller, a.name, a.condition)));
 
   s.registerTool('status', {
-    description: 'The state and spend of one direct report, or of all of them. For the program lead, also the projects and whether the owner has approved each.',
+    description: 'The state and spend of one direct report, or of all of them, and when each last acted (`lastActed`: its latest model request, tool call on the platform or push). For the program lead, also the projects and whether the owner has approved each.',
     inputSchema: { name: z.string().optional() },
   }, (a) => run(() => platform.status(caller, a.name)));
 

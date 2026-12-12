@@ -1,4 +1,4 @@
-import type { Agent, AgentId, AgentState, OwnerSource, Principal, Project, RefUpdate, Settings, Usage } from './types.ts';
+import type { Agent, AgentId, AgentState, BudgetsAfter, OwnerSource, Principal, Project, RefUpdate, Settings, Usage } from './types.ts';
 
 /**
  * Everything the platform does, one variant per kind of state change. The log
@@ -10,26 +10,44 @@ export type EventBody =
   | { type: 'agent.spawned'; data: { agent: Agent } }
   | { type: 'agent.session'; data: { id: AgentId; sessionId: string; url: string | null } }
   | { type: 'agent.state'; data: { id: AgentId; state: AgentState; reason?: string } }
-  | { type: 'agent.stopped'; data: { id: AgentId; reason: string } }
-  | { type: 'agent.retired'; data: { id: AgentId; successor: AgentId | 'owner' } }
-  /** A stopped, failed or retired agent's session resumed, with its memory, by its supervisor or the owner. */
-  | { type: 'agent.resumed'; data: { id: AgentId; by: AgentId | 'owner' } }
+  /**
+   * Stopping or retiring an agent returns what it hadn't spent or handed on:
+   * to its supervisor's headroom, or, for a project lead, to its project, for
+   * the project's next lead. `budgets` is what that left (absent from logs
+   * older than the record of it).
+   */
+  | { type: 'agent.stopped'; data: { id: AgentId; reason: string; budgets?: BudgetsAfter } }
+  | { type: 'agent.retired'; data: { id: AgentId; successor: AgentId | 'owner'; budgets?: BudgetsAfter } }
+  /**
+   * A stopped, failed or retired agent's session resumed, with its memory, by
+   * its supervisor or the owner, with the budgets it resumed with; any funding
+   * that comes with it follows as `budget.funded`.
+   */
+  | { type: 'agent.resumed'; data: { id: AgentId; by: AgentId | 'owner'; budgets?: BudgetsAfter } }
   | { type: 'agent.reassigned'; data: { id: AgentId; from: AgentId | 'owner'; to: AgentId | 'owner' } }
   | { type: 'goal.set'; data: { id: AgentId; condition: string; item: string } }
-  | { type: 'budget.funded'; data: { id: AgentId; amount: number; fromProject?: boolean } }
-  | { type: 'budget.exhausted'; data: { id: AgentId } }
+  /** `budgets` is what the grant left: the agent's, its funder's and its project's. */
+  | { type: 'budget.funded'; data: { id: AgentId; amount: number; fromProject?: boolean; budgets?: BudgetsAfter } }
+  | { type: 'budget.exhausted'; data: { id: AgentId; budgets?: BudgetsAfter } }
   | { type: 'usage.metered'; data: { id: AgentId; usage: Usage; cost: number } }
   | { type: 'gate.refused'; data: { request: string; limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name' | 'role'; detail: string } }
   | { type: 'project.created'; data: { project: Project } }
   | { type: 'project.approved'; data: { name: string; budget: number } }
   /**
    * A message. `via` names what sent an owner's message on the owner's behalf
-   * and is absent when the owner typed it. `inSession` marks one typed straight
-   * into the recipient's session, which the platform didn't carry and only
-   * records: where it stands in the session's transcript, and when it was
-   * typed.
+   * and is absent when the owner typed it.
+   *
+   * `inSession` marks one the platform didn't carry and only records from the
+   * session's transcript, where it stands there: what the owner typed straight
+   * into an agent's session, over Remote Control or `claude attach`, and what
+   * the program lead wrote in its session, which is where the owner reads it,
+   * as the lead's to the owner. Such a message reaches the log after it was
+   * sent, so `ts` is when the platform read it, and `sentAt` is when it was
+   * sent by the session's clock, as the transcript has it: when the owner sent
+   * it, or when the lead's model wrote it. A reader orders messages by
+   * `sentAt ?? ts`.
    */
-  | { type: 'message.sent'; data: { id: string; to: string[]; text: string; asUser?: boolean; via?: string; inSession?: TranscriptRef } }
+  | { type: 'message.sent'; data: { id: string; to: string[]; text: string; asUser?: boolean; via?: string; inSession?: TranscriptRef; sentAt?: string } }
   /**
    * What an agent's session was given as its role and the program's
    * instructions when its system prompt was composed, recorded when it differs
@@ -60,7 +78,22 @@ export type EventBody =
    * kept in those repositories under `refs/archive/ended/`.
    */
   | { type: 'work.kept'; data: { id: AgentId; kept: Array<{ repo: string; ref: string; sha: string; what: string }> } }
+  /**
+   * Inbox items, messages and goals, that the agent's session took in: the
+   * program-mod submitted them and they entered the session, into its running
+   * turn or starting one. Not yet that the model read them: see `inbox.seen`.
+   */
   | { type: 'inbox.delivered'; data: { to: AgentId; items: string[] } }
+  /**
+   * Messages and goals the agent's model was given: the first response its
+   * model made with them in its context, as the session's transcript has it
+   * (`inSession`, at that response's entry). The items are inbox items
+   * `inbox.delivered` named, and messages the owner typed into the session. A
+   * message delivered and never seen entered a turn that ended, or a session
+   * that stopped, before the model was asked again; one seen and not acted on
+   * was read and set aside.
+   */
+  | { type: 'inbox.seen'; data: { to: AgentId; items: string[]; inSession: TranscriptRef } }
   | { type: 'whoami'; data: { id: AgentId; answer: unknown } }
   | { type: 'repo.updated'; data: RefUpdate & { subject: string | null; pusher: string | null } };
 
@@ -74,7 +107,7 @@ export type EventType = EventBody['type'];
 export interface TranscriptRef {
   sessionId: string;
   uuid: string;
-  /** The entry's own timestamp. */
+  /** The entry's own timestamp, by the session's clock: when Claude Code wrote it. */
   ts: string;
 }
 

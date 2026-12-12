@@ -26,7 +26,11 @@ export function describe(s: ProgramState, e: ProgramEvent) {
     case 'agent.stopped': return e.actor === 'daemon' ? <>The platform stopped <AgentLink name={nameOf(s, e.data.id)} />: {e.data.reason}.</> : <>{who} stopped <AgentLink name={nameOf(s, e.data.id)} />.</>;
     case 'agent.retired': return <>{who} retired <AgentLink name={nameOf(s, e.data.id)} />.</>;
     case 'agent.reassigned': return <><AgentLink name={nameOf(s, e.data.id)} /> now reports to <AgentLink name={nameOf(s, e.data.to)} />.</>;
-    case 'budget.funded': return <>{who} gave <AgentLink name={nameOf(s, e.data.id)} /> {money(e.data.amount)} more.</>;
+    case 'budget.funded': {
+      const b = e.data.budgets;
+      const left = b && <>, which left it {money(b.agent.headroom)} of headroom{b.supervisor ? <> and <AgentLink name={b.supervisor.name} /> {money(b.supervisor.headroom)}</> : null}</>;
+      return <>{who} gave <AgentLink name={nameOf(s, e.data.id)} /> {money(e.data.amount)} more{e.data.fromProject ? ` from ${b?.project?.name ?? 'its project'}` : ''}{left}.</>;
+    }
     case 'budget.exhausted': return <><AgentLink name={nameOf(s, e.data.id)} /> spent its budget.</>;
     case 'gate.refused': return <>The platform refused {who}'s request to {e.data.request} ({e.data.limit}): {e.data.detail}.</>;
     case 'repo.updated': {

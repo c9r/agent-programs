@@ -28,7 +28,7 @@ export { Store } from './store.ts';
 export { Workspace, git, type Reach } from './workspace.ts';
 export { TEMPLATE, createRepository, foundProgram } from './found.ts';
 export { readRelayConfig, type RelayConfig } from './relay.ts';
-export { Transcripts, keptTranscripts, projectFolder, typedByOwner } from './transcripts.ts';
+export { Transcripts, keptTranscripts, projectFolder, promptOf, responseOf, typedByOwner, type Prompt } from './transcripts.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
 export interface DaemonOptions {
@@ -195,7 +195,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // owner typed straight into a session, brought into the log from them.
   const transcripts = new Transcripts(opts.root, {
     kept: (a, sessionId, path) => daemon.transcriptKept(a.id, sessionId, path),
-    typed: (a, text, at) => daemon.typedInSession(a.id, text, at),
+    typed: (a, text, at, sentAt) => daemon.typedInSession(a.id, text, at, sentAt),
+    said: (a, text, at) => daemon.saidInSession(a.id, text, at),
+    seen: (a, prompts, reply) => daemon.seenInSession(a.id, prompts, reply),
   }, { projects: opts.transcripts });
   const keepTranscripts = () => transcripts.keep(Object.values(daemon.state.agents)).catch((err) => console.error('keeping transcripts failed', err));
   void keepTranscripts();

@@ -11,7 +11,7 @@ import { replacedSession } from '../../packages/mcp/src/index.ts';
 import { Daemon, QUIET_MS } from '../../packages/daemon/src/daemon.ts';
 import { Store } from '../../packages/daemon/src/store.ts';
 import type { SessionBackend, SessionSpec } from '../../packages/daemon/src/backend.ts';
-import { agentByName, type Agent, type Settings } from '../../packages/shared/src/index.ts';
+import { agentByName, headroom, replay, type Agent, type EventOf, type ProgramEvent, type Settings } from '../../packages/shared/src/index.ts';
 
 const SETTINGS: Settings = { name: 'p', budget: 20, maxDepth: 3, maxLocal: 10, maxCloud: 0, defaultModel: 'opus' } as Settings;
 /** About $0.08 on Opus. */
@@ -174,4 +174,89 @@ test('an agent that fails to resume after a restart: its supervisor hears, and m
   const w1 = agentByName(again.d.state, 'w1')!.id;
   assert.ok(again.d.inbox(w1).items.some((i) => i.kind === 'message' && i.text === 'while you were down'));
   again.store.close();
+});
+
+/** The last event of a type in the log. */
+function last<T extends ProgramEvent['type']>(store: Store, type: T): EventOf<T> {
+  return store.events().filter((e): e is EventOf<T> => e.type === type).at(-1)!;
+}
+
+/** An agent's budget as the state has it now, rounded as the log records one. */
+function budgetOf(d: Daemon, name: string) {
+  const a = agentByName(d.state, name)!;
+  const r = (n: number) => Math.round(n * 10000) / 10000;
+  return { budget: r(a.budget), spent: r(a.spent), delegated: r(a.delegated), headroom: r(headroom(a)) };
+}
+
+test("each pause, fund, stop and resume records the budgets it left: the agent's, its supervisor's and its project's", async (t) => {
+  const { d, store, lead } = await program(t);
+  await d.spawn(lead, { name: 'w1', brief: 'b', goal: 'g', budget: 0.05 });
+  const w1 = agentByName(d.state, 'w1')!.id;
+
+  // Spending it all pauses it.
+  d.meter(w1, { usage: REQUEST });
+  const paused = last(store, 'budget.exhausted').data.budgets!;
+  assert.deepEqual(paused.agent, budgetOf(d, 'w1'));
+  assert.ok(paused.agent.headroom <= 0);
+  assert.deepEqual(paused.supervisor, { name: 'lead', ...budgetOf(d, 'lead') });
+
+  // A grant: the agent's headroom grows by it, and its funder's shrinks.
+  const before = budgetOf(d, 'lead');
+  d.fund(lead, 'w1', 1);
+  const funded = last(store, 'budget.funded').data.budgets!;
+  assert.deepEqual(funded.agent, budgetOf(d, 'w1'));
+  assert.deepEqual(funded.supervisor, { name: 'lead', ...budgetOf(d, 'lead') });
+  assert.ok(Math.abs(funded.supervisor!.headroom - (before.headroom - 1)) < 1e-4);
+
+  // A stop returns what it hadn't spent to its supervisor.
+  await d.stop(lead, 'w1');
+  const stopped = last(store, 'agent.stopped').data.budgets!;
+  assert.deepEqual(stopped.agent, budgetOf(d, 'w1'));
+  assert.equal(stopped.agent.headroom, 0, 'it keeps only what it spent');
+  assert.deepEqual(stopped.supervisor, { name: 'lead', ...budgetOf(d, 'lead') });
+
+  // Resuming it: what it resumed with, then the grant that came with it.
+  await d.resume(lead, 'w1', 0.5);
+  const resumed = store.events().filter((e) => e.type === 'agent.resumed' || e.type === 'budget.funded').slice(-2);
+  assert.deepEqual(resumed.map((e) => e.type), ['agent.resumed', 'budget.funded']);
+  assert.equal((resumed[0] as EventOf<'agent.resumed'>).data.budgets!.agent.headroom, 0);
+  assert.equal((resumed[1] as EventOf<'budget.funded'>).data.budgets!.agent.headroom, 0.5);
+
+  // A project lead's remainder goes back to its project when it stops, and a
+  // resumed lead takes it up again.
+  d.project(lead, 'p1', 5, 'x');
+  d.approveProject('p1');
+  await d.spawn(lead, { name: 'pl1', brief: 'b', goal: 'g', project: 'p1' });
+  await d.stop(lead, 'pl1');
+  assert.deepEqual(last(store, 'agent.stopped').data.budgets!.project, { name: 'p1', budget: 5, unallocated: 5 });
+  await d.resume(lead, 'pl1');
+  const fromProject = last(store, 'budget.funded');
+  assert.equal(fromProject.data.fromProject, true);
+  assert.deepEqual(fromProject.data.budgets!.project, { name: 'p1', budget: 5, unallocated: 0 });
+  assert.deepEqual(fromProject.data.budgets!.agent, budgetOf(d, 'pl1'));
+
+  // The program lead answers to the owner, so its budgets name no supervisor.
+  await d.stopAll('done');
+  const leadStopped = last(store, 'agent.stopped');
+  assert.equal(leadStopped.data.id, lead);
+  assert.equal(leadStopped.data.budgets!.supervisor, undefined);
+  assert.deepEqual(leadStopped.data.budgets!.agent, budgetOf(d, 'lead'));
+});
+
+test("the state says when each agent last acted, and its supervisor's status shows it", async (t) => {
+  const { d, store, lead } = await program(t);
+  await d.spawn(lead, { name: 'w1', brief: 'b', goal: 'g', budget: 1 });
+  const w1 = agentByName(d.state, 'w1')!.id;
+  assert.equal(d.state.agents[w1]!.lastActed, undefined, 'it has done nothing yet');
+  d.meter(w1, { usage: REQUEST });
+  const metered = last(store, 'usage.metered');
+  assert.equal(d.state.agents[w1]!.lastActed, metered.ts);
+  // What the platform and its supervisor do to it aren't its acts.
+  d.setState(w1, 'idle');
+  d.fund(lead, 'w1', 0.5);
+  assert.equal(d.state.agents[w1]!.lastActed, metered.ts);
+  const status = d.status(lead) as { reports: Array<{ name: string; lastActed: string | null }> };
+  assert.equal(status.reports.find((r) => r.name === 'w1')!.lastActed, metered.ts);
+  // The log folds to the same, so the UI's state has it too.
+  assert.equal(replay(store.events()).agents[w1]!.lastActed, metered.ts);
 });

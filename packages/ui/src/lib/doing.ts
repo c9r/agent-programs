@@ -76,7 +76,7 @@ export function fromTranscript(entries: Entry[]): Doing | null {
 export function fromPlatform(events: ProgramEvent[], a: Agent): Doing | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!;
-    if (e.type === 'message.sent' && e.actor === a.id) return { verb: `told ${e.data.to.join(', ')}`, text: sentence(e.data.text), ts: e.ts, source: 'platform', running: false };
+    if (e.type === 'message.sent' && e.actor === a.id) return { verb: `told ${e.data.to.join(', ')}`, text: sentence(e.data.text), ts: e.data.sentAt ?? e.ts, source: 'platform', running: false };
     if (e.type === 'repo.updated' && e.data.pusher === a.name) return { verb: 'pushed', text: `${e.data.repo}:${branchOf(e.data.ref)}${e.data.subject ? ` · ${e.data.subject}` : ''}`, ts: e.ts, source: 'platform', running: false };
     if (e.type === 'agent.spawned' && e.actor === a.id) return { verb: 'started', text: `${e.data.agent.name}, ${e.data.agent.role === 'worker' ? 'a worker' : 'a project lead'}`, ts: e.ts, source: 'platform', running: false };
     if (e.type === 'project.created' && e.actor === a.id) return { verb: 'proposed', text: `the project ${e.data.project.name}`, ts: e.ts, source: 'platform', running: false };

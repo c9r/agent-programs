@@ -168,7 +168,10 @@ function Panel({ v, a, tab: asked, t, all }: { v: View; a: Agent; tab?: string; 
               legend={{ spent: `Spent ${money(a.spent)}`, reserve: `With its reports ${money(a.delegated)}` }} />
           </Stack>
           <Cluster as="p" gap="4" rowGap="1" justify="between" wrap class="t-meta">
-            <span>Started <Time ts={a.createdAt} /> by {a.supervisor === 'owner' ? 'the owner' : <AgentLink name={sup} />}{a.backend === 'cloud' ? ', in a cloud session' : ''}</span>
+            <span>
+              Started <Time ts={a.createdAt} /> by {a.supervisor === 'owner' ? 'the owner' : <AgentLink name={sup} />}{a.backend === 'cloud' ? ', in a cloud session' : ''}
+              {' · '}{a.lastActed ? <>last acted <Time ts={a.lastActed} /></> : 'has not acted yet'}
+            </span>
             {a.url && <Link external href={a.url}>{a.role === 'program-lead' ? 'Open in Remote Control' : 'Open its session'}</Link>}
           </Cluster>
         </Stack>

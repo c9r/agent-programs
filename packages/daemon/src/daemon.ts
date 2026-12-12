@@ -4,8 +4,9 @@ import { realpath } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  LIVE, agentByName, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
-  type Agent, type AgentId, type Backend, type OwnerSource, type Settings, type TranscriptRef, type Usage,
+  LIVE, agentByName, apply, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
+  type Agent, type AgentId, type Backend, type BudgetState, type BudgetsAfter, type EventBody, type OwnerSource, type Principal,
+  type ProgramEvent, type ProgramState, type Settings, type TranscriptRef, type Usage,
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
@@ -433,8 +434,39 @@ export class Daemon implements Platform {
     this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true, ...(label ? { via: label } : {}) } }, source);
   }
 
-  /** Transcript entries already recorded as typed into a session, by uuid; read from the log once. */
-  private typed: Set<string> | null = null;
+  /**
+   * What the log already has from sessions' transcripts, read from it once:
+   * the message recorded for each entry, by the entry's uuid; and the inbox
+   * items each agent's session took in that its model hasn't yet been seen to
+   * respond to, with the text each carries.
+   */
+  private fromSessions: { messages: Map<string, string>; unseen: Map<AgentId, Array<{ id: string; text: string }>>; seen: Set<string> } | null = null;
+
+  private sessions() {
+    if (this.fromSessions) return this.fromSessions;
+    const messages = new Map<string, string>();
+    const unseen = new Map<AgentId, Array<{ id: string; text: string }>>();
+    const seen = new Set<string>();
+    const texts = new Map<string, string>();
+    for (const e of this.store.events()) {
+      if (e.type === 'message.sent') {
+        if (e.data.inSession) messages.set(e.data.inSession.uuid, e.data.id);
+        else texts.set(e.data.id, e.data.text);
+      } else if (e.type === 'goal.set') {
+        texts.set(e.data.item, goalText(e.data.condition));
+      } else if (e.type === 'inbox.delivered') {
+        const list = unseen.get(e.data.to) ?? [];
+        for (const i of e.data.items) if (texts.has(i)) list.push({ id: i, text: texts.get(i)! });
+        unseen.set(e.data.to, list);
+      } else if (e.type === 'inbox.seen') {
+        for (const i of e.data.items) seen.add(i);
+        const list = unseen.get(e.data.to);
+        if (list) unseen.set(e.data.to, list.filter((i) => !seen.has(i.id)));
+      }
+    }
+    return (this.fromSessions = { messages, unseen, seen });
+  }
+
   /** Sessions whose kept transcript is already named in the log, by agent and session; read from the log once. */
   private kept: Set<string> | null = null;
 
@@ -458,19 +490,61 @@ export class Daemon implements Platform {
    * Records a message the owner typed straight into an agent's session, over
    * Remote Control or `claude attach`, as its transcript holds it. The session
    * has it already, so nothing is delivered. An entry recorded before, such as
-   * one a resumed session's transcript repeats, is recorded once.
+   * one a resumed session's transcript repeats, is recorded once. `sentAt` is
+   * when the owner sent it, by the session's clock.
    */
-  typedInSession(agentId: AgentId, text: string, at: TranscriptRef): boolean {
+  typedInSession(agentId: AgentId, text: string, at: TranscriptRef, sentAt: string = at.ts): boolean {
     const a = this.state.agents[agentId];
-    if (!a) return false;
-    if (!this.typed) {
-      this.typed = new Set();
-      for (const e of this.store.events()) if (e.type === 'message.sent' && e.data.inSession) this.typed.add(e.data.inSession.uuid);
-    }
-    if (this.typed.has(at.uuid)) return false;
-    this.typed.add(at.uuid);
-    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text, inSession: at } }, { channel: 'session' });
+    const { messages } = this.sessions();
+    if (!a || messages.has(at.uuid)) return false;
+    const m = id('m_');
+    messages.set(at.uuid, m);
+    this.store.append('owner', { type: 'message.sent', data: { id: m, to: [a.name], text, inSession: at, sentAt } }, { channel: 'session' });
     return true;
+  }
+
+  /**
+   * Records what the program lead's model wrote in its session, where the
+   * owner reads it over Remote Control, as the lead's message to the owner:
+   * the other side of the conversation `typedInSession` records. Once per
+   * response, as `typedInSession` is once per entry.
+   */
+  saidInSession(agentId: AgentId, text: string, at: TranscriptRef): boolean {
+    const a = this.state.agents[agentId];
+    const { messages } = this.sessions();
+    if (!a || messages.has(at.uuid)) return false;
+    const m = id('m_');
+    messages.set(at.uuid, m);
+    this.store.append(a.id, { type: 'message.sent', data: { id: m, to: ['owner'], text, inSession: at, sentAt: at.ts } });
+    return true;
+  }
+
+  /**
+   * Records that an agent's model was given these prompts, from its session's
+   * transcript: `reply` is the first response it made with them in its
+   * context. The owner's are found by their entry; the program-mod's by the
+   * text it submitted, which ends with the message's or goal's own text, each
+   * matched to the oldest item the session took in and hasn't been seen to
+   * respond to. A prompt matching nothing, such as one taken in before the
+   * platform recorded deliveries, is left out.
+   */
+  seenInSession(agentId: AgentId, prompts: Array<{ by: 'owner' | 'platform'; text: string; uuid: string }>, reply: TranscriptRef): string[] {
+    if (!this.state.agents[agentId]) return [];
+    const { messages, unseen, seen } = this.sessions();
+    const items: string[] = [];
+    const waiting = unseen.get(agentId) ?? [];
+    for (const p of prompts) {
+      if (p.by === 'owner') {
+        const m = messages.get(p.uuid);
+        if (m && !seen.has(m)) items.push(m);
+        continue;
+      }
+      const at = waiting.findIndex((i) => submitted(p.text, i.text));
+      if (at >= 0) items.push(waiting.splice(at, 1)[0]!.id);
+    }
+    for (const i of items) seen.add(i);
+    if (items.length) this.store.append('daemon', { type: 'inbox.seen', data: { to: agentId, items, inSession: reply } });
+    return items;
   }
 
   /** The owner steers: a new goal for the program lead. */
@@ -539,6 +613,28 @@ export class Daemon implements Platform {
   }
 
   /**
+   * The event with the budgets it leaves, in its `budgets`: worked out by
+   * applying it to a copy of the state, so what's recorded is what the log
+   * then folds to.
+   */
+  private withBudgets<T extends Extract<EventBody, { type: 'budget.funded' | 'budget.exhausted' | 'agent.stopped' | 'agent.retired' | 'agent.resumed' }>>(actor: Principal, body: T): T {
+    const s = this.state;
+    const after: ProgramState = { ...s, agents: structuredClone(s.agents), projects: structuredClone(s.projects), inbox: {}, messages: [], totals: structuredClone(s.totals) };
+    apply(after, { ...body, seq: s.seq + 1, ts: new Date().toISOString(), actor } as ProgramEvent);
+    const a = after.agents[body.data.id];
+    if (!a) return body;
+    const of = (x: Agent): BudgetState => ({ budget: money(x.budget), spent: money(x.spent), delegated: money(x.delegated), headroom: money(headroom(x)) });
+    const sup = a.supervisor === 'owner' ? undefined : after.agents[a.supervisor];
+    const project = a.role === 'project-lead' && a.project ? after.projects[a.project] : undefined;
+    const budgets: BudgetsAfter = {
+      agent: of(a),
+      ...(sup ? { supervisor: { name: sup.name, ...of(sup) } } : {}),
+      ...(project ? { project: { name: project.name, budget: money(project.budget), unallocated: money(projectRemainder(after, project.name)) } } : {}),
+    };
+    return { ...body, data: { ...body.data, budgets } };
+  }
+
+  /**
    * Says what a change to a live agent's budget means for it. One that pauses
    * it is reported to its supervisor at once, in the log, so a restart loses
    * nothing. One that lifts a pause wakes the agent: only a message starts its
@@ -549,7 +645,7 @@ export class Daemon implements Platform {
     if (!a || !LIVE.has(a.state)) return;
     const now = paused(a);
     if (now && !was) {
-      this.store.append('daemon', { type: 'budget.exhausted', data: { id: a.id } });
+      this.store.append('daemon', this.withBudgets('daemon', { type: 'budget.exhausted', data: { id: a.id } }));
       this.tellSupervisor(a, `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: the platform holds it back from the model until you fund it, and then it carries on with its memory.`);
     } else if (was && !now) {
       this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `${by} funded you: you have $${money(headroom(a))} of headroom. Carry on toward your goal.` } });
@@ -739,6 +835,7 @@ export class Daemon implements Platform {
     const view = (a: Agent) => ({
       name: a.name, role: roleOf(a), project: a.project, state: a.state, model: a.model, goal: a.goal,
       budget: money(a.budget), spent: money(a.spent), delegated: money(a.delegated),
+      lastActed: a.lastActed ?? null,
       reports: reportsOf(this.state, a.id).map((r) => r.name),
     });
     if (name !== undefined) return view(this.report(self, name, `status ${name}`));
@@ -787,8 +884,8 @@ export class Daemon implements Platform {
         console.error(`stopping ${a.name} failed`, err);
       }
     }
-    if (to) this.store.append(actor, { type: 'agent.retired', data: { id: a.id, successor: to.id } });
-    else this.store.append(actor, { type: 'agent.stopped', data: { id: a.id, reason } });
+    if (to) this.store.append(actor, this.withBudgets(actor, { type: 'agent.retired', data: { id: a.id, successor: to.id } }));
+    else this.store.append(actor, this.withBudgets(actor, { type: 'agent.stopped', data: { id: a.id, reason } }));
     const heir: AgentId | 'owner' = to?.id ?? a.supervisor;
     for (const r of reportsOf(this.state, a.id)) {
       if (!LIVE.has(r.state)) continue;
@@ -846,14 +943,14 @@ export class Daemon implements Platform {
       if (running) this.refuse(by, `resume ${a.name}`, 'project', `${lead} already has a live lead, ${running.name}`);
     }
     const was = a.state;
-    this.store.append(by, { type: 'agent.resumed', data: { id: a.id, by } });
+    this.store.append(by, this.withBudgets(by, { type: 'agent.resumed', data: { id: a.id, by } }));
     // Its old turn is over; its new session's program-mod reports from here.
     this.setState(a.id, 'idle');
     // A project lead takes up what its project hasn't committed, as a new lead
     // would, before anything from the caller's own headroom.
     const rest = lead ? projectRemainder(this.state, lead) : 0;
-    if (rest > 0) this.store.append(by, { type: 'budget.funded', data: { id: a.id, amount: rest, fromProject: true } });
-    if (amount > 0) this.store.append(by, { type: 'budget.funded', data: { id: a.id, amount } });
+    if (rest > 0) this.store.append(by, this.withBudgets(by, { type: 'budget.funded', data: { id: a.id, amount: rest, fromProject: true } }));
+    if (amount > 0) this.store.append(by, this.withBudgets(by, { type: 'budget.funded', data: { id: a.id, amount } }));
     await this.launch(this.agent(a.id), true);
     if (!LIVE.has(this.agent(a.id).state)) return `${a.name} was stopped while it resumed.`;
     // Reports it had when it stopped went to its supervisor or a successor,
@@ -875,7 +972,7 @@ export class Daemon implements Platform {
     if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`);
     this.grant(caller, self, amount, `fund ${name} ${amount}`);
     const was = paused(a);
-    this.store.append(caller, { type: 'budget.funded', data: { id: a.id, amount } });
+    this.store.append(caller, this.withBudgets(caller, { type: 'budget.funded', data: { id: a.id, amount } }));
     this.afterBudget(a.id, was, self.name);
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
@@ -933,9 +1030,18 @@ export class Daemon implements Platform {
 
   /** The session has taken these items in: they leave the inbox. */
   ack(caller: AgentId, items: string[]): void {
-    const box = new Set((this.state.inbox[caller] ?? []).map((i) => i.id));
+    const box = new Map((this.state.inbox[caller] ?? []).map((i) => [i.id, i]));
     const taken = items.filter((i) => box.has(i));
-    if (taken.length) this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
+    if (!taken.length) return;
+    // Waiting for the model's response, which the transcript shows.
+    const { unseen } = this.sessions();
+    const list = unseen.get(caller) ?? [];
+    for (const i of taken) {
+      const item = box.get(i)!;
+      list.push({ id: i, text: item.kind === 'goal' ? goalText(item.condition) : item.text });
+    }
+    unseen.set(caller, list);
+    this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
   }
 
   /** The program repository, which roles and the program's instructions are read from. */
@@ -1014,6 +1120,21 @@ export class Daemon implements Platform {
     }
     if (report.state) this.setState(a.id, report.state);
   }
+}
+
+/** A goal as the program-mod puts it into a session (`program-mod/hooks/register.ts`). */
+function goalText(condition: string): string {
+  return `Your goal is now: ${condition}`;
+}
+
+/**
+ * Whether the program-mod submitted `prompt` for an inbox item carrying
+ * `text`: the owner's words bare, as typed, and anything else under a line
+ * naming its sender (`program-mod/hooks/register.ts`).
+ */
+function submitted(prompt: string, text: string): boolean {
+  const own = text.trim();
+  return prompt === own || prompt.endsWith(`\n\n${own}`);
 }
 
 /** A path and its real path, which lsof reports. */
