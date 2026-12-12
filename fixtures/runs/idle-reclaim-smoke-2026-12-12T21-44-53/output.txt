@@ -1,0 +1,42 @@
+serveStatic: root path '~/.agent-programs/runs/idle-reclaim-smoke-2026-12-12T21-44-53/ui-Mo9XiA/client' is not found, are you sure it's correct?
+    0s program.created {"settings":{"name":"pkg-program","budget":20,"maxDepth":2,"maxLocal":6,"maxCloud":0,"defaultModel":"opus"}}
+    0s agent.spawned {"agent":{"id":"ag_probe_lead","name":"probe-lead","role":"program-lead","project":null,"supervisor":"owner","depth":0,"backend":"scripted","sessionId":null,"url":null,"model":"none","brief":"","goal":null,"state":"idle","budget":20,"spent":0,"delegated":0,"createdAt":"2026-12-12T21:44:55.508Z"}}
+    1s agent.spawned {"agent":{"id":"ag_95b3c8b81a83","name":"w1","role":"worker","roleName":"worker","project":null,"supervisor":"ag_probe_lead","depth":1,"backend":"local","sessionId":null,"url":null,"model":"haiku","brief":"You are w1; your supervisor is probe-lead. Two Rust crates are in your folder, ~/.agent-programs/runs/idle-reclaim-smoke-2026-12-12T21-44-53/agents/w1/quick and ~/.agent-progra
+    1s goal.set {"id":"ag_95b3c8b81a83","condition":"probe-lead has heard that both builds were started.","item":"g_be192b17fc32"}
+    4s prompt.composed {"id":"ag_95b3c8b81a83","role":"worker","commit":"cf0c468309341331439667f5c375d7935a6f9803","platform":"2f26c989a245c6de9d14c5a9c7d219636fa83e6c","digest":"c2b4672af81088ca"}
+Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+    5s agent.state {"id":"ag_95b3c8b81a83","state":"working"}
+   10s message.sent {"id":"m_da563775753c","to":["probe-lead"],"text":"started"}
+   12s agent.state {"id":"ag_95b3c8b81a83","state":"idle"}
+   12s w1 idle; quick/target true; slow/target true
+   12s pressure set at 190.0 GB, free 90.0 GB
+   30s transcript.kept {"id":"ag_95b3c8b81a83","sessionId":"249b259a-d441-44c9-bc82-f900debe6da1","path":"transcripts/w1/249b259a-d441-44c9-bc82-f900debe6da1.jsonl"}
+   62s disk.reclaimed {"id":"ag_95b3c8b81a83","removed":[{"path":"quick/target","kind":"build","bytes":1110016}],"kept":[],"free":{"before":96282001408,"after":96270024704},"idle":true,"inUse":[{"path":"slow/target","by":"pid 97276 ~/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build (open file); pid 97331 ~/.agent-programs/runs/idle-reclaim-smoke-2026-12-12T21-44-53/agents/w1… (open file)
+   62s message.sent {"id":"m_7d3d87dc3cad","to":["w1"],"text":"The disk was nearly full, so the platform removed build output nothing was using from your folder: quick/target (1 MB). Your next build there starts cold."}
+   63s told w1: The disk was nearly full, so the platform removed build output nothing was using from your folder: quick/target (1 MB). Your next build there starts cold.
+   63s agent.state {"id":"ag_95b3c8b81a83","state":"working"}
+   66s agent.state {"id":"ag_95b3c8b81a83","state":"idle"}
+  190s agent.state {"id":"ag_95b3c8b81a83","state":"working"}
+{
+  "ready": true,
+  "removed": [
+    {
+      "path": "quick/target",
+      "kind": "build",
+      "bytes": 1110016
+    }
+  ],
+  "inUse": [
+    {
+      "path": "slow/target",
+      "by": "pid 97276 ~/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build (open file); pid 97331 ~/.agent-programs/runs/idle-reclaim-smoke-2026-12-12T21-44-53/agents/w1… (open file); 1 more"
+    }
+  ],
+  "told": "The disk was nearly full, so the platform removed build output nothing was using from your folder: quick/target (1 MB). Your next build there starts cold.",
+  "quickTargetGone": true,
+  "slowBuilt": true
+}
+PASS: an idle agent's build output was reclaimed under pressure, and the folder its background build was using was left, and the build finished
+  191s agent.stopped {"id":"ag_95b3c8b81a83","reason":"smoke finished"}
+  191s agent.stopped {"id":"ag_probe_lead","reason":"smoke finished"}
+exit 0

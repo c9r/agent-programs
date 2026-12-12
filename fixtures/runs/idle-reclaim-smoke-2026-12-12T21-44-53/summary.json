@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "ready": true,
+  "removed": [
+    {
+      "path": "quick/target",
+      "kind": "build",
+      "bytes": 1110016
+    }
+  ],
+  "inUse": [
+    {
+      "path": "slow/target",
+      "by": "pid 97276 ~/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build (open file); pid 97331 ~/.agent-programs/runs/idle-reclaim-smoke-2026-12-12T21-44-53/agents/w1… (open file); 1 more"
+    }
+  ],
+  "told": "The disk was nearly full, so the platform removed build output nothing was using from your folder: quick/target (1 MB). Your next build there starts cold.",
+  "quickTargetGone": true,
+  "slowBuilt": true
+}
