@@ -8,7 +8,7 @@ The six success criteria in `CHARTER.md` are shown, milestones 1 to 6 and the cl
 
 Where effort goes, in this order, and why:
 1. **The owner runs githost from the UI.** If the owner doesn't use it, it isn't usable, and every other improvement goes untested by the person it's for. Sign-in no longer gets in the way (`pnpm ui`, a token that survives restarts); next is whatever the owner still has to leave the UI for.
-2. **Programs start from inherited memory:** the template and program-defined roles, so judgment and what earlier programs learned arrive with every new program (being wired in).
+2. **Programs start from inherited memory:** the template and program-defined roles, so judgment and what earlier programs learned arrive with every new program (wired in, and run live on a real charter).
 3. **The program-eval,** so a program's process is evaluated as it runs, at a cost the owner can see.
 4. **A program that isn't software,** to test the template, the roles and the eval where githost can't.
 5. **githost keeps running,** for months, as the evidence for all of it.
@@ -130,7 +130,7 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 - `spawn` takes a role, by default `project-lead` or `worker`, and refuses one with no file on `main`. Each session's prompt is its role from `main`, without its front matter, read again after each compaction, then a platform part no role can drop: the tools, messages, budgets, branches, the sandbox and the browser. The template's roles no longer repeat those facts.
 - A program with no `roles/` on `main`, such as githost, keeps the platform's guides it started with, in `packages/daemon/guides/without-roles/`.
 
-**Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. Not yet run live: an agent started in a role the program defined, and a template met by a program large enough to keep its structures.
+**Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. On a real charter (cadence, a cron library and CLI with its documentation site; December 11, notebooks/build.md), the lead kept what fit, cut the product lead and projects with reasons, and rewrote the worker role for its program. It then defined `newcomer-reader`, because the worker role would have spoiled a newcomer's read, and led an agent in it through three reads and two fix rounds. Not yet run live: a project lead in a program-defined role, and a program large enough to keep the template's landing queue or a product lead.
 
 ## Convergence with githost
 
