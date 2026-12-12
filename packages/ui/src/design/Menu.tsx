@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { Avatar } from './Avatar.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
 export type MenuEntry =
@@ -64,21 +65,59 @@ export function MenuButton({ trigger, triggerClass, label, head, entries, placem
       </button>
       {open && (
         <div class={`menu menu--${placement}`} role="menu" id={id} aria-label={label} ref={menu} onKeyDown={onMenuKey}>
-          {head && <div class="menu__head" role="none">{head}</div>}
-          {head && <div class="menu__separator" role="separator" />}
-          {entries.map((e) => e.kind === 'separator'
-            ? <div class="menu__separator" role="separator" />
-            : (
-              <a role="menuitem" class="menu__item" href={e.href} tabIndex={-1}
-                target={e.external ? '_blank' : undefined} rel={e.external ? 'noreferrer' : undefined}
-                onClick={() => close(!e.external ? false : true)}>
-                {e.icon && <Icon name={e.icon} />}
-                {e.label}
-                {e.external && <span class="menu__end"><Icon name="external" size="sm" /></span>}
-              </a>
-            ))}
+          <MenuItems head={head} entries={entries} onPick={(e) => close(Boolean(e.external))} />
         </div>
       )}
     </div>
+  );
+}
+
+function MenuItems({ head, entries, onPick, demo }: { head?: ComponentChildren; entries: MenuEntry[]; onPick?: (e: Extract<MenuEntry, { kind: 'link' }>) => void; demo?: number }) {
+  return (
+    <>
+      {head && <div class="menu__head" role="none">{head}</div>}
+      {head && <div class="menu__separator" role="separator" />}
+      {entries.map((e, i) => e.kind === 'separator'
+        ? <div class="menu__separator" role="separator" />
+        : (
+          <a role="menuitem" class="menu__item" href={e.href} tabIndex={-1} data-demo={demo === i ? 'hover' : undefined}
+            target={e.external ? '_blank' : undefined} rel={e.external ? 'noreferrer' : undefined}
+            onClick={() => onPick?.(e)}>
+            {e.icon && <Icon name={e.icon} />}
+            {e.label}
+            {e.external && <span class="menu__end"><Icon name="external" size="sm" /></span>}
+          </a>
+        ))}
+    </>
+  );
+}
+
+/**
+ * A menu's panel set in place, open, as the library shows it; `hovered`
+ * marks the entry under the pointer.
+ */
+export function MenuPanel({ label, head, entries, hovered }: { label: string; head?: ComponentChildren; entries: MenuEntry[]; hovered?: number }) {
+  return (
+    <div class="menu menu--static" role="menu" aria-label={label}>
+      <MenuItems head={head} entries={entries} demo={hovered} />
+    </div>
+  );
+}
+
+/**
+ * What the account control shows: the owner's mark, who they are and how
+ * they are signed in, and the chevron that says it opens a menu. Set as a
+ * MenuButton's trigger, with the trigger class `account`.
+ */
+export function AccountLabel({ name, sub }: { name: string; sub: string }) {
+  return (
+    <>
+      <Avatar />
+      <span class="account__who">
+        <span class="account__name">{name}</span>
+        <span class="account__sub">{sub}</span>
+      </span>
+      <Icon name="chevronUpDown" size="sm" />
+    </>
   );
 }

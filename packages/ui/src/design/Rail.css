@@ -1,0 +1,27 @@
+/* ---- Rail: a history as a line of nodes ----
+   A rail down the left with a node per item (a commit) in its author's hue,
+   a merge drawn as a ring; each item's text beside its node, on a hairline. */
+@layer components {
+  .rail { list-style: none; padding-block-start: var(--space-2); }
+  .rail__item { display: grid; grid-template-columns: var(--space-4) minmax(0, 1fr); column-gap: var(--space-3); }
+  .rail__line { position: relative; display: flex; justify-content: center; }
+  .rail__line::before { content: ""; position: absolute; inset-block: 0; inline-size: var(--ring); background: var(--color-border-strong); }
+  .rail__item:first-child .rail__line::before { inset-block-start: var(--space-4); }
+  .rail__item:last-child .rail__line::before { inset-block-end: auto; block-size: var(--space-4); }
+  .rail__body { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; padding-block: var(--space-2) var(--space-3); border-block-end: var(--border-width) solid var(--color-border); }
+  .rail__head { overflow-wrap: anywhere; }
+  .rail__head[data-merge] { font-weight: var(--weight-medium); }
+  /* The node is set in the head's first line, so it centers on that line's
+     x-height as a mark does, and pulled back over the rail by margins that
+     sum to nothing, so the head doesn't move. */
+  .rail__node {
+    display: inline-block;
+    inline-size: var(--size-dot); block-size: var(--size-dot);
+    margin-inline: calc(-1 * (var(--space-3) + var(--space-4) / 2 + var(--size-dot) / 2)) calc(var(--space-3) + var(--space-4) / 2 - var(--size-dot) / 2);
+    vertical-align: baseline;
+    translate: 0 calc(var(--size-dot) / 2 - 0.5ex);
+    border-radius: var(--radius-full);
+    background: var(--color-hue); box-shadow: 0 0 0 var(--space-0-5) var(--color-bg);
+  }
+  .rail__node[data-merge] { background: var(--color-bg); box-shadow: inset 0 0 0 var(--ring) var(--color-hue), 0 0 0 var(--space-0-5) var(--color-bg); }
+}

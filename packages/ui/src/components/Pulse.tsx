@@ -1,6 +1,6 @@
 import { useContext } from 'preact/hooks';
 import { LIVE, agentByName } from '@ap/shared';
-import { ClockContext, SegmentedLinks, formatTime } from '../design/index.ts';
+import { ClockContext, Key, Lane, Mark, Section, SegmentedLinks, Swatch, formatTime } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
 import { activityOf, density, spansOf, streamsOf, tickLabel, ticks, type Activity, type Span } from '../lib/pulse.ts';
 import type { View } from '../lib/program.ts';
@@ -83,21 +83,13 @@ export function Pulse({ v, range: asked, href }: { v: View; range: string | null
   const words = a.words.filter((w) => w.ts >= from && w.ts <= end);
 
   return (
-    <section class="pulse" aria-labelledby="pulse">
-      <div class="section-head">
-        <h2 id="pulse">Pulse</h2>
-        <span class="section-head__aside">
-          <span class="pulse__about">agents working in each stream, and what landed on main</span>
-          <span class="pulse__reading" />
-        </span>
-        <span class="section-head__end">
-          <SegmentedLinks size="sm" label="Time range" value={range} href={href} items={[
-            { key: '6h', label: '6h', disabled: runSpan <= SPAN['6h'] },
-            { key: '24h', label: '24h', disabled: runSpan <= SPAN['24h'] },
-            { key: 'all', label: 'All' },
-          ]} />
-        </span>
-      </div>
+    <Section id="pulse" class="pulse" title="Pulse"
+      aside={<><span class="pulse__about">agents working in each stream, and what landed on main</span><span class="pulse__reading" /></>}
+      end={<SegmentedLinks size="sm" label="Time range" value={range} href={href} items={[
+        { key: '6h', label: '6h', disabled: runSpan <= SPAN['6h'] },
+        { key: '24h', label: '24h', disabled: runSpan <= SPAN['24h'] },
+        { key: 'all', label: 'All' },
+      ]} />}>
       <div class="pulse__grid">
         <div class="pulse__labels" aria-hidden="true">
           <div class="pulse__label pulse__label--talk"><span class="pulse__name">You and the lead</span></div>
@@ -107,7 +99,7 @@ export function Pulse({ v, range: asked, href }: { v: View; range: string | null
             return (
               <a class="pulse__label hued" style={hueStyle(hueOf(s, st.project))} href={`/org/${encodeURIComponent((st.agents.find((ag) => ag.role !== 'worker') ?? st.agents[0])?.name ?? '')}`}
                 data-ended={!any || undefined} data-counts={countsAt(spans, from, end)} data-now={now}>
-                <span class="swatch" />
+                <Swatch />
                 <span class="pulse__name">{st.label}</span>
                 <span class="pulse__count t-num" title={now ? `${now} working` : undefined}>{now || ''}</span>
               </a>
@@ -162,13 +154,13 @@ export function Pulse({ v, range: asked, href }: { v: View; range: string | null
           </svg>
         </div>
       </div>
-      <p class="pulse__key t-meta">
-        <span class="pulse__key-item"><span class="pulse__key-area" />agents working, up to {ceiling} at once</span>
-        <span class="pulse__key-item"><span class="pulse__key-landed" />landed on a deliverable's main</span>
-        <span class="pulse__key-item"><span class="pulse__key-word" />you wrote to the lead</span>
-        <span class="pulse__key-item"><span class="pulse__key-word pulse__key-word--lead" />it reported to you</span>
-      </p>
-    </section>
+      <Key class="pulse__key" items={[
+        { mark: <Mark shape="area" />, label: `agents working, up to ${ceiling} at once` },
+        { mark: <Mark size="sm" tone="ink" />, label: 'landed on a deliverable’s main' },
+        { mark: <Mark size="sm" tone="accent" />, label: 'you wrote to the lead' },
+        { mark: <Mark size="sm" shape="ring" tone="ink" />, label: 'it reported to you' },
+      ]} />
+    </Section>
   );
 }
 
@@ -186,12 +178,9 @@ export function AgentLane({ a, id, from, to }: { a: Activity; id: string; from: 
   const spans = spansOf(a, id, to).filter((sp) => sp.end > from && sp.start < to);
   const at = (t: number) => ((Math.max(from, Math.min(to, t)) - from) / (to - from)) * 100;
   const busy = spans.reduce((t, sp) => t + Math.min(sp.end, to) - Math.max(sp.start, from), 0);
-  return (
-    <span class="lane" role="img" aria-label={`Working ${Math.round((busy / (to - from)) * 100)}% of the time shown`}
-      title={`Working ${Math.round((busy / (to - from)) * 100)}% of the ${to - from >= SPAN['24h'] ? 'last day' : 'run'}`}>
-      {spans.map((sp) => <span class="lane__span" style={{ '--from': at(sp.start), '--to': at(sp.end) }} />)}
-    </span>
-  );
+  const share = Math.round((busy / (to - from)) * 100);
+  return <Lane spans={spans.map((sp) => ({ from: at(sp.start), to: at(sp.end) }))} label={`Working ${share}% of the time shown`}
+    title={`Working ${share}% of the ${to - from >= SPAN['24h'] ? 'last day' : 'run'}`} />;
 }
 
 export type { Activity };

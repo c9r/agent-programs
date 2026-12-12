@@ -1,8 +1,11 @@
 import { Fragment } from 'preact';
 import { useContext } from 'preact/hooks';
 import { agentByName, type Message } from '@ap/shared';
-import { ClockContext, Empty, Expandable, Icon, RichText, SegmentedLinks, Time, ViewBar, dayLabel } from '../design/index.ts';
-import { hueOf, hueStyle } from '../lib/hue.ts';
+import {
+  ClockContext, Cluster, Empty, Entry, Expandable, Icon, LinkButton, List, ListDay, ListFoot, ListRow, Page, RichText, Search,
+  SegmentedLinks, Select, Time, ViewBar, dayLabel,
+} from '../design/index.ts';
+import { hueOf } from '../lib/hue.ts';
 import { type View } from '../lib/program.ts';
 import { AgentLink, Names, Provide } from './bits.tsx';
 
@@ -58,48 +61,45 @@ function MessagesBody({ v, query }: { v: View; query: MessageQuery }) {
 
   return (
     <>
-    <ViewBar title="Messages">
-      <form class="messages-bar" method="get" action={messagesHref({ ...here, q: '', dir: 'all', shown: PAGE })} data-messages-search>
-        <label class="search">
-          <Icon name="search" size="sm" />
-          <input class="input" type="search" name="q" placeholder="Search" value={query.q} aria-label="Search the messages" autocomplete="off" />
-        </label>
-        {query.dir !== 'all' && <input type="hidden" name="dir" value={query.dir} />}
-        <select class="input messages-bar__who" aria-label="Whose messages" data-messages-who>
-          <option value={messagesHref({ ...here, who: undefined, shown: PAGE })} selected={!who}>Everyone</option>
-          {names.map((n) => <option value={messagesHref({ ...here, who: n, shown: PAGE })} selected={n === who}>{n}</option>)}
-        </select>
-        <SegmentedLinks size="sm" label="Direction" value={query.dir} href={(d) => messagesHref({ ...here, dir: d, shown: PAGE })} items={[
-          { key: 'all', label: 'All', count: mine.length },
-          ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={d} size="sm" />{LABEL[d]}</>, count: count(d), disabled: !count(d) })),
-        ]} />
-      </form>
-    </ViewBar>
-    <div class="page">
-      {q && <p class="messages-found t-meta" role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? 'message' : 'messages'} with “${query.q.trim()}”` : `No message has “${query.q.trim()}”.`}</p>}
-      {page.length ? (
-        <>
-          <ol class="messages" role="list" aria-label="Messages, newest first" data-q={q || undefined}>
-            {page.map((m, i) => {
-              const day = new Date(m.ts).toDateString();
-              const head = i === 0 || new Date(page[i - 1]!.ts).toDateString() !== day;
-              return (
-                <Fragment key={m.id}>
-                  {head && <li class="messages__day t-label">{dayLabel(m.ts, clock)}</li>}
-                  <MessageRow v={v} m={m} />
-                </Fragment>
-              );
-            })}
-          </ol>
-          {rows.length > query.shown && (
-            <div class="messages__more">
-              <a class="btn" href={messagesHref({ ...here, shown: query.shown + PAGE })}>Show {Math.min(PAGE, rows.length - query.shown)} older</a>
-              <span class="t-meta">{query.shown} of {rows.length}</span>
-            </div>
-          )}
-        </>
-      ) : !q && <Empty>{s.messages.length ? 'No messages go this way.' : 'No messages yet.'}</Empty>}
-    </div>
+      <ViewBar title="Messages" fill>
+        <form class="messages-bar" method="get" action={messagesHref({ ...here, q: '', dir: 'all', shown: PAGE })} data-messages-search>
+          <Search size="sm" name="q" placeholder="Search" value={query.q} label="Search the messages" />
+          {query.dir !== 'all' && <input type="hidden" name="dir" value={query.dir} />}
+          <Select size="sm" class="messages-bar__who" aria-label="Whose messages" data-messages-who>
+            <option value={messagesHref({ ...here, who: undefined, shown: PAGE })} selected={!who}>Everyone</option>
+            {names.map((n) => <option value={messagesHref({ ...here, who: n, shown: PAGE })} selected={n === who}>{n}</option>)}
+          </Select>
+          <SegmentedLinks size="sm" label="Direction" value={query.dir} href={(d) => messagesHref({ ...here, dir: d, shown: PAGE })} items={[
+            { key: 'all', label: 'All', count: mine.length },
+            ...(['up', 'down', 'across'] as const).map((d) => ({ key: d, label: <><Icon name={d} size="sm" />{LABEL[d]}</>, count: count(d), disabled: !count(d) })),
+          ]} />
+        </form>
+      </ViewBar>
+      <Page>
+        {q && <p class="messages-found t-meta" role="status">{rows.length ? `${rows.length} ${rows.length === 1 ? 'message' : 'messages'} with “${query.q.trim()}”` : `No message has “${query.q.trim()}”.`}</p>}
+        {page.length ? (
+          <>
+            <List density="loose" ordered label="Messages, newest first" found={q || undefined}>
+              {page.map((m, i) => {
+                const day = new Date(m.ts).toDateString();
+                const head = i === 0 || new Date(page[i - 1]!.ts).toDateString() !== day;
+                return (
+                  <Fragment key={m.id}>
+                    {head && <ListDay>{dayLabel(m.ts, clock)}</ListDay>}
+                    <MessageRow v={v} m={m} />
+                  </Fragment>
+                );
+              })}
+            </List>
+            {rows.length > query.shown && (
+              <ListFoot>
+                <LinkButton href={messagesHref({ ...here, shown: query.shown + PAGE })}>Show {Math.min(PAGE, rows.length - query.shown)} older</LinkButton>
+                <span class="t-meta">{query.shown} of {rows.length}</span>
+              </ListFoot>
+            )}
+          </>
+        ) : !q && <Empty>{s.messages.length ? 'No messages go this way.' : 'No messages yet.'}</Empty>}
+      </Page>
     </>
   );
 }
@@ -109,18 +109,15 @@ function MessageRow({ v, m }: { v: View; m: Message }) {
   const from = m.from === 'owner' ? undefined : agentByName(s, m.from);
   const dir = m.direction as Dir;
   return (
-    <li class="message hued arrives" id={`m-${m.id}`} style={hueStyle(hueOf(s, from?.project))} data-owner={m.from === 'owner' || m.to.includes('owner') || undefined}>
-      <p class="message__meta">
-        <span class="message__time t-meta"><Time ts={m.ts} format="time" /></span>
-        <span class="message__who">
+    <ListRow arrives id={`m-${m.id}`} hue={hueOf(s, from?.project)} owner={m.from === 'owner' || m.to.includes('owner')}>
+      <Entry time={<Time ts={m.ts} format="time" />}
+        body={<Expandable lines={8}><RichText class="t-talk measure" text={m.text} /></Expandable>}>
+        <Cluster gap="1-5" align="center" wrap>
           <AgentLink name={m.from} />
-          <span class="message__dir" title={`${LABEL[dir]} the org chart`}><Icon name={dir} size="sm" label={LABEL[dir]} /></span>
+          <span class="t-tertiary" title={`${LABEL[dir]} the org chart`}><Icon name={dir} size="sm" label={LABEL[dir]} /></span>
           <span><Names names={m.to} />{m.via && <span class="t-meta"> · via {m.via}</span>}</span>
-        </span>
-      </p>
-      <div class="message__body">
-        <Expandable lines={8}><RichText class="t-talk" text={m.text} /></Expandable>
-      </div>
-    </li>
+        </Cluster>
+      </Entry>
+    </ListRow>
   );
 }

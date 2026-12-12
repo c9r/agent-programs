@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { LIVE, programLead } from '@ap/shared';
-import { Button, Icon, NavList, Setting, Time, ViewBar } from '../design/index.ts';
+import { Button, Columns, Link, NavList, Page, Setting, SettingsGroup, Stack, Time, ViewBar } from '../design/index.ts';
 import type { View } from '../lib/program.ts';
 import { AgentLink, Provide } from './bits.tsx';
 
@@ -25,12 +25,12 @@ export function Settings({ current, children }: { current: Section; children?: C
   return (
     <>
       <ViewBar title="Settings" width="wide" />
-      <div class="page page--wide">
-        <div class="settings">
+      <Page wide>
+        <Columns split="nav">
           <NavList label="Settings" items={SECTIONS.map((x) => ({ href: `/settings/${x.key}`, label: x.label, current: x.key === current }))} />
-          <div class="settings__body">{children}</div>
-        </div>
-      </div>
+          <div class="measure measure--form">{children}</div>
+        </Columns>
+      </Page>
     </>
   );
 }
@@ -45,17 +45,17 @@ export function ProgramSettings({ v, form, stop }: { v: View; form?: ComponentCh
   const changed = [...v.events].reverse().find((e) => e.type === 'settings.changed' || e.type === 'program.created');
   return (
     <Provide v={v}>
-      <section class="settings__section" aria-labelledby="settings-program">
+      <Stack as="section" gap="3" aria-labelledby="settings-program">
         <h2 id="settings-program">Program</h2>
         {!limits ? <p class="t-secondary">There is no program yet, so there are no limits to show.</p> : <>
-          <p class="t-secondary settings__intro">
+          <p class="t-secondary measure">
             The hard limits the daemon enforces on <span class="t-strong">{limits.name}</span>. Everything inside them is the agents' judgment.
             {changed && <> Last set <Time ts={changed.ts} format="clock" /> by the owner.</>}
           </p>
           {form}
-          <div class="settings-group settings-group--danger">{stop}</div>
+          <SettingsGroup apart>{stop}</SettingsGroup>
         </>}
-      </section>
+      </Stack>
     </Provide>
   );
 }
@@ -81,11 +81,11 @@ function Session({ v }: { v: View }) {
   const s = v.state;
   const lead = programLead(s);
   const cloud = Object.values(s.agents).filter((a) => a.backend === 'cloud' && a.url);
-  const external = (href: string, text: string) => <a class="link settings__link" href={href} target="_blank" rel="noreferrer">{text}<Icon name="external" size="sm" /></a>;
+  const external = (href: string, text: string) => <Link external href={href}>{text}</Link>;
   return (
-    <section class="settings__section" aria-labelledby="settings-session">
+    <Stack as="section" gap="3" aria-labelledby="settings-session">
       <h2 id="settings-session">Sign-in and sessions</h2>
-      <div class="settings-group">
+      <SettingsGroup>
         {v.access === 'owner' && <>
           <Setting name="This browser" hint={<>You signed in with <code>pnpm ui</code>, or a login link the daemon printed, which put the owner token in this browser.</>}>
             <span>Signed in as the program's owner.</span>
@@ -114,12 +114,12 @@ function Session({ v }: { v: View }) {
         )}
         {cloud.length > 0 && (
           <Setting name="Cloud sessions" hint="Agents running in Claude Code cloud sessions, whose transcripts live at claude.ai.">
-            <ul class="settings__sessions" role="list">
+            <Stack as="ul" gap="1" role="list">
               {cloud.map((a) => <li><AgentLink name={a.name} /> {external(a.url!, 'open')}{!LIVE.has(a.state) && <span class="t-meta"> · {a.state}</span>}</li>)}
-            </ul>
+            </Stack>
           </Setting>
         )}
-      </div>
-    </section>
+      </SettingsGroup>
+    </Stack>
   );
 }

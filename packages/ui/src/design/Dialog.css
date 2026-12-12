@@ -1,0 +1,19 @@
+/* ---- Dialog: a decision that stops everything else until it's made ---- */
+@layer components {
+  .dialog {
+    inline-size: min(var(--size-dialog), calc(100vw - 2 * var(--space-6)));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-overlay);
+    color: var(--color-text);
+    box-shadow: var(--shadow-dialog);
+  }
+  .dialog::backdrop { background: var(--color-scrim); backdrop-filter: blur(var(--blur-scrim)); }
+  .dialog[open] { animation: menu-in var(--duration-slow) var(--ease-spring); }
+  /* Set in place, as the library shows it. */
+  .dialog--static { position: static; display: block; margin: 0; animation: none; }
+  .dialog__body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5) var(--space-5) var(--space-4); }
+  .dialog__body > h2 { font-size: var(--text-lg); }
+  .dialog__bar { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-4); }
+}

@@ -1,73 +1,34 @@
-/* The frame every view sits in. The main pane is the base layer, the page the
-   program's content is read on, with the most contrast to its text; the
-   sidebar is a quieter layer beside it, a step toward the middle in tone.
-   Pages are containers, so a view's own layout answers to the room it has,
-   not to the window. */
-@layer layout {
-  .shell {
-    display: grid;
-    grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
-    block-size: 100dvh;
-  }
-  .main {
-    background: var(--color-bg);
-    overflow-y: auto;
-    container: main / inline-size;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border-strong) transparent;
-  }
+/* Layout: the page a view's content sits in, its sections, and the few
+   primitives every arrangement is made of. A view arranges components with
+   these, not with a rule of its own, unless the arrangement is the view's
+   alone.
 
+   Pages are containers (the main pane is `main`), so a layout answers to the
+   room it has, not to the window. Container queries can't read a custom
+   property, so the breakpoints are a fixed scale, used everywhere:
+     < 480   a narrow phone
+     < 600   a phone
+     < 760   narrow: a tablet held upright, or a desk with little room
+     < 1000  medium: two columns no longer fit side by side
+   The figures' strip has one of its own, < 1100, the width it needs in a row. */
+@layer layout {
+  /* ---- The page: a view's content column, under its view bar ---- */
   .page {
     max-inline-size: var(--size-page);
     margin-inline: auto;
     padding: var(--space-6) var(--space-10) var(--space-16);
   }
   .page--wide { max-inline-size: var(--size-page-wide); }
-
-  /* The view bar: what the view is, at the interface's size, and the view's
-     own controls, over the content, on the sheet's own color. Its inner column
-     is the page's, so the title starts where the content does. */
-  .viewbar {
-    position: sticky; inset-block-start: 0; z-index: var(--z-sticky);
-    background: var(--color-material);
-    border-block-end: var(--border-width) solid var(--color-border);
-  }
-  .viewbar__inner {
-    display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
-    min-block-size: var(--size-viewbar);
-    max-inline-size: var(--size-page);
-    margin-inline: auto;
-    padding: var(--space-2-5) var(--space-10);
-  }
-  .viewbar__inner--wide { max-inline-size: var(--size-page-wide); }
-  .viewbar__inner--chat { max-inline-size: var(--size-chat); padding-inline: var(--space-6); }
-  /* Narrower, the page and its bar keep less margin; after the bar's own
-     padding, so it holds for the bar too. */
   @container main (inline-size < 760px) {
-    .page, .viewbar__inner { padding-inline: var(--space-6); }
+    .page { padding-inline: var(--space-6); }
   }
   @container main (inline-size < 480px) {
-    .page, .viewbar__inner { padding-inline: var(--space-4); }
+    .page { padding-inline: var(--space-4); }
   }
-  .viewbar__head { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-lg); }
-  .viewbar__title {
-    font-family: var(--font-sans); font-size: var(--text-lg); font-weight: var(--weight-strong);
-    line-height: var(--leading-tight); letter-spacing: var(--tracking-heading);
-    white-space: nowrap;
-  }
-  .viewbar__context {
-    display: flex; align-items: baseline; gap: var(--space-1-5); min-inline-size: 0;
-    font-size: var(--text-md); color: var(--color-text-tertiary); white-space: nowrap;
-  }
-  .viewbar__end { display: flex; align-items: center; gap: var(--space-2-5); margin-inline-start: auto; min-inline-size: 0; }
-  /* Tabs are places within the view, so they follow its title. */
-  .viewbar__end:has(> .tabs--bar) { margin-inline-start: var(--space-4); }
 
-  .section { margin-block-start: var(--space-10); }
-  .section:first-child { margin-block-start: 0; }
-  /* A section's head: its name, what it shows, and room for an action, over a
-     hairline that the section's rows continue from. */
+  /* ---- Section: a part of a page, under a head ----
+     The head names it, says what it shows, and holds its controls, over a
+     strong hairline that the section's rows continue from. */
   .section-head {
     display: flex; align-items: baseline; gap: var(--space-2-5);
     padding-block-end: var(--space-2-5);
@@ -76,4 +37,96 @@
   }
   .section-head__aside { font-size: var(--text-sm); color: var(--color-text-tertiary); }
   .section-head__end { margin-inline-start: auto; display: flex; align-items: baseline; gap: var(--space-3); }
+  /* On a phone its aside and controls may take a line of their own. */
+  @container (inline-size < 600px) {
+    .section-head { flex-wrap: wrap; row-gap: var(--space-1-5); }
+  }
+
+  /* ---- Stack: things one under another, a gap apart ---- */
+  .stack { display: flex; flex-direction: column; min-inline-size: 0; }
+  .stack--start { align-items: flex-start; }
+  .stack--end { align-items: flex-end; }
+  .stack--center { align-items: center; }
+
+  /* ---- Cluster: things side by side, a gap apart ----
+     Aligned by their baselines unless told otherwise, so text of different
+     sizes and the marks beside it line up as type does. */
+  .cluster { display: flex; align-items: baseline; min-inline-size: 0; }
+  .cluster--inline { display: inline-flex; }
+  .cluster--center { align-items: center; }
+  .cluster--start { align-items: flex-start; }
+  .cluster--end { align-items: flex-end; }
+  .cluster--between { justify-content: space-between; }
+  .cluster--justify-end { justify-content: flex-end; }
+  .cluster--wrap { flex-wrap: wrap; }
+
+  /* Gaps, from the space scale. A row gap, where it differs, follows. */
+  .gap-0-5 { gap: var(--space-0-5); }
+  .gap-1 { gap: var(--space-1); }
+  .gap-1-5 { gap: var(--space-1-5); }
+  .gap-2 { gap: var(--space-2); }
+  .gap-2-5 { gap: var(--space-2-5); }
+  .gap-3 { gap: var(--space-3); }
+  .gap-4 { gap: var(--space-4); }
+  .gap-5 { gap: var(--space-5); }
+  .gap-6 { gap: var(--space-6); }
+  .gap-8 { gap: var(--space-8); }
+  .gap-10 { gap: var(--space-10); }
+  .row-gap-0 { row-gap: 0; }
+  .row-gap-1 { row-gap: var(--space-1); }
+  .row-gap-2 { row-gap: var(--space-2); }
+
+  /* ---- Measure: a column held to a readable or a form's width ---- */
+  .measure { max-inline-size: var(--size-measure); }
+  .measure--form { max-inline-size: var(--size-settings-body); }
+
+  /* ---- Hang: a line set under a row's name, past the row's mark ---- */
+  .hang { padding-inline-start: calc(var(--size-dot) + var(--space-2-5)); }
+
+  /* ---- Columns: two columns side by side, one under the other when the
+     page is too narrow for both ----
+     even    two equal columns (Home)
+     main    a main column and a narrower one beside it (Repository)
+     detail  a list and the detail of what is chosen in it (the org chart):
+             it keeps them side by side longest, so choosing a row always
+             shows its detail, and stacks only on a narrow page
+     nav     a column of places and the body they open (Settings) */
+  .columns { display: grid; align-items: start; min-inline-size: 0; }
+  .columns > * { min-inline-size: 0; }
+  .columns--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); }
+  .columns--main { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-10); }
+  .columns--detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-8); }
+  .columns--nav { grid-template-columns: var(--size-settings-nav) minmax(0, 1fr); gap: var(--space-8); }
+  @container main (inline-size < 1000px) {
+    .columns--even, .columns--main { grid-template-columns: minmax(0, 1fr); }
+    .columns--detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+  }
+  @container main (inline-size < 760px) {
+    .columns--detail { grid-template-columns: minmax(0, 1fr); }
+    .columns--nav { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  }
+
+  /* ---- Actions: a form's acts at its end, its status at the start ---- */
+  .actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-block: var(--space-2); }
+  .actions__status { margin-inline-end: auto; }
+
+  /* ---- Split: content and its act at the end, the act under the content
+     on a phone ---- */
+  .split { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
+  .split__main { flex: 1; min-inline-size: 0; max-inline-size: var(--size-measure); }
+  .split__end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+  @container (inline-size < 600px) {
+    .split { flex-direction: column; align-items: stretch; gap: var(--space-4); }
+    .split__end { align-items: stretch; }
+  }
+}
+
+@layer utilities {
+  /* A child of a cluster that takes the room left, or keeps to its own width. */
+  .u-grow { flex: 1; min-inline-size: 0; }
+  .u-none { flex: none; }
+  .u-sr-only {
+    position: absolute; inline-size: var(--border-width); block-size: var(--border-width); overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
 }

@@ -32,6 +32,7 @@ const PATHS = {
   menu: <path d="M2.75 4.5h10.5M2.75 8h10.5M2.75 11.5h10.5" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
   search: <><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3.25 3.25" /></>,
+  library: <><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" /><rect x="9" y="9" width="4.5" height="4.5" rx="1" /></>,
 } satisfies Record<string, JSX.Element>;
 
 export type IconName = keyof typeof PATHS;

@@ -2,7 +2,7 @@
 // Home: is the program getting where it should, and what is happening now.
 import { LIVE, programLead } from '@ap/shared';
 import App from '../layouts/App.astro';
-import { ViewBar } from '../design/index.ts';
+import { Page, Stack, ViewBar } from '../design/index.ts';
 import { ApprovalCard, Facts, HomeBody } from '../components/Home.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { Approve } from '../islands/Approve.tsx';
@@ -37,22 +37,24 @@ const with_ = (key: string, value: string | null) => {
   {owner ? (
     <>
       <ViewBar title="Home" width="wide" />
-      <div class="page page--wide">
+      <Page wide>
+        <Stack gap="10">
         {s.settings && lead && <Facts v={v} lead={lead} />}
-        {s.settings && !lead && <div class="section"><StartLead client:load /></div>}
+        {s.settings && !lead && <StartLead client:load />}
         {pending.length > 0 && (
-          <section class="section approvals" aria-label="Proposed projects">
+          <Stack as="section" gap="3" aria-label="Proposed projects">
             {pending.map((p) => (
               <ApprovalCard v={v} p={p}><Approve client:load name={p.name} budget={p.budget} /></ApprovalCard>
             ))}
-          </section>
+          </Stack>
         )}
         {lead && (
           <HomeBody v={v} lead={lead} repos={repos} statusFile={statusFile} transcripts={transcripts}
             range={range} rangeHref={(r) => with_('range', r)}
             decisions={decisions} decisionsHref={with_('decisions', decisions ? null : 'all')} />
         )}
-      </div>
+        </Stack>
+      </Page>
     </>
   ) : <SignIn refused={v.access === 'refused'} />}
 </App>

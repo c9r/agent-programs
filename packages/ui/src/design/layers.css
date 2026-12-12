@@ -1,3 +1,0 @@
-/* The cascade, in order: the reset, the tokens, the elements, the frame,
-   the components, the views, and utilities last so they always win. */
-@layer reset, tokens, base, layout, components, views, utilities;

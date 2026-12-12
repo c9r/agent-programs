@@ -1,0 +1,68 @@
+/* ---- List: rows divided by hairlines, set straight on the page ----
+   The default way to show many things: a line between each, no box around
+   any. Its density is the room each row has above and below:
+     tight   1.5   names in a long list (merged branches)
+     dense   2     a log the owner scans (decisions)
+     compact 2.5   rows of a few short lines (branches)
+     normal  3     things read one by one (streams, repositories)
+     loose   3, 4  messages: each a head and a paragraph
+     roomy   4     parts read whole (where the program stands)
+   inset pads the rows to a card's edge, for a list set inside one. */
+@layer components {
+  .list { display: flex; flex-direction: column; list-style: none; }
+  .list__row { padding-block: var(--space-3); min-inline-size: 0; }
+  .list__row + .list__row { border-block-start: var(--border-width) solid var(--color-border); }
+  .list--tight > .list__row { padding-block: var(--space-1-5); }
+  .list--dense > .list__row { padding-block: var(--space-2); }
+  .list--compact > .list__row { padding-block: var(--space-2-5); }
+  .list--loose > .list__row { padding-block: var(--space-3) var(--space-4); }
+  .list--roomy > .list__row { padding-block: var(--space-4); }
+  .list--inset > .list__row { padding-inline: var(--space-5); }
+
+  /* A day over the rows under it: twice a row's room above it, and the
+     strong hairline a head draws, which its rows continue from. */
+  .list > .list__day { padding-block: var(--space-4) var(--space-1-5); }
+  .list--loose > .list__day { padding-block: var(--space-6) var(--space-2); }
+  .list > .list__day:first-child { padding-block-start: 0; }
+  .list > .list__row.list__day { border-block-start: 0; }
+  .list > .list__day + .list__row { border-block-start-color: var(--color-border-strong); }
+
+  /* What passed between the owner and the program: a clay rule at its edge.
+     A wash behind the text muddied in dark. */
+  .list__row--owner {
+    box-shadow: inset var(--border-width-strong) 0 0 var(--color-accent);
+    margin-inline-start: calc(-1 * var(--space-3)); padding-inline-start: var(--space-3);
+  }
+
+  /* The last line of a list, for its one action (show all, show older). */
+  .list__foot { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); border-block-start: var(--border-width) solid var(--color-border); }
+
+  /* ---- Entry: a row that happened at a time ----
+     The time in a column of its own, so a log's times line up; the head
+     beside it; a body, if any, under the head, past the time. On a phone the
+     body takes the full width. */
+  .entry { display: flex; flex-direction: column; gap: var(--space-1-5); }
+  .entry__head { display: grid; grid-template-columns: var(--size-time-column) minmax(0, 1fr); column-gap: var(--space-3); align-items: baseline; }
+  .entry__text { min-inline-size: 0; overflow-wrap: anywhere; }
+  .entry--sentence .entry__text { line-height: var(--leading-snug); }
+  .entry__body { padding-inline-start: calc(var(--size-time-column) + var(--space-3)); }
+  @container (inline-size < 600px) {
+    .entry__body { padding-inline-start: 0; }
+  }
+
+  /* ---- Arrival: a row new to a live list fades and settles into place ---- */
+  .arrives {
+    transition: opacity var(--duration-slow) var(--ease-out), translate var(--duration-slow) var(--ease-spring);
+    @starting-style { opacity: 0; translate: 0 calc(-1 * var(--space-1)); }
+  }
+
+  /* ---- Part head: the head of a part within a section ----
+     The part's name in Semibold at the meta size, and what it is (its
+     source, its time) beside it at the end, or under it. */
+  .part-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
+    font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--color-text);
+  }
+  .part-head__aside { font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--color-text-tertiary); }
+  .part-head--below { flex-direction: column; justify-content: flex-start; gap: var(--space-0-5); }
+}

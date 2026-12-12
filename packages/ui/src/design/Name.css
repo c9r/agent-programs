@@ -1,0 +1,20 @@
+/* ---- Link and Name ----
+   A link is underlined. A name (an agent, a stream, a repository) reads as a
+   name, Medium, underlined only on hover where it links; in a project it
+   takes the project's hue, and the owner's is clay. A name is one word to a
+   reader: it never breaks at its hyphens. */
+@layer components {
+  .link { color: var(--color-text-secondary); text-decoration: underline; text-decoration-color: var(--color-border-hover); }
+  .link:is(:hover, [data-demo="hover"]) { color: var(--color-text); text-decoration-color: currentColor; }
+  .link--icon { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+  .name { font-weight: var(--weight-medium); color: var(--color-text); text-decoration: none; white-space: nowrap; }
+  a.name:is(:hover, [data-demo="hover"]) { text-decoration: underline; text-decoration-color: var(--color-border-hover); }
+  .name--hue { color: var(--color-hue-text); }
+  .name--owner { color: var(--color-accent-text); }
+  /* quiet: a name in a list of those no longer at work. */
+  .name--quiet { font-weight: var(--weight-normal); color: var(--color-text-secondary); }
+  .name--mono { font-family: var(--font-mono); font-size: var(--mono-scale); font-variant-ligatures: none; }
+  /* A name git gives (a SHA, a branch) in its author's hue, in mono, at the weight of the text around it. */
+  .git-ref { color: var(--color-hue-text); }
+}

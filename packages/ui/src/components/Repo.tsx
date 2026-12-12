@@ -1,6 +1,9 @@
 import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState, type RepoView } from '@ap/shared';
-import { Badge, Empty, Icon, InlineText, Tabs, Time, ViewBar } from '../design/index.ts';
-import { hueOf, hueStyle } from '../lib/hue.ts';
+import {
+  Badge, Cluster, Columns, Disclosure, Empty, Icon, InlineText, List, ListRow, Name, Page, PartHead, Rail, RailItem,
+  Section, Sha, Stack, Tabs, Time, ViewBar,
+} from '../design/index.ts';
+import { hueOf } from '../lib/hue.ts';
 import { nameOf, type View } from '../lib/program.ts';
 import { AgentLink, Names, Provide } from './bits.tsx';
 
@@ -32,7 +35,6 @@ export function Repo({ v, repos, current, view }: { v: View; repos: string[]; cu
 
 function RepoBody({ v, repos, current, view }: { v: View; repos: string[]; current: string; view: RepoView | null }) {
   const s = v.state;
-  const names = repos;
   const updates = v.events.filter((e): e is Update => e.type === 'repo.updated');
   const main = view?.main ?? [];
   const mine = updates.filter((u) => u.data.repo === current);
@@ -45,109 +47,104 @@ function RepoBody({ v, repos, current, view }: { v: View; repos: string[]; curre
 
   return (
     <>
-    <ViewBar title="Repository" width="wide">
-      {repos.length > 1 && (
-        <Tabs bar label="Repositories" current={current} href={(n) => `/repo/${encodeURIComponent(n)}`}
-          items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
-      )}
-    </ViewBar>
-    <div class="page page--wide">
-      {!names.length ? <Empty>No repositories on this machine.</Empty> : <>
-        <p class="repo__about">
-          {current === 'program'
-            ? <><code>program</code> is the program’s memory: whatever it uses to organize its work. Each stream commits to its own branch as it works, and the program lead curates <code>main</code>.</>
-            : <><code>{current}</code> is a deliverable. It lives apart from the program repository, which refers to it by SHA.</>}
-        </p>
+      <ViewBar title="Repository" width="wide">
+        {repos.length > 1 && (
+          <Tabs bar label="Repositories" current={current} href={(n) => `/repo/${encodeURIComponent(n)}`}
+            items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
+        )}
+      </ViewBar>
+      <Page wide>
+        {!repos.length ? <Empty>No repositories on this machine.</Empty> : (
+          <Stack gap="6">
+            <p class="measure t-secondary">
+              {current === 'program'
+                ? <><code>program</code> is the program’s memory: whatever it uses to organize its work. Each stream commits to its own branch as it works, and the program lead curates <code>main</code>.</>
+                : <><code>{current}</code> is a deliverable. It lives apart from the program repository, which refers to it by SHA.</>}
+            </p>
 
-        <div class="repo">
-          <section class="repo__main" aria-labelledby="repo-main">
-            <div class="section-head"><h2 id="repo-main"><code>main</code></h2><span class="section-head__aside">first-parent history, newest first</span></div>
-            {!view ? <Empty>No repository named <code>{current}</code> on this machine.</Empty> : (
-              <ol class="commits" role="list" aria-label="Commits on main">
-                {main.map((c) => {
-                  const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
-                  const told = u ? notifiedOf(v.events, u) : [];
-                  const by = agentByName(s, c.author);
-                  return (
-                    <li class="commit hued" style={hueStyle(hueOf(s, by?.project))}>
-                      <span class="commit__rail" aria-hidden="true" />
-                      <div class="commit__body">
-                        <p class="commit__subject" data-merge={c.parents.length > 1 || undefined}>
-                          <span class="commit__node" aria-hidden="true" data-merge={c.parents.length > 1 || undefined} /><InlineText text={c.subject} />
-                        </p>
-                        <p class="commit__meta t-meta">
-                          <code class="commit__sha" title={c.sha}>{c.sha.slice(0, 7)}</code>
-                          <span>{by ? <AgentLink name={c.author} /> : c.author} · <Time ts={c.date} /></span>
-                          {u && (
-                            <span class="commit__landed">
-                              <Icon name="landed" size="sm" />
-                              <span>{(u.data.pusher ?? nameOf(s, u.actor)) === c.author ? 'landed' : <>landed by <AgentLink name={u.data.pusher ?? nameOf(s, u.actor)} /></>} · {told.length ? <>told <Names names={told} /></> : 'told no one'}</span>
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+            <Columns split="main">
+              <Section id="repo-main" title={<code>main</code>} aside="first-parent history, newest first">
+                {!view ? <Empty>No repository named <code>{current}</code> on this machine.</Empty> : (
+                  <Rail label="Commits on main">
+                    {main.map((c) => {
+                      const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
+                      const told = u ? notifiedOf(v.events, u) : [];
+                      const by = agentByName(s, c.author);
+                      const lander = u ? u.data.pusher ?? nameOf(s, u.actor) : null;
+                      return (
+                        <RailItem hue={hueOf(s, by?.project)} merge={c.parents.length > 1} head={<InlineText text={c.subject} />}>
+                          <Cluster as="p" gap="3" rowGap="1" wrap class="t-meta">
+                            <Sha sha={c.sha} />
+                            <span>{by ? <AgentLink name={c.author} /> : c.author} · <Time ts={c.date} /></span>
+                            {u && (
+                              <Cluster inline gap="1" align="center" class="t-secondary">
+                                <span class="t-success"><Icon name="landed" size="sm" /></span>
+                                <span>{lander === c.author ? 'landed' : <>landed by <AgentLink name={lander!} /></>} · {told.length ? <>told <Names names={told} /></> : 'told no one'}</span>
+                              </Cluster>
+                            )}
+                          </Cluster>
+                        </RailItem>
+                      );
+                    })}
+                  </Rail>
+                )}
+              </Section>
 
-          <section class="repo__side" aria-labelledby="repo-branches">
-            <div class="section-head">
-              <h2 id="repo-branches">Branches</h2>
-              {view && <span class="section-head__aside t-num">{open.length} open · {merged.length} merged</span>}
-            </div>
-            {!view ? null : !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
-              KINDS.map((k) => {
-                const these = open.filter((b) => kindOf(b.name) === k.key);
-                if (!these.length) return null;
-                return (
-                  <div class="branch-group">
-                    <h3 class="branch-group__head"><span>{k.label}</span>{k.note && <span class="t-meta">{k.note}</span>}</h3>
-                    <ul class="branches" role="list">
-                      {these.map((b) => {
-                        const report = reportOf(b.sha);
-                        return (
-                          <li class="branch hued" style={hueStyle(hueOf(s, projectOf(s, b)))}>
-                            <div class="branch__head">
-                              <code class="branch__name t-truncate" title={b.name}>{b.name}</code>
-                              <span class="branch__distance t-num" title={`${b.ahead} ahead of main, ${b.behind} behind`}>
-                                <span class="branch__ahead">+{b.ahead}</span>{b.behind > 0 && <span class="branch__behind">−{b.behind}</span>}
-                              </span>
-                            </div>
-                            <p class="t-small t-secondary t-truncate" title={b.subject}><InlineText text={b.subject} /></p>
-                            <p class="t-meta">
-                              {b.author} · <Time ts={b.date} />
-                              {report && (report.from === b.author
-                                ? <> · reported to <Names names={report.to} /></>
-                                : <> · reported by <AgentLink name={report.from} /> to <Names names={report.to} /></>)}
-                            </p>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })
-            )}
-            {merged.length > 0 && (
-              <details class="disclosure branch-group branch-group--merged">
-                <summary><Icon name="chevronRight" size="sm" />{merged.length} merged into main <Badge tone="success">Merged</Badge></summary>
-                <ul class="branches disclosure__body" role="list">
-                  {merged.slice(0, 200).map((b) => (
-                    <li class="branch branch--merged hued" style={hueStyle(hueOf(s, projectOf(s, b)))}>
-                      <code class="branch__name t-truncate" title={b.name}>{b.name}</code>
-                      <span class="t-meta"><Time ts={b.date} /></span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </section>
-        </div>
-      </>}
-    </div>
+              <Section id="repo-branches" title="Branches" aside={view && <span class="t-num">{open.length} open · {merged.length} merged</span>}>
+                {!view ? null : !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
+                  KINDS.map((k) => {
+                    const these = open.filter((b) => kindOf(b.name) === k.key);
+                    if (!these.length) return null;
+                    return (
+                      <Stack gap="1" class="repo__group">
+                        <PartHead below title={k.label} aside={k.note || undefined} />
+                        <List density="compact">
+                          {these.map((b) => {
+                            const report = reportOf(b.sha);
+                            return (
+                              <ListRow hue={hueOf(s, projectOf(s, b))}>
+                                <Stack gap="0-5">
+                                  <Cluster gap="3" justify="between">
+                                    <Name mono truncate hue={hueOf(s, projectOf(s, b))} title={b.name}>{b.name}</Name>
+                                    <Cluster inline gap="1-5" class="u-none t-small t-num" title={`${b.ahead} ahead of main, ${b.behind} behind`}>
+                                      <span class="t-success">+{b.ahead}</span>{b.behind > 0 && <span class="t-tertiary">−{b.behind}</span>}
+                                    </Cluster>
+                                  </Cluster>
+                                  <p class="t-small t-secondary t-truncate" title={b.subject}><InlineText text={b.subject} /></p>
+                                  <p class="t-meta">
+                                    {b.author} · <Time ts={b.date} />
+                                    {report && (report.from === b.author
+                                      ? <> · reported to <Names names={report.to} /></>
+                                      : <> · reported by <AgentLink name={report.from} /> to <Names names={report.to} /></>)}
+                                  </p>
+                                </Stack>
+                              </ListRow>
+                            );
+                          })}
+                        </List>
+                      </Stack>
+                    );
+                  })
+                )}
+                {merged.length > 0 && (
+                  <Disclosure class="repo__merged" summary={<>{merged.length} merged into main <Badge tone="success">Merged</Badge></>}>
+                    <List density="tight">
+                      {merged.slice(0, 200).map((b) => (
+                        <ListRow hue={hueOf(s, projectOf(s, b))}>
+                          <Cluster gap="3" justify="between">
+                            <code class="git-ref t-truncate" title={b.name}>{b.name}</code>
+                            <span class="u-none t-meta"><Time ts={b.date} /></span>
+                          </Cluster>
+                        </ListRow>
+                      ))}
+                    </List>
+                  </Disclosure>
+                )}
+              </Section>
+            </Columns>
+          </Stack>
+        )}
+      </Page>
     </>
   );
 }

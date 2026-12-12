@@ -1,0 +1,21 @@
+/* Messages: the search and its filters in the view bar, arranged for the
+   width they have. On a desk one row, the search giving up width before
+   anything wraps; narrower, the controls take a row under the title; on a
+   phone the search takes its own row, and the bar, three rows deep, scrolls
+   away with the page rather than hold a fifth of the screen. */
+@layer views {
+  .messages-bar { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+  .messages-bar .search { flex: 1 1 0; max-inline-size: var(--size-search); min-inline-size: var(--size-search-min); }
+  .messages-bar__who { min-inline-size: var(--size-select-min); }
+  .messages-found { padding-block-end: var(--space-2); }
+  @container main (inline-size < 1000px) {
+    .viewbar__end:has(> .messages-bar) { flex-basis: 100%; margin-inline-start: 0; }
+    .messages-bar { justify-content: flex-start; flex-wrap: wrap; }
+    .messages-bar .search { max-inline-size: none; min-inline-size: var(--size-search-min); }
+  }
+  @container main (inline-size < 600px) {
+    .viewbar:has(.messages-bar) { position: static; }
+    .messages-bar .search { flex: 1 1 100%; }
+    .messages-bar__who { flex: 1; min-inline-size: 0; }
+  }
+}

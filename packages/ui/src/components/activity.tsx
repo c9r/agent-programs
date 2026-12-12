@@ -2,8 +2,9 @@ import type { ProgramEvent, ProgramState } from '@ap/shared';
 import { branchOf } from '@ap/shared';
 import { Fragment } from 'preact';
 import { useContext } from 'preact/hooks';
-import { ClockContext, Empty, InlineText, List, ListFoot, ListRow, Time, dayLabel } from '../design/index.ts';
+import { ClockContext, Empty, Entry, InlineText, List, ListDay, ListFoot, ListRow, LinkButton, Name, Time, dayLabel } from '../design/index.ts';
 import { money, nameOf, roleLabel } from '../lib/program.ts';
+import { hueOf } from '../lib/hue.ts';
 import { AgentLink } from './bits.tsx';
 
 /**
@@ -20,8 +21,8 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       return <>{who} started <AgentLink name={a.name} />, {roleLabel(a).toLowerCase()}{a.project ? ` for ${a.project}` : ''}, on {a.model} with {money(a.budget)}.</>;
     }
     case 'goal.set': return <>{who} set <AgentLink name={nameOf(s, e.data.id)} />'s goal: <span class="t-secondary"><InlineText text={e.data.condition} /></span></>;
-    case 'project.created': return <>{who} proposed the project <b>{e.data.project.name}</b> with {money(e.data.project.budget)}.</>;
-    case 'project.approved': return <>The owner approved <b>{e.data.name}</b>{e.data.budget ? ` with ${money(e.data.budget)}` : ''}.</>;
+    case 'project.created': return <>{who} proposed the project <Name hue={hueOf(s, e.data.project.name)}>{e.data.project.name}</Name> with {money(e.data.project.budget)}.</>;
+    case 'project.approved': return <>The owner approved <Name hue={hueOf(s, e.data.name)}>{e.data.name}</Name>{e.data.budget ? ` with ${money(e.data.budget)}` : ''}.</>;
     case 'agent.stopped': return e.actor === 'daemon' ? <>The platform stopped <AgentLink name={nameOf(s, e.data.id)} />: {e.data.reason}.</> : <>{who} stopped <AgentLink name={nameOf(s, e.data.id)} />.</>;
     case 'agent.retired': return <>{who} retired <AgentLink name={nameOf(s, e.data.id)} />.</>;
     case 'agent.reassigned': return <><AgentLink name={nameOf(s, e.data.id)} /> now reports to <AgentLink name={nameOf(s, e.data.to)} />.</>;
@@ -59,24 +60,21 @@ export function Activity({ s, events, limit, all, href }: { s: ProgramState; eve
   const dated = shown.some(({ e }) => new Date(e.ts).toDateString() !== today);
   return (
     <>
-      <List dense label="Decisions">
+      <List density="dense" label="Decisions">
         {shown.map(({ e, text }, i) => {
           const day = new Date(e.ts).toDateString();
           const head = dated && (i === 0 || new Date(shown[i - 1]!.e.ts).toDateString() !== day);
           return (
             <Fragment key={e.seq}>
-              {head && <ListRow class="list__day"><span class="t-label">{dayLabel(e.ts, clock)}</span></ListRow>}
-              <ListRow class="decision arrives">
-                <span class="decision__time t-meta"><Time ts={e.ts} format="time" /></span>
-                <span class="decision__text">{text}</span>
-              </ListRow>
+              {head && <ListDay>{dayLabel(e.ts, clock)}</ListDay>}
+              <ListRow arrives><Entry sentence time={<Time ts={e.ts} format="time" />}>{text}</Entry></ListRow>
             </Fragment>
           );
         })}
       </List>
       {rows.length > limit && (
         <ListFoot>
-          <a class="btn btn--text" href={href}>{all ? 'Show the latest only' : `Show all ${rows.length}`}</a>
+          <LinkButton variant="text" href={href}>{all ? 'Show the latest only' : `Show all ${rows.length}`}</LinkButton>
         </ListFoot>
       )}
     </>

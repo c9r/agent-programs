@@ -1,10 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
 import { LIVE, type Agent, type Project, type RepoView } from '@ap/shared';
-import { Badge, ClockContext, Empty, Expandable, InlineText, RichText, StatusDot, Time } from '../design/index.ts';
+import {
+  Badge, Card, CardBody, ClockContext, Cluster, Columns, Empty, Expandable, Figure, Figures, InlineText, List, ListRow,
+  Name, PartHead, RichText, Section, Sha, Split, Stack, StatusDot, Swatch, Time, hueStyle,
+} from '../design/index.ts';
 import { STATE_WORD, money, nameOf, type View } from '../lib/program.ts';
 import type { TranscriptState } from '../lib/doing.ts';
-import { hueOf, hueStyle } from '../lib/hue.ts';
+import { hueOf } from '../lib/hue.ts';
 import { activityOf, streamsOf } from '../lib/pulse.ts';
 import { AgentLink, AgentRow, DoingLine, Names, Provide } from './bits.tsx';
 import { Activity } from './activity.tsx';
@@ -47,64 +50,50 @@ function FactsBody({ v, lead }: { v: View; lead: Agent | undefined }) {
   const lastEnd = [...v.events].reverse().find((e) => e.type === 'agent.stopped' || e.type === 'agent.retired');
   const states = (['working', 'idle', 'starting'] as const).map((st) => [st, by(st)] as const).filter(([, n]) => n > 0);
   return (
-    <dl class="facts">
+    <Figures>
       {lead && (
-        <div class="fact">
-          <dt>Program lead</dt>
-          <dd class="fact__figure fact__figure--state"><StatusDot state={lead.state} />{STATE_WORD[lead.state]}</dd>
-          <dd class="fact__sub"><AgentLink name={lead.name} /> on {modelName(lead.model)}</dd>
-        </div>
+        <Figure label="Program lead" value={<><StatusDot state={lead.state} />{STATE_WORD[lead.state]}</>}
+          sub={<><AgentLink name={lead.name} /> on {modelName(lead.model)}</>} />
       )}
-      <div class="fact">
-        <dt>Live agents</dt>
-        <dd class="fact__figure t-num">{live.length}</dd>
-        <dd class="fact__sub t-num">{live.length ? states.map(([w, n]) => `${n} ${w}`).join(' · ')
-          : lastEnd ? <>every session ended <Time ts={lastEnd.ts} /></> : 'none yet'}</dd>
-      </div>
-      <div class="fact fact--spend">
-        <dt>Spent</dt>
-        <dd class="fact__figure t-num">{money(spent)}<span class="fact__of"> of {money(budget)}</span></dd>
-        <dd class="fact__meter">
-          <span class="fact__bar" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={spent} aria-label="Spent of the budget" style={{ '--share': budget ? Math.min(100, (spent / budget) * 100) : 0 }} />
-        </dd>
-      </div>
-      <div class="fact">
-        <dt>Landed in 24 hours</dt>
-        <dd class="fact__figure t-num">{today}</dd>
-        <dd class="fact__sub t-num">{landings.length ? `${landings.length} on deliverables in all` : 'nothing on a deliverable yet'}</dd>
-      </div>
+      <Figure label="Live agents" value={live.length}
+        sub={live.length ? states.map(([w, n]) => `${n} ${w}`).join(' · ') : lastEnd ? <>every session ended <Time ts={lastEnd.ts} /></> : 'none yet'} />
+      <Figure wide label="Spent" value={money(spent)} of={` of ${money(budget)}`}
+        meter={{ spent, given: budget, label: 'Spent of the budget' }} />
+      <Figure label="Landed in 24 hours" value={today}
+        sub={landings.length ? `${landings.length} on deliverables in all` : 'nothing on a deliverable yet'} />
       {started > 0 && (
-        <div class="fact">
-          <dt>Work</dt>
-          <dd class="fact__figure t-num">{count(requests)}<span class="fact__of"> requests</span></dd>
-          <dd class="fact__sub t-num">{started} {started === 1 ? 'agent' : 'agents'} started · {count(output)} tokens written</dd>
-        </div>
+        <Figure label="Work" value={count(requests)} of=" requests"
+          sub={`${started} ${started === 1 ? 'agent' : 'agents'} started · ${count(output)} tokens written`} />
       )}
-    </dl>
+    </Figures>
   );
 }
 
 /**
  * A project the program lead proposed, ready for the owner to approve whenever
- * they choose. The approval itself is an island, set where `children` goes.
+ * they choose: a card ringed in clay. The approval itself is an island, set
+ * where `children` goes.
  */
 export function ApprovalCard({ v, p, children }: { v: View; p: Project; children?: ComponentChildren }) {
   const s = v.state;
   return (
     <Provide v={v}>
-      <article class="approval hued" style={hueStyle(hueOf(s, p.name))} aria-label={`Approve ${p.name}`}>
-        <div class="approval__main">
-          <div class="approval__head">
-            <div class="approval__kicker">
-              <Badge tone="accent">Project proposed</Badge>
-              <span class="t-meta">by <AgentLink name={nameOf(s, p.createdBy)} /> · <Time ts={p.createdAt} /> · {money(p.budget)}</span>
-            </div>
-            <h3 class="approval__name">{p.name}</h3>
-          </div>
-          <RichText class="t-prose" text={p.purpose} />
-        </div>
-        {children}
-      </article>
+      <Card as="article" tone="accent" hue={hueOf(s, p.name)} label={`Approve ${p.name}`}>
+        <CardBody>
+          <Split end={children}>
+            <Stack gap="1-5">
+              <Stack gap="1">
+                <Cluster gap="2" align="center" wrap>
+                  <Badge tone="accent">Project proposed</Badge>
+                  <span class="t-meta">by <AgentLink name={nameOf(s, p.createdBy)} /> · <Time ts={p.createdAt} /> · {money(p.budget)}</span>
+                </Cluster>
+                <h3 class="t-title">{p.name}</h3>
+              </Stack>
+              <RichText class="t-prose" text={p.purpose} />
+            </Stack>
+          </Split>
+        </CardBody>
+      </Card>
     </Provide>
   );
 }
@@ -128,29 +117,42 @@ const LANDED_SHOWN = 4;
 /** One repository's main: its newest commits, each with who landed it. */
 function LandedRepo({ v, name, view }: { v: View; name: string; view: RepoView | null }) {
   const s = v.state;
-  const main = view?.main ?? [];
-  const commits = main.slice(0, LANDED_SHOWN);
+  const commits = (view?.main ?? []).slice(0, LANDED_SHOWN);
   return (
-    <li class="landed__repo">
-      <div class="landed__head">
-        <a class="landed__name" href={`/repo/${encodeURIComponent(name)}`}><code>{name}</code></a>
-        <span class="t-meta">{name === 'program' ? 'the program repository' : 'a deliverable'}</span>
-      </div>
-      {!view ? <p class="landed__loading t-meta">No history to read.</p> : (
-        <ol class="landed__commits" role="list">
-          {commits.map((c) => {
-            const by = s.agents[Object.keys(s.agents).find((id) => s.agents[id]!.name === c.author) ?? ''];
-            return (
-              <li class="landed__commit hued" style={hueStyle(hueOf(s, by?.project))}>
-                <code class="landed__sha" title={c.sha}>{c.sha.slice(0, 7)}</code>
-                <span class="landed__subject t-truncate" title={c.subject}><InlineText text={c.subject} /></span>
-                <span class="landed__when t-meta"><span class="landed__author">{c.author}</span> · <Time ts={c.date} /></span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </li>
+    <ListRow>
+      <Stack gap="2">
+        <Cluster gap="2-5">
+          <Name mono href={`/repo/${encodeURIComponent(name)}`}>{name}</Name>
+          <span class="t-meta">{name === 'program' ? 'the program repository' : 'a deliverable'}</span>
+        </Cluster>
+        {!view ? <p class="t-meta">No history to read.</p> : (
+          <Stack as="ol" gap="1-5" role="list">
+            {commits.map((c) => {
+              const by = s.agents[Object.keys(s.agents).find((id) => s.agents[id]!.name === c.author) ?? ''];
+              return (
+                <Cluster as="li" gap="3" class="hued" style={hueStyle(hueOf(s, by?.project))}>
+                  <Sha sha={c.sha} />
+                  <span class="u-grow t-truncate" title={c.subject}><InlineText text={c.subject} /></span>
+                  <span class="u-none t-meta"><span class="t-hue">{c.author}</span> · <Time ts={c.date} /></span>
+                </Cluster>
+              );
+            })}
+          </Stack>
+        )}
+      </Stack>
+    </ListRow>
+  );
+}
+
+/** A part of Standing: its head, with where it came from, over what it says. */
+function StandingPart({ title, source, children }: { title: string; source: ComponentChildren; children: ComponentChildren }) {
+  return (
+    <ListRow>
+      <Stack as="article" gap="2">
+        <PartHead title={title} aside={source} />
+        {children}
+      </Stack>
+    </ListRow>
   );
 }
 
@@ -167,51 +169,37 @@ function Standing({ v, lead, statusFile }: { v: View; lead: Agent; statusFile: s
   const told = [...s.messages].reverse().find((m) => m.from === 'owner' && !m.via && m.to.includes(lead.name));
   const goalSet = [...v.events].reverse().find((e) => e.type === 'goal.set' && e.data.id === lead.id);
   const goalBy = goalSet ? nameOf(s, goalSet.actor) : null;
-  const goalAt = goalSet?.ts;
+  const nothing = !lead.goal && !status.lede && !status.section && !report && !told;
   return (
-    <section class="standing" aria-labelledby="standing">
-      <div class="section-head"><h2 id="standing">Standing</h2><span class="section-head__aside">its goal, the lead's status, and its messages with you</span></div>
-      {lead.goal && (
-        <article class="standing__part">
-          <h3 class="standing__label">
-            <span>Goal</span>
-            <span class="standing__source">{goalBy ? <>set by <AgentLink name={goalBy} /> · <Time ts={goalAt!} /></> : 'from its brief'}</span>
-          </h3>
-          <Expandable lines={4}><RichText class="t-prose" text={lead.goal} /></Expandable>
-        </article>
+    <Section id="standing" title="Standing" aside="its goal, the lead's status, and its messages with you">
+      {nothing ? <Empty>The program lead hasn't reported anything yet.</Empty> : (
+        <List density="roomy">
+          {lead.goal && (
+            <StandingPart title="Goal" source={goalBy ? <>set by <AgentLink name={goalBy} /> · <Time ts={goalSet!.ts} /></> : 'from its brief'}>
+              <Expandable lines={4}><RichText class="t-prose" text={lead.goal} /></Expandable>
+            </StandingPart>
+          )}
+          {(status.lede || status.section) && (
+            <StandingPart title="Status" source={<>kept by <AgentLink name={lead.name} /> in <a class="link" href="/repo/program"><code>STATUS.md</code></a></>}>
+              <Expandable lines={9}>
+                {status.lede && <RichText class="t-prose" text={status.lede} />}
+                {status.section && <RichText class="t-prose t-secondary" text={status.section} />}
+              </Expandable>
+            </StandingPart>
+          )}
+          {report && (
+            <StandingPart title="Its last report to you" source={<><Time ts={report.ts} /> · <a class="link" href="/lead">reply</a></>}>
+              <Expandable lines={6}><RichText class="t-prose" text={report.text} /></Expandable>
+            </StandingPart>
+          )}
+          {told && (
+            <StandingPart title="Your last message" source={<Time ts={told.ts} />}>
+              <Expandable lines={4}><RichText class="t-talk t-secondary" text={told.text} /></Expandable>
+            </StandingPart>
+          )}
+        </List>
       )}
-      {(status.lede || status.section) && (
-        <article class="standing__part">
-          <h3 class="standing__label">
-            <span>Status</span>
-            <span class="standing__source">kept by <AgentLink name={lead.name} /> in <a class="link" href="/repo/program"><code>STATUS.md</code></a></span>
-          </h3>
-          <Expandable lines={9}>
-            {status.lede && <RichText class="t-prose" text={status.lede} />}
-            {status.section && <RichText class="t-prose standing__section" text={status.section} />}
-          </Expandable>
-        </article>
-      )}
-      {report && (
-        <article class="standing__part">
-          <h3 class="standing__label">
-            <span>Its last report to you</span>
-            <span class="standing__source"><Time ts={report.ts} /> · <a class="link" href="/lead">reply</a></span>
-          </h3>
-          <Expandable lines={6}><RichText class="t-prose" text={report.text} /></Expandable>
-        </article>
-      )}
-      {told && (
-        <article class="standing__part standing__part--owner">
-          <h3 class="standing__label">
-            <span>Your last message</span>
-            <span class="standing__source"><Time ts={told.ts} /></span>
-          </h3>
-          <Expandable lines={4}><RichText class="t-talk t-secondary" text={told.text} /></Expandable>
-        </article>
-      )}
-      {!lead.goal && !status.lede && !status.section && !report && !told && <Empty>The program lead hasn't reported anything yet.</Empty>}
-    </section>
+    </Section>
   );
 }
 
@@ -225,56 +213,52 @@ function Now({ v, t }: { v: View; t: Map<string, TranscriptState> }) {
   const s = v.state;
   const agents = Object.values(s.agents);
   const anyLive = agents.some((a) => LIVE.has(a.state));
-  const streams = streamsOf(s);
   const proposed = Object.values(s.projects);
   return (
-    <section class="now" aria-labelledby="now">
-      <div class="section-head">
-        <h2 id="now">{anyLive ? 'Now' : 'Agents'}</h2>
-        <span class="section-head__aside">{anyLive ? 'what each live agent is doing' : 'what each did last'}</span>
-      </div>
-      <ul class="streams" role="list">
-        {streams.map((st) => {
+    <Section id="now" title={anyLive ? 'Now' : 'Agents'} aside={anyLive ? 'what each live agent is doing' : 'what each did last'}>
+      <List>
+        {streamsOf(s).map((st) => {
           const p = proposed.find((x) => x.name === st.project);
           const members = [...st.agents].sort((a, b) => Number(b.role !== 'worker') - Number(a.role !== 'worker') || liveFirst(a, b));
           const live = members.filter((a) => LIVE.has(a.state));
           const ended = members.filter((a) => !LIVE.has(a.state));
           const shown = anyLive ? live : members;
           return (
-            <li class="stream hued" style={hueStyle(hueOf(s, st.project))}>
-              <div class="stream__head">
-                <span class="swatch" />
-                <h3 class="stream__name">{st.project ?? 'The lead and its own workers'}</h3>
-                {p && <span class="stream__purpose t-meta t-truncate" title={p.purpose}>{p.purpose.split('\n')[0]}</span>}
-                <span class="stream__spend t-meta t-num">{money(spentBy(st.agents))}{p ? ` of ${money(p.budget)}` : ''}</span>
-              </div>
-              {shown.length > 0 && (
-                <ul class="stream__rows" role="list">
-                  {shown.map((a) => (
-                    <li class="person">
-                      <AgentRow agent={a} role={a.role === 'program-lead' ? 'program lead' : a.role === 'project-lead' ? 'lead' : undefined} />
-                      <DoingLine v={v} agent={a} t={t.get(a.name)} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {anyLive && ended.length > 0 && (
-                <p class="stream__ended t-meta">
-                  {live.length ? 'Also finished' : 'All finished'}: <Names names={ended.map((a) => a.name)} />
-                </p>
-              )}
-            </li>
+            <ListRow hue={hueOf(s, st.project)}>
+              <Stack gap="1-5">
+                <Cluster gap="2">
+                  <Swatch />
+                  <h3><Name hue={hueOf(s, st.project)}>{st.project ?? 'The lead and its own workers'}</Name></h3>
+                  <span class="u-grow t-meta t-truncate" title={p?.purpose}>{p?.purpose.split('\n')[0]}</span>
+                  <span class="u-none t-meta t-num">{money(spentBy(st.agents))}{p ? ` of ${money(p.budget)}` : ''}</span>
+                </Cluster>
+                {shown.length > 0 && (
+                  <Stack as="ul" gap="2-5" role="list">
+                    {shown.map((a) => (
+                      <Stack as="li" gap="0-5">
+                        <AgentRow agent={a} role={a.role === 'program-lead' ? 'program lead' : a.role === 'project-lead' ? 'lead' : undefined} />
+                        <DoingLine v={v} agent={a} t={t.get(a.name)} />
+                      </Stack>
+                    ))}
+                  </Stack>
+                )}
+                {anyLive && ended.length > 0 && (
+                  <p class="hang t-meta">{live.length ? 'Also finished' : 'All finished'}: <Names quiet names={ended.map((a) => a.name)} /></p>
+                )}
+              </Stack>
+            </ListRow>
           );
         })}
-      </ul>
-    </section>
+      </List>
+    </Section>
   );
 }
 
 /**
  * Home under its figures and proposals: the pulse, then two columns for the
  * owner's two questions: on the left, is it getting where it should; on the
- * right, what is happening now.
+ * right, what is happening now. In one column the two questions still come
+ * first.
  */
 export function HomeBody({ v, lead, repos, statusFile, transcripts, range, rangeHref, decisions, decisionsHref }: {
   v: View;
@@ -291,25 +275,23 @@ export function HomeBody({ v, lead, repos, statusFile, transcripts, range, range
   const ordered = [...repos].sort((a, b) => Number(a.name === 'program') - Number(b.name === 'program'));
   return (
     <Provide v={v}>
-      <div class="section"><Pulse v={v} range={range} href={rangeHref} /></div>
-      <div class="section home">
-        <div class="home__col">
+      <Pulse v={v} range={range} href={rangeHref} />
+      <Columns split="even" class="home">
+        <Stack gap="10" class="home__col">
           <div class="home__standing"><Standing v={v} lead={lead} statusFile={statusFile} /></div>
-          <section class="home__landed" aria-labelledby="landed">
-            <div class="section-head"><h2 id="landed">Landed</h2><span class="section-head__aside">newest on each main</span></div>
+          <Section id="landed" class="home__landed" title="Landed" aside="newest on each main">
             {!repos.length ? <Empty>No repositories on this machine.</Empty> : (
-              <ul class="landed" role="list">{ordered.map((r) => <LandedRepo v={v} name={r.name} view={r.view} />)}</ul>
+              <List>{ordered.map((r) => <LandedRepo v={v} name={r.name} view={r.view} />)}</List>
             )}
-          </section>
-        </div>
-        <div class="home__col">
+          </Section>
+        </Stack>
+        <Stack gap="10" class="home__col">
           <div class="home__now"><Now v={v} t={transcripts} /></div>
-          <section class="home__decisions" aria-labelledby="decisions">
-            <div class="section-head"><h2 id="decisions">Decisions</h2><span class="section-head__aside">what each level decided, newest first</span></div>
+          <Section id="decisions" class="home__decisions" title="Decisions" aside="what each level decided, newest first">
             <Activity s={v.state} events={v.events} limit={12} all={decisions} href={decisionsHref} />
-          </section>
-        </div>
-      </div>
+          </Section>
+        </Stack>
+      </Columns>
     </Provide>
   );
 }

@@ -1,0 +1,13 @@
+/* Home: two columns for the owner's two questions. In one column the two
+   still come first: where it stands, then who is doing what, then what
+   landed and what was decided. Reordering the columns' parts is Home's
+   alone, so it lives here. */
+@layer views {
+  @container main (inline-size < 1000px) {
+    .home__col { display: contents; }
+    .home__standing { order: 1; }
+    .home__now { order: 2; }
+    .home__landed { order: 3; }
+    .home__decisions { order: 4; }
+  }
+}

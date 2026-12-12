@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Button, Callout, Field, Select, TextArea } from '../design/index.ts';
+import { Button, Callout, Cluster, Field, Select, Stack, TextArea } from '../design/index.ts';
 import { actions, outcome } from '../lib/act.ts';
 
 /** The owner's first act: brief the program lead and give it a goal. */
@@ -10,7 +10,7 @@ export function StartLead() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
-    <section class="start" aria-labelledby="start-lead">
+    <Stack as="section" gap="4" class="measure measure--form" aria-labelledby="start-lead">
       <div>
         <h2 id="start-lead">Start the program lead</h2>
         <p class="t-lede">It works for you from here: it proposes projects for you to approve, and brings you only what the charter reserves to you.</p>
@@ -22,7 +22,7 @@ export function StartLead() {
         <TextArea rows={2} value={goal} onInput={(e) => setGoal((e.target as HTMLTextAreaElement).value)} />
       </Field>
       {err && <Callout tone="danger" title="The program lead didn't start">{err}</Callout>}
-      <div class="start__bar">
+      <Cluster gap="4" align="end" justify="between">
         <Field label="Model">
           <Select value={model} onChange={(e) => setModel((e.target as HTMLSelectElement).value)}>
             <option value="opus">Opus</option><option value="fable">Fable</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option>
@@ -34,7 +34,7 @@ export function StartLead() {
           setErr(r.ok ? null : r.error ?? 'The daemon refused it.');
           setBusy(false);
         }}>{busy ? 'Starting…' : 'Start'}</Button>
-      </div>
-    </section>
+      </Cluster>
+    </Stack>
   );
 }

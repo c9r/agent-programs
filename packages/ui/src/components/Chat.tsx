@@ -1,7 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
 import { programLead } from '@ap/shared';
-import { ClockContext, ComposerNote, Icon, IconButton, LinkButton, RichText, StatusDot, ViewBar, formatTime } from '../design/index.ts';
+import {
+  ClockContext, Cluster, ComposerNote, Conversation, IconButton, LinkButton, RichText, StatusDot, TurnBubble, TurnEvent,
+  TurnStatus, TurnText, TurnTime, ViewBar, formatTime,
+} from '../design/index.ts';
 import type { View } from '../lib/program.ts';
 import { ModelBadge, Provide } from './bits.tsx';
 
@@ -40,44 +43,37 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
   return (
     <div class="chat">
       <ViewBar width="wide" title="Program lead"
-        context={lead && <span class="chat__who"><StatusDot state={lead.state} />{lead.name} · {lead.state}<ModelBadge model={lead.model} /></span>}>
+        context={lead && <Cluster inline gap="2"><StatusDot state={lead.state} />{lead.name} · {lead.state}<ModelBadge model={lead.model} /></Cluster>}>
         {lead?.url && <LinkButton href={lead.url} size="sm" variant="ghost" external>Open in Remote Control</LinkButton>}
       </ViewBar>
 
       <div class="chat__scroll" data-scroll-end>
-        <ol class="chat__column chat__turns" role="list" aria-label="Conversation">
+        <Conversation variant="page" label="Conversation" class="chat__column">
           {turns.map((t, i) => {
             const prev = turns[i - 1];
             const gap = t.kind !== 'goal' && (!prev || Date.parse(t.ts) - Date.parse(prev.ts) > GAP_MS || new Date(prev.ts).toDateString() !== new Date(t.ts).toDateString());
+            const at = { id: `turn-${t.kind}-${Date.parse(t.ts)}`, title: full(t.ts) };
             return (
               <>
-                {gap && <li class="turn turn--gap t-meta" aria-hidden="true">{formatTime(t.ts, clock, 'clock')}</li>}
-                <li class={`turn turn--${t.kind}`} id={`turn-${t.kind}-${Date.parse(t.ts)}`} title={full(t.ts)}>
-                  {t.kind === 'goal' ? (
-                    <>
-                      <p class="turn__marker"><Icon name="goal" size="sm" />You set its goal · {formatTime(t.ts, clock, 'clock')}</p>
-                      <p class="turn__goal">{t.text}</p>
-                    </>
-                  ) : t.kind === 'lead' ? (
-                    <RichText class="t-talk" text={t.text} />
-                  ) : (
-                    <>
-                      <div class="turn__bubble">
+                {gap && <TurnTime>{formatTime(t.ts, clock, 'clock')}</TurnTime>}
+                {t.kind === 'goal'
+                  ? <TurnEvent {...at} icon="goal" marker={<>You set its goal · {formatTime(t.ts, clock, 'clock')}</>}>{t.text}</TurnEvent>
+                  : t.kind === 'lead'
+                    ? <TurnText {...at}><RichText class="t-chat" text={t.text} /></TurnText>
+                    : (
+                      <TurnBubble {...at} note={t.via && <>Via {t.via}</>}>
                         {t.kind === 'brief' && <p class="t-label">Brief</p>}
-                        <RichText text={t.text} />
-                      </div>
-                      {t.via && <p class="t-meta">Via {t.via}</p>}
-                    </>
-                  )}
-                </li>
+                        <RichText class="t-chat" text={t.text} />
+                      </TurnBubble>
+                    )}
               </>
             );
           })}
           {lead?.state === 'working' && (
-            <li class="turn turn--status"><StatusDot state="working" /><span class="t-small shimmer">{lead.name} is working</span></li>
+            <TurnStatus><StatusDot state="working" /><span class="t-small shimmer">{lead.name} is working</span></TurnStatus>
           )}
           {lead && !turns.length && <li class="t-meta">Nothing said yet.</li>}
-        </ol>
+        </Conversation>
 
         <footer class="chat__foot">
           <div class="chat__column">

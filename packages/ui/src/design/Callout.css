@@ -1,0 +1,26 @@
+/* What the UI says in place: a condition the owner should know, and what
+   isn't there yet. */
+@layer components {
+  /* ---- Callout: a condition the owner should know, said in place ---- */
+  .callout {
+    display: flex; gap: var(--space-2-5); align-items: flex-start;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+    font-size: var(--text-md);
+  }
+  .callout > .icon { margin-block-start: var(--space-0-5); color: var(--color-text-tertiary); }
+  .callout__body { flex: 1; min-inline-size: 0; }
+  .callout__title { color: var(--color-text); font-weight: var(--weight-strong); }
+  .callout--accent { background: var(--color-accent-soft); }
+  .callout--accent > .icon { color: var(--color-accent); }
+  .callout--danger { background: var(--color-danger-soft); }
+  .callout--danger > .icon { color: var(--color-danger); }
+
+  /* ---- Empty: what isn't there yet, said plainly where it would be ---- */
+  .empty { padding: var(--space-4) 0; color: var(--color-text-tertiary); }
+  .empty__title { color: var(--color-text-secondary); font-weight: var(--weight-medium); }
+  /* Set straight in a card's scrolling body, it keeps the card's padding. */
+  .card__scroll > .empty { padding-inline: var(--space-5); }
+}

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Settings as Limits } from '@ap/shared';
-import { Button, Select, Setting, TextInput } from '../design/index.ts';
+import { Actions, Button, Cluster, Select, Setting, SettingsGroup, TextInput } from '../design/index.ts';
 import { money } from '../lib/program.ts';
 import { actions, outcome } from '../lib/act.ts';
 
@@ -42,17 +42,17 @@ export function LimitsForm({ limits, spent, deepest, liveLocal, liveCloud }: {
   const set = (k: keyof Draft) => (e: Event) => { setResult(null); setDraft({ ...d, [k]: (e.target as HTMLInputElement).value }); };
   const field = (k: keyof Draft, label: string, hint: ComponentChildren, prefix?: string) => (
     <Setting name={label} hint={hint} id={`limit-${k}`}>
-      <span class="setting__input">{prefix && <span class="t-secondary">{prefix}</span>}
+      <Cluster inline gap="1-5">{prefix && <span class="t-secondary">{prefix}</span>}
         <TextInput narrow id={`limit-${k}`} inputMode={k === 'budget' ? 'decimal' : 'numeric'} value={d[k]} onInput={set(k)}
           aria-invalid={bad[k] ? true : undefined} aria-describedby={bad[k] ? `limit-${k}-err` : undefined} />
-      </span>
+      </Cluster>
       {bad[k] && <span class="t-small t-danger" id={`limit-${k}-err`}>{bad[k]}</span>}
     </Setting>
   );
   return (
     <>
       {/* While a change is unsaved, the page's live refresh leaves this form be. */}
-      <div class="settings-group" data-ui-dirty={dirty ? '' : undefined}>
+      <SettingsGroup dirty={dirty}>
         <Setting name="Name" hint="Set when the program was created.">
           <span class="setting__value">{limits.name}</span>
         </Setting>
@@ -65,9 +65,8 @@ export function LimitsForm({ limits, spent, deepest, liveLocal, liveCloud }: {
             {[...new Set([...MODELS, d.defaultModel])].map((m) => <option value={m}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
           </Select>
         </Setting>
-      </div>
-      <div class="settings__bar">
-        {result && <span class={result.ok ? 't-small t-secondary' : 't-small t-danger'} role="status">{result.text}</span>}
+      </SettingsGroup>
+      <Actions status={result && <span class={result.ok ? 't-small t-secondary' : 't-small t-danger'} role="status">{result.text}</span>}>
         <Button variant="ghost" disabled={!dirty || busy} onClick={() => { setDraft(null); setResult(null); }}>Revert</Button>
         <Button variant="primary" disabled={!dirty || busy || Object.keys(bad).length > 0} onClick={async () => {
           setBusy(true);
@@ -77,7 +76,7 @@ export function LimitsForm({ limits, spent, deepest, liveLocal, liveCloud }: {
           if (r.ok) { setDraft(null); setResult({ ok: true, text: 'Saved. The daemon holds every request to the new limits from now on.' }); }
           else setResult({ ok: false, text: r.error ?? 'The daemon refused it.' });
         }}>{busy ? 'Saving…' : 'Save changes'}</Button>
-      </div>
+      </Actions>
     </>
   );
 }

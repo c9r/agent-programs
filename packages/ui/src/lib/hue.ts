@@ -1,4 +1,7 @@
 import type { Agent, ProgramState } from '@ap/shared';
+import { INK, type Hue } from '../design/hue.ts';
+
+export { hueStyle, type Hue } from '../design/hue.ts';
 
 /**
  * Each project's hue, an OKLCH angle, so the owner can tell its agents, lanes,
@@ -10,10 +13,6 @@ import type { Agent, ProgramState } from '@ap/shared';
  * The program lead and its own workers have none and draw in ink.
  */
 const HUES = [245, 150, 315, 210, 350, 280, 180, 230, 300, 165, 265, 335];
-
-export interface Hue { hue: number; chroma: number }
-
-const INK: Hue = { hue: 70, chroma: 0 };
 
 export function projectHues(s: ProgramState): Map<string, Hue> {
   const order = Object.values(s.projects).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -31,9 +30,4 @@ export function hueOf(s: ProgramState, project: string | null | undefined): Hue 
 
 export function agentHue(s: ProgramState, a: Agent | undefined): Hue {
   return hueOf(s, a?.project);
-}
-
-/** The style that sets a hue on a `.hued` element. */
-export function hueStyle(h: Hue): Record<string, string | number> {
-  return { '--hue': h.hue, '--hue-c': h.chroma };
 }

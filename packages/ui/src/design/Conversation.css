@@ -1,0 +1,58 @@
+/* ---- Conversation: turns set as chat apps set them ----
+   Oldest at the top, the newest at the bottom. One side's turns are text on
+   the ground they sit on; the other side's are bubbles on the right, under
+   who sent them. An event between them (a goal set) is centered; a time is
+   marked, quiet and centered, where the conversation resumed after a pause;
+   a tool call is one compact mono line, folded.
+     page   the owner's own conversation, on the page: at chat size, turns
+            far apart, bubbles a step off the page
+     panel  an agent's, in a card: at the list's size, turns close, bubbles
+            sunk into the card */
+@layer components {
+  .conversation { list-style: none; display: flex; flex-direction: column; }
+  .conversation--page { gap: var(--space-8); padding-block: var(--space-10); --bubble: var(--color-surface-owner); }
+  .conversation--panel { padding-block: var(--space-2) var(--space-5); --bubble: var(--color-surface-sunken); }
+  .conversation--panel > li { padding: var(--space-1) var(--space-5); }
+
+  .turn { display: flex; flex-direction: column; gap: var(--space-1-5); min-inline-size: 0; }
+  .conversation--page .turn--text { max-inline-size: var(--size-measure); }
+  .conversation--panel .turn--text { padding-block: var(--space-2); }
+
+  .turn--bubble { align-self: flex-end; align-items: flex-end; }
+  /* On the page the turn spans the column and its bubble keeps to most of it. */
+  .conversation--page > .turn--bubble { align-self: stretch; }
+  /* The way to earlier turns, at the top. */
+  .turn--more { align-self: center; }
+  .conversation--panel > .turn--bubble { gap: var(--space-1); max-inline-size: 88%; padding-block: var(--space-2); }
+  .turn__from, .turn__note { padding-inline-end: var(--space-1); }
+  .bubble {
+    display: flex; flex-direction: column; gap: var(--space-1);
+    min-inline-size: 0; max-inline-size: 100%;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
+    background: var(--bubble);
+  }
+  .conversation--page .bubble { max-inline-size: var(--size-bubble); padding: var(--space-3) var(--space-4); }
+  .conversation--panel .bubble { padding: var(--space-2-5) var(--space-3); }
+
+  /* An event between turns: a marker in clay (it was the owner's act), and
+     what was set, centered. */
+  .turn--event { align-items: center; text-align: center; gap: var(--space-1-5); padding-block: var(--space-2); }
+  .turn__marker { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); color: var(--color-accent-text); font-weight: var(--weight-medium); }
+  .turn__event-text { color: var(--color-text); max-inline-size: 52ch; text-wrap: balance; }
+  /* Work under way on the other side, as one line. */
+  .turn--status { flex-direction: row; align-items: baseline; gap: var(--space-2); }
+  /* Where the conversation resumed after a pause: its time, quiet and
+     centered. On the page it sits closer to the turn it heads. */
+  .turn--time { align-self: center; font-size: var(--text-xs); }
+  .conversation--page > .turn--time { margin-block-end: calc(-1 * var(--space-4)); }
+  .conversation--panel > .turn--time { padding-block: var(--space-4) var(--space-1); }
+
+  /* A tool call: its name in the agent's hue, what it did beside it, its
+     input and result under it when opened. Mono beside the text face, so
+     the row aligns their baselines, not their boxes. */
+  .turn--tool { font-size: var(--text-sm); }
+  .turn__tool { color: var(--color-hue-text); flex: none; }
+  .turn--tool[data-error] .turn__tool { color: var(--color-danger); }
+  .turn__args { flex: 1; color: var(--color-text-secondary); }
+  .turn__io { display: flex; flex-direction: column; gap: var(--space-1-5); padding-inline-start: var(--space-5); }
+}

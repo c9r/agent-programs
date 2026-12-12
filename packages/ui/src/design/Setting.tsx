@@ -12,3 +12,13 @@ export function Setting({ name, hint, children, id }: { name: string; hint?: Com
     </div>
   );
 }
+
+/**
+ * Settings that belong together, divided by hairlines. `apart` sets a group
+ * apart from the ones before it, under a rule: the last resort goes there.
+ * `dirty` tells the page's live refresh to leave the group be while a change
+ * in it is unsaved.
+ */
+export function SettingsGroup({ apart, dirty, children }: { apart?: boolean; dirty?: boolean; children: ComponentChildren }) {
+  return <div class={apart ? 'settings-group settings-group--apart' : 'settings-group'} data-ui-dirty={dirty ? '' : undefined}>{children}</div>;
+}

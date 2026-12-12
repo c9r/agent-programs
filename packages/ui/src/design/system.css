@@ -1,0 +1,36 @@
+/* The design system, whole: the page imports this once.
+
+   The cascade, in order: the reset, the tokens, the elements and type
+   roles, the layout (the frame, the page, the primitives), the components,
+   the views, and utilities last so they always win. Every rule lives in one
+   layer, so the layer order, not specificity, decides between a component
+   and a view. Each component's CSS sits beside its Preact component. */
+@layer reset, tokens, base, layout, components, views, utilities;
+
+@import './tokens.css';
+@import './base.css';
+@import './layout.css';
+@import './ViewBar.css';
+@import './Button.css';
+@import './Name.css';
+@import './Badge.css';
+@import './Mark.css';
+@import './Card.css';
+@import './List.css';
+@import './Tabs.css';
+@import './Segmented.css';
+@import './Menu.css';
+@import './NavList.css';
+@import './ChoiceCards.css';
+@import './Setting.css';
+@import './Dialog.css';
+@import './Field.css';
+@import './Composer.css';
+@import './Callout.css';
+@import './Meter.css';
+@import './Text.css';
+@import './Conversation.css';
+@import './Rail.css';
+@import './AgentRow.css';
+@import './Miniature.css';
+@import './Shell.css';

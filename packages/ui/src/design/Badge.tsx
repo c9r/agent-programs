@@ -1,9 +1,13 @@
 import type { ComponentChildren } from 'preact';
+import { cx } from './cx.ts';
 
-export type BadgeTone = 'neutral' | 'accent' | 'success' | 'danger' | 'opus' | 'sonnet' | 'haiku' | 'fable';
+export type BadgeTone = 'neutral' | 'accent' | 'success' | 'danger' | 'model';
 
-/** A short label on a thing: its state, its model, a count. Never a control. */
+/**
+ * A short label on a thing: its kind, its model, a count. Never a control.
+ * accent: the owner's (a project proposed). model: a model's name, outlined.
+ * `count` makes it a round count.
+ */
 export function Badge({ tone = 'neutral', count, title, children }: { tone?: BadgeTone; count?: boolean; title?: string; children: ComponentChildren }) {
-  const cls = ['badge', tone !== 'neutral' && `badge--${tone}`, count && 'badge--count'].filter(Boolean).join(' ');
-  return <span class={cls} title={title}>{children}</span>;
+  return <span class={cx('badge', tone !== 'neutral' && `badge--${tone}`, count && 'badge--count')} title={title}>{children}</span>;
 }

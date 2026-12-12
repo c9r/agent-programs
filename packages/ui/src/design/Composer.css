@@ -1,0 +1,36 @@
+/* ---- Composer: the box the owner writes to the program lead in ----
+   Its own opaque box, floating over the conversation: an edge a shade
+   darker than the page in light (lighter in dark) and a soft lift, so it
+   sits on the turns passing under it rather than reading as a bordered
+   panel. Focus deepens the edge; the caret says where typing goes. Where
+   the owner can't write, the same box holds a note saying why. */
+@layer components {
+  .composer {
+    display: flex; flex-direction: column; gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-2-5) var(--space-4);
+    border-radius: var(--radius-xl);
+    background: var(--color-composer);
+    box-shadow: var(--shadow-composer);
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  .composer:is(:focus-within, [data-demo="focus"]) { box-shadow: var(--shadow-composer-focus); }
+  .composer--note { flex-direction: row; gap: var(--space-2-5); align-items: flex-start; padding: var(--space-3) var(--space-4); color: var(--color-text-secondary); }
+  .composer--note > .icon { margin-block-start: var(--space-0-5); color: var(--color-text-tertiary); }
+  .composer__note-body { flex: 1; min-inline-size: 0; }
+  .composer__note-title { color: var(--color-text); font-weight: var(--weight-strong); }
+  .composer__input {
+    inline-size: 100%;
+    min-block-size: calc(2lh);
+    max-block-size: 40vh;
+    padding: var(--space-1) 0;
+    border: 0; outline: none; resize: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+    line-height: var(--leading-normal);
+    field-sizing: content;
+  }
+  .composer__input::placeholder { color: var(--color-text-tertiary); }
+  .composer__bar { display: flex; align-items: center; gap: var(--space-3); }
+  .composer__note { flex: 1; min-inline-size: 0; }
+}

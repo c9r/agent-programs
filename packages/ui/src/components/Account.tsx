@@ -1,5 +1,5 @@
 import type { OwnerAccess } from '@ap/shared';
-import { Avatar, Icon, MenuButton, type MenuEntry } from '../design/index.ts';
+import { AccountLabel, MenuButton, type MenuEntry } from '../design/index.ts';
 
 /** Who is at this screen, as honestly as the UI can say: it has no names. */
 export function accessWords(access: OwnerAccess): string {
@@ -15,6 +15,7 @@ export function accessWords(access: OwnerAccess): string {
 export function Account({ program, access, leadUrl }: { program: string | null; access: OwnerAccess; leadUrl: string | null }) {
   const entries: MenuEntry[] = [
     { kind: 'link', label: 'Settings', href: '/settings', icon: 'settings' },
+    { kind: 'link', label: 'Design library', href: '/library', icon: 'library' },
     ...(leadUrl && access === 'owner'
       ? [{ kind: 'link' as const, label: 'Lead in Remote Control', href: leadUrl, icon: 'chat' as const, external: true }]
       : []),
@@ -29,14 +30,7 @@ export function Account({ program, access, leadUrl }: { program: string | null; 
         <span class="t-strong">Owner{program ? ` of ${program}` : ''}</span>
         <span class="t-meta">{who}</span>
       </>}
-      trigger={<>
-        <Avatar />
-        <span class="account__who">
-          <span class="account__name">Owner</span>
-          <span class="account__sub">{who}</span>
-        </span>
-        <Icon name="chevronUpDown" size="sm" />
-      </>}
+      trigger={<AccountLabel name="Owner" sub={who} />}
     />
   );
 }

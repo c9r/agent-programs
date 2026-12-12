@@ -1,0 +1,6 @@
+/* The repository: its branches in groups, each group a little apart from the
+   last. The rest is the system's: the rail, the lists, the disclosure. */
+@layer views {
+  .repo__group, .repo__merged { padding-block-start: var(--space-4); }
+  .repo__merged > summary { padding-block: var(--space-2); }
+}

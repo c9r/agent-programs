@@ -1,0 +1,67 @@
+/* ---- Menu: a short list of places or choices, opened from a button ---- */
+@layer components {
+  .menu-anchor { position: relative; }
+  .menu {
+    position: absolute; z-index: var(--z-overlay);
+    inset-inline-start: 0;
+    inline-size: max-content;
+    min-inline-size: max(100%, var(--size-menu));
+    padding: var(--space-1);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-overlay);
+    box-shadow: var(--shadow-overlay);
+    transform-origin: bottom center;
+    animation: menu-in var(--duration-slow) var(--ease-spring);
+  }
+  .menu--up { inset-block-end: calc(100% + var(--space-1-5)); }
+  .menu--down { inset-block-start: calc(100% + var(--space-1-5)); transform-origin: top center; }
+  /* Set in place, as the library shows it. */
+  .menu--static { position: static; animation: none; }
+  .menu__head { display: flex; flex-direction: column; gap: var(--space-0-5); padding: var(--space-2) var(--space-2-5); }
+  .menu__separator { block-size: var(--border-width); margin: var(--space-1) calc(-1 * var(--space-1)); background: var(--color-border); }
+  .menu__item {
+    display: flex; align-items: center; gap: var(--space-2-5);
+    inline-size: 100%;
+    block-size: var(--size-control-md);
+    padding-inline: var(--space-2-5);
+    border: 0; border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    text-align: start;
+    text-decoration: none;
+  }
+  .menu__item:is(:hover, :focus-visible, [data-demo="hover"]) { background: var(--color-surface-hover); outline: none; }
+  .menu__item:active { background: var(--color-surface-pressed); }
+  .menu__item > .icon { color: var(--color-text-secondary); }
+  .menu__end { margin-inline-start: auto; color: var(--color-text-tertiary); }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(var(--space-1)) scale(var(--scale-enter)); } }
+
+  /* ---- Avatar: whose a control is, as a mark ---- */
+  .avatar {
+    display: inline-grid; place-items: center; flex: none;
+    inline-size: var(--size-avatar); block-size: var(--size-avatar);
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-text-on-inverse);
+  }
+
+  /* ---- Account: the owner's own control, a menu button with who they are ---- */
+  .account {
+    display: flex; align-items: center; gap: var(--space-2-5);
+    inline-size: 100%;
+    min-block-size: var(--size-control-md);
+    padding: var(--space-1-5) var(--space-2);
+    border: 0; border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text);
+    text-align: start;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+  .account:is(:hover, [data-demo="hover"]) { background: var(--color-surface-hover); }
+  .account:active, .account[aria-expanded="true"] { background: var(--color-surface-pressed); }
+  .account__who { display: flex; flex-direction: column; min-inline-size: 0; flex: 1; line-height: var(--leading-tight); }
+  .account__name { font-weight: var(--weight-medium); }
+  .account__sub { font-size: var(--text-sm); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .account > .icon { color: var(--color-text-tertiary); }
+}

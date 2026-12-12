@@ -45,6 +45,12 @@ test('the daemon renders each page for the owner and only for the owner', { skip
       assert.match(stranger.text, /data-access="signed-out"/);
       assert.ok(stranger.text.includes('pnpm ui'), 'a stranger is told how to sign in');
       assert.ok(!stranger.text.includes(FIXTURE_SETTINGS.name), 'and shown nothing of the program');
+      // The design library shows the system with made-up data, so it renders
+      // for anyone and shows nothing of the program.
+      const library = await page('/library', {});
+      assert.equal(library.status, 200);
+      assert.match(library.text, /class="viewbar__title">Design library</);
+      assert.ok(!library.text.includes(FIXTURE_SETTINGS.name), 'the library shows nothing of the program');
       const stale = await page('/', { authorization: 'Bearer apo_stale' });
       assert.match(stale.text, /data-access="refused"/);
 

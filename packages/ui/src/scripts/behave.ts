@@ -131,7 +131,7 @@ function highlight(): void {
   const registry = (globalThis.CSS as { highlights?: Map<string, unknown> } | undefined)?.highlights;
   if (!registry || typeof Highlight === 'undefined') return;
   registry.delete('search');
-  const list = document.querySelector<HTMLElement>('.messages[data-q]');
+  const list = document.querySelector<HTMLElement>('.list[data-q]');
   const q = list?.dataset.q;
   if (!list || !q) return;
   const ranges: Range[] = [];
@@ -177,7 +177,7 @@ document.addEventListener('astro:page-load', () => {
   // An agent chosen from elsewhere (a link in a message) is brought into view
   // in the tree, where the tree stands beside its panel; stacked, the panel
   // comes first and the page opens on it.
-  const node = document.querySelector('.org-node[aria-current="true"]');
+  const node = document.querySelector('.org-tree .agent-row[aria-current="true"]');
   const panel = document.querySelector('.org__panel');
   if (node && panel && panel.getBoundingClientRect().left > node.getBoundingClientRect().right) node.scrollIntoView({ block: 'nearest' });
 });

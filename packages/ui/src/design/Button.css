@@ -1,0 +1,69 @@
+/* ---- Button ----
+   secondary (the default) for most actions, primary for the one act a view
+   exists for, ghost for actions that sit in chrome or among content, text for
+   an action inside running content, float for a round button over content.
+   Each state has one indicator: hover lifts (or washes, for ghost), pressing
+   scales it a touch, focus is the ring, disabled goes flat and quiet.
+
+   `data-demo` forces a state for the library, which can't hover for you. */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5);
+    flex: none;
+    block-size: var(--size-control-md);
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    color: var(--color-text);
+    font-size: var(--text-md);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      scale var(--duration-fast) var(--ease-standard);
+  }
+  .btn:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-surface-overlay); box-shadow: var(--shadow-overlay); }
+  .btn:is(:active, [data-demo="active"]):not(:disabled) { scale: 0.98; box-shadow: var(--shadow-raised); }
+  .btn[data-demo="focus"] { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+  .btn:disabled { cursor: not-allowed; color: var(--color-text-disabled); background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border); }
+
+  .btn--primary { background: var(--color-inverse); color: var(--color-text-on-inverse); box-shadow: none; }
+  .btn--primary:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-inverse-hover); box-shadow: var(--shadow-overlay); }
+  .btn--primary:disabled { background: var(--color-surface-sunken); box-shadow: none; }
+
+  /* danger: an act that can't be taken back, such as stopping every agent. */
+  .btn--danger { background: var(--color-danger); color: var(--color-text-on-inverse); box-shadow: none; }
+  .btn--danger:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-danger); filter: brightness(1.08); }
+  .btn--danger-quiet { color: var(--color-danger); box-shadow: inset 0 0 0 var(--border-width) var(--color-danger-border); background: transparent; }
+  .btn--danger-quiet:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-danger-soft); box-shadow: inset 0 0 0 var(--border-width) var(--color-danger); }
+
+  .btn--ghost { background: transparent; box-shadow: none; color: var(--color-text-secondary); }
+  .btn--ghost:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-surface-hover); box-shadow: none; color: var(--color-text); }
+  .btn--ghost:is(:active, [data-demo="active"]):not(:disabled) { background: var(--color-surface-pressed); box-shadow: none; }
+  .btn--ghost:disabled, .btn--text:disabled { background: transparent; box-shadow: none; }
+  .btn--ghost[aria-expanded="true"] { background: var(--color-surface-pressed); color: var(--color-text); }
+
+  .btn--text { block-size: auto; padding: 0; border: 0; background: none; box-shadow: none; color: var(--color-text-secondary); font-size: var(--text-sm); }
+  .btn--text:is(:hover, [data-demo="hover"]):not(:disabled) { background: none; box-shadow: none; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-border-hover); text-underline-offset: var(--underline-offset); }
+  .btn--text:is(:active, [data-demo="active"]):not(:disabled) { background: none; scale: none; }
+
+  .btn--sm { block-size: var(--size-control-sm); padding-inline: var(--space-2-5); font-size: var(--text-sm); border-radius: var(--radius-sm); }
+  .btn--icon { inline-size: var(--size-control-md); padding-inline: 0; }
+  /* Round and raised, over content: the composer's own material and edge. */
+  .btn--float { block-size: var(--size-control-lg); inline-size: var(--size-control-lg); border-radius: var(--radius-full); background: var(--color-float); box-shadow: var(--shadow-overlay); color: var(--color-text); }
+  .btn--float:is(:hover, [data-demo="hover"]):not(:disabled) { background: var(--color-float); box-shadow: var(--shadow-composer-focus), var(--shadow-overlay); }
+  .btn--icon.btn--sm { inline-size: var(--size-control-sm); }
+  .btn--block { inline-size: 100%; justify-content: flex-start; }
+
+  /* ---- Icon: a 16-unit line drawing, stroked in the text color ---- */
+  .icon {
+    inline-size: var(--size-icon); block-size: var(--size-icon); flex: none;
+    fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon--sm { inline-size: var(--size-icon-sm); block-size: var(--size-icon-sm); }
+}

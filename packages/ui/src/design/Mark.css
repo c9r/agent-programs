@@ -1,0 +1,47 @@
+/* ---- Mark: a small shape beside text ----
+   An agent's state, a project's swatch, a key's entry. In its project's hue
+   by default (ink outside one), or a tone of its own.
+
+   A mark beside text is centered on the text's x-height, wherever it sits.
+   It is aligned by baseline (its bottom edge is its baseline, since it has
+   no text), then moved by half its height less half an ex, in the font of
+   the text it sits with. Containers that hold one align their items by
+   baseline. Centering it in its row instead put it a few pixels low in
+   every row taller than one line of text. */
+@layer components {
+  .mark {
+    --mark: var(--color-hue, var(--color-text-secondary));
+    --mark-w: var(--size-dot);
+    --mark-h: var(--mark-w);
+    display: inline-block; flex: none;
+    inline-size: var(--mark-w); block-size: var(--mark-h);
+    vertical-align: baseline;
+    translate: 0 calc(var(--mark-h) / 2 - 0.5ex);
+    border-radius: var(--radius-full);
+    background: var(--mark);
+  }
+  /* Sizes: a dot (8), and a small one (6) for a chart's key. */
+  .mark--sm { --mark-w: var(--size-mark); }
+  /* Shapes. */
+  .mark--square { border-radius: var(--radius-xs); }
+  .mark--ring { background: transparent; box-shadow: inset 0 0 0 var(--ring-thin) var(--mark); }
+  .mark--ring-strong { background: transparent; box-shadow: inset 0 0 0 var(--ring) var(--mark); }
+  .mark--dash { --mark-h: var(--ring); background: var(--color-state-ended); border-radius: var(--radius-xs); }
+  .mark--diamond { background: var(--color-state-failed); border-radius: var(--radius-xs); rotate: 45deg; scale: 0.85; }
+  /* An area under a line, as the pulse draws one: for its key. */
+  .mark--area {
+    --mark-w: var(--space-3); --mark-h: var(--size-swatch);
+    border-radius: 0; border-block-start: var(--ring-thin) solid var(--color-text-tertiary); background: var(--color-pulse-grid);
+  }
+  /* Tones, where the mark isn't the project's. */
+  .mark--ink { --mark: var(--color-text-secondary); }
+  .mark--accent { --mark: var(--color-accent); }
+  .mark--meter { --mark: var(--color-meter-fill); }
+  .mark--reserve { --mark: var(--color-meter-reserve); }
+  /* Motion: a halo breathing out from it, for work under way. */
+  .mark--breathe { animation: mark-halo var(--duration-pulse) var(--ease-out) infinite; }
+  @keyframes mark-halo {
+    0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--mark) 55%, transparent), inset 0 0 0 var(--ring) var(--mark); }
+    100% { box-shadow: 0 0 0 var(--size-halo) transparent, inset 0 0 0 var(--ring) var(--mark); }
+  }
+}

@@ -1,0 +1,18 @@
+/* The chat with the program lead: a conversation in a column of chat width,
+   scrolled in its own pane, with the composer floating over its end. The
+   foot is the last thing in the scroll, stuck to the bottom: at rest it sits
+   after the last turn, so the end always clears it; scrolled up, the turns
+   pass under its box. The foot itself has no ground, line or fade: only the
+   box is opaque, and nothing is read through it. How the conversation and
+   the composer share the pane is the chat's alone. */
+@layer views {
+  .chat { display: flex; flex-direction: column; block-size: 100%; }
+  .chat__column { inline-size: 100%; max-inline-size: var(--size-chat); margin-inline: auto; padding-inline: var(--space-6); }
+  .chat__scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; }
+  .chat__foot { position: sticky; inset-block-end: 0; padding-block-end: var(--space-4); pointer-events: none; }
+  .chat__foot .chat__column { position: relative; display: flex; flex-direction: column; gap: var(--space-2); }
+  .chat__foot .chat__column > * { pointer-events: auto; }
+  /* Back to the latest turn, just over the composer, while scrolled up. */
+  .chat__latest { position: absolute; inset-block-end: calc(100% + var(--space-3)); inset-inline-start: 50%; translate: -50% 0; }
+  .chat__scroll:not([data-ui-away]) .chat__latest { display: none; }
+}
