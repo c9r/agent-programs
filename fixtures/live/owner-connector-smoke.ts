@@ -58,7 +58,7 @@ const until = async (fn: () => boolean, ms: number) => {
 };
 
 // No owner on claude.ai: the lead takes no Remote Control link.
-const d = await startDaemon({ root, remoteControl: false, reach: { browser: false }, relay: relayConfig });
+const d = await startDaemon({ root, remoteControl: false, reach: { browser: false }, relay: relayConfig, ownerConnector: true });
 const connector = d.connector!;
 // The URL names the program's relay channel, which is no secret; the token
 // never leaves this process's memory and the program's folder.

@@ -37,6 +37,8 @@ export type { Script, ScriptContext } from './backends/scripted.ts';
 export interface DaemonOptions {
   /** Where the program lives on disk: its event log, repositories and agents' clones. */
   root: string;
+  /** Whether the owner's Claude chats reach the program through a connector on the relay (notebooks/owner-connector.md). Off unless the owner asks for it. */
+  ownerConnector?: boolean;
   agentPort?: number;
   ownerPort?: number;
   /** Play every agent with a script instead of a model: the scripted runs. */
@@ -150,26 +152,27 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   let keepNow: () => Promise<void> = async () => {};
   // The connector's tools are the owner's: no agent's session may have them,
   // whatever the program names (`Reach.connectors`), and local or cloud.
-  ws.ownerConnector = connectorName(opts.root);
+  ws.ownerConnector = opts.ownerConnector ? connectorName(opts.root) : null;
   if (opts.relay) {
     const channel = channelOf(opts.root);
     const url = `${opts.relay.url}/${channel}${CONNECTOR_PATH}`;
-    const token = connectorToken(opts.root);
-    const owner = connectorApp(daemon, { token, url, keep: () => keepNow(), ownerUrl: () => ownerBase });
-    closeConnector = owner.close;
-    connector = { url, token, name: ws.ownerConnector };
-    relay = linkRelay(opts.relay, channel, (req) => Promise.resolve(forConnector(new URL(req.url).pathname) ? owner.app.fetch(req) : agentsApp.fetch(req)));
+    const owner = opts.ownerConnector ? connectorApp(daemon, { token: connectorToken(opts.root), url, keep: () => keepNow(), ownerUrl: () => ownerBase }) : null;
+    if (owner) {
+      closeConnector = owner.close;
+      connector = { url, token: connectorToken(opts.root), name: ws.ownerConnector! };
+    }
+    relay = linkRelay(opts.relay, channel, (req) => Promise.resolve(owner && forConnector(new URL(req.url).pathname) ? owner.app.fetch(req) : agentsApp.fetch(req)));
     try {
       await relay.ready;
       ws.connectCloud(relay.base);
       // Where `pnpm connector` finds it.
-      writeFileSync(join(opts.root, 'connector-url'), url + '\n');
+      if (owner) writeFileSync(join(opts.root, 'connector-url'), url + '\n');
     } catch (err) {
       closeConnector();
       relay.close();
       agents.close();
       ownerServer.close();
-      owner.close();
+      owner?.close();
       await browser?.close();
       await webkit?.close();
       store.close();
