@@ -1,0 +1,125 @@
+vizmode Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+none Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+{
+  "vizmode": [
+    {
+      "agent": "lead",
+      "mcpTools": [
+        "mcp__claude_ai_VizMode__scene_beat",
+        "mcp__claude_ai_VizMode__scene_export",
+        "mcp__claude_ai_VizMode__scene_feedback",
+        "mcp__claude_ai_VizMode__scene_film",
+        "mcp__claude_ai_VizMode__scene_frame",
+        "mcp__claude_ai_VizMode__scene_get",
+        "mcp__claude_ai_VizMode__scene_guide",
+        "mcp__claude_ai_VizMode__scene_library",
+        "mcp__claude_ai_VizMode__scene_new",
+        "mcp__claude_ai_VizMode__scene_open",
+        "mcp__claude_ai_VizMode__scene_picture",
+        "mcp__claude_ai_VizMode__scene_series",
+        "mcp__claude_ai_VizMode__scene_series_change",
+        "mcp__program__fund",
+        "mcp__program__goal",
+        "mcp__program__project",
+        "mcp__program__resume",
+        "mcp__program__retire",
+        "mcp__program__send",
+        "mcp__program__spawn",
+        "mcp__program__status",
+        "mcp__program__stop",
+        "mcp__program__whoami"
+      ],
+      "sceneGuide": {
+        "error": false,
+        "text": "VizMode: explain with a live, narrated, animated scene instead of text. Each beat is a chapter of narration with the changes it shows. The scene persists across"
+      },
+      "reported": "Smoke test result. The claude.ai VizMode server was still connecting on my first search, so I searched again and it came up. Tool names starting with mcp__claude_ai found: mcp__claude_ai_VizMode__scene_guide, scene_beat, scene_open, scene_new, scene_get, scene_frame, scene_film, scene_library, scene_export, scene_feedback, scene_picture, scene_series, scene_series_change. I called scene_guide with no arguments. Its first sentence was: \"VizMode: explain with a live, narrated, animated scene instead of text.\" Ending my turn now and waiting.",
+      "vizTools": 13,
+      "otherConnectorTools": []
+    },
+    {
+      "agent": "w1",
+      "mcpTools": [
+        "mcp__claude_ai_VizMode__scene_beat",
+        "mcp__claude_ai_VizMode__scene_export",
+        "mcp__claude_ai_VizMode__scene_feedback",
+        "mcp__claude_ai_VizMode__scene_film",
+        "mcp__claude_ai_VizMode__scene_frame",
+        "mcp__claude_ai_VizMode__scene_get",
+        "mcp__claude_ai_VizMode__scene_guide",
+        "mcp__claude_ai_VizMode__scene_library",
+        "mcp__claude_ai_VizMode__scene_new",
+        "mcp__claude_ai_VizMode__scene_open",
+        "mcp__claude_ai_VizMode__scene_picture",
+        "mcp__claude_ai_VizMode__scene_series",
+        "mcp__claude_ai_VizMode__scene_series_change",
+        "mcp__program__fund",
+        "mcp__program__goal",
+        "mcp__program__project",
+        "mcp__program__resume",
+        "mcp__program__retire",
+        "mcp__program__send",
+        "mcp__program__spawn",
+        "mcp__program__status",
+        "mcp__program__stop",
+        "mcp__program__whoami"
+      ],
+      "sceneGuide": {
+        "error": false,
+        "text": "VizMode: explain with a live, narrated, animated scene instead of text. Each beat is a chapter of narration with the changes it shows. The scene persists across"
+      },
+      "reported": "w1 smoke test, VizMode connector: working.\n\nTools whose names start with mcp__claude_ai (all VizMode, 13 in the deferred list): scene_beat, scene_export, scene_feedback, scene_film, scene_frame, scene_get, scene_guide, scene_library, scene_new, scene_open, scene_picture, scene_series, scene_series_change.\n\nscene_guide (no arguments) returned this first sentence: \"VizMode: explain with a live, narrated, animated scene instead of text.\"\n\nI have ended my turn and am waiting.",
+      "vizTools": 13,
+      "otherConnectorTools": []
+    }
+  ],
+  "none": [
+    {
+      "agent": "lead",
+      "mcpTools": [
+        "mcp__program__fund",
+        "mcp__program__goal",
+        "mcp__program__project",
+        "mcp__program__resume",
+        "mcp__program__retire",
+        "mcp__program__send",
+        "mcp__program__spawn",
+        "mcp__program__status",
+        "mcp__program__stop",
+        "mcp__program__whoami"
+      ],
+      "sceneGuide": null,
+      "reported": null,
+      "claudeAiTools": []
+    },
+    {
+      "agent": "w1",
+      "mcpTools": [
+        "mcp__program__fund",
+        "mcp__program__goal",
+        "mcp__program__project",
+        "mcp__program__resume",
+        "mcp__program__retire",
+        "mcp__program__send",
+        "mcp__program__spawn",
+        "mcp__program__status",
+        "mcp__program__stop",
+        "mcp__program__whoami"
+      ],
+      "sceneGuide": null,
+      "reported": "w1 smoke test, ToolSearch results:\n- VizMode / scene_guide: no matching deferred tools. Neither is loaded or available to me.\n- claude.ai connector search: one match, DesignSync (a claude.ai/design design-system sync tool, not an mcp__ server tool). Its name does not start with mcp__program.\n- Non-program MCP tools (mcp__* not starting with mcp__program): none. The only mcp__ tool I have is mcp__program__* (send, spawn, status, goal, fund, stop, retire, resume, project, whoami).\nWaiting for next instruction.",
+      "claudeAiTools": []
+    }
+  ],
+  "pass": {
+    "everySessionListsProgramTools": true,
+    "vizmodeSessionsHaveVizMode": true,
+    "vizmodeSessionsHaveNoOtherConnector": true,
+    "vizmodeSessionsCalledSceneGuide": true,
+    "plainSessionsHaveNoClaudeAiTool": true
+  },
+  "roots": [
+    "~/.agent-programs/runs/connector-smoke-2026-12-12T20-42-28-098Z-vizmode",
+    "~/.agent-programs/runs/connector-smoke-2026-12-12T20-42-28-098Z-none"
+  ]
+}

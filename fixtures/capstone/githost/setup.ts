@@ -36,6 +36,9 @@ export function githostReach(root: string): Reach {
     // Where Playwright downloads its browsers, when its version moves.
     domains: ['cdn.playwright.dev', 'playwright.download.prss.microsoft.com'],
     web: true,
+    // VizMode, the owner's connector for narrated, animated scenes, so an
+    // agent can draw the owner a visual explainer of what it's building.
+    connectors: ['VizMode'],
   };
 }
 

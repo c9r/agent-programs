@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Agent } from '@ap/shared';
+import { connectorRule, connectorServer, type ConnectorConfig } from './connectors.ts';
 import type { Heads } from './reclaim.ts';
 import { ROLE_NAME, frontMatter } from './roles.ts';
 
@@ -59,6 +60,12 @@ export interface Reach {
   web?: boolean;
   /** Whether the program has browsers its agents drive: Chrome (`browser.ts`) wherever it is installed, and WebKit (`webkit.ts`) on macOS when the program reaches the web, unless this says no. */
   browser?: boolean;
+  /**
+   * The owner's claude.ai connectors the program's agents get, by the name
+   * claude.ai shows, such as `VizMode`. None unless the program names them:
+   * a connector acts as the owner, with whatever the owner connected it to.
+   */
+  connectors?: string[];
 }
 
 export class Workspace {
@@ -70,6 +77,8 @@ export class Workspace {
   browser: string | null = null;
   /** Where agents reach their WebKits, and the playwright-core version a client must match, when the program has them. */
   webkit: { base: string; version: string } | null = null;
+  /** The program's connectors, as the daemon found them on the owner's account when it started (`findConnectors`). */
+  connectors: Record<string, ConnectorConfig> = {};
 
   constructor(root: string, reach: Reach = {}) {
     this.root = root;
@@ -284,10 +293,19 @@ done
    * own. Git reads no global or system config, which lives in the owner's home.
    */
   env(dirs: AgentDirs): Record<string, string> {
-    const keep = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR'];
-    const env: Record<string, string> = {};
-    for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
-    return { ...env, ...this.sessionEnv(dirs) };
+    return { ...ownerEnv(), ...this.sessionEnv(dirs) };
+  }
+
+  /**
+   * The MCP servers an agent's session gets, and the only ones, since every
+   * session's MCP config is strict: the platform's, and the connectors its
+   * program names (E34).
+   */
+  mcpServers(mcpUrl: string, token: string): Record<string, Record<string, unknown>> {
+    return {
+      program: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` }, timeout: 15 * 60 * 1000 },
+      ...Object.fromEntries(Object.entries(this.connectors).map(([name, c]) => [connectorServer(name), { ...c }])),
+    };
   }
 
   /**
@@ -341,7 +359,7 @@ done
           // Glob would search every file on the machine.
           `Read(${own})`, `Edit(${own})`, `Write(${own})`, 'Bash',
           ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
-          'mcp__program', 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
+          'mcp__program', ...(this.reach.connectors ?? []).map(connectorRule), 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
           'CronCreate', 'CronDelete', 'CronList', 'Monitor',
           ...((this.reach.web ?? true) ? ['WebFetch', 'WebSearch'] : []),
         ],
@@ -445,6 +463,14 @@ function restoreHeads(dir: string, record: string): void {
   } finally {
     rmSync(record, { force: true });
   }
+}
+
+/** The part of the daemon's environment a session it starts keeps: an allowlist, which leaves out whatever would make it believe it is nested in a session. */
+export function ownerEnv(): Record<string, string> {
+  const keep = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR'];
+  const env: Record<string, string> = {};
+  for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
+  return env;
 }
 
 /** Runs git in `cwd`; a trailing `{ env }` replaces the environment, as an agent's own. */

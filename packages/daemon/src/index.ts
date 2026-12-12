@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { LIVE, type Agent, type Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
 import { ProgramBrowser } from './browser.ts';
+import { findConnectors } from './connectors.ts';
 import { PLAYWRIGHT_VERSION, ProgramWebKit, versionRefusal } from './webkit.ts';
 import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
@@ -156,6 +157,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     scripted = new ScriptedBackend(opts.scripts, mcpUrl, daemon.reporter, ws, relay?.base ?? null);
     backends.scripted = scripted;
   } else {
+    // The owner's connectors the program names, found once, before any
+    // session starts or resumes. One that isn't there leaves the program
+    // without it, not stopped.
+    const { found, missing } = await findConnectors(claude, opts.reach?.connectors ?? []);
+    ws.connectors = found;
+    if (missing.length) console.error(`no claude.ai connector named ${missing.join(', ')} on the owner's account; the program's agents go without it`);
     backends.local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
     backends.lead = new LeadBackend(ws, mcpUrl, daemon.reporter, claude, () => daemon.state.settings?.name ?? 'program', opts.remoteControl ?? true);
     if (relay) backends.cloud = new CloudBackend(ws, daemon.reporter, claude);

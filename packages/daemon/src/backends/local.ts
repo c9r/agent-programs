@@ -1,6 +1,6 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { query, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { query, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Agent } from '@ap/shared';
 import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
 import { programPlugins } from '../program-plugin.ts';
@@ -66,7 +66,7 @@ export class LocalBackend implements SessionBackend {
         sandbox: settings.sandbox as any,
         permissionMode: 'dontAsk',
         plugins: [{ type: 'local', path: MOD_DIR }, ...program.map((path) => ({ type: 'local' as const, path }))],
-        mcpServers: { program: { type: 'http', url: this.mcpUrl, headers: { Authorization: `Bearer ${spec.token}` }, timeout: 15 * 60 * 1000 } },
+        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token) as Options['mcpServers'],
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
         stderr: (d: string) => appendFileSync(log, d),
