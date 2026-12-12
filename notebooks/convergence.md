@@ -30,11 +30,16 @@ What doesn't converge yet is the part that runs agents. That's where githost is 
 
 ## What githost adds
 
-### 1. Agent runs, beside CI runs
+### 1. Runs, of which CI is one kind
 
-githost already runs CI jobs in Cloudflare Containers, on its own image, under its own sandbox. An agent session is the same kind of thing, a run, only long-lived: a container holding a Claude Code or Agent SDK session for one agent, started when work is assigned, sleeping when idle, woken by a mention or a goal, stopped when retired. It sits in the same run list as CI, with logs, its transcript and its cost. Runs can also happen elsewhere through runners: a person's own machine (what agent-programs' daemon does today), Claude Code cloud sessions, or Anthropic's Managed Agents. A runner registers with githost the way a self-hosted CI runner does.
+CI is important, but "continuous integration" names one trigger and one purpose, which is historical. The primitive is a **run**: something executing as a principal, somewhere, for a reason, leaving a record.
+- **What starts it:** a push, a schedule, an assignment or mention, a person, another run.
+- **Who it runs as:** an agent or a workflow, under a grant, so it can do only what it was granted.
+- **Where:** a Cloudflare Container by default, because githost controls it completely (the image, the network, credentials scoped by the grant, the processes, where transcripts and logs are kept); or a runner on a person's machine, Claude Code cloud, or Anthropic's Managed Agents, registered the way a self-hosted runner is.
+- **How long:** until done, or long-lived, sleeping when idle and woken by a mention or an assigned issue.
+- **What it leaves:** logs, outputs, cost, and for an agent its transcript. A commit is a property of a run, not its definition: a CI run records the commit it checked, which is what makes a check witnessed rather than claimed, and an agent run records the commits it produced.
 
-Containers are the default because githost controls them completely: the image (toolchains, a browser, the plugin), the network, per-agent credentials scoped by the grant, what processes run, and where transcripts are kept.
+A CI job, an agent session, an eval, a benchmark and a scheduled task are all runs, in one list, with the same logs, cost, grants and runners. GitHub Actions workflows keep working as one way to define runs.
 
 ### 2. Budgets as a general primitive
 
@@ -71,7 +76,7 @@ A unified host needs only a few mechanisms, and everything else composes from th
 1. **The tree of projects:** where work and memory live.
 2. **Grants:** capabilities over part of the tree (start agents, start sub-projects, spend, push, merge, approve, change policy), held by people and agents. A grant can be passed on only narrower, and only where its granter marked it delegable, and revoking it revokes everything granted from it. The person at the root decides what can be delegated at all. This is the capability model of macaroons and UCANs, with git underneath making every use attributable and reversible.
 3. **Budgets:** spend is a capability with an amount on it, so it narrows down the tree like any other grant.
-4. **Runs:** where a principal executes: a container, a person's machine, Claude Code cloud, Managed Agents.
+4. **Runs:** anything executing as a principal, for a reason, somewhere (a container, a person's machine, Claude Code cloud, Managed Agents): CI jobs, agent sessions, evals and schedules alike.
 5. **The record:** versioning and provenance, which make all of the above safe enough to trust agents with.
 
 Programs, leads, landing queues, approval rules and roles are ways of using these, not mechanisms of their own. Each new feature should be checked against that: if it can't be expressed with these five, either it's genuinely new or it's a special case to avoid.
@@ -85,7 +90,7 @@ The separate Cloudflare service planned earlier today is stopped. Its first step
 ## The path
 
 githost-product's V1 to V6 come first and stay in their order, because each retires machinery the program uses now and each is a primitive the rest needs. After them, in this order:
-- **V7. Agent runs:** a Claude Code session in a Cloudflare Container as a run beside CI, and the local runner registering with githost. Done when one githost agent works on a githost issue from a container run.
+- **V7. Runs:** CI generalized into runs, with agent sessions as long-lived runs in Cloudflare Containers and the local runner registering with githost. Done when one githost agent works on a githost issue from a container run, listed beside the CI runs.
 - **V8. Budgets:** grants of spend down the tree, held by leads, metering from the plugin, pausing and the notice up. Done when a run that spends its budget pauses and its lead hears.
 - **V9. The plugin:** agent-programs' tools against githost's API. Done when an agent in any Claude Code session joins a githost project by installing it.
 - **V10. Projects with leads, and sub-projects:** a lead agent on a project, starting agents and, when permitted, sub-projects with leads of their own; a project started from a template. Done when a tree of projects, led by agents and started from the template, runs end to end on githost alone.
