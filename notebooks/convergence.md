@@ -81,6 +81,8 @@ A unified host needs only a few mechanisms, and everything else composes from th
 
 Programs, leads, landing queues, approval rules and roles are ways of using these, not mechanisms of their own. Each new feature should be checked against that: if it can't be expressed with these five, either it's genuinely new or it's a special case to avoid.
 
+This is also the product's coherence. Agent products tend to grow one capability at a time, each with its own settings and its own reach, until they're a tangle nobody can hold in their head. On these five, the usual capabilities are compositions: scheduled tasks are runs with a schedule as their trigger; background workers and threads are agents in a project, as runs; memory is the repository; skills, plugins and instructions are files in it; permissions, connectors and approvals are grants and policy; usage limits are budgets; notifications and activity are the record, seen from where one stands. A person learns five things, not fifty, and every capability works with every other, because they share one set of grants and one record.
+
 ## What stays agent-programs
 
 The bootstrap, for as long as githost needs building. Its daemon keeps running the githost program on the owner's machine, and its record keeps feeding the lessons, the template and the evals. As githost grows each primitive above, a piece of the daemon retires, the way VISION.md's steps each retire a piece of the program's hand-run machinery. agent-programs then becomes the plugin, the local runner and the template, living in githost's codebase or beside it, and the daemon's last job is to hand githost's own program over to githost.
