@@ -24,6 +24,20 @@ test('by default agents reach the common hosts and the web', () => {
   assert.equal(s.trust, true);
 });
 
+test("a session edits its own clone without Claude Code's worktree guard, never drives the owner's Chrome, and keeps no private memory", () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
+  try {
+    const s = new Workspace(root).settings({ root: join(root, 'agents', 'lead'), cwd: join(root, 'agents', 'lead', 'program'), extra: [] }) as any;
+    assert.deepEqual(s.worktree, { bgIsolation: 'none' });
+    // Nor the owner's own Chrome, whatever the owner's config turns on.
+    assert.ok(s.permissions.deny.includes('mcp__claude-in-chrome'));
+    // And it keeps no memory of its own outside the program repository.
+    assert.equal(s.autoMemoryEnabled, false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a program can close the common hosts and the web, keeping only its own', () => {
   const s = session({ domains: ['crates.io'], common: false, web: false });
   assert.deepEqual(s.domains.sort(), ['127.0.0.1', 'crates.io']);

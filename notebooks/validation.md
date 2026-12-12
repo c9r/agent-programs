@@ -496,3 +496,32 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - What a channel would add is smaller than it looks. The engine stamps only `source`, from the MCP server's configured name (`plugin:program-mod:program`, say), the same thing the mod's `{ kind: 'plugin', name: 'program-mod' }` origin says. The sender and kind would arrive as tag attributes, but `meta` is whatever the server writes, the same claim the mod makes today in "Message from X:". It is structured, not verified. The mod's message reads `The program-mod plugin sent a message:\nMessage from X:\n\n…` as a plain user entry (`isMeta` unset); a channel's reads `<channel source="…" sender="X">…</channel>` as a meta entry. If attributes help agents parse a sender, the mod can write the same tag into its text.
 - What a channel would cost: a stdio server per session in place of the existing HTTP connection, a process the platform would have to track (E25), and the allowlist or the terminal on every start.
 - *Reverse if:* Claude Code registers channels in SDK or `-p` sessions, keeps the development flag through `--bg`, or lets a host's managed settings approve a channel plugin. The first alone would cover the agents. The lead would also need one of the other two.
+
+## E28. A background session refuses edits to a git checkout until it enters a worktree, and `worktree.bgIsolation: "none"` in its `--settings` turns that off
+
+*Claude Code 2.1.346, December 11, 2026. Script: two `claude --bg` Haiku sessions with `--setting-sources ''` and a `--settings` file, each in a fresh trusted repository, asked to write one file there with the Write tool.*
+
+- **Without the setting:** the write was refused with "This background session hasn't isolated its changes yet. Call EnterWorktree first so edits land in a worktree instead of the shared checkout … (To disable this guard for this repo, set `"worktree": {"bgIsolation": "none"}` in .claude/settings.json.)". Once a session has entered a worktree, its git commands that name the checkout outside it are refused too.
+- **With `"worktree": {"bgIsolation": "none"}` in the `--settings` file:** the file was written in the checkout, and no worktree was made. The flag's settings carry it; the repository's `.claude/settings.json`, which agents' sessions never load, isn't needed.
+
+**Means:** the program lead, the one background session, met the guard on its first edit in both live template runs, entered a worktree inside its clone, worked and pushed from there, and left its clone at the founding commit and a stray `worktree-*` branch on the program repository. Every agent's clone is its own, so the guard's reason doesn't hold for any of them, and every session's settings now carry the setting (`Workspace.settings`). *Reverse if:* agents ever share a checkout.
+
+## E29. A background session gets the owner's Claude in Chrome tools when the owner's config turns them on, and `--no-chrome` removes them
+
+*Claude Code 2.1.346, December 11, 2026. The owner's `~/.claude.json` has `claudeInChromeDefaultEnabled: true`. Script: two `claude --bg` Haiku sessions with `--setting-sources ''` and `--strict-mcp-config`, one with `--no-chrome`, each asked to ToolSearch for "chrome browser tabs navigate" and write down what it found.*
+
+- **Without the flag:** ten `mcp__claude-in-chrome__*` tools (navigate, computer, tabs, console). Neither empty setting sources nor a strict MCP config removes them: they come from the user's global config, not from settings or an MCP file.
+- **With `--no-chrome`:** none.
+- Agent SDK sessions, the workers, showed none in the cadence run; they used `$PROGRAM_BROWSER` through playwright.
+
+**Means:** the program lead, in the cadence run, reached for `mcp__claude-in-chrome__navigate` to look at the site, was refused by `dontAsk` because nothing allows it, and concluded that it had no browser, so the site's in-browser read rested on its author alone. The tools drive the owner's own Chrome, which no agent should reach. The lead's session now starts with `--no-chrome`, and every session's settings deny `mcp__claude-in-chrome` as a second lock.
+
+## E30. Agents keep Claude Code auto-memories in the owner's home, outside the program repository, and `autoMemoryEnabled: false` stops it
+
+*Claude Code 2.1.346, December 11, 2026. Script: four Haiku sessions, a `claude --bg` and an Agent SDK session each with and without `autoMemoryEnabled: false` in their settings (`--settings`, or the SDK's `settings`), with no setting sources, each asked to remember a fact for future sessions.*
+
+- **Without the setting:** both kinds wrote `MEMORY.md` and a note to `~/.claude/projects/<the session's folder, dashed>/memory/`. The Write tool reaches that folder although the session's permissions allow writing only in the agent's own folder: Claude Code exempts its memory folder.
+- **With `autoMemoryEnabled: false`:** neither made a memory folder.
+- **What was there:** githost's agents had written about thirty such notes since December 9 (the lead's "judgment-not-rules", "program-repo-branches" and "github-mirror", code-lead's "landing-order-before-go", ci-runner's "stop-gates-with-term", and so on), and the cadence lead wrote one on the owner's publication answer. Each loads into every later session whose folder has the same path, so an agent revived or replaced under the same name reads its predecessor's private notes, and no other agent, supervisor or owner sees them.
+
+**Means:** auto-memory is a second, private memory beside the program repository, written outside the agent's sandbox. It hides from the record what an agent believes it learned, and it confounds githost's test of whether the program repository works as memory, since a successor under the same name inherits notes the repository never held. Every session's settings now turn it off (`Workspace.settings`). githost's agents keep theirs until the program restarts on this code; the notes already written stay where they are, as evidence. *Reverse if:* Claude Code lets the memory folder be set inside the agent's own folder (`autoMemoryDirectory`) and the program wants per-agent notes there, in view.

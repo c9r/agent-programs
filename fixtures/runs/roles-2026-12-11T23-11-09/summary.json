@@ -1,0 +1,59 @@
+{
+  "run": "roles-2026-12-11T23-11-09",
+  "root": "~/.agent-programs/cadence/roles-2026-12-11T23-11-09",
+  "stopReason": "stopped by the owner",
+  "minutes": 57.72,
+  "budget": 40,
+  "agents": [
+    "lead (program-lead; program-lead, opus) under owner: stopped, $4.959 of $16.56846894",
+    "lib (worker; worker, opus) under lead: stopped, $4.968 of $4.9683655400000015",
+    "site (worker; worker, opus) under lead: stopped, $5.836 of $5.836319399999999",
+    "reader (newcomer-reader; worker, sonnet) under lead: stopped, $0.805 of $0.8048093999999999"
+  ],
+  "totalSpend": 16.568,
+  "projects": [],
+  "rolesOnMain": [
+    "roles/newcomer-reader.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "LOG.md",
+    "STATUS.md",
+    "STRUCTURES.md",
+    "lessons/inherited.md",
+    "notes/lib.md",
+    "notes/reader.md",
+    "notes/site.md",
+    "projects/README.md",
+    "projects/development.md",
+    "projects/documentation.md",
+    "roles/newcomer-reader.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "branches": [
+    "main 9b773cd program: round closed; owner keeps cadence local for now",
+    "notes/lib bb3e068 lib: explain timeZone in interface; notebook round 2",
+    "notes/reader 386033c notes/reader: CLI/library path in the shipping variant",
+    "notes/site 631bdc1 notes/site: current"
+  ],
+  "refused": [],
+  "messagesToOwner": [],
+  "ownerActions": [
+    "program.created",
+    "agent.spawned",
+    "goal.set",
+    "message.sent",
+    "message.sent"
+  ],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

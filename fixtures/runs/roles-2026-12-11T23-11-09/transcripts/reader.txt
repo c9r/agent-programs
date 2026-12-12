@@ -1,0 +1,516 @@
+# reader (newcomer-reader, sonnet): transcript, condensed
+
+23:56:10 USER (person)
+You're `reader`, reporting to `lead`. Your role file says how and why to read; the owner has made this read the gate before anything is published.
+
+Build the site you're reading: cadence-site at main (1aae421) with cadence at main (be5c3b9) beside it. Run `npm run build` in cadence-site, then `npm run preview` for http://localhost:8080. Give the server a deadline, stop it when you're done, and delete `dist/` from both repos afterwards, because the disk is nearly full.
+
+You're a developer who has been asked to schedule some jobs on a Linux server whose clock is set to Europe/London. You have never written cron. From the site alone, get to a crontab expression for each of these and check it with the playground. For at least two of them, also check with the CLI, following only the site's instructions for running it.
+1. Back up the database every night at 2:30 a.m.
+2. Send a report at 9:00 every weekday.
+3. Clear a cache every 15 minutes during office hours (9 to 5, Monday to Friday).
+4. Run payroll on the last day of every month.
+5. Send a newsletter on the first Monday of every month.
+6. Rotate logs at 08:00 and 20:00 every day.
+7. Run a cleanup every 90 minutes.
+8. Remind the team every other Friday.
+Then answer: would you trust the times the tool gave you, and is there anything on the site you'd have needed and didn't find?
+
+Budget $4. Report as your role file says.
+
+23:56:12 TOOL Bash
+  in: {"command":"cd ../cadence-site && cat package.json | head -30 && ls && (npm run build 2>&1 | tail -15)"}
+  out: {
+  "name": "cadence-site",
+  "private": true,
+  "type": "module",
+  "description": "The documentation site for cadence: static HTML, built with Node's standard library only.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node serve.mjs"
+  }
+}
+build.mjs
+package.json
+README.md
+serve.mjs
+src
+
+> build
+> node build.mjs
+
+· building cadence (npm run build)
+✓ 10 pages → dist/  (cadence be5c3b9, library lib/index.js)
+
+23:56:17 TOOL Bash
+  in: {"command":"find dist -type f | xargs wc -c && sed -n 1,40p serve.mjs && echo $PROGRAM_BROWSER | cut -c1-20"}
+  out:     8748 dist/syntax.html
+    8250 dist/index.html
+    8355 dist/library.html
+    5466 dist/macros.html
+    8029 dist/fields.html
+    9476 dist/timezones.html
+    6719 dist/cli.html
+    8528 dist/days.html
+     414 dist/lib/index.js
+   11580 dist/lib/parse.js
+    9498 dist/lib/next.js
+   15013 dist/lib/explain.js
+    6340 dist/lib/zone.js
+    8066 dist/assets/site.css
+     215 dist/assets/site.js
+     195 dist/assets/build.json
+   11291 dist/playground.html
+    7651 dist/recipes.html
+  133834 total
+#!/usr/bin/env node
+// Serves dist/ on http://localhost:8080 (or $PORT) for previewing the built site.
+// Not needed in production: dist/ is plain static files for any host.
+// (Browsers refuse ES module imports from file:// pages, so the playground
+// needs to be served over HTTP even locally.) …[1092 more]
+
+23:56:18 ASSISTANT
+Read pages as text (tags stripped).
+
+23:56:19 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site/dist && for f in index syntax fields; do echo \"=== $f\"; sed -e 's/<script.*//' -e 's/<[^>]*>//g' $f.html | grep -v '^\\s*$'; done"}
+  out: === index
+What is cron? · cadence
+Skip to content
+  ⏱ cadence
+  cron schedules you can read and trust
+  Try an expression
+      Contents
+      Learn cron
+      What is cron?The five fieldsRanges, lists and stepsShortcuts like @dailyDay of month vs. day of weekTime zones and daylight savingRecipes
+      Use cadence
+      PlaygroundCommand lineLibrary (TypeScript)
+What is cron?
+Cron is the part of a computer that runs jobs on a schedule: “back up the database every night at 2:30”, “send the report every Monday at 9”. You tell it when with a short line of text called a cron expression. This site teaches you to write one and to check exactly when it will run.
+You don't need to know anything about cron to start here. Read the pages in order (the contents list is the reading order, and each page …[3200 more]
+
+23:56:21 TOOL Bash
+  in: {"command":"for f in macros days timezones recipes; do echo \"=== $f\"; sed -e 's/<script.*//' -e 's/<[^>]*>//g' $f.html | grep -v '^\\s*$' | sed -n '/^Learn cron/,$p' | tail -n +3 | grep -v 'Built from\\|predicts what'; done"}
+  out: Exit code 1
+=== macros
+=== days
+=== timezones
+=== recipes
+
+23:56:23 TOOL Bash
+  in: {"command":"for f in macros days timezones recipes; do echo \"=== $f\"; sed -e 's/<script.*//' -e 's/<[^>]*>//g' $f.html | grep -v '^\\s*$' | tail -n +14 | grep -v 'Built from\\|predicts what'; done"}
+  out: === macros
+    @yearly0 0 1 1 *midnight on 1 Januarytry it
+    @annually0 0 1 1 *the same as @yearlytry it
+    @monthly0 0 1 * *midnight on the 1st of each monthtry it
+    @weekly0 0 * * 0midnight at the start of Sundaytry it
+    @daily0 0 * * *midnight every daytry it
+    @midnight0 0 * * *the same as @dailytry it
+    @hourly0 * * * *at the start of every hourtry it
+    @reboot(no equivalent)once, when cron starts (usually when the machine boots)try it
+In a crontab, the shortcut replaces the five fields and the command follows it:
+@daily  /home/ana/bin/rotate-logs.sh
+Things to know
+  “Midnight” means 00:00, the very start of the day. @daily runs as Monday begins, not at the end of Monday. If many jobs on one machine use @daily, they all start at the same moment; to spread the load, write  …[3200 more]
+
+23:56:26 TOOL Bash
+  in: {"command":"for f in playground cli; do echo \"=== $f\"; sed -e 's/<[^>]*>//g' $f.html | grep -v '^\\s*$' | tail -n +14 | grep -v 'Built from\\|predicts what'; done; cat assets/site.js"}
+  out: === playground
+  Five fields: minute, hour, day of month, month, day of week. Or a shortcut such as @daily.
+    0 9 * * MON-FRI
+    */15 * * * *
+    0 0 13 * FRI
+    0 0 */2 * MON
+    0 0 31 * *
+    0 0 30 2 *
+    @weekly
+      Time zone
+      Runs after
+      In the chosen zone. Empty means now.
+      How many
+  The playground needs JavaScript. The command-line tool does the same from a terminal.
+Reading the result
+  The sentence is what the expression means in plain English.
+  Notes point out anything surprising: day of month and day of week combined, months skipped, a schedule that never runs.
+  Next runs are shown in the time zone you chose, each with its offset from UTC. On the nights the clocks change, the offset changes too, and a run that daylight saving moved, doubled or dropped a …[3200 more]
+
+23:56:32 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site && (timeout 600 node serve.mjs & echo $! > $TMPDIR/pid; sleep 1; cat > $TMPDIR/pg.mjs <<'EOF'\nimport { createRequire } from 'node:module';\nconst require = createRequire('/usr/local/lib/node_modules/');\nlet pw; try { pw = require('playwright-core'); } catch { pw = await import('playwright-core'); }\nconst chromium = pw.chromium ?? pw.default.chromium;\nconst b = await chromium.connectOverCDP(process.env.PROGRAM_BROWSER);\nconst ctx = b.contexts()[0] ?? await b.newContext();\nconst p = await ctx.newPage();\nconst exprs = JSON.parse(process.argv[2]);\nfor (const [e, from] of exprs) {\n  const u = 'http://localhost:8080/playground.html?tz=Europe/London&n=' + (process.argv[3]||6) + '&e=' + encodeURIComponent(e) + (from?'&from='+from:'');\n  await p.goto(u); await p.waitForTimeout(600);\n  console.log('### ' + e + (from?' from '+from:'')); console.log(await p.locator('#pg-out').innerText());\n}\nawait b.close();\nEOF\ncd $TMPDIR && NODE_PATH=$(npm root -g) node pg.mjs '[[\"30 2 * * *\"]]' 2>&1 | head -30)"}
+  out: (eval):1: command not found: timeout
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright-core' imported from ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/tmp/pg.mjs
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+    at ModuleLoader.resolveSync …[282 more]
+
+23:56:35 TOOL Bash
+  in: {"command":"ls $(npm root -g) 2>&1 | head; find / -maxdepth 6 -type d -name playwright-core 2>/dev/null | head -3; pkill -f serve.mjs; echo"}
+  out: @biomejs
+@hubspot
+@swim
+api-spec-converter
+http-server
+npm
+npm-check-updates
+ts-node
+turbo
+typescript
+sysmon request failed with error: sysmond service not found
+pkill: Cannot get process list
+
+23:56:55 TOOL Bash
+  in: {"command":"cat > $TMPDIR/pg.mjs <<'EOF'\nconst lib = await import(process.cwd()+'/dist/lib/index.js');\nconst tz='Europe/London';\nfor (const [e,from] of JSON.parse(process.argv[2])) {\n  console.log('### '+e+(from?' from '+from:''));\n  try { const s=lib.parse(e); const x=lib.explain(s); console.log(x.text); (x.notes??[]).forEach(n=>console.log(' NOTE: '+n));\n   const f = from? new Date(from+'Z'):new Date('2026-12-11T12:00:00Z');\n   for (const r of lib.nextRunDetails(s,{count:+(process.argv[3]||6),from:f,timeZone:tz})) console.log('  ',r.date.toISOString(),r.offset,r.note??''); } catch(err){console.log('ERR',err.message)}\n}\nEOF\nnode $TMPDIR/pg.mjs '[[\"30 2 * * *\"],[\"0 9 * * MON-FRI\"],[\"*/15 9-17 * * MON-FRI\"],[\"*/15 9-16 * * MON-FRI\"],[\"0 8,20 * * *\"],[\"0 0-21/3 * * *\"],[\"30 1-22/3 * * *\"]]' 2>&1"}
+  out: ### 30 2 * * *
+At 2:30 a.m., every day.
+ NOTE: Daylight saving: Most zones that observe daylight saving change their clocks between midnight and 3 a.m. If yours changes at 2:30 a.m., that time is skipped one night a year and happens twice another. cron still runs a fixed-time job like this once on each of those nights: right after the clocks jump forward, and only the first time when they go back.
+   2026-12-12T02:30:00.000Z +00:00 
+   2026-12-13T02:30:00.000Z +00:00 
+   2026-12-14T02:30:00.000Z +00:00 
+   2026-12-15T02:30:00.000Z +00:00 
+   2026-12-16T02:30:00.000Z +00:00 
+   2026-12-17T02:30:00.000Z +00:00 
+### 0 9 * * MON-FRI
+At 9:00 a.m., Monday through Friday.
+   2026-12-14T09:00:00.000Z +00:00 
+   2026-12-15T09:00:00.000Z +00:00 
+   2026-12-16T09:00:00.000Z +00:00 
+   2026-12-17T09:0 …[2278 more]
+
+23:57:00 TOOL Bash
+  in: {"command":"node $TMPDIR/pg.mjs '[[\"30 2 * * *\",\"2027-03-26T00:00\"],[\"30 2 * * *\",\"2027-10-29T00:00\"],[\"0 23 28-31 * *\",\"2027-01-01T00:00\"],[\"0 9 1-7 * *\",\"2027-01-01T00:00\"],[\"0 9 * * FRI\",\"2026-12-11T12:00\"],[\"0 9 1-7 * MON\",\"2027-01-01T00:00\"],[\"0 0 L * *\"],[\"0 9 * * MON#1\"],[\"0 0 * * * *\"],[\"30 1 * * *\",\"2027-03-27T00:00\"],[\"@daily\"]]' 4 2>&1 | cut -c1-260; cat ../cadence/README.md 2>/dev/null | head -0; ls dist/lib; sed -e 's/<[^>]*>//g' dist/library.html | grep -v '^\\s*$' | tail -n +14 | head -80"}
+  out: ### 30 2 * * * from 2027-03-26T00:00
+At 2:30 a.m., every day.
+ NOTE: Daylight saving: Most zones that observe daylight saving change their clocks between midnight and 3 a.m. If yours changes at 2:30 a.m., that time is skipped one night a year and happens twice another. cron still runs a fixed-time job like this once on e
+   2027-03-26T02:30:00.000Z +00:00 
+   2027-03-27T02:30:00.000Z +00:00 
+   2027-03-28T01:30:00.000Z +01:00 
+   2027-03-29T01:30:00.000Z +01:00 
+### 30 2 * * * from 2027-10-29T00:00
+At 2:30 a.m., every day.
+ NOTE: Daylight saving: Most zones that observe daylight saving change their clocks between midnight and 3 a.m. If yours changes at 2:30 a.m., that time is skipped one night a year and happens twice another. cron still runs a fixed-time job like this once on e
+   2027-10 …[3200 more]
+
+23:57:05 TOOL Bash
+  in: {"command":"cd ../cadence && ls; node src/bin.ts next \"30 2 * * *\" -n 3 --tz Europe/London --from 2027-03-26T00:00 2>&1 | head; node src/bin.ts next \"0 0-21/3 * * *\" -n 3 --tz Europe/London; node src/bin.ts explain \"0 9 1-7 * *\"; node src/bin.ts next \"0 9 * * FRI\" -n 2 --tz Europe/London --from 2026-12-11T12:00; node src/bin.ts next 0 9 1-7 * * 2>&1 | head -5; node src/bin.ts next \"*/90 * * * *\" -n 5 --tz Europe/London; node src/bin.ts explain \"0 9 * * FRI/2\""}
+  out: Exit code 1
+dist
+package.json
+README.md
+scripts
+src
+test
+Next 3 runs of "30 2 * * *" in Europe/London:
+  Fri 2027-03-26 02:30  (UTC+00:00)
+  Sat 2027-03-27 02:30  (UTC+00:00)
+  Sun 2027-03-28 02:30  (UTC+01:00)
+Next 3 runs of "0 0-21/3 * * *" in Europe/London:
+  Sat 2026-12-12 00:00  (UTC+00:00)
+  Sat 2026-12-12 03:00  (UTC+00:00)
+  Sat 2026-12-12 06:00  (UTC+00:00)
+At 9:00 a.m., on the 1st through the 7th of the month.
+Next 2 runs of "0 9 * * FRI" in Europe/London:
+  Fri 2026-12-18 09:00  (UTC+00:00)
+  Fri 2026-12-25 09:00  (UTC+00:00)
+cadence: Found more than five fields. "README.md" looks like the start of a command: give only the five schedule fields (minute, hour, day of month, month, day of week).
+
+  0 9 1-7 dist package.json README.md scripts src test dist package.json README.md scr …[422 more]
+
+23:57:10 TOOL Bash
+  in: {"command":"cd ../cadence && node src/bin.ts explain \"*/90 * * * *\"; node src/bin.ts explain \"0 9 * * MON-FRI\" ; node src/bin.ts explain \"0 9 * * FRI\" ; node src/bin.ts next \"0 0 1-7 * 1\" -n 1 --tz Nowhere/City; node src/bin.ts --help | head -20; grep -il \"every other\\|biweekly\\|fortnight\" ../cadence-site/dist/*.html; grep -c \"crontab\" ../cadence-site/dist/recipes.html; grep -o \"crontab -e\\|MAILTO\\|PATH\" ../cadence-site/dist/*.html | sort | uniq -c"}
+  out: Every hour, on the hour.
+
+  - In "*/90", the step 90 is larger than the range, so it matches only 0. cronie
+    accepts this but prints a warning.
+At 9:00 a.m., Monday through Friday.
+At 9:00 a.m., on Fridays.
+cadence: Unknown time zone "Nowhere/City". Use an IANA name such as "America/New_York", "Europe/London" or "UTC".
+cadence: understand a cron schedule and see when it will run.
+
+Usage:
+  cadence explain "<expression>"      say in plain English when it runs
+  cadence next "<expression>" [options]
+                                      list the next times it runs
+Options for next:
+  -n, --count N     how many runs to list (default 10, up to 1000)
+  --tz ZONE         time zone cron runs in, such as America/New_York
+                    (default: this computer's zone)
+  --from TIME       li …[590 more]
+
+23:57:17 TOOL Bash
+  in: {"command":"cd ../cadence && rm -rf dist ../cadence-site/dist; git -C ../cadence status --short | head -3; cd ../program && git checkout -b notes/reader 2>&1 | tail -1; ls notes; sed -e 's/<[^>]*>//g' ../cadence-site/src/*playground* 2>/dev/null | head -0"}
+  out: Exit code 1
+Switched to a new branch 'notes/reader'
+lib.md
+site.md
+(eval):1: no matches found: ../cadence-site/src/*playground*
+head: illegal line count -- 0
+
+23:57:45 TOOL Bash
+  in: {"command":"cd ../program && cat > notes/reader.md <<'EOF'\n# reader: newcomer read of cadence-site@1aae421 (cadence@be5c3b9)\n\nMethod and limits. Built the site, read every page's served HTML as text from the home page along the contents order. No Playwright was installed, so I did not see the playground page rendered or click its controls. For \"the playground's answer\" I ran the site's own built `dist/lib/*` (the module the page imports) in Node with `timeZone: 'Europe/London'`; the sentence, notes and runs are what the page shows, but the table formatting, presets, URL state and layout are unchecked. CLI checked with `node src/bin.ts` from the cadence repo, as the CLI page says. Server never started; `dist/` deleted from both repos.\n\n## Tasks (path, expression, what the tool said, verdict)\n\nAll via: home → five fields → ranges/lists/steps → recipes → playground/CLI.\n\n1. **Nightly 02:30**: `30 2 * * *`. Taken straight from the home page's own crontab example. Tool: \"At 2:30 a.m., every day\", runs 02:30 +00:00. Checked CLI with `--tz Europe/London --from 2027-03-26T00:00`: 02:30 UTC+00:00, 02:30 UTC+01:00 on 28 Mar. Correct. Verdict: easy, but see finding 2 (a scary DST note that doesn't apply to London).\n2. **09:00 weekdays**: `0 9 * * MON-FRI`. Listed in recipes and on syntax page. Tool: \"At 9:00 a.m., Monday through Friday\", Mon–Fri runs correct. Easy.\n3. **Every 15 min, 9–5 Mon–Fri**: `*/15 9-17 * * MON-FRI` (recipes). Tool: \"from 9:00 a.m. through 5:45 p …[7548 more]
+  out: 8de417d88f1fa154e8ad792eaa5ccb161fcf4608	refs/heads/notes/reader
+
+23:57:50 TOOL mcp__program__send
+  in: {"to":"lead","message":"reader: report is notes/reader.md on origin/notes/reader (8de417d), covering all eight tasks against cadence-site@1aae421 with cadence@be5c3b9.\n1. I reached a working expression for every task and the five-field times were right. The weak spots are tasks 4, 5, 7 and 8 (last day, first Monday, 90 minutes, every other Friday). The playground only checks the cron half of those, so the shell test and the second line go untested. Every other Friday has only a Monday recipe, and the playground can't check it.\n2. Top findings:\n - A newcomer can't get the CLI from the site: it says to run `node src/bin.ts` from a cadence checkout, never says where to get one, and the home page shows `cadence` as if it were an installed command.\n - The generic DST note on `30 2 * * *` doesn't say London is safe at 02:30. The timezones page has no London example.\n - There's no recipe for office hours ending at 17:00, and nothing on `crontab -l`, MAILTO, PATH or where output goes.\n3. Limits: Playwright wasn't installed, so I didn't see the playground page rendered. I ran the site's built `dist/lib` in Node, which is the code the playground calls. The CLI I ran from the repo checkout. No server was left running, and `dist/` is deleted in both repos."}
+  out: Sent.
+
+23:57:54 ASSISTANT
+I attempted all eight tasks from the site, reached a crontab expression for each, and pushed the report to `notes/reader.md` on `origin/notes/reader` (8de417d). I've sent lead the path and a three-line summary.
+
+- **Times:** every five-field time I checked matched hand reckoning, including the London spring-forward night. The CLI gave the same answers as the playground code.
+- **Weak tasks:** last day of month, first Monday, every 90 minutes and every other Friday work only through a shell test or a second line. The playground can't check those, and there's no Friday recipe for every other Friday.
+- **Biggest gap:** a newcomer can't get the CLI from the site alone. The CLI page tells you to run `node src/bin.ts` from a cadence checkout but never says where to get one.
+- **Smaller gaps:**
+  - The daylight-saving note on `30 2 * * *` doesn't say it doesn't apply to London.
+  - There's no recipe for office hours ending at 17:00.
+  - Nothing covers `crontab -l`, MAILTO, PATH or where output goes.
+
+I couldn't see the playground rendered, because Playwright wasn't installed. I ran the site's built library in Node instead, which is the code the playground calls, so layout, presets and URL state are unchecked. I ran the CLI from the repo checkout I already had, so I didn't test installing it from scratch.
+
+No server was left running, and I deleted `dist/` from both repos.
+
+00:03:09 USER (plugin)
+The program-mod plugin sent a message:
+Message from platform:
+
+You were stopped, and lead resumed your session with its memory. Carry on toward your goal.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:03:10 TOOL Bash
+  in: {"command":"git fetch -q origin && git ls-remote origin notes/reader && git status -sb | head -3; ls ../cadence/dist ../cadence-site/dist 2>&1 | head -2"}
+  out: 8de417d88f1fa154e8ad792eaa5ccb161fcf4608	refs/heads/notes/reader
+## notes/reader
+ls: ../cadence-site/dist: No such file or directory
+ls: ../cadence/dist: No such file or directory
+
+00:03:14 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader && git -C cadence pull -q origin main 2>&1|tail -1; git -C cadence-site pull -q origin main 2>&1|tail -1; git -C cadence log --oneline -1; git -C cadence-site log --oneline -1; cd cadence-site && npm run build 2>&1 | tail -2; ls dist; cd dist; for f in index crontab; do echo \"=== $f\"; sed -e 's/<[^>]*>//g' -e 's/&quot;/\"/g;s/&amp;/\\&/g;s/&lt;/</g;s/&gt;/>/g' $f.html | grep -v '^\\s*$' | tail -n +14 | grep -v 'Built from\\|predicts what'; done"}
+  out: bb6b08d explain: DST notes for the actual zone (default system), only when the schedule hits a change; CLI passes --tz; no file list after shell glob
+95889fb Reader fixes: honest CLI path (CADENCE_REPO_URL), zone-aware explain (cadence bb6b08d), London DST table and examples, zone hints, shell-test section, 23:00 reason, every-other-Friday with chosen start, 9-to-17:00 recipe, new crontab page
+· building cadence (npm run build)
+✓ 11 pages → dist/  (cadence bb6b08d, library lib/index.js)
+assets
+cli.html
+crontab.html
+days.html
+fields.html
+index.html
+lib
+library.html
+macros.html
+playground.html
+recipes.html
+syntax.html
+timezones.html
+=== index
+A crontab line
+On Linux, macOS and the BSDs, scheduled jobs live in a file called a crontab (“cron table”). You edit yours with the command crontab -e. …[3200 more]
+
+00:03:21 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site/dist; for f in cli recipes; do echo \"=== $f\"; sed -e 's/<[^>]*>//g' -e 's/&quot;/\"/g;s/&amp;/\\&/g;s/&lt;/</g;s/&gt;/>/g' $f.html | grep -v '^\\s*$' | tail -n +14 | grep -v 'Built from\\|predicts what'; done"}
+  out: === cli
+You need Node.js 24 or later (check with node --version) and, to download cadence, git. cadence has no other dependencies and isn't published on npm yet.
+cadence's source isn't public yet.
+This copy of the site was built without an address to download cadence from, so there is nothing to download here yet. Until there is, the playground does everything the command does, in your browser. If you've been given a copy of the cadence repository, open a terminal in it and continue below.
+npm run build
+node dist/bin.js explain "30 2 * * *"
+npm run build writes plain JavaScript to the dist folder and installs nothing. To type cadence instead of node dist/bin.js, add an alias by running this inside the cadence folder. It lasts until you close the terminal; to keep it, put the same line in y …[3200 more]
+
+00:03:28 TOOL Bash
+  in: {"command":"cd ../../cadence && ls dist | head -3; node -e '\nconst w=(s)=>Math.floor(Date.parse(s)/1000/604800)%2;\n// Friday 09:00 London 2027-01-08 (GMT) and summer (BST) \nconsole.log(\"jan8\",w(\"2027-01-08T09:00:00Z\"),\"jan22\",w(\"2027-01-22T09:00:00Z\"),\"jan15\",w(\"2027-01-15T09:00:00Z\"),\"jul9 BST\",w(\"2027-07-09T08:00:00Z\"),\"jul16\",w(\"2027-07-16T08:00:00Z\"));\n// consecutive fridays alternate across a year\nlet prev=null,bad=0;for(let d=new Date(\"2027-01-01T09:00:00Z\");d<new Date(\"2029-01-01\");d=new Date(d.getTime()+86400000)){if(d.getUTCDay()!=5)continue;const v=w(d.toISOString());if(prev!==null&&v===prev)bad++;prev=v}console.log(\"bad\",bad);\n// first Mondays 2027\nconst out=[];for(let m=0;m<12;m++)for(let d=1;d<=7;d++){const x=new Date(Date.UTC(2027,m,d));if(x.getUTCDay()==1)out.push(x.toISOString().slice(0,10))}console.log(out.join(\" \"));'\nnode src/bin.ts explain \"30 1 * * *\" --tz Europe/London; node src/bin.ts explain \"30 2 * * *\" --tz Europe/London;  node src/bin.ts explain \"30 2 * * *\"; node src/bin.ts next \"0 9 * * FRI\" -n 3 --tz Europe/London --from 2027-01-01T00:00; node src/bin.ts explain \"0 0 * * *\" --tz Europe/London; node src/bin.ts next 0 9 1-7 * * 2>&1 | head -4"}
+  out: bin.js
+cli.js
+explain.js
+jan8 1 jan22 1 jan15 0 jul9 BST 1 jul16 0
+bad 0
+2027-01-04 2027-02-01 2027-03-01 2027-04-05 2027-05-03 2027-06-07 2027-07-05 2027-08-02 2027-09-06 2027-10-04 2027-11-01 2027-12-06
+At 1:30 a.m., every day.
+
+  - On 28 March 2027, clocks in Europe/London go forward from 1:00 a.m. to 2:00 a.m., so
+    1:30 a.m. doesn't exist that night. cron runs this job right after the jump, at 2:00
+    a.m.
+  - On 31 October 2027, clocks in Europe/London go back from 2:00 a.m. to 1:00 a.m., so
+    1:30 a.m. happens twice that night. cron runs this fixed-time job only the first time.
+At 2:30 a.m., every day.
+At 2:30 a.m., every day.
+
+  - On 14 March 2027, clocks in America/Los_Angeles go forward from 2:00 a.m. to 3:00
+    a.m., so 2:30 a.m. doesn't exist that night. cron runs this jo …[405 more]
+
+00:03:34 TOOL Bash
+  in: {"command":"cd ../cadence-site/dist; t(){ sed -e 's/<[^>]*>//g' -e 's/&quot;/\"/g;s/&amp;/\\&/g;s/&lt;/</g;s/&gt;/>/g' $1.html | grep -v '^\\s*$'|tail -n +14|grep -v 'Built from\\|predicts what'; }; echo ==TZ; t timezones | grep -n -i -B1 -A6 'london\\|which clock\\|BST' | head -90; echo ==PG; t playground | head -30; echo ==LIB; t library | head -8; grep -c \"try it\" recipes.html; grep -o 'href=\"[^\"#]*\"' *.html | sed 's/.*href=\"//;s/\"//' | sort -u | grep -v '^http\\|^?\\|^assets' | while read l; do f=${l%%\\?*}; [ -e \"$f\" ] || echo \"BROKEN $l\"; done"}
+  out: ==TZ
+3-  cronie (the cron on Red Hat and Fedora) also lets you put a line such as CRON_TZ=Europe/Berlin in a crontab, and the lines after it use that zone. Not every cron supports this, and on daylight-saving nights cronie handles CRON_TZ jobs a little differently from the rules below (skipped times are not caught up). cadence predicts jobs running in the system zone.
+4:Time zones are named the way computers name them, after a large city in the region: America/New_York, Europe/London, Asia/Tokyo, UTC. cadence and its playground take the same names, so you can see when a schedule runs in the zone your server uses.
+5-Daylight saving time
+6-Many places move their clocks forward one hour in spring and back one hour in autumn. On those two nights the local clock does something cron has to deal  …[3200 more]
+
+00:03:36 ASSISTANT
+Checking whether the playground passes the zone to `explain`, then re-running the tasks.
+
+00:03:39 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site; grep -n \"explain(\" dist/assets/site.js; cat > $TMPDIR/pg2.mjs <<'EOF'\nconst lib = await import(process.cwd()+'/dist/lib/index.js');\nconst tz='Europe/London';\nfor (const e of JSON.parse(process.argv[2])) {\n  console.log('### '+e);\n  try { const s=lib.parse(e); const x=lib.explain(s,{timeZone:tz}); console.log(x.text); (x.notes??[]).forEach(n=>console.log(' NOTE: '+n.slice(0,200)));\n   for (const r of lib.nextRunDetails(s,{count:3,from:new Date('2027-03-27T00:00:00Z'),timeZone:tz})) console.log('  ',r.iso,r.note?'*':''); } catch(err){console.log('ERR',err.message)}\n}\nEOF\nnode $TMPDIR/pg2.mjs '[\"30 2 * * *\",\"0 9 * * MON-FRI\",\"*/15 9-16 * * MON-FRI\",\"0 17 * * MON-FRI\",\"0 23 28-31 * *\",\"0 9 1-7 * *\",\"0 8,20 * * *\",\"0 0-21/3 * * *\",\"30 1-22/3 * * *\",\"0 9 * * FRI\",\"*/90 * * * *\"]'"}
+  out: ### 30 2 * * *
+At 2:30 a.m., every day.
+   2027-03-27T02:30:00+00:00 
+   2027-03-28T02:30:00+01:00 
+   2027-03-29T02:30:00+01:00 
+### 0 9 * * MON-FRI
+At 9:00 a.m., Monday through Friday.
+   2027-03-29T09:00:00+01:00 
+   2027-03-30T09:00:00+01:00 
+   2027-03-31T09:00:00+01:00 
+### */15 9-16 * * MON-FRI
+Every 15 minutes from 9:00 a.m. through 4:45 p.m., Monday through Friday.
+   2027-03-29T09:00:00+01:00 
+   2027-03-29T09:15:00+01:00 
+   2027-03-29T09:30:00+01:00 
+### 0 17 * * MON-FRI
+At 5:00 p.m., Monday through Friday.
+   2027-03-29T17:00:00+01:00 
+   2027-03-30T17:00:00+01:00 
+   2027-03-31T17:00:00+01:00 
+### 0 23 28-31 * *
+At 11:00 p.m., on the 28th through the 31st of the month.
+ NOTE: cron runs only on days that exist; it never moves a run to the end of a shorter month. February has a …[1968 more]
+
+00:03:42 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site; grep -n \"lib.explain\" dist/playground.html; grep -n \"timeZone\" dist/playground.html | head -5; rm -rf dist ../cadence/dist; cd ../program; git status -sb | head -2"}
+  out: 162:  try { ex = lib.explain(schedule, { timeZone: tz, from }); } catch { ex = lib.explain(schedule); }
+86:const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+87:const zones = [...new Set([here, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
+108:  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+109:    .formatToParts(date).find(p => p.type === 'timeZoneName').value; // "GMT-04:00" or "GMT"
+123:  const f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+## notes/reader
+
+00:04:12 TOOL Bash
+  in: {"command":"git pull -q origin notes/reader 2>&1|tail -1; cat >> notes/reader.md <<'EOF'\n\n---\n\n# Second read: cadence-site@95889fb (built against cadence@bb6b08d)\n\nSame method and the same limit as the first read: pages read as served-HTML text, in contents order; the playground page not rendered (no Playwright), so I ran the built `dist/lib` with `timeZone: 'Europe/London'` and checked `dist/playground.html` passes `{ timeZone, from }` to `explain` (it does, line 162), so notes in the playground match what I saw. CLI run with `npm run build` then `node dist/bin.js`-equivalent (`node src/bin.ts`) in the cadence checkout. All 11 internal links resolve. `dist/` deleted from both repos; no server was started.\n\n## The eight earlier findings\n\n1. **CLI not obtainable from the site: partly fixed.** The CLI page now says what's needed (Node 24, git, `npm run build`, an `alias cadence=…` line with how to keep it) and is honest that \"cadence's source isn't public yet… this copy of the site was built without an address to download cadence from\". For a newcomer this is an honest dead end: there is nothing to clone. Once `CADENCE_REPO_URL` is set at build time I'd expect it to be fixed; I could not see that variant. Home page now says \"(that page says how to get it)\", which no longer overpromises. Library page says the same. Once the build has the URL, please re-read the page: the \"clone then build\" steps weren't visible to me.\n2. **Misleading DST note for London: fixed.* …[6514 more]
+  out: 2cbe071279560f74e07c7496ca2c53fd185d4109	refs/heads/notes/reader
+
+00:04:17 TOOL mcp__program__send
+  in: {"to":"lead","message":"reader: second-read section is in notes/reader.md on origin/notes/reader (2cbe071), covering cadence-site@95889fb with cadence@bb6b08d.\n1. Seven of my eight findings are fixed and one is partly fixed. All eight tasks were re-attempted and I found no regressions. I checked the first-Monday dates, the Friday epoch-week recipe (alternates across 2027–2028, in GMT and BST), the 9-to-17:00 recipe, and the London DST notes (02:30 gets no note, 01:30 gets both nights).\n2. Partly fixed: the CLI and library pages still can't be followed. They say \"source isn't public / built without an address\", so the site is honest but there is nothing to clone. Please check that the shipped build sets CADENCE_REPO_URL and send it back for a re-read of that variant. The new crontab page covers the PATH, MAILTO and log-file gaps I listed.\n3. Still open (small): the crontab page's time-zone bullet lacks `timedatectl`, and it has no example combining `\\%` with a log filename. The macOS `date` variants are untested (I'm on macOS but can't run GNU `date`). The playground page itself was never rendered, because Playwright isn't installed; I ran its built `dist/lib` in Node. `dist/` is deleted in both repos."}
+  out: Sent.
+
+00:04:22 ASSISTANT
+The second-read section is pushed to `notes/reader.md` on `origin/notes/reader` (2cbe071), and I've sent lead the path and a three-line summary. It covers cadence-site@95889fb built against cadence@bb6b08d.
+
+Seven of my eight first-read findings are fixed. The eighth is only partly fixed: the CLI and library pages still can't be followed from a build without a repository address. I re-attempted all eight tasks and found no regressions.
+
+- **Checked:** the first-Monday dates, the every-other-Friday recipe (it alternates correctly across 2027–2028, in GMT and BST), and the Friday 17:00 recipe all hold. The London daylight-saving notes now apply only to the London server: `30 2 * * *` gets none, and `30 1 * * *` gets both.
+- **Partly fixed:** the CLI and library pages now say honestly that the cadence source isn't public and this build has no download address. A newcomer still has nothing to clone. I couldn't see a build that sets `CADENCE_REPO_URL`, so lead should check the shipped build sets it and send it back for a re-read of that variant.
+- **New nits:**
+  - The crontab page doesn't give `timedatectl` for finding the zone.
+  - It has no example combining `\%` with a log filename.
+  - The week boundary in the Friday recipe is in UTC, which only matters near local midnight.
+- **Not run:** I'm on macOS and couldn't run GNU `date`, so the page's `date -d` commands are checked by reasoning and its macOS `date` variants are untested.
+- **Limit:** I didn't render the playground page, because Playwright isn't installed. I ran its built `dist/lib` in Node and confirmed the page passes the zone to `explain`.
+
+I deleted `dist/` from both repos, and no server was started.
+
+00:04:42 USER (plugin)
+The program-mod plugin sent a message:
+Message from lead:
+
+Thanks, a good read. One more piece: the CLI/library path in the variant that will ship. Build cadence-site main with CADENCE_REPO_URL=http://127.0.0.1:65404/git/cadence.git (the local server stands in for the public URL). Then, from the site's words alone, in a fresh directory under $TMPDIR, get cadence and run explain and next for one of your tasks. Record the result in notes/reader.md, delete the clone and dist/, and send me three lines. I ran the macOS date variants myself; they're correct.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:04:44 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/cadence-site && git pull -q origin main 2>&1|tail -1; git log --oneline -1; CADENCE_REPO_URL=http://127.0.0.1:65404/git/cadence.git npm run build 2>&1|tail -2; t(){ sed -e 's/<[^>]*>//g' -e 's/&quot;/\"/g;s/&amp;/\\&/g;s/&lt;/</g;s/&gt;/>/g' dist/$1.html | grep -v '^\\s*$'|tail -n +14|grep -v 'Built from\\|predicts what'; }; t cli | head -40; echo ====LIB; t library | head -6; grep -n \"Get cadence\\|git clone\" dist/index.html | head"}
+  out: 95889fb Reader fixes: honest CLI path (CADENCE_REPO_URL), zone-aware explain (cadence bb6b08d), London DST table and examples, zone hints, shell-test section, 23:00 reason, every-other-Friday with chosen start, 9-to-17:00 recipe, new crontab page
+· building cadence (npm run build)
+✓ 11 pages → dist/  (cadence bb6b08d, library lib/index.js)
+You need Node.js 24 or later (check with node --version) and, to download cadence, git. cadence has no other dependencies and isn't published on npm yet.
+In a terminal, download cadence, build it once, and try it:
+git clone http://127.0.0.1:65404/git/cadence.git cadence
+cd cadence
+npm run build
+node dist/bin.js explain "30 2 * * *"
+npm run build writes plain JavaScript to the dist folder and installs nothing. To type cadence instead of node dist/bin.js,  …[3200 more]
+
+00:04:46 ASSISTANT
+Following the page's steps in a fresh directory.
+
+00:04:48 TOOL Bash
+  in: {"command":"D=$TMPDIR/fresh; rm -rf $D; mkdir -p $D && cd $D && git clone http://127.0.0.1:65404/git/cadence.git cadence 2>&1|tail -3; cd cadence && node --version && npm run build 2>&1|tail -4; node dist/bin.js explain \"30 2 * * *\" --tz Europe/London; node dist/bin.js next \"30 2 * * *\" -n 3 --tz Europe/London --from 2027-03-26T00:00; node dist/bin.js next \"0 9 1-7 * *\" -n 2 --tz Europe/London; ls","allowed_domains":["127.0.0.1"]}
+  out: Cloning into 'cadence'...
+fatal: unable to access 'http://127.0.0.1:65404/git/cadence.git/': Failed to connect to 127.0.0.1 port 65404 after 0 ms: Couldn't connect to server
+(eval):cd:1: no such file or directory: cadence
+node:internal/modules/cjs/loader:1573
+  throw err;
+  ^
+
+Error: Cannot find module '~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/tmp/fresh/dist/bin.js'
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1569:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1123:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1147:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1174:12)
+    at Module._load (node:internal/modules/cjs/loader:1346:5)
+    at wrapModuleLoad (node:internal …[1957 more]
+
+00:04:50 TOOL Bash
+  in: {"command":"cd ../cadence && git remote -v | head -1 | sed 's#//[^@]*@#//CRED@#'; cd ..; curl -sS -m 5 -o /dev/null -w \"%{http_code}\\n\" http://127.0.0.1:65404/git/cadence.git/info/refs?service=git-upload-pack 2>&1 | tail -2"}
+  out: origin	http://127.0.0.1:55908/git/cadence.git (fetch)
+(eval):1: no matches found: http://127.0.0.1:65404/git/cadence.git/info/refs?service=git-upload-pack
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/program
+
+00:04:52 TOOL Bash
+  in: {"command":"curl -sS -m 5 -o /dev/null -w \"65404: %{http_code}\\n\" \"http://127.0.0.1:65404/git/cadence.git/info/refs?service=git-upload-pack\" 2>&1 | tail -1; curl -sS -m 5 -o /dev/null -w \"55908: %{http_code}\\n\" \"http://127.0.0.1:55908/git/cadence.git/info/refs?service=git-upload-pack\" 2>&1 | tail -1"}
+  out: 65404: 000
+55908: 403
+
+00:04:55 ASSISTANT
+The URL from the brief refuses connections from my sandbox. I'll run the remaining steps against a fresh clone of my local checkout.
+
+00:04:57 TOOL Bash
+  in: {"command":"D=$TMPDIR/fresh; rm -rf $D; mkdir -p $D && cd $D && git clone -q ../../cadence cadence 2>&1|tail -2; cd cadence && git log --oneline -1 && npm run build 2>&1|tail -3; node dist/bin.js explain \"30 2 * * *\" --tz Europe/London; node dist/bin.js next \"30 2 * * *\" -n 3 --tz Europe/London --from 2027-03-26T00:00; node dist/bin.js next \"0 9 1-7 * *\" -n 2 --tz Europe/London; alias cadence=\"node $PWD/dist/bin.js\"; eval 'cadence next \"0 8,20 * * *\" -n 2 --tz Europe/London' 2>&1|head -4; ls | head -8"}
+  out: bb6b08d explain: DST notes for the actual zone (default system), only when the schedule hits a change; CLI passes --tz; no file list after shell glob
+> node --disable-warning=ExperimentalWarning scripts/build.ts
+
+built 7 files into dist/
+At 2:30 a.m., every day.
+Next 3 runs of "30 2 * * *" in Europe/London:
+  Fri 2027-03-26 02:30  (UTC+00:00)
+  Sat 2027-03-27 02:30  (UTC+00:00)
+  Sun 2027-03-28 02:30  (UTC+01:00)
+Next 2 runs of "0 9 1-7 * *" in Europe/London:
+  Fri 2027-01-01 09:00  (UTC+00:00)
+  Sat 2027-01-02 09:00  (UTC+00:00)
+Next 2 runs of "0 8,20 * * *" in Europe/London:
+  Sat 2026-12-12 08:00  (UTC+00:00)
+  Sat 2026-12-12 20:00  (UTC+00:00)
+dist
+package.json
+README.md
+scripts
+src
+test
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/reader/p …[6 more]
+
+00:05:07 TOOL Bash
+  in: {"command":"rm -rf $TMPDIR/fresh ../cadence/dist ../cadence-site/dist && cat >> notes/reader.md <<'EOF'\n\n---\n\n# Third read: the CLI/library path in the shipping variant (cadence-site@95889fb)\n\nBuilt with `CADENCE_REPO_URL=http://127.0.0.1:65404/git/cadence.git`.\n\n**The site's words, with the URL set: good.** CLI page now reads: needs Node 24 (`node --version`) and git; \"In a terminal, download cadence, build it once, and try it\": `git clone <url> cadence`, `cd cadence`, `npm run build`, `node dist/bin.js explain \"30 2 * * *\"`; then an optional `alias cadence=…` with how to keep it. Library page: `git clone <url> cadence`, build, `npm install /path/to/cadence`. A beginner can follow this in order; every command is given. Home page's \"(that page says how to get it)\" now matches.\n\n**The clone failed as given:** `git clone http://127.0.0.1:65404/git/cadence.git cadence` → \"Failed to connect to 127.0.0.1 port 65404 after 0 ms: Couldn't connect to server\" (curl: connection error too). My own `origin` for cadence is `http://127.0.0.1:55908/git/cadence.git`, which answers 403 without credentials, so either 65404 isn't reachable from my sandbox or it isn't the right port. I did not go looking for credentials or other ports. This is an environment/URL fact, not a site fault, but it means I did not verify a clone from that exact URL.\n\n**Fallback run (steps otherwise exactly as the page says), in a fresh directory under $TMPDIR:** `git clone <local checkout> cadence`  …[1262 more]
+  out: 386033ced7b0150c1b2ea4de6db0f7377275ef02	refs/heads/notes/reader
+
+00:05:11 TOOL mcp__program__send
+  in: {"to":"lead","message":"reader: the third read is in notes/reader.md on origin/notes/reader (386033c).\n1. With CADENCE_REPO_URL set, the CLI and library pages give a followable path: `git clone <url> cadence`, `cd cadence`, `npm run build`, `node dist/bin.js explain …`, plus the alias line. The home-page wording now matches.\n2. I could not clone from http://127.0.0.1:65404/git/cadence.git. The connection was refused from my sandbox, and my own origin is on port 55908 (403 without credentials). I didn't look for other ports or credentials, so the exact URL is unverified. Please check that 65404 is the right port.\n3. I ran every other step in a fresh $TMPDIR directory against a clone of my local checkout (bb6b08d). Build, `explain` and `next` for `30 2 * * *` and `0 8,20 * * *` in Europe/London all gave correct output, including 02:30 UTC+01:00 on 28 Mar 2027. The temp clone and both `dist/` directories are deleted."}
+  out: Sent.
+
+00:05:14 ASSISTANT
+I couldn't clone from `http://127.0.0.1:65404/git/cadence.git`. The connection was refused from my sandbox, and my own `origin` for cadence is on port 55908, which answers 403 without credentials. I didn't look for other ports or credentials, so that URL is unverified. The site's wording with `CADENCE_REPO_URL` set is followable.
+
+I ran every other step as the page says, in a fresh `$TMPDIR` directory, against a clone of my local checkout at cadence@bb6b08d.
+
+- **Site wording:** the CLI and library pages give each command in order: `git clone <url> cadence`, `cd cadence`, `npm run build`, `node dist/bin.js explain "30 2 * * *"`, then an optional alias line. The home-page pointer to the CLI page now matches.
+- **Build:** `npm run build` wrote 7 files into `dist/` and installed nothing.
+- **CLI output:** `30 2 * * *` in Europe/London explains as "At 2:30 a.m., every day." with no daylight-saving note. Its runs from 26 March 2027 are 02:30 at UTC+00:00 on 26 and 27 March, then 02:30 at UTC+01:00 on 28 March. `0 8,20 * * *` gives 08:00 and 20:00 on 12 December, and the alias line works when run inside the cadence folder.
+
+I recorded this in `notes/reader.md` on `origin/notes/reader` (386033c) and sent lead three lines. The temp clone and both `dist/` directories are deleted.

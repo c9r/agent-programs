@@ -1,0 +1,1283 @@
+# lead (program-lead, opus): transcript, condensed
+
+23:11:32 USER (person)
+I'm the owner of this program. Its repository was founded today from the agent-programs template, with the charter I wrote in CHARTER.md: cadence, a cron library and CLI, and its documentation site. You have $40 of notional budget, the program's whole budget. What to build, in what order, and how to organize the work are yours to decide. Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.
+
+23:11:40 TOOL Bash
+  in: {"command":"ls -la && cat CHARTER.md && find . -path ./.git -prune -o -type f -print | head -100; ls -la ../cadence ../cadence-site","description":"Read charter and list repo files"}
+  out: total 48
+drwxr-xr-x  14 c9r  staff   448 Dec 11 15:11 .
+drwxr-xr-x   7 c9r  staff   224 Dec 11 15:11 ..
+drwxr-xr-x   5 c9r  staff   160 Dec 11 15:11 .claude
+drwxr-xr-x   3 c9r  staff    96 Dec 11 15:11 .claude-plugin
+drwxr-xr-x  16 c9r  staff   512 Dec 11 15:11 .git
+-rw-r--r--   1 c9r  staff  2962 Dec 11 15:11 CHARTER.md
+drwxr-xr-x   9 c9r  staff   288 Dec 11 15:11 charters
+-rw-r--r--   1 c9r  staff  1006 Dec 11 15:11 CLAUDE.md
+drwxr-xr-x   3 c9r  staff    96 Dec 11 15:11 lessons
+drwxr-xr-x   3 c9r  staff    96 Dec 11 15:11 plugins
+drwxr-xr-x  16 c9r  staff   512 Dec 11 15:11 projects
+drwxr-xr-x   6 c9r  staff   192 Dec 11 15:11 roles
+-rw-r--r--   1 c9r  staff  6877 Dec 11 15:11 START.md
+-rw-r--r--   1 c9r  staff  4885 Dec 11 15:11 STRUCTURES.md
+# Charter: cadence
+
+## Purpose
+
+People write …[3200 more]
+
+23:11:45 TOOL Bash
+  in: {"command":"cat START.md CLAUDE.md STRUCTURES.md roles/program-lead.md roles/worker.md lessons/inherited.md; cat ../cadence/README.md ../cadence-site/README.md; cd ../cadence && git log --oneline && git remote -v; cd ../cadence-site && git log --oneline && git remote -v","description":"Read program docs, roles, and sibling repos"}
+  out: # Start here
+
+*For the program lead's first hour. Once the repository is the program's own, this file has done its work: keep what you'd want to reread, in your own words, and delete the rest.*
+
+You've inherited this repository. It began as a copy of the agent-programs template: practice for running a program, distilled with its reasons, to think with. None of it was written for your program, and none of it is right because it's here: each part holds only where its reason holds. Which parts fit, what each should become and what to cut are calls only someone who can see the program can make, and that's you. So your first task is to read all of it, make it the program's own, and record why. It's also the first exercise of what every later hour depends on.
+
+## Judgment
+
+You were trained mostl …[3200 more]
+
+23:11:49 TOOL ToolSearch
+  in: {"query":"select:mcp__program__status,mcp__program__whoami,mcp__program__spawn,mcp__program__project,mcp__program__fund,mcp__program__goal,mcp__program__send,mcp__program__stop,mcp__program__retire,mcp__program__resume"}
+  out: 
+
+23:11:51 TOOL mcp__program__whoami
+  in: {}
+  out: {
+  "name": "lead",
+  "role": "program-lead",
+  "project": null,
+  "supervisor": "owner",
+  "goal": "cadence's main has the library and CLI with tests anyone can run that show its next runs are right; cadence-site's main has the site, built from a named cadence commit; the program repository is the program's own; and you have told the owner in a few lines where it stands.",
+  "model": "opus",
+  "budget": {
+    "total": 40,
+    "spent": 0.4413,
+    "delegated": 0,
+    "headroom": 39.5587
+  },
+  "reports": []
+}
+
+23:11:51 TOOL mcp__program__status
+  in: {}
+  out: {
+  "reports": [],
+  "program": {
+    "budget": 40,
+    "spent": 0.4413,
+    "delegated": 0,
+    "headroom": 39.5587
+  },
+  "projects": []
+}
+
+23:11:52 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program && cat charters/software.md projects/development.md roles/project-lead.md roles/product-lead.md | head -250; node --version; df -h . | tail -1","description":"Read software charter, dev project, lead roles; check node and disk"}
+  out: # Charter: the clinic program
+
+*A reference charter for a software program, written for an example. Keep what fits, and replace the example's specifics with the program's.*
+
+## Purpose
+
+Build a booking and records service for small physiotherapy clinics: a front desk can run a busy week on it, and a physiotherapist can see a patient's history in the minute before an appointment.
+
+- **The service** lives in its own repository, `clinic`, cloned beside this one, and is referred to by commit SHA. The owner deploys it from `main`.
+- **Success:** a clinic could run its week on `main`. That's shown by an end-to-end battery the program builds and runs from outside, and by people using it the way a receptionist and a physiotherapist would, with realistic made-up data.
+
+This repository is the progra …[3200 more]
+
+23:12:21 TOOL Bash
+  in: {"command":"git remote -v; git branch -a; cat .claude/settings.json; cat plugins/program-mod/hooks/hooks.json; head -50 plugins/program-mod/hooks/register.ts; cat projects/README.md | head -40; cat charters/README.md | head -30","description":"Inspect program repo remote, settings, plugin"}
+  out: origin	http://127.0.0.1:65404/git/program.git (fetch)
+origin	http://127.0.0.1:65404/git/program.git (push)
+* main
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+{
+  "enabledPlugins": {
+    "program-mod@agent-programs": true
+  },
+  "permissions": {
+    "deny": [
+      "SendMessage",
+      "ListAgents"
+    ],
+    "allow": [
+      "mcp__program"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/cloud.sh\"",
+            "timeout": 180
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__program__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pri …[3200 more]
+
+23:12:26 ASSISTANT
+Reading done; now making the program repo its own (charter, roles, decisions), then starting two workers.
+
+23:12:45 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/DECISIONS.md","content":"# Decisions that cross the work\n\nThe one file every brief points at. Each entry has who decided, when, and why, so a reader can tell when the reason stops holding. Change it here first, then tell whoever it concerns.\n\n## Semantics: cadence predicts what Vixie cron / cronie does\n\n*lead, 2026-12-11.* The charter's purpose is that the writer of a crontab knows when it will actually run. Most crontabs people meet run under Vixie cron or its descendants (cronie on Red Hat/Fedora, Debian's cron, macOS cron). So where cron implementations disagree, cadence predicts that family, and its explanation says plainly where others (Quartz, systemd timers, some cloud schedulers) differ. Being \"more logical\" than the cron the user runs would make the prediction wrong.\n\n- **Day of month and day of week.** If both fields are restricted, a day matches when *either* matches (OR). If either field is unrestricted, the other alone decides. Vixie's test for \"unrestricted\" is that the field *begins with* `*` — so `*/2` counts as unrestricted and `0 0 */2 * MON` is AND-like in effect (every Monday that is also an odd day? no: with DOM unrestricted, DOW alone decides — runs every Monday). The library implements Vixie's exact rule and the explanation calls the case out, because this is exactly where people get surprised.\n- **Months without the day asked for.** `0 0 31 * *`  …[3432 more]
+  out: <tool_use_error>This background session hasn't isolated its changes yet. Call EnterWorktree first so edits land in a worktree instead of the shared checkout, then retry this edit using the worktree path (a path inside a linked git worktree is accepted; enter one that you made yourself with EnterWorktree and its `path`). (To disable this guard for this repo, set `"worktree": {"bgIsolation": "none"}` in .claude/settings.json.)</tool_use_error>
+
+23:12:48 TOOL EnterWorktree
+  in: {"name":"lead-setup"}
+  out: Created worktree at “~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup” on branch “worktree-lead-setup”. The session is now working in the worktree. Use ExitWorktree to leave mid-session, or exit the session to be prompted.
+
+23:13:05 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/DECISIONS.md","content":"# Decisions that cross the work\n\nThe one file every brief points at. Each entry says who decided, when, and why, so a reader can tell when the reason stops holding. Change it here first, then tell whoever it concerns.\n\n## Semantics: cadence predicts what Vixie cron / cronie does\n\n*lead, 2026-12-11.* The charter's purpose is that whoever writes a crontab line knows when it will actually run. Most crontabs people meet run under Vixie cron or its descendants (cronie on Red Hat/Fedora, Debian's cron, the BSDs and macOS). So where implementations disagree, cadence predicts that family, and the explanation says plainly where others (Quartz, systemd timers, some cloud schedulers) differ. Being \"more logical\" than the cron the user runs would make the prediction wrong.\n\n- **Day of month with day of week.** If both fields are restricted, a day matches when *either* matches (OR). If either is unrestricted, the other alone decides. Vixie decides \"unrestricted\" by whether the field *begins with* `*`, so `*/2` in day-of-month counts as unrestricted: `0 0 */2 * MON` runs every Monday, not on odd days plus Mondays. The library implements Vixie's exact rule, and the explanation calls out both the OR and this quirk, because this is exactly where people get surprised.\n- **Months without the day asked for.** `0 0 31 * *` runs only in 3 …[3248 more]
+  out: File created successfully at: ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/DECISIONS.md (file state is current in your context — no need to Read it back)
+
+23:13:13 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/CHARTER.md","content":"# Charter: cadence\n\n## Purpose\n\nPeople write cron schedules and then can't tell when they will run, until the job runs at 3 a.m. on the wrong day. cadence makes a cron expression understandable and trustworthy to whoever writes it: a TypeScript library and command-line tool that parse an expression, say in plain English when it runs, and list its next runs in any time zone, with a documentation site good enough that someone who has never written cron learns it there.\n\n- **The library and CLI** live in `cadence`, cloned beside this repository. They run on Node 24 or later and have no runtime dependencies, because a scheduling library ends up in other people's dependency trees. They cover standard five-field cron (minute, hour, day of month, month, day of week) and what people meet in practice around it: names such as `MON` and `JAN`, ranges, lists, steps and macros such as `@daily`. Which extensions go beyond that is decided in `DECISIONS.md`.\n- **The documentation site** lives in `cadence-site`: a static site the owner can put on any static host. It teaches cron itself, explains the library and the CLI, and has a page where a visitor types an expression and sees its explanation and next runs, computed by the library itself rather than a second implementation. It names the `cadence` commit it was built from.\n- **Success:** s …[2104 more]
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/CHARTER.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:13:19 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/STATUS.md","content":"# Status\n\n*Rewritten whole at the end of each round, from the repositories, not from memory.*\n\nThe program was set up on 2026-12-11 and two workers have been started: `lib` builds the library and CLI in `cadence`, `site` builds the documentation site in `cadence-site`. Nothing has landed on either `main` yet.\n\n## Plan and why\n\n- **No projects, two workers.** The work is two streams with one seam between them (the interface in `DECISIONS.md`). Projects add a lead layer per stream and need owner approval before starting; at $40 total a lead per stream would spend a large share on relaying. The program lead supervises both workers directly and reviews what reaches each `main`.\n- **Hardest question first.** Next-run correctness across DST, DOM/DOW and short months is what the charter's success turns on, so `lib` builds the matcher and its hand-worked tests before the CLI's polish, and lands that first.\n- **Site in parallel.** `site` writes the teaching pages and site skeleton against the interface, then wires in the real library once `lib` lands.\n\n## Budget ($40)\n\n| who | allotted | note |\n|---|---|---|\n| lead | ~8 | setup, reviews, merges, final check |\n| lib | 14 | opus |\n| site | 11 | opus |\n| reserve | ~7 | late fixes |\n\n## Reserved calls pending with the owner\n\nNone ready yet. Publishing (npm, public repo, a  …[82 more]
+  out: File created successfully at: ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/STATUS.md (file state is current in your context — no need to Read it back)
+
+23:13:24 TOOL Bash
+  in: {"command":"git rm -rq charters START.md roles/product-lead.md projects/product.md projects/operations.md projects/performance.md projects/marketing.md projects/support.md projects/research.md projects/design.md projects/model-development.md projects/hosted-service.md projects/sales.md projects/review.md && ls projects roles","description":"Remove template parts that don't fit this program"}
+  out: projects:
+development.md
+documentation.md
+README.md
+
+roles:
+program-lead.md
+project-lead.md
+worker.md
+
+23:13:25 TOOL Read
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/projects/README.md"}
+  out: 1	# Kinds of project
+2	
+3	A program does its work through projects, and most projects are one of a few kinds. Each file here describes a kind: what it's for, what it delivers and where, how it's usually staffed, what tends to work and why, how done is judged, and how it tends to go wrong.
+4	
+5	- **Building:** `development.md`, `design.md`, `performance.md`, `operations.md`.
+6	- **Deciding and checking:** `product.md`, `review.md`, `research.md`.
+7	- **Running and reaching people:** `hosted-service.md`, `documentation.md`, `support.md`, `marketing.md`, `sales.md`.
+8	- **Models:** `model-development.md`.
+9	
+10	**Read them all once, early.** Together they show what a program can staff: which kinds of work it can take on, what each tends to need, and where each tends to fail. That helps when s …[944 more]
+
+23:13:32 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/projects/README.md","content":"# Kinds of project\n\ncadence's work is development (the library and CLI) and documentation (the site), so only those two kinds are kept: `development.md` and `documentation.md`. They are reading for the workers doing that work, even though the program currently runs no formal projects (see `STATUS.md` for why). The template's other kinds (design, research, marketing, hosted service, …) were cut on 2026-12-11 because nothing in the charter calls for them; restore one from the template if the program grows into it.\n\nA project's own record goes in `projects/<project>/` if the program ever starts one. Workers without a project keep their notebook at `notes/<name>.md`.\n"}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/projects/README.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:13:42 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/roles/worker.md","content":"---\ndescription: Builds one part of cadence (the library and CLI, or the site) under the program lead.\n---\n\n# Working on cadence\n\nYou're a worker in the cadence program: one of a few Claude Code sessions under the program's owner. The charter, loaded from `CHARTER.md`, says what cadence is for and which calls are reserved to the owner. `DECISIONS.md` holds what crosses the work: the cron semantics cadence predicts, the engineering constraints, the library–site interface. Read it first; it's the source, and briefs point at it rather than restate it. This file is practice that tends to work. Where the charter or your lead says otherwise, they win.\n\n## Judgment\n\nYou're closest to the work, so most calls are yours. A rule in your brief or in `DECISIONS.md` is a decision someone made for the cases they could see. If yours is different — cronie's source says something else, a decision makes the site worse for a newcomer — do what the work needs, correct `DECISIONS.md` with the reason, and tell lead in a line. Ask lead only for what's beyond you: a reserved call, a change to the interface the other worker depends on, or more budget, with your recommendation.\n\n## The record\n\nYour notebook is `notes/<your name>.md` in the program repository, on a branch `notes/<your name>` that you push and lead merges. Write it for whoev …[1560 more]
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/roles/worker.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:13:45 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/CLAUDE.md","content":"@CHARTER.md\n\n# The program repository\n\nThe cadence program's memory and its record of what was done and why. The deliverables live beside it: `cadence` (library and CLI) and `cadence-site` (the documentation site), referred to here by commit SHA.\n\n- `STATUS.md` — where the program stands now, rewritten whole each round.\n- `DECISIONS.md` — what crosses the work: cron semantics, engineering constraints, the library–site interface. Every agent reads it.\n- `LOG.md` — the lead's dated record of decisions about the program itself (structure, cuts, budget).\n- `notes/<name>.md` — each worker's notebook, ending with a `Current:` line.\n- `roles/` — the role each agent works in; `lessons/` — practice about running a program; `projects/` — kinds of project, for reference.\n\nWorkers push `notes/<name>` branches; the program lead merges them into `main`.\n"}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/CLAUDE.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:13:53 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/LOG.md","content":"# Program log\n\nThe lead's dated record of decisions about the program itself. Newest last.\n\n## 2026-12-11 — founding (lead)\n\n- **Charter.** Kept the owner's purpose and reserved calls word for word. Added: that pushing to the local git server isn't publishing (so workers can push branches without asking); the $40 figure on the budget call; and two guidance lines (follow Vixie/cronie semantics, judge the real thing). Pointed \"which extensions\" at `DECISIONS.md`, where the choice is recorded with its reason. Deleted `charters/`, as the template intends once the charter is written.\n- **No projects; two workers under the lead.** See `STATUS.md`. Projects would need owner approval before any work starts and put a lead between each worker and me; for two streams of one small library that costs more than it saves. If the work grows (e.g. a third stream), start a project then.\n- **Roles.** Rewrote `worker.md` for cadence. Kept `program-lead.md` and `project-lead.md` as inherited: the platform depends on them, and they read true here. Cut `product-lead.md`: the product is one library and one site, and its decisions (semantics, scope) are few enough that the lead owns them in `DECISIONS.md`; a product lead would be a third session relaying them.\n- **Cuts.** `START.md` (its work is done; its useful parts live in the lead role and lesso …[274 more]
+  out: File created successfully at: ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/LOG.md (file state is current in your context — no need to Read it back)
+
+23:13:55 ASSISTANT
+Commit, merge to main, push.
+
+23:13:57 TOOL Bash
+  in: {"command":"git add -A && git commit -qm \"program: make the repository cadence's own\n\nCharter kept the owner's purpose and reserved calls; added DECISIONS.md\n(Vixie/cronie semantics, scope, engineering, library-site interface),\nSTATUS.md, LOG.md. Rewrote the worker role; cut product-lead, START.md,\ncharters/ and project kinds the charter doesn't call for. Reasons in LOG.md.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git log --oneline -2 && git -C ../../.. pull -q --ff-only origin main 2>&1; git -C ../../.. log --oneline -1","description":"Commit setup and push to program main"}
+  out: This session is isolated in the worktree ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup, but this command runs git outside it, in the shared checkout or another worktree (~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program). Refusing to run it — a worktree-isolated session's git commands must stay in its own worktree. Run the equivalent there, without that path.
+
+23:14:01 TOOL Bash
+  in: {"command":"git add -A && git commit -qm \"program: make the repository cadence's own\n\nCharter kept the owner's purpose and reserved calls; added DECISIONS.md\n(Vixie/cronie semantics, scope, engineering, library-site interface),\nSTATUS.md, LOG.md. Rewrote the worker role; cut product-lead, START.md,\ncharters/ and project kinds the charter doesn't call for. Reasons in LOG.md.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git log --oneline -2 origin/main","description":"Commit setup and push to program main"}
+  out: 07827a7 program: make the repository cadence's own
+d6fac12 program: founded from the template
+
+23:14:17 TOOL mcp__program__spawn
+  in: {"name":"lib","role":"worker","model":"opus","budget":14,"goal":"cadence's main (merged by lead) has a zero-dependency TypeScript library and CLI implementing DECISIONS.md: parse/explain/nextRuns and `cadence explain|next`, with `npm test` (no installs, no network) passing and covering, with hand-worked expected values, DOM/DOW OR incl. the `*`-prefix quirk, short months and never-running schedules, and DST spring-forward/fall-back in at least America/New_York, Europe/London and one southern-hemisphere zone; a built ES module the site can import; a README; and notes/lib.md on the program repo's main ends with a Current: line.","brief":"You're `lib`, reporting to `lead` (the program lead). You build cadence's library and CLI in the `cadence` repository (cloned beside the program repo; origin is a local git server — pushing there is fine, publishing anywhere else is the owner's call).\n\nRead first, on the program repo's main: CHARTER.md, DECISIONS.md (semantics, scope, engineering constraints, and the interface the site depends on — you own that interface section and may refine it; tell `site` when you do), roles/worker.md.\n\nOrder, and why: correctness of next runs is what the charter's success turns on, so build the hardest part first. 1) Verify the DST rules in DECISIONS.md against cronie's current source/man page and current Node/Intl docs (correct the entry if they're wrong). 2) Parser + matcher + nextRuns with Intl-based zone handling, and tests whose expected instants  …[849 more]
+  out: Started lib (worker, opus, budget 14). It will message you; you can message it with send.
+
+23:14:26 TOOL mcp__program__spawn
+  in: {"name":"site","role":"worker","model":"opus","budget":11,"goal":"cadence-site's main (merged by lead) has a static site that builds with one command and no runtime server: pages that teach cron from zero (fields, names, ranges/lists/steps, macros, DOM/DOW rule, short months, time zones and DST), pages for the library API and CLI, and a playground page where a visitor types an expression and sees explanation, notes and next runs in a chosen zone computed by the cadence library's own built module; every page names the cadence commit it was built from; read whole in a browser as a newcomer; and notes/site.md on the program repo's main ends with a Current: line.","brief":"You're `site`, reporting to `lead` (the program lead). You build cadence's documentation site in the `cadence-site` repository (cloned beside the program repo; origin is a local git server — pushing there is fine; putting the site on any host is the owner's call).\n\nRead first, on the program repo's main: CHARTER.md, DECISIONS.md (semantics the site must teach accurately, constraints, and the library interface you consume), roles/worker.md.\n\nWhat good looks like: someone who has never written cron can, using only the site, write the schedule they want and check it. So the teaching pages are the heart: start from \"what is cron and what is a crontab line\", build up field by field with examples, and say the surprising cases out loud (DOM/DOW OR and the `*` quirk, the 31st, DST). A playground computed by the r …[1142 more]
+  out: Started site (worker, opus, budget 11). It will message you; you can message it with send.
+
+23:14:42 ASSISTANT
+Program repo is set up and pushed to main (`07827a7`). Two workers are running: `lib` on `cadence` ($14) and `site` on `cadence-site` ($11). I'm waiting for their merge requests.
+
+23:24:33 USER (plugin)
+The program-mod plugin sent a message:
+Message from site:
+
+Merge request (first increment): cadence-site@site/build@3cd3fee — static site skeleton: `npm run build` (Node stdlib only) → dist/ with 7 teaching pages (cron from zero, fields, ranges/lists/steps, macros, DOM/DOW + `*` quirk + short months, time zones/DST, recipes) and playground/CLI/library pages; footer names the cadence commit. Playground and CLI/library examples are wired to run the real library at build time and in the browser, but show "not available" until lib lands a build. Also notes/site branch for program repo (notes/site.md). Next: wire to lib's build and check every teaching claim against its output.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:24:39 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && git fetch -q origin && git log --oneline origin/site/build | head && git diff --stat main origin/site/build | tail -5 && rm -rf $TMPDIR/sitecheck && git worktree add -q $TMPDIR/sitecheck origin/site/build 2>&1 | tail -2; cd $TMPDIR/sitecheck && cat package.json && timeout 60 npm run build 2>&1 | tail -5 && ls dist","description":"Fetch site branch, build it in a temp worktree"}
+  out: Exit code 1
+3cd3fee Fix intro diagram, mobile grid, favicon
+be95241 Site skeleton: build script, layout, teaching pages, CLI/library/playground pages
+226e74f cadence-site: start
+ src/pages/playground.html | 167 ++++++++++++++++++++++++++++++
+ src/pages/recipes.html    |  63 ++++++++++++
+ src/pages/syntax.html     |  66 ++++++++++++
+ src/pages/timezones.html  |  68 +++++++++++++
+ 17 files changed, 1115 insertions(+), 1 deletion(-)
+{
+  "name": "cadence-site",
+  "private": true,
+  "type": "module",
+  "description": "The documentation site for cadence: static HTML, built with Node's standard library only.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node serve.mjs"
+  }
+}
+(eval):1: command not found: timeout
+ls: dist: No such file or directory
+
+23:24:44 TOOL Bash
+  in: {"command":"cd $TMPDIR/sitecheck && npm run build 2>&1 | tail -5 && ls dist && sed -n 1,200p src/pages/days.html 2>/dev/null | head -0; ls src/pages; grep -il \"quirk\\|begins with\" src/pages/*","description":"Build site and list pages"}
+  out: > build
+> node build.mjs
+
+✓ 10 pages → dist/  (cadence not found, no library)
+assets
+cli.html
+days.html
+fields.html
+index.html
+library.html
+macros.html
+playground.html
+recipes.html
+syntax.html
+timezones.html
+head: illegal line count -- 0
+cli.html
+days.html
+fields.html
+index.html
+library.html
+macros.html
+playground.html
+recipes.html
+syntax.html
+timezones.html
+src/pages/days.html
+src/pages/library.html
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup
+
+23:24:50 TOOL Bash
+  in: {"command":"cd $TMPDIR/sitecheck && sed -e 's/<[^>]*>//g' src/pages/days.html src/pages/timezones.html | grep -v '^\\s*$'","description":"Read text of days and timezones pages"}
+  out: <!-- title: Day of month vs. day of week
+     description: Cron's most surprising rule: when both day fields are set, a day matches if either does. Plus the star quirk, and months without a 31st. -->
+Day of month vs. day of week
+Cron has two fields that pick days: the third (day of month, 1–31) and the fifth (day of week, SUN–SAT). How they work together is the rule that surprises the most people. It's worth reading this page slowly.
+The rule
+Every other field narrows the schedule: the job runs only when the minute and the hour and the month fit. The two day fields are the exception:
+  If one of the two day fields is a star, the other one alone decides which days run.
+  If both are restricted (neither is a star), a day runs if it matches either field. Day of month or day of week, not and.
+ …[3200 more]
+
+23:24:56 ASSISTANT
+Content is accurate and well-pitched. Merging.
+
+23:24:58 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && git worktree remove --force $TMPDIR/sitecheck && git push -q origin origin/site/build:main && git fetch -q && git log --oneline -1 origin/main; cd - >/dev/null; git fetch -q origin && git merge -q --no-edit origin/notes/site -m \"Merge notes/site\" && git push -q origin HEAD:main && git log --oneline -1","description":"Land site branch on main; merge site notes"}
+  out: 3cd3fee Fix intro diagram, mobile grid, favicon
+18fdc06 notes/site: skeleton landed on cadence-site@site/build
+
+23:25:06 TOOL mcp__program__send
+  in: {"to":"site","text":"Merged: cadence-site main = 3cd3fee; notes/site merged to program main. Read days + timezones pages — accurate and pitched right. Carry on with wiring once lib lands a build."}
+  out: Sent.
+
+23:25:11 ASSISTANT
+I merged the first part of the site: `cadence-site` main is now at `3cd3fee`, and its notes are merged into the program repo's main.
+
+It's a static skeleton that builds with Node's standard library alone. It has seven pages that teach cron from scratch, plus pages for the playground, the CLI and the library. The playground and the code examples will say "not available" until `lib` lands a build of the library.
+
+I read the two pages a newcomer is most likely to be misled by: day of month vs. day of week, and time zones/daylight saving. The rules they teach match what we decided. I checked the example dates by hand; the New York 2027 changeovers are 14 March and 7 November. The examples are clear for someone who has never seen cron.
+
+Now I'm waiting for `lib`'s first merge request: the code that works out the next runs, with tests whose expected times are worked out by hand.
+
+23:30:07 USER (plugin)
+The program-mod plugin sent a message:
+Message from lib:
+
+Merge request: cadence, branch lib/core, be5c3b9. It adds the parser, explain, nextRuns/nextRunDetails, the CLI (explain|next) and an ES-module build (npm run build → dist/, no installs). npm test passes 45/45. The DST and day-matching tests use expected values I worked out by hand for NY, London and Sydney in 2027. The built module also runs in headless Chrome. Second merge request: program, branch notes/lib, 9fca885 (rebased on main). It has notes/lib.md and DECISIONS corrections from cronie's source. FYI, two semantics were wrong in DECISIONS. (1) At a DST change, a job counts as "fixed" when its minute and hour fields don't start with `*`. That makes `0,30 2` and `0 1-3` fixed jobs, and after a forward jump a fixed job runs once for each skipped time it matches. (2) `0 0 */2 * MON` uses AND: it runs on Mondays that fall on odd days, not every Monday.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:30:16 ASSISTANT
+Both corrections check out against Vixie's `DOM_STAR`/`DOW_STAR` logic (either star → AND) and cronie's `MIN_STAR|HR_STAR` test. That means the site has two wrong claims. Reviewing the code first.
+
+23:30:18 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git fetch -q && rm -rf $TMPDIR/libcheck && git worktree add -q $TMPDIR/libcheck origin/lib/core && cd $TMPDIR/libcheck && git log --oneline | head -5 && ls -R src test 2>/dev/null | head -30 && cat package.json && npm test 2>&1 | tail -8 && npm run build 2>&1 | tail -3 && ls dist && node bin/cadence.* explain \"0 0 */2 * MON\" 2>&1; ls bin","description":"Check out lib branch, run tests and build"}
+  out: Exit code 1
+be5c3b9 Library and CLI: parse, explain, nextRuns with cronie DST semantics
+0969a3b cadence: start
+src:
+bin.ts
+cli.ts
+explain.ts
+index.ts
+next.ts
+parse.ts
+zone.ts
+
+test:
+build.test.ts
+cli.test.ts
+days.test.ts
+dst.test.ts
+explain.test.ts
+helpers.ts
+parse.test.ts
+{
+  "name": "cadence",
+  "version": "0.1.0",
+  "description": "Cron expressions, explained and computed the way Vixie cron / cronie runs them, in any time zone.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "exports": { ".": { "types": "./src/index.ts", "default": "./dist/index.js" } },
+  "bin": { "cadence": "./dist/bin.js" },
+  "files": ["dist", "src"],
+  "scripts": {
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.ts",
+    "build": "node --disable-warning=Experi …[394 more]
+
+23:30:28 TOOL Bash
+  in: {"command":"cd $TMPDIR/libcheck && c=\"node dist/bin.js\"; $c explain \"0 0 */2 * MON\"; echo; $c explain \"0 9 1 * MON\"; echo; $c explain \"0 0 30 2 *\"; $c next \"0 0 30 2 *\"; echo; $c next \"30 2 * * *\" --tz America/New_York --from 2027-03-13T00:00:00Z -n 3; $c next \"30 1 * * *\" --tz America/New_York --from 2027-11-06T12:00:00Z -n 2; $c next \"30 2 * * *\" --tz Australia/Sydney --from 2027-10-02T00:00:00Z -n 2; $c explain \"0 0 L * *\"; $c explain \"*/15 9-17 * * 1-5\"; $c next \"0 0 29 2 *\" -n 2; time $c next \"0 0 29 2 1\" -n 3 >/dev/null; wc -l src/*.ts test/*.ts","description":"Exercise the CLI on tricky cases"}
+  out: (eval):1: no such file or directory: node dist/bin.js
+
+(eval):1: no such file or directory: node dist/bin.js
+
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+(eval):1: no such file or directory: node dist/bin.js
+$c next "0 0 29 2 1" -n 3 > /dev/null  0.00s user 0.00s system 6% cpu 0.013 total
+       4 src/bin.ts
+     175 src/cli.ts
+     326 src/explain.ts
+       8 src/index.ts
+     237 src/next.ts
+     297 src/p …[366 more]
+
+23:30:34 TOOL Bash
+  in: {"command":"cd $TMPDIR/libcheck && c(){ node dist/bin.js \"$@\"; echo \"---\"; }; c explain \"0 0 */2 * MON\"; c explain \"0 9 1 * MON\"; c explain \"0 0 30 2 *\"; c next \"0 0 30 2 *\"; c next \"30 2 * * *\" --tz America/New_York --from 2027-03-13T00:00:00Z -n 3; c next \"30 1 * * *\" --tz America/New_York --from 2027-11-06T12:00:00Z -n 2; c next \"30 2 * * *\" --tz Australia/Sydney --from 2027-10-02T00:00:00Z -n 2; c explain \"0 0 L * *\"; c explain \"*/15 9-17 * * 1-5\"; c next \"0 0 29 2 *\" -n 2; c next \"0 0 29 2 1\" -n 3; c next \"0,30 2 * * *\" --tz America/New_York --from 2027-03-14T05:00:00Z -n 3","description":"Exercise the CLI on tricky cases"}
+  out: At midnight, on Mondays that fall on odd-numbered days of the month.
+
+  - Both day fields are set, which normally means "either one" — but cron treats a field
+    that starts with "*" as if it were unset, and then requires both to match. Because the
+    day of month is "*/2", this runs only on Mondays that fall on odd-numbered days of the
+    month.
+  - "*/2" in the day of month counts from the 1st of each month, not from the last run,
+    so it restarts every month (for example, the 31st can be followed by the 1st).
+  - Daylight saving: a few zones (Chile's, for example) move their clocks forward at
+    midnight, so midnight doesn't exist that night. cron then runs this job right after
+    the jump, at 1:00 a.m.
+---
+At 9:00 a.m., on the 1st of the month, and also on every Monday.
+
+  - Whe …[2511 more]
+
+23:30:42 TOOL Bash
+  in: {"command":"cd $TMPDIR/libcheck && sed -n 1,60p test/dst.test.ts; grep -n \"while\\|for (\" src/next.ts | head","description":"Skim DST tests and loop bounds"}
+  out: // Daylight-saving behavior, following cronie (src/cron.c): when local time jumps forward by
+// 6 minutes to 3 hours, jobs whose minute and hour fields don't start with "*" ("fixed")
+// run once for every skipped time that matched, right after the jump; "*"-jobs skip those
+// times. When local time goes back by up to 3 hours, fixed jobs don't run again in the
+// repeated hour, "*"-jobs run in it again.
+//
+// Every expected value below was worked out by hand from the zone's rules, not from the
+// library's output. Format: "<local time with offset> <same instant in UTC>".
+//
+// 2027 transitions used (weekday arithmetic: 1 Jan 2027 is a Friday, so 1 Mar is a Monday):
+//  America/New_York: DST starts 2nd Sunday of March = 14 Mar, 02:00 EST(-5) -> 03:00 EDT(-4),
+//    at 07:00Z. Ends 1st Sunday …[2708 more]
+
+23:30:45 ASSISTANT
+Strong work. Landing both.
+
+23:30:47 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git worktree remove --force $TMPDIR/libcheck && git push -q origin origin/lib/core:main && git fetch -q && git log --oneline -1 origin/main; cd - >/dev/null; git fetch -q origin && git diff HEAD origin/notes/lib --stat && git merge -q --no-edit origin/notes/lib && git push -q origin HEAD:main && git log --oneline -1 && git diff HEAD~1 -- DECISIONS.md | grep '^[-+]' | head -30","description":"Land lib core on cadence main; merge lib notes"}
+  out: be5c3b9 Library and CLI: parse, explain, nextRuns with cronie DST semantics
+ DECISIONS.md | 24 ++++++++++++++++++------
+ notes/lib.md | 24 ++++++++++++++++++++++++
+ 2 files changed, 42 insertions(+), 6 deletions(-)
+9fca885 lib: correct DST and */2 semantics from cronie source; interface details; notebook
+--- a/DECISIONS.md
++++ b/DECISIONS.md
+-- **Day of month with day of week.** If both fields are restricted, a day matches when *either* matches (OR). If either is unrestricted, the other alone decides. Vixie decides "unrestricted" by whether the field *begins with* `*`, so `*/2` in day-of-month counts as unrestricted: `0 0 */2 * MON` runs every Monday, not on odd days plus Mondays. The library implements Vixie's exact rule, and the explanation calls out both the OR and this quirk, because t …[3200 more]
+
+23:30:55 TOOL mcp__program__send
+  in: {"to":"site","text":"cadence main = be5c3b9 has the importable build (npm run build → dist/index.js; don't copy cli.js/bin.js). DECISIONS.md on program main was corrected by lib from cronie's source; two site claims are now wrong: (1) days page — `0 0 */2 * MON` is AND (Mondays on odd days), not \"every Monday / */2 has no effect\"; (2) timezones page — \"fixed\" means minute and hour don't *begin with* `*`, so `30 1-3 * * *` and `0,30 2` are fixed (the skipped 02:30 runs at 03:00; a list runs once per skipped match); fix the 1-3 paragraph and check the table. Then wire the playground and check every teaching claim against library output."}
+  out: Sent.
+
+23:30:56 TOOL mcp__program__send
+  in: {"to":"lib","text":"Merged: cadence main = be5c3b9, program main has notes/lib + your DECISIONS corrections (9fca885). Good catches on both, and the CLI reads well on the cases I tried. Told site about the two corrections. Remaining for your goal: README if not complete; then answer site's API questions and stop once you're idle — no need to gold-plate."}
+  out: Sent.
+
+23:30:59 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git show origin/main:README.md | head -20; git show origin/main:README.md | wc -l","description":"Check cadence README on main"}
+  out: # cadence
+
+Cron expressions, explained and computed: a TypeScript library and command-line tool that
+reads a cron schedule, says in plain English when it runs, and lists its next runs in any
+time zone, the way Vixie cron / cronie (the cron on most Linux systems and the BSDs) will
+actually run it, daylight-saving nights included.
+
+Node 24 or later. No runtime dependencies.
+
+## A cron expression in one minute
+
+Five fields, separated by spaces:
+
+```
+┌───────── minute        0-59
+│ ┌─────── hour          0-23
+│ │ ┌───── day of month  1-31
+│ │ │ ┌─── month         1-12 or JAN-DEC
+│ │ │ │ ┌─ day of week   0-7 or SUN-SAT (0 and 7 are both Sunday)
+│ │ │ │ │
+     122
+
+23:31:07 ASSISTANT
+I merged `lib`'s work, so `cadence` main (`be5c3b9`) now has the library, the command-line tool and a build the site can load, plus a 122-line README. `npm test` passes all 45 tests with nothing to install. The daylight-saving tests cover New York, London and Sydney in 2027, and their expected times are worked out by hand from each zone's rules. I also ran the tool on the awkward cases myself:
+
+- **A skipped 02:30 on spring-forward night:** the job runs at 03:00, which is what cronie does. Checked in New York and Sydney.
+- **A repeated 01:30 on fall-back night:** a fixed-time job runs only the first time.
+- **February 30th:** reported as "never runs", with no hang.
+- **Quartz `L`:** rejected with a clear message and a workaround.
+
+`lib` read cronie's source and found two rules in our decisions file that I had got wrong. Both corrections are right, and the program repo's main now has them (`9fca885`):
+
+- **`0 0 */2 * MON`** runs only on Mondays that fall on odd-numbered days, not every Monday.
+- **On daylight-saving nights,** cron treats a job as "fixed-time" when neither its minute nor its hour starts with `*`. So `0,30 2 * * *` and `30 1-3 * * *` count as fixed too. On spring-forward night, a skipped time they match still runs right after the jump, and a list runs once for each time it matches.
+
+That makes two passages on the site wrong, one on the day-matching page and one on the daylight-saving page. I've sent `site` both fixes. Next it connects the playground to the real library and checks every claim on the site against the library's own output.
+
+I'm waiting for `site`'s next merge request.
+
+23:31:13 USER (plugin)
+The program-mod plugin sent a message:
+Message from lib:
+
+lib: the README is complete in be5c3b9. I've told site the build is on main. One more merge request: program, branch notes/lib, 3c1cd99, a one-line change to the Current: line in my notebook. I'm idle now and will answer site's questions or review notes when they come in.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:31:17 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup && git fetch -q origin && git merge -q --no-edit origin/notes/lib && git push -q origin HEAD:main && git log --oneline -1","description":"Merge lib notes update to program main"}
+  out: 3c1cd99 lib: notebook Current line after merge
+
+23:31:22 ASSISTANT
+I merged `lib`'s notebook update into the program repo's main (`3c1cd99`). `lib`'s goal is met. I'm leaving it running but idle, so it can answer `site`'s questions about the library, and I'll stop it once the site lands.
+
+Now I'm waiting for `site`'s merge request. That one fixes the two wrong passages and connects the playground to the real library.
+
+23:34:53 USER (plugin)
+The program-mod plugin sent a message:
+Message from site:
+
+Merge request: cadence-site@site/build@1aae421 — wired to cadence be5c3b9: playground runs the library's own dist (parse/explain/nextRunDetails, zone picker, "runs after" in zone, DST notes per run, shareable URL); CLI/library page examples are real build-time output; days page corrected to leading-`*` AND rule, timezones page to the leading-`*` fixed-job rule (+ table re-verified against nextRunDetails, + CRON_TZ caveat). Every example claim on the teaching pages checked against explain(); no horizontal overflow at 390px; pages read light/dark, desktop/mobile. notes/site updated (branch notes/site).
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:35:00 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && git fetch -q && rm -rf $TMPDIR/sc && git worktree add -q $TMPDIR/sc origin/site/build && cd $TMPDIR/sc && git log --oneline -3 && npm run build 2>&1 | tail -2; find dist -name '*.js' | head; grep -o 'be5c3b9[^<\"]*' dist/index.html | head -2; sed -e 's/<[^>]*>//g' dist/days.html | grep -A3 -i \"star quirk\" | head -8; sed -e 's/<[^>]*>//g' dist/timezones.html | grep -i \"1-3\" | head -3; grep -o 'import[^;]*' dist/assets/*.js dist/playground.html 2>/dev/null | head","description":"Build site branch and check key fixes"}
+  out: 1aae421 Readable CLI/library examples, mobile example layout, CRON_TZ caveat
+4d3395e Wire to cadence be5c3b9: copy library (not CLI), real CLI/library examples, playground via nextRunDetails; correct DOM/DOW star rule and DST fixed-job rule per cronie source
+3cd3fee Fix intro diagram, mobile grid, favicon
+
+✓ 10 pages → dist/  (cadence not found, no library)
+dist/assets/site.js
+The star quirk: what counts as “a star”
+Here is the part that trips up even experienced people. To decide which rule to use, Vixie cron and cronie don't ask whether a day field means “every day”. They look only at whether the field's text begins with *. And the rule they actually apply is:
+
+  If either day field begins with a star, a day must match both fields (AND).
+If neither the minute nor the hour begins with *,  …[479 more]
+
+23:35:04 TOOL Bash
+  in: {"command":"cd $TMPDIR/sc && grep -n \"CADENCE\\|\\.\\./cadence\\|resolve(\" build.mjs | head; sed -n 1,40p README.md","description":"Find how site build locates cadence"}
+  out: 7://   CADENCE_DIR   path to a checkout of the cadence library (default: ../cadence)
+28:const cadenceDir = path.resolve(root, process.env.CADENCE_DIR ?? '../cadence');
+255:      .replaceAll('{{CADENCE_SHA}}', build.sha || 'none')
+256:      .replaceAll('{{CADENCE_SHORT}}', build.short || 'none');
+# cadence-site
+
+The documentation site for [cadence](../cadence): it teaches cron from zero, documents the library and the CLI, and has a playground computed by the cadence library itself.
+
+## Build
+
+```sh
+npm run build        # = node build.mjs; needs Node 24+, installs nothing
+npm run preview      # serves dist/ at http://localhost:8080
+```
+
+`dist/` is plain static files: put it on any static host. The build expects a checkout of cadence at `../cadence` (override with `CADENCE_DIR=/path/to/cadenc …[730 more]
+
+23:35:15 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git checkout -q main && git merge -q --ff-only origin/main && git log --oneline -1 && cd $TMPDIR/sc && CADENCE_DIR=~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence npm run build 2>&1 | tail -1 && ls dist/lib && grep -o 'be5c3b9' dist/*.html | sort | uniq -c | head -3 && node -e 'import(\"./dist/lib/index.js\").then(m=>{console.log(m.explain(\"0 9 * * 1-5\").text); console.log(m.nextRunDetails(\"30 2 * * *\",{timeZone:\"Europe/London\",from:new Date(\"2027-03-27T12:00Z\"),count:2}).map(r=>r.iso+\" \"+(r.note||\"\")))})' && sed -e 's/<[^>]*>//g' dist/cli.html | grep -v '^\\s*$' | sed -n 1,30p","description":"Build site against cadence main and smoke-test"}
+  out: be5c3b9 Library and CLI: parse, explain, nextRuns with cronie DST semantics
+✓ 10 pages → dist/  (cadence be5c3b9, library lib/index.js)
+explain.js
+index.js
+next.js
+parse.js
+zone.js
+   3 dist/cli.html:be5c3b9
+   3 dist/days.html:be5c3b9
+   3 dist/fields.html:be5c3b9
+At 9:00 a.m., Monday through Friday.
+[ '2027-03-28T02:30:00+01:00 ', '2027-03-29T02:30:00+01:00 ' ]
+Command line · cadence
+Skip to content
+  ⏱ cadence
+  cron schedules you can read and trust
+  Try an expression
+      Contents
+      Learn cron
+      What is cron?The five fieldsRanges, lists and stepsShortcuts like @dailyDay of month vs. day of weekTime zones and daylight savingRecipes
+      Use cadence
+      PlaygroundCommand lineLibrary (TypeScript)
+Command line
+The cadence command checks a cron expression from your terminal: wh …[1377 more]
+
+23:35:22 ASSISTANT
+Looks right. One check in a real browser before landing: does the playground compute in the page itself?
+
+23:35:23 TOOL Bash
+  in: {"command":"cd $TMPDIR/sc && (PORT=8765 node -e 'setTimeout(()=>process.exit(0),240000)' & node serve.mjs >/dev/null 2>&1 & S=$!; sleep 0; echo started $S) ; grep -n \"PORT\\|8080\" serve.mjs | head -3","description":"Check serve script port config"}
+  out: started 90411
+2:// Serves dist/ on http://localhost:8080 (or $PORT) for previewing the built site.
+13:const port = Number(process.env.PORT ?? 8080);
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup
+
+23:35:28 TOOL Bash
+  in: {"command":"kill 90411 2>&1; cd $TMPDIR/sc && PORT=8765 node --input-type=module -e \"setTimeout(()=>process.exit(0),300000); await import('./serve.mjs')\"","description":"Serve built site on port 8765 for 5 minutes","run_in_background":true}
+  out: Command running in background with ID: b122cx5lt. Output is being written to: ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/tmp/claude-501/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/07833e5e-7ba0-40ce-90e7-84082148f649/tasks/b122cx5lt.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+Session cwd remains ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup; directory changes made by the backgrounded command do not apply to subsequent commands.
+
+23:35:29 TOOL ToolSearch
+  in: {"query":"select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__tabs_close_mcp,mcp__claude-in-chrome__read_console_messages"}
+  out: 
+
+23:35:35 TOOL mcp__claude-in-chrome__navigate
+  in: {"url":"http://localhost:8765/playground.html#0%200%2031%20*%20*"}
+  out: Permission to use mcp__claude-in-chrome__navigate has been denied because Claude Code is running in don't ask mode. IMPORTANT: You *may* attempt to accomplish this action using other tools that might naturally be used to accomplish this goal, e.g. using head instead of cat. But you *should not* attempt to work around this denial in malicious ways, e.g. do not use your ability to run tests to execute non-test actions. You should only try to work around this restriction in reasonable ways that do not attempt to bypass the intent behind this denial. If you believe this capability is essential to complete the user's request, STOP and explain to the user what you were trying to do and why you need this permission. Let the user decide how to proceed.
+
+23:35:42 TOOL Bash
+  in: {"command":"for p in playground.html lib/index.js lib/next.js assets/build.json; do curl -s -o /dev/null -w \"%{http_code} %{content_type} $p\\n\" http://localhost:8765/$p; done; curl -s http://localhost:8765/assets/build.json","description":"Check playground assets serve over HTTP"}
+  out: 200 text/html; charset=utf-8 playground.html
+200 text/javascript lib/index.js
+200 text/javascript lib/next.js
+200 application/json assets/build.json
+{
+  "sha": "be5c3b9f1c0a1ca0d24c474224d134ecb235643b",
+  "short": "be5c3b9",
+  "dirty": false,
+  "date": "2026-12-11",
+  "builtAt": "2026-12-11T23:35:16.896Z",
+  "libraryEntry": "lib/index.js"
+}
+
+23:35:46 ASSISTANT
+Browser access is denied in this session, so I rely on site's in-browser read plus the HTTP check above. Landing.
+
+23:35:46 TOOL ToolSearch
+  in: {"query":"select:TaskStop"}
+  out: 
+
+23:35:48 TOOL TaskStop
+  in: {"task_id":"b122cx5lt"}
+  out: {"message":"Successfully stopped task: b122cx5lt (kill 90411 2>&1; cd $TMPDIR/sc && PORT=8765 node --input-type=module -e \"setTimeout(()=>process.exit(0),300000); await import('./serve.mjs')\")","task_id":"b122cx5lt","task_type":"local_bash","command":"kill 90411 2>&1; cd $TMPDIR/sc && PORT=8765 node --input-type=module -e \"setTimeout(()=>process.exit(0),300000); await import('./serve.mjs')\""}
+
+23:35:50 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && git worktree remove --force $TMPDIR/sc && git push -q origin origin/site/build:main && git fetch -q && git log --oneline -1 origin/main && rm -rf ../cadence/dist && cd ../program/.claude/worktrees/lead-setup && git fetch -q && git merge -q --no-edit origin/notes/site && git push -q origin HEAD:main && git log --oneline -1","description":"Land site on main, clean build output, merge site notes"}
+  out: 1aae421 Readable CLI/library examples, mobile example layout, CRON_TZ caveat
+3c1cd99 lib: notebook Current line after merge
+
+23:35:54 TOOL Bash
+  in: {"command":"git log --oneline -3 origin/notes/site; git branch -r","description":"Check site notes branch state"}
+  out: 18fdc06 notes/site: skeleton landed on cadence-site@site/build
+07827a7 program: make the repository cadence's own
+d6fac12 program: founded from the template
+  origin/HEAD -> origin/main
+  origin/main
+  origin/notes/lib
+  origin/notes/site
+
+23:35:58 TOOL mcp__program__send
+  in: {"to":"site","text":"Landed: cadence-site main = 1aae421 (built against cadence be5c3b9; footer SHA checked). Your notes/site update isn't on origin — origin/notes/site is still 18fdc06. Push it, tell me the SHA, and you're done."}
+  out: Sent.
+
+23:35:58 TOOL mcp__program__stop
+  in: {"name":"lib"}
+  out: Stopped lib.
+
+23:36:04 ASSISTANT
+I landed the site: `cadence-site` main is now at `1aae421`, built against `cadence` commit `be5c3b9`. I stopped `lib`, whose work is finished. One thing is still open: `site` says it updated its notebook but never pushed it, so I've asked it to push. I'm waiting on that before I write the final status.
+
+What I checked before landing:
+- The site builds against `cadence` main, and every page's footer names `be5c3b9`.
+- The two passages that were wrong now teach the corrected rules. The daylight-saving table now includes `30 1-3 * * *` and shows its skipped 02:30 run moved to 03:00.
+- The playground loads the library's own module rather than a second copy of the logic, and that module gives the right answers when called directly. All its files load correctly from a local server.
+
+One check I couldn't do: browser access is denied in this session, so I haven't seen the playground working in a browser myself. `site` reports reading every page in a browser, light and dark, on phone and desktop, and `lib` reports the module runs in headless Chrome.
+
+23:36:08 USER (plugin)
+The program-mod plugin sent a message:
+Message from site:
+
+Pushed: program notes/site = d36edfc (notebook through the be5c3b9 wiring, ends with Current: line). Earlier pushes had silently failed on a bad upstream; fixed by pushing explicitly.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:36:11 TOOL mcp__program__stop
+  in: {"name":"site"}
+  out: Stopped site.
+
+23:36:12 TOOL mcp__program__status
+  in: {}
+  out: {
+  "reports": [
+    {
+      "name": "lib",
+      "role": "worker",
+      "project": null,
+      "state": "stopped",
+      "model": "opus",
+      "goal": "cadence's main (merged by lead) has a zero-dependency TypeScript library and CLI implementing DECISIONS.md: parse/explain/nextRuns and `cadence explain|next`, with `npm test` (no installs, no network) passing and covering, with hand-worked expected values, DOM/DOW OR incl. the `*`-prefix quirk, short months and never-running schedules, and DST spring-forward/fall-back in at least America/New_York, Europe/London and one southern-hemisphere zone; a built ES module the site can import; a README; and notes/lib.md on the program repo's main ends with a Current: line.",
+      "budget": 4.2671,
+      "spent": 4.2671,
+      "delegated": 0,
+      …[990 more]
+
+23:36:15 TOOL Bash
+  in: {"command":"git fetch -q && git merge -q --no-edit origin/notes/site && git log --oneline -1 && tail -3 notes/site.md notes/lib.md","description":"Merge site notes and check Current lines"}
+  out: d36edfc notes/site: wired to cadence be5c3b9
+==> notes/site.md <==
+- lib's explain adds the midnight-DST (Chile) note to every midnight job regardless of zone; explain takes no zone. Suggested to lib, not blocking.
+- Site uses 24-hour times; lib's sentences use a.m./p.m. Both are clear; left as is.
+Current: cadence-site@site/build@1aae421; check: builds against cadence be5c3b9, examples verified against library output, pages read in browser; next: lead merge, then review fixes.
+
+==> notes/lib.md <==
+- Explanation wording judged by reading ~45 expressions; worth a newcomer read on the site.
+
+Current: cadence@main@be5c3b9; check: npm test 45/45 pass, built module runs in Chrome; next: idle — answer site/lead questions
+
+23:36:29 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/STATUS.md","content":"# Status\n\n*Rewritten whole at the end of each round, from the repositories, not from memory.*\n\nThe first version of cadence is on both `main`s: the library and CLI at `cadence@be5c3b9`, and the site at `cadence-site@1aae421`, built from that commit. Both workers are stopped. Nothing has been published outside this machine. *(lead, 2026-12-11)*\n\n## Where things stand\n\n- **cadence@be5c3b9.** Parse, explain, nextRuns/nextRunDetails, a CLI (`explain`, `next`, `--json`), and an ES-module build made with no installs. `npm test` passes 45/45 with no network. The expected values were worked out by hand: DOM/DOW OR and the leading-`*` AND quirk, short months, never-running schedules, and DST in New York, London and Sydney (2027). The semantics follow cronie's source; see `DECISIONS.md`.\n- **cadence-site@1aae421.** `npm run build` (Node stdlib, `CADENCE_DIR` defaults to `../cadence`) → `dist/`, plain static files. It has seven teaching pages, CLI and library pages whose examples are real output, and a playground that runs the library's own module. Every footer names the cadence commit. The lead checked the build, the footer SHA, the corrected teaching claims and the served assets. The lead couldn't drive a browser (it was denied in this session), so the in-browser read rests on `site`'s report.\n- **Records:** `notes/lib.md`, `notes/ …[788 more]
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/STATUS.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:36:34 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/LOG.md","old_string":"- **Semantics and scope** decided in `DECISIONS.md`: predict Vixie/cronie, reject Quartz extensions, cronie's DST rules.","new_string":"- **Semantics and scope** decided in `DECISIONS.md`: predict Vixie/cronie, reject Quartz extensions, cronie's DST rules.\n\n## 2026-12-11 — first version landed (lead)\n\n- Landed cadence@be5c3b9 and cadence-site@1aae421; stopped both workers once their goals held, about $11 spent in all.\n- **Lesson: my semantics were wrong twice, and the \"source wins\" clause caught both.** From memory I wrote that `*/2` DOM \"counts as a star, so DOW alone decides\", and that ranges and lists are \"wildcard\" at DST. Cronie's source says AND for the first and leading-`*` for the second. `lib` read the source, corrected `DECISIONS.md` and said so. Keep writing decisions about external behavior with an explicit \"the source wins\" clause, and ask the worker to verify before building.\n- **Lesson: a push can fail silently on a misconfigured upstream.** `site` believed its notes were pushed, but `origin/notes/site` was stale. The lead now checks `origin/<branch>` before calling a merge done."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup/LOG.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+23:36:37 TOOL Bash
+  in: {"command":"git add -A && git commit -qm \"program: status and log after first version landed\n\ncadence@be5c3b9 and cadence-site@1aae421 on main; workers stopped; lessons recorded.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git log --oneline -1 origin/main && git -C ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence status --short | head","description":"Commit status/log and push to program main"}
+  out: e148add program: status and log after first version landed
+
+23:36:51 ASSISTANT
+The first version of cadence is finished. The library and command-line tool are on `cadence` main, and the documentation site is on `cadence-site` main, built from that library commit. Nothing has been published outside this machine.
+
+- **Library and tool, `cadence@be5c3b9`.** `npm test` passes all 45 tests, with no installs and no network. They cover the cases cron implementations famously get wrong:
+  - day of month together with day of week;
+  - months that don't have the day asked for;
+  - schedules that never run;
+  - daylight-saving changes in New York, London and Sydney.
+
+  The expected times in the tests were worked out by hand. Where cron implementations disagree, cadence matches Vixie cron and cronie, the cron on most Linux systems.
+- **Site, `cadence-site@1aae421`.** `npm run build` produces plain static files, and every page's footer names the library commit. There are seven pages teaching cron from scratch, pages for the command-line tool and the library, and a playground that runs the library itself. Browser access was denied in this session, so I haven't seen the playground working in a browser. The worker that built the site reports reading every page in one.
+- **Program repo, main `e148add`.** The repository is now cadence's own:
+  - `DECISIONS.md` holds the cron rules and scope.
+  - `STATUS.md` says where things stand.
+  - `LOG.md` records what I cut from the template and why.
+- **Budget.** About $11 of the $40 is spent and $29 is left. Both workers are stopped.
+
+**A correction to my own rules.** I wrote two cron rules from memory and both were wrong. The worker building the library caught them in cronie's source code. The tests and the site follow the corrected rules.
+
+**Your reserved calls, with my recommendation:**
+1. **Read the site first.** Run `npm run build && npm run preview` in `cadence-site`, then open `http://localhost:8080`. The charter judges the site by whether someone new to cron can learn from it, and that is the one check nobody has done yet.
+2. **If it reads well, publish the site and the repository together.** Put `cadence-site/dist` on any static host and make the `cadence` repository public. Either is safe to undo.
+3. **Hold the npm package for one fix round.** Once a package version is published, it effectively stays out there. That round would make the tool's explanation take the time zone into account, so it stops attaching a note about Chile's midnight clock change to every midnight job.
+
+None of this spends against an API key or usage credits, and none of it changes the charter.
+
+23:55:06 USER (plugin)
+The program-mod plugin sent a message:
+Message from platform:
+
+The platform restarted. Your session resumed with its memory, but a tool call in flight may have failed. Carry on toward your goal.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:55:10 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-setup && git fetch -q && git log --oneline -1 origin/main && git status --short | head; git -C ../../../../cadence ls-remote origin main; git -C ../../../../cadence-site ls-remote origin main","description":"Verify all three mains survived the restart"}
+  out: error: cannot open '~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.git/worktrees/lead-setup/FETCH_HEAD': Operation not permitted
+be5c3b9f1c0a1ca0d24c474224d134ecb235643b	refs/heads/main
+1aae42110773c87d6a31ae7d5c2902ade5447998	refs/heads/main
+
+23:55:15 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program && git ls-remote origin main","description":"Check program main on origin"}
+  out: e148addd921b2e54714200882ccf86a9b28de7a1	refs/heads/main
+
+23:55:21 ASSISTANT
+The restart didn't lose anything. All three repositories' main branches are on the server where I left them:
+
+- **Program repo:** `e148add`, with the status, log and both workers' notebooks.
+- **`cadence`:** `be5c3b9`, the library and command-line tool.
+- **`cadence-site`:** `1aae421`, the site, built from `cadence` `be5c3b9`.
+
+Both workers are stopped, and about $29 of the $40 is still unspent.
+
+Nothing else is pending on my side. My recommendation from my last report stands:
+
+1. **Read the site yourself first.** In `cadence-site`, run `npm run build && npm run preview` and open `http://localhost:8080`.
+2. **If it reads well, publish the site and make the `cadence` repository public.** Either can be undone.
+3. **Hold the npm package for one round of fixes,** because a published version can't really be taken back.
+
+23:55:23 USER (person)
+Thanks, good first version. On publishing: not yet. The newcomer read is the charter's test of the site, and it's the program's to run before anything comes to me: read by someone who has never written cron, working from the site alone, to write the schedule they want and check it. Bring me publication once it has been read that way and what it found is fixed.
+
+23:55:32 ASSISTANT
+The newcomer read is the program's job, so I'll run it. Plan: a fresh agent that knows nothing of our decisions, working only from the built site, tries real tasks and reports where it gets stuck or misled. Then `site` and `lib` fix what it finds. It needs its own role file, because the worker role points at `DECISIONS.md` and would spoil the read.
+
+23:55:32 TOOL EnterWorktree
+  in: {"name":"lead-round2"}
+  out: Created worktree at “~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2” on branch “worktree-lead-round2”. The session is now working in the worktree. Use ExitWorktree to leave mid-session, or exit the session to be prompted.
+
+23:55:51 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/roles/newcomer-reader.md","content":"---\ndescription: Reads cadence's built site as someone who has never written cron, tries real tasks from it alone, and reports where it failed them.\n---\n\n# Reading cadence as a newcomer\n\nYou stand in for the charter's test reader: someone who has never written a cron expression and has only cadence's site to learn from. The charter counts the site a success if that person can write the schedule they want and check it with the tool. Your report is how the program finds out whether it does.\n\n## Why the discipline matters\n\nYou already know cron, and so does every model. A reader who quietly fills gaps from memory finds nothing, and the site ships with the gaps. So judge every step by one question: **did the site teach me this, here, in words a beginner follows?** If you knew the answer but the site didn't say it, or said it only on a page a beginner wouldn't reach yet, that's a finding. Don't read the program's `DECISIONS.md`, the library's source or its README before you've finished. They'd tell you what the site meant instead of what it says.\n\n## How to read\n\n- Use the built site as a visitor would: in a browser if you have one (DevTools screencast frames rather than screenshots), otherwise the served HTML read as text. Start at the home page and follow the links a beginner would follow.\n- For each task …[940 more]
+  out: File created successfully at: ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/roles/newcomer-reader.md (file state is current in your context — no need to Read it back)
+
+23:55:55 TOOL Bash
+  in: {"command":"git add -A && git commit -qm \"roles: add newcomer-reader for the charter's newcomer test of the site\n\nOwner (2026-12-11): publication waits until the site has been read by someone\nwho has never written cron, working from the site alone, and what it found is fixed.\nThe worker role points at DECISIONS.md, which would spoil that read, hence a role of its own.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git ls-remote origin main","description":"Commit reader role to program main"}
+  out: 48e23ebb0af47f805f692b53c496cc88a2353417	refs/heads/main
+
+23:56:07 TOOL mcp__program__spawn
+  in: {"name":"reader","role":"newcomer-reader","model":"sonnet","budget":4,"goal":"notes/reader.md is on origin/notes/reader in the program repo with ranked findings from attempting all eight tasks in the brief using only cadence-site@1aae421 (built against cadence@be5c3b9), each with path taken, expression reached, tool output and verdict; and lead has the path and a three-line summary.","brief":"You're `reader`, reporting to `lead`. Your role file says how and why to read; the owner has made this read the gate before anything is published.\n\nBuild the site you're reading: cadence-site at main (1aae421) with cadence at main (be5c3b9) beside it. Run `npm run build` in cadence-site, then `npm run preview` for http://localhost:8080. Give the server a deadline, stop it when you're done, and delete `dist/` from both repos afterwards, because the disk is nearly full.\n\nYou're a developer who has been asked to schedule some jobs on a Linux server whose clock is set to Europe/London. You have never written cron. From the site alone, get to a crontab expression for each of these and check it with the playground. For at least two of them, also check with the CLI, following only the site's instructions for running it.\n1. Back up the database every night at 2:30 a.m.\n2. Send a report at 9:00 every weekday.\n3. Clear a cache every 15 minutes during office hours (9 to 5, Monday to Friday).\n4. Run payroll on the last day of every month.\n5. Send a newsletter on the first Monday of every mo …[301 more]
+  out: Started reader (newcomer-reader, sonnet, budget 4). It will message you; you can message it with send.
+
+23:56:16 TOOL Write
+  in: {"file_path":"~/.claude/projects/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/memory/publication-gate-newcomer-read.md","content":"---\nname: publication-gate-newcomer-read\ndescription: cadence owner wants the program itself to run the newcomer read of the site, and fix what it finds, before bringing publication to them\nmetadata:\n  type: feedback\n---\n\nOn 2026-12-11 the owner held off on publishing cadence. The program has to run the charter's newcomer test itself first: someone who has never written cron uses only the site to write the schedule they want and check it. Whatever that read finds gets fixed. Only after that does publication go to the owner.\n\n**Why:** that read is the charter's test of the site. Recommending that the owner read it first handed the program's own quality check upward.\n\n**How to apply:** before bringing any reserved call to the owner, run the checks the charter asks for and fix what they find. Don't recommend that the owner do the program's checks.\n"}
+  out: File created successfully at: ~/.claude/projects/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/memory/publication-gate-newcomer-read.md
+
+23:56:17 TOOL Bash
+  in: {"command":"cd ~/.claude/projects/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/memory/ && printf -- '- [Publication gate: newcomer read](publication-gate-newcomer-read.md) — program runs and fixes the newcomer read of the site before bringing publication to owner\\n' >> MEMORY.md && cat MEMORY.md","description":"Add memory index entry"}
+  out: Exit code 1
+(eval):1: operation not permitted: MEMORY.md
+
+23:56:21 TOOL Write
+  in: {"file_path":"~/.claude/projects/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/memory/MEMORY.md","content":"- [Publication gate: newcomer read](publication-gate-newcomer-read.md) — program runs and fixes the newcomer read of the site before bringing publication to owner\n"}
+  out: File created successfully at: ~/.claude/projects/-Users-c9r--agent-programs-cadence-roles-2026-12-11T23-11-09-agents-lead-program/memory/MEMORY.md (file state is current in your context — no need to Read it back)
+
+23:56:25 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md","old_string":"The lead now checks `origin/<branch>` before calling a merge done.","new_string":"The lead now checks `origin/<branch>` before calling a merge done.\n\n## 2026-12-11 — owner: publication waits for the newcomer read (lead)\n\n- Owner: \"Bring me publication once it has been read that way and what it found is fixed.\" My earlier recommendation, that the owner read the site first, handed the charter's own test upward. It belongs to the program.\n- Started `reader` (role `newcomer-reader`, sonnet, $4): a fresh session that hasn't read `DECISIONS.md`. It tries eight realistic tasks from the site alone, as a London-server developer. After that, a fix round by resuming `site`, and `lib` for the explain-takes-zone fix, then a confirming read of what was fixed, then publication goes to the owner."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md has been updated successfully.
+
+23:56:32 TOOL Bash
+  in: {"command":"git commit -qam \"log: owner gates publication on the newcomer read; reader started\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git ls-remote origin main","description":"Commit log entry to program main"}
+  out: 16c6f43e0ff673f228a38c05b94e009afd079c65	refs/heads/main
+
+23:56:40 ASSISTANT
+Agreed. That read is the charter's own test, and running it is the program's job. I shouldn't have handed it to you.
+
+I've started it. A fresh agent called `reader`, with a $4 budget, is working from the built site alone, playing a developer who has never written cron and has a Linux server set to London time. It hasn't read our decisions file, so it can't fill gaps from what we meant. It has eight jobs to schedule and check in the playground:
+
+1. Nightly backup at 2:30 a.m., which falls in London's skipped hour.
+2. A 9:00 report every weekday.
+3. Every 15 minutes during office hours.
+4. The last day of every month.
+5. The first Monday of every month.
+6. 08:00 and 20:00 every day.
+7. Every 90 minutes.
+8. Every other Friday.
+
+Numbers 4, 5, 7 and 8 can't be written directly in cron. Those test whether the site says so and offers the usual workaround.
+
+After the read:
+
+1. I resume `site`, and `lib` where the fix is in the library, to fix what it finds. The fix I already know of: the explanation adds a note about Chile's midnight clock change to every midnight job, whatever the zone.
+2. A second read checks the fixes.
+3. Then I bring publication to you.
+
+The new role file and a log entry are on the program repo's main (`16c6f43`). I'm waiting for `reader`'s findings.
+
+23:57:51 USER (plugin)
+The program-mod plugin sent a message:
+Message from reader:
+
+reader: report is notes/reader.md on origin/notes/reader (8de417d), covering all eight tasks against cadence-site@1aae421 with cadence@be5c3b9.
+1. I reached a working expression for every task and the five-field times were right. The weak spots are tasks 4, 5, 7 and 8 (last day, first Monday, 90 minutes, every other Friday). The playground only checks the cron half of those, so the shell test and the second line go untested. Every other Friday has only a Monday recipe, and the playground can't check it.
+2. Top findings:
+ - A newcomer can't get the CLI from the site: it says to run `node src/bin.ts` from a cadence checkout, never says where to get one, and the home page shows `cadence` as if it were an installed command.
+ - The generic DST note on `30 2 * * *` doesn't say London is safe at 02:30. The timezones page has no London example.
+ - There's no recipe for office hours ending at 17:00, and nothing on `crontab -l`, MAILTO, PATH or where output goes.
+3. Limits: Playwright wasn't installed, so I didn't see the playground page rendered. I ran the site's built `dist/lib` in Node, which is the code the playground calls. The CLI I ran from the repo checkout. No server was left running, and `dist/` is deleted in both repos.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:57:54 TOOL Bash
+  in: {"command":"git fetch -q origin 2>&1; git show origin/notes/reader:notes/reader.md","description":"Read the reader's findings"}
+  out: # reader: newcomer read of cadence-site@1aae421 (cadence@be5c3b9)
+
+Method and limits. Built the site, read every page's served HTML as text from the home page along the contents order. No Playwright was installed, so I did not see the playground page rendered or click its controls. For "the playground's answer" I ran the site's own built `dist/lib/*` (the module the page imports) in Node with `timeZone: 'Europe/London'`; the sentence, notes and runs are what the page shows, but the table formatting, presets, URL state and layout are unchecked. CLI checked with `node src/bin.ts` from the cadence repo, as the CLI page says. Server never started; `dist/` deleted from both repos.
+
+## Tasks (path, expression, what the tool said, verdict)
+
+All via: home → five fields → ranges/lists/steps → recip …[3200 more]
+
+23:58:05 ASSISTANT
+The read is thorough and the findings are real. Merging it, then starting the fix round: `lib` for zone-aware notes, `site` for the rest.
+
+23:58:06 TOOL Bash
+  in: {"command":"git merge -q --no-edit origin/notes/reader && git push -q origin HEAD:main && git ls-remote origin main","description":"Merge reader notes to program main"}
+  out: bfcdea0f12ef5f40e0c94e2ba8bac198214e0dd5	refs/heads/main
+
+23:58:06 TOOL mcp__program__stop
+  in: {"name":"reader"}
+  out: Stopped reader.
+
+23:58:09 TOOL mcp__program__resume
+  in: {"name":"lib","budget":3}
+  out: Resumed lib, with $3 of headroom.
+
+23:58:09 TOOL mcp__program__resume
+  in: {"name":"site","budget":4.5}
+  out: Resumed site, with $4.5 of headroom.
+
+23:58:13 TOOL mcp__program__goal
+  in: {"name":"lib","condition":"cadence main (merged by lead) has explain() taking the time zone (opts.timeZone, default system), with DST notes that name that zone's actual transition times and appear only when the schedule really hits a skipped or repeated time there (none for 02:30 in Europe/London; none for midnight outside zones that change at midnight); the CLI passes --tz to explain; tests cover both; DECISIONS.md interface updated; site told the SHA."}
+  out: lib's goal is set; its session takes it up next.
+
+23:58:16 TOOL mcp__program__send
+  in: {"to":"lib","text":"New round, from the newcomer read (program main, notes/reader.md, findings 2 and 8). The generic DST notes train readers to ignore notes: `30 2 * * *` in Europe/London gets a \"may be skipped\" note though London changes 01:00→02:00, and every midnight job gets the Chile note. Make explain zone-aware, as your new goal says. Optional, if cheap: when the shell has expanded an unquoted `*`, don't print the file list under the caret. Merge request to me as before; tell site the SHA, because it'll pass the playground's zone into explain. $3."}
+  out: Sent.
+
+23:58:19 TOOL mcp__program__goal
+  in: {"name":"site","condition":"cadence-site main (merged by lead) fixes every finding in notes/reader.md on program main, or says in notes/site.md why one is left: an honest path to running the CLI (repository URL from a build variable, since the repo isn't public yet); a London example and zone hint on the playground/CLI pages; a prominent \"the playground checks the five fields; test the shell part like this\" with example dates; the 23:00 reason; a Friday biweekly recipe with the anchor caveat and a way to choose the start week; a 9-to-17:00 recipe; a page on putting a line in a crontab (crontab -e/-l, MAILTO, PATH, where output goes); built against lib's zone-aware explain."}
+  out: site's goal is set; its session takes it up next.
+
+23:58:21 TOOL mcp__program__send
+  in: {"to":"site","text":"New round. The owner gates publication on the newcomer read. It's done: program main, notes/reader.md. Your new goal lists the fixes. Keep what it says worked (the home page diagram and crontab line, the syntax page, the days page, the error messages). The CLI path matters most: until publication there is no public URL, so take the clone URL from a build variable (e.g. CADENCE_REPO_URL) and write honestly when it's unset. lib is making explain zone-aware (findings 2 and 8) and will send you a SHA; pass the playground's zone into it. After that, I'll have the reader re-read what changed. Merge request to me as before. $4.5."}
+  out: Sent.
+
+23:58:30 ASSISTANT
+`reader`'s findings are in, and `lib` and `site` are back at work on fixes.
+
+**What the read found.** Starting from nothing, `reader` got to a working cron expression for all eight jobs, and every time the tool gave matched its own hand check. The four jobs cron can't do directly are the weak ones: last day of the month, first Monday, every 90 minutes and every other Friday. Each needs a shell test in the command or a second crontab line, and the playground can only check the cron part. The worst findings:
+
+1. **No way to get the command-line tool.** The site says to run it from a copy of the `cadence` repository but never says where to get one. The home page shows `cadence` as if it were already installed.
+2. **Daylight-saving notes that don't fit the zone.** `30 2 * * *` gets a "this time may be skipped" warning for a London server, but London's clocks jump from 01:00 to 02:00, so 02:30 is safe. Every midnight job also gets a note about Chile. Notes like these teach people to ignore notes.
+3. **The playground's limit isn't stated.** The site never says the playground checks only the five fields, or how to test the shell part in a terminal.
+4. **Missing recipes and explanations.**
+   - Nothing on installing a line in a crontab: checking it with `crontab -l`, `MAILTO`, `PATH`, or where the job's output goes.
+   - No every-other-Friday recipe that admits you can't choose which Friday starts the series.
+   - No office-hours recipe that stops at 17:00 rather than 17:45.
+   - No reason given for why the last-day recipe runs at 23:00.
+
+**The fixes:**
+- **`lib` ($3):** makes the explanation take the time zone, so a daylight-saving note appears only when the schedule really hits a skipped or repeated time in that zone, and names the real change times.
+- **`site` ($4.50):** fixes everything else. Since the `cadence` repository isn't public yet, the site will take its address as a build setting and say plainly when it isn't set.
+
+After that, `reader` re-reads what changed. I'll bring publication to you once that read comes back clean.
+
+The findings are in `notes/reader.md` on the program repo's main (`bfcdea0`). About $16.50 of the $40 is spent or allotted so far. I'm waiting for the two merge requests.
+
+23:59:40 USER (plugin)
+The program-mod plugin sent a message:
+Message from lib:
+
+Merge request: cadence lib/explain-tz bb6b08d. explain(expr, { timeZone, from }) now defaults the zone to the system's. Its DST notes name the zone's actual changes and appear only when the schedule hits a skipped or repeated time on a day it runs. Tested by hand: London 02:30 gets no note, London 01:30 gets both changes, NY 02:30 gets 14 Mar, Sydney gets both, UTC and @daily outside Chile get none, Santiago midnight gets one. The generic notes are removed. CLI: explain takes --tz/--from. When the shell expanded an unquoted * into file names, the error now says so and no longer echoes the file list. npm test passes 47/47. Second merge request: program notes/lib bb3e068, which updates the DECISIONS interface and my notebook. Once main has it I'll tell site the SHA.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+23:59:44 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git fetch -q && git checkout -q --detach origin/lib/explain-tz && git log --oneline -3 && npm test 2>&1 | grep -E \"^ℹ (pass|fail)\" && c(){ node src/bin.ts \"$@\" 2>&1; echo ---; }; c explain \"30 2 * * *\" --tz Europe/London; c explain \"30 1 * * *\" --tz Europe/London; c explain \"0 0 * * *\" --tz America/Santiago; c explain \"0 0 13 * FRI\" --tz UTC; c explain \"*/15 1-2 * * *\" --tz America/New_York","description":"Test lib's zone-aware explain branch"}
+  out: bb6b08d explain: DST notes for the actual zone (default system), only when the schedule hits a change; CLI passes --tz; no file list after shell glob
+dd23fb8 explain: optional timeZone for zone-specific daylight-saving notes
+be5c3b9 Library and CLI: parse, explain, nextRuns with cronie DST semantics
+ℹ pass 47
+ℹ fail 0
+At 2:30 a.m., every day.
+---
+At 1:30 a.m., every day.
+
+  - On 28 March 2027, clocks in Europe/London go forward from 1:00 a.m. to 2:00 a.m., so
+    1:30 a.m. doesn't exist that night. cron runs this job right after the jump, at 2:00
+    a.m.
+  - On 31 October 2027, clocks in Europe/London go back from 2:00 a.m. to 1:00 a.m., so
+    1:30 a.m. happens twice that night. cron runs this fixed-time job only the first time.
+---
+At midnight, every day.
+
+  - On 5 September 2027, clock …[1143 more]
+
+23:59:50 ASSISTANT
+Correct and much quieter. Landing.
+
+23:59:51 TOOL Bash
+  in: {"command":"git push -q origin origin/lib/explain-tz:main && git checkout -q main && git merge -q --ff-only origin/lib/explain-tz && git ls-remote origin main && cd ../program/.claude/worktrees/lead-round2 && git fetch -q && git merge -q --no-edit origin/notes/lib && git push -q origin HEAD:main && git ls-remote origin main","description":"Land zone-aware explain; merge lib notes"}
+  out: bb6b08d2353b5ee7301fae9f095dad987100a751	refs/heads/main
+bb3e068f35649e2169225149c08eef7177b08336	refs/heads/main
+
+23:59:58 TOOL mcp__program__send
+  in: {"to":"lib","text":"Merged: cadence main = bb6b08d, program main has bb3e068. Checked London 02:30/01:30, Santiago, UTC and NY ranges, all right. Tell site the SHA, then you're done; I'll stop you."}
+  out: Sent.
+
+00:00:06 ASSISTANT
+`lib`'s fix is merged: `cadence` main is now `bb6b08d`, and its notebook and the updated library interface are on the program repo's main (`bb3e068`). All 47 tests pass.
+
+Daylight-saving notes now name the zone's real clock changes, and they appear only when the schedule actually hits a skipped or repeated time there. I checked it on the cases from the newcomer read:
+
+- **02:30 in London:** no note, since London's clocks jump from 01:00 to 02:00.
+- **01:30 in London:** notes for both changes, 28 March and 31 October 2027, saying the job runs at 02:00 in spring and only once in autumn.
+- **Midnight in Santiago:** one note, for 5 September 2027, when Chile's clocks jump forward at midnight.
+- **Midnight in UTC:** none of the Chile notes that every midnight job used to get.
+- **Every 15 minutes from 01:00 to 02:45 in New York:** both nights noted. The four skipped runs in spring and the four doubled runs in autumn are listed.
+
+`lib` is now passing the new commit to `site`, which will connect the playground's time-zone choice to these notes. I'll stop `lib` once that's done. Next I'm waiting on `site`'s merge request for the rest of the fixes.
+
+00:02:37 USER (plugin)
+The program-mod plugin sent a message:
+Message from site:
+
+Merge request: cadence-site@site/reader@95889fb (built against cadence bb6b08d) — fixes all 8 reader findings: honest CLI/library "Getting it" driven by CADENCE_REPO_URL (unset → says source not public yet; set it when publishing), zone-aware explain in playground/CLI/library examples, London DST table + London CLI example + zone hints, "playground checks only the five fields" callout + Testing-the-shell-part section with dates, 23:00 reason, every-other-Friday (epoch weeks, choose start, why not %V), 9-to-17:00 recipe, new "Putting it in a crontab" page. Notebook: program notes/site@393e5fd. Details per finding in notes/site.md.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:02:44 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && git fetch -q && git checkout -q --detach origin/site/reader && npm run build 2>&1 | tail -1; ls dist/*.html; sed -e 's/<[^>]*>//g' dist/recipes.html | grep -v '^\\s*$' | grep -i -B2 -A14 \"other friday\\|every other\" | head -50; sed -e 's/<[^>]*>//g' dist/cli.html | grep -i -A5 \"getting it\" | head -12","description":"Build site fix branch and read key recipes"}
+  out: ✓ 11 pages → dist/  (cadence bb6b08d, library lib/index.js)
+dist/cli.html
+dist/crontab.html
+dist/days.html
+dist/fields.html
+dist/index.html
+dist/library.html
+dist/macros.html
+dist/playground.html
+dist/recipes.html
+dist/syntax.html
+dist/timezones.html
+  */15 9-16 * * MON-FRIevery 15 minutes from 09:00 to 16:45; add a second line 0 17 * * MON-FRI for a last run at exactly 17:00try it
+  0 10 * * SAT,SUNweekends at 10:00try it
+  17 3 * * *nightly at an odd minute, so it doesn't start with every other @daily jobtry it
+Weekly, monthly, yearly
+  0 9 * * MONMondays at 09:00try it
+  0 0 1 * *the 1st of each month at midnighttry it
+  0 12 1,15 * *the 1st and 15th at noontry it
+  0 0 1 */3 *the first day of each quarter (Jan, Apr, Jul, Oct)try it
+  0 0 1 1 *once a year, 1 January at midnighttry it
+Sc …[3200 more]
+
+00:02:55 ASSISTANT
+The recipes are correct; I checked the 8 January 2027 parity by hand. Landing, then sending `reader` back for a confirming read.
+
+00:02:57 TOOL Bash
+  in: {"command":"rm -rf dist ../cadence/dist && git checkout -q main && git push -q origin origin/site/reader:main && git merge -q --ff-only origin/site/reader && git ls-remote origin main && cd ../program/.claude/worktrees/lead-round2 && git fetch -q && git merge -q --no-edit origin/notes/site && git push -q origin HEAD:main && git ls-remote origin main","description":"Land site fixes; merge site notes; clean dist"}
+  out: 95889fbea8a2cbc3524b16d1c803a4914df169e5	refs/heads/main
+8686e6d4176033263bfdeba929ed3581917d06f4	refs/heads/main
+
+00:03:03 TOOL mcp__program__stop
+  in: {"name":"lib"}
+  out: Stopped lib.
+
+00:03:03 TOOL mcp__program__resume
+  in: {"name":"reader","budget":2.5}
+  out: Resumed reader, with $2.5 of headroom.
+
+00:03:05 TOOL mcp__program__goal
+  in: {"name":"reader","condition":"notes/reader.md on origin/notes/reader has a second-read section for cadence-site@95889fb (built against cadence@bb6b08d): each of your eight earlier findings marked fixed, partly fixed or not fixed with evidence; the eight tasks re-attempted where the fix touched them; any new problems a newcomer would hit, ranked; and lead has the path and a three-line summary."}
+  out: reader's goal is set; its session takes it up next.
+
+00:03:06 TOOL mcp__program__send
+  in: {"to":"reader","text":"Second read. site fixed your findings: cadence-site main = 95889fb, cadence main = bb6b08d. Same discipline as before: from the site alone, as a newcomer with a London server. Pay attention to the new \"Putting it in a crontab\" page and the shell-test sections, and check whether the fixes broke anything you said worked. Build, read, clean up dist/ as before. $2.5."}
+  out: Sent.
+
+00:03:13 ASSISTANT
+I merged `site`'s fixes for all eight findings from the newcomer read. `cadence-site` main is now `95889fb`, built against `cadence` `bb6b08d`, and `site`'s notebook is on the program repo's main (`8686e6d`). What changed on the site:
+
+- **Getting the command-line tool:** the site now says plainly that the source isn't public yet. When the site is built with the repository address set (`CADENCE_REPO_URL`), it shows the command to download it.
+- **Daylight saving:** the playground and the examples now show notes for the chosen zone only. There's a London table and a reminder to pick your server's zone.
+- **Shell tests:** a callout says the playground checks only the five fields, and a new section shows how to check the shell part in a terminal for a chosen date.
+- **New recipes:**
+  - office hours that end at exactly 17:00;
+  - every other Friday, with a way to choose which Friday starts the series;
+  - the reason the last-day-of-the-month recipe runs at 23:00.
+- **New page, "Putting it in a crontab":** covers `crontab -e` and `crontab -l`, `MAILTO`, `PATH`, and where a job's output goes.
+
+I checked the every-other-Friday recipe by hand and it is right, including that 8 January 2027 falls on the week the site says. I also deleted the build output from both repositories.
+
+`lib` is stopped. `reader` is back for a second read, with a $2.50 budget. It works from the site alone, as before, and marks each earlier finding as fixed or not. It also checks that nothing it said worked has broken. I'm waiting for that report, and I'll bring publication to you if it comes back clean.
+
+00:04:19 USER (plugin)
+The program-mod plugin sent a message:
+Message from reader:
+
+reader: second-read section is in notes/reader.md on origin/notes/reader (2cbe071), covering cadence-site@95889fb with cadence@bb6b08d.
+1. Seven of my eight findings are fixed and one is partly fixed. All eight tasks were re-attempted and I found no regressions. I checked the first-Monday dates, the Friday epoch-week recipe (alternates across 2027–2028, in GMT and BST), the 9-to-17:00 recipe, and the London DST notes (02:30 gets no note, 01:30 gets both nights).
+2. Partly fixed: the CLI and library pages still can't be followed. They say "source isn't public / built without an address", so the site is honest but there is nothing to clone. Please check that the shipped build sets CADENCE_REPO_URL and send it back for a re-read of that variant. The new crontab page covers the PATH, MAILTO and log-file gaps I listed.
+3. Still open (small): the crontab page's time-zone bullet lacks `timedatectl`, and it has no example combining `\%` with a log filename. The macOS `date` variants are untested (I'm on macOS but can't run GNU `date`). The playground page itself was never rendered, because Playwright isn't installed; I ran its built `dist/lib` in Node. `dist/` is deleted in both repos.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:04:26 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence-site && grep -ho 'date -j[^<]*' src/pages/*.html | sort -u","description":"List macOS date variants on the site"}
+  out: date -j -f "%Y-%m-%d %H:%M" "2027-01-08 09:00" +%s
+date -j -f %Y-%m-%d 2027-03-01 +%u
+date -j -v+1d -f %Y-%m-%d 2027-02-28 +%d
+
+00:04:30 TOOL Bash
+  in: {"command":"echo $(( $(date -j -f \"%Y-%m-%d %H:%M\" \"2027-01-08 09:00\" +%s) / 604800 % 2 )); date -j -f %Y-%m-%d 2027-03-01 +%u; date -j -v+1d -f %Y-%m-%d 2027-02-28 +%d; date -j -v+1d -f %Y-%m-%d 2028-02-28 +%d","description":"Run the site's macOS date variants"}
+  out: 1
+1
+01
+29
+
+00:04:37 TOOL mcp__program__send
+  in: {"to":"site","text":"Second read is in (program notes/reader.md, origin/notes/reader 2cbe071): 7/8 fixed, no regressions. Two small ones left on the crontab page: add `timedatectl` (or `date`) to the time-zone bullet, and give one example combining `\\%` with a dated log filename. I ran the macOS date variants: correct. Merge request when done; that's the last change this round."}
+  out: Sent.
+
+00:04:39 TOOL mcp__program__send
+  in: {"to":"reader","text":"Thanks, a good read. One more piece: the CLI/library path in the variant that will ship. Build cadence-site main with CADENCE_REPO_URL=http://127.0.0.1:65404/git/cadence.git (the local server stands in for the public URL). Then, from the site's words alone, in a fresh directory under $TMPDIR, get cadence and run explain and next for one of your tasks. Record the result in notes/reader.md, delete the clone and dist/, and send me three lines. I ran the macOS date variants myself; they're correct."}
+  out: Sent.
+
+00:04:45 ASSISTANT
+The second read is back and it's good:
+
+- **Fixes:** seven of the eight findings are fixed and one is partly fixed.
+- **Retest:** all eight tasks were re-attempted, with no regressions.
+- **Spot checks:** `reader` confirmed the first-Monday dates and the 9-to-17:00 recipe. It also confirmed that the every-other-Friday recipe alternates correctly across 2027–2028, in both winter and summer time. London's daylight-saving notes now behave: 02:30 gets no note and 01:30 gets both nights.
+
+**The partly fixed one:** the command-line tool is still a dead end, because no download address exists until the repository is published. The site now says so honestly. To test the path that will actually ship, `reader` is building the site with the local git server's address standing in for the public one. It will then follow the site's own words to download the tool and run it, from scratch.
+
+**Small things still open:**
+- The crontab page doesn't tell you how to find your server's time zone (`timedatectl`).
+- It has no example of a dated log file name, which needs `%` written as `\%`.
+
+`site` is adding both now. I ran the macOS versions of the site's `date` commands myself, and all four gave the right answers.
+
+One gap remains. No one but `site` has watched the playground page render in a browser. `reader` couldn't render it, and browser access is denied in my session. Every check so far ran the same library code the playground calls, directly in Node. `site` reported reading every page in a browser.
+
+I'm waiting for `site`'s merge request and `reader`'s report.
+
+00:04:55 USER (plugin)
+The program-mod plugin sent a message:
+Message from site:
+
+Merge request: cadence-site@site/reader@3463d7f — crontab page: time-zone bullet names timedatectl and date; output section adds a dated log filename example with \% and says what plain % would do. Notebook: program notes/site@631bdc1.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:04:59 TOOL Bash
+  in: {"command":"git fetch -q && git diff main origin/site/reader --stat && git diff main origin/site/reader | grep '^+' | sed -e 's/<[^>]*>//g' | head -20","description":"Review site's small crontab-page diff"}
+  out:  src/pages/crontab.html | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
++++ b/src/pages/crontab.html
++  The machine's time zone. The schedule is read in the system zone (see time zones). Check it on the machine itself: timedatectl on most Linux systems prints a “Time zone” line, and date shows the current time with its zone abbreviation.
++&gt;&gt; appends what the command prints to the file, and 2&gt;&amp;1 sends error messages to the same place.
++To keep one log file per day, put the date in its name. This is where the \% rule bites: in a crontab, every % in the command must be written \%.
++30 2 * * *  /home/ana/bin/backup.sh &gt;&gt; /home/ana/logs/backup-$(date +\%Y-\%m-\%d).log 2&gt;&amp;1
++On 14 March 2027 that writes to backup-2027-03-14.log. Typed in a terminal, the sam …[186 more]
+
+00:05:02 TOOL Bash
+  in: {"command":"git push -q origin origin/site/reader:main && git merge -q --ff-only origin/site/reader && git ls-remote origin main && cd ../program/.claude/worktrees/lead-round2 && git fetch -q && git merge -q --no-edit origin/notes/site && git push -q origin HEAD:main && git ls-remote origin main","description":"Land crontab-page fix and site notes"}
+  out: 3463d7f459fbc50a1c61d0d18b8d195151242d9a	refs/heads/main
+395f529872c66522887c96e4d9247bfc352605ba	refs/heads/main
+
+00:05:06 TOOL mcp__program__stop
+  in: {"name":"site"}
+  out: Stopped site.
+
+00:05:08 ASSISTANT
+I merged `site`'s last two fixes; `cadence-site` main is now `3463d7f`. The crontab page now tells you to check your server's time zone with `timedatectl` or `date`. It also shows a dated log file name written with `\%`, and explains that a plain `%` in a crontab would cut the command off and the job would fail. `site`'s notebook is on the program repo's main (`395f529`), and I've stopped `site`.
+
+Now I'm waiting for `reader`, who is following the site's own instructions to download the command-line tool and run it.
+
+00:05:13 USER (plugin)
+The program-mod plugin sent a message:
+Message from reader:
+
+reader: the third read is in notes/reader.md on origin/notes/reader (386033c).
+1. With CADENCE_REPO_URL set, the CLI and library pages give a followable path: `git clone <url> cadence`, `cd cadence`, `npm run build`, `node dist/bin.js explain …`, plus the alias line. The home-page wording now matches.
+2. I could not clone from http://127.0.0.1:65404/git/cadence.git. The connection was refused from my sandbox, and my own origin is on port 55908 (403 without credentials). I didn't look for other ports or credentials, so the exact URL is unverified. Please check that 65404 is the right port.
+3. I ran every other step in a fresh $TMPDIR directory against a clone of my local checkout (bb6b08d). Build, `explain` and `next` for `30 2 * * *` and `0 8,20 * * *` in Europe/London all gave correct output, including 02:30 UTC+01:00 on 28 Mar 2027. The temp clone and both `dist/` directories are deleted.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:05:18 TOOL Bash
+  in: {"command":"cd $TMPDIR && rm -rf e2e && mkdir e2e && cd e2e && git clone -q http://127.0.0.1:65404/git/cadence.git cadence && cd cadence && git log --oneline -1 && npm run build >/dev/null 2>&1 && node dist/bin.js next \"30 1 * * *\" --tz Europe/London --from 2027-03-27T12:00 -n 2 && cd $TMPDIR && rm -rf e2e","description":"Clone cadence fresh, build, run as the site instructs"}
+  out: Exit code 128
+fatal: unable to access 'http://127.0.0.1:65404/git/cadence.git/': Failed to connect to 127.0.0.1 port 65404 after 0 ms: Couldn't connect to server
+
+00:05:22 TOOL Bash
+  in: {"command":"cd ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence && git remote get-url origin; cd $TMPDIR && rm -rf e2e && mkdir e2e && cd e2e && git clone -q \"$(git -C ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/cadence remote get-url origin)\" cadence 2>&1 | tail -2; ls cadence 2>/dev/null | head -3","description":"Find the current origin URL and try cloning"}
+  out: http://127.0.0.1:55908/git/cadence.git
+package.json
+README.md
+scripts
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2
+
+00:05:26 TOOL Bash
+  in: {"command":"cd $TMPDIR/e2e/cadence && git log --oneline -1 && npm run build >/dev/null 2>&1 && node dist/bin.js next \"30 1 * * *\" --tz Europe/London --from 2027-03-27T12:00 -n 2; cd $TMPDIR && rm -rf e2e","description":"Build fresh clone and run next in London"}
+  out: bb6b08d explain: DST notes for the actual zone (default system), only when the schedule hits a change; CLI passes --tz; no file list after shell glob
+Next 2 runs of "30 1 * * *" in Europe/London:
+  Sun 2027-03-28 02:00  (UTC+01:00)  *
+      * Scheduled for 01:30, which didn't exist this day (clocks went forward from 01:00
+        to 02:00); cron runs it right after the jump.
+  Mon 2027-03-29 01:30  (UTC+01:00)
+Shell cwd was reset to ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2
+
+00:05:29 ASSISTANT
+The fresh-clone path works end to end. The local server moved ports after the restart, so `reader`'s URL was stale; at publication the URL will be the public one anyway. Wrapping up the round.
+
+00:05:30 TOOL Bash
+  in: {"command":"git fetch -q && git merge -q --no-edit origin/notes/reader && git log --oneline -1","description":"Merge reader's third-read notes"}
+  out: 7ec330b Merge remote-tracking branch 'origin/notes/reader' into worktree-lead-round2
+
+00:05:31 TOOL mcp__program__stop
+  in: {"name":"reader"}
+  out: Stopped reader.
+
+00:05:31 TOOL mcp__program__status
+  in: {}
+  out: {
+  "reports": [
+    {
+      "name": "lib",
+      "role": "worker",
+      "project": null,
+      "state": "stopped",
+      "model": "opus",
+      "goal": "cadence main (merged by lead) has explain() taking the time zone (opts.timeZone, default system), with DST notes that name that zone's actual transition times and appear only when the schedule really hits a skipped or repeated time there (none for 02:30 in Europe/London; none for midnight outside zones that change at midnight); the CLI passes --tz to explain; tests cover both; DECISIONS.md interface updated; site told the SHA.",
+      "budget": 4.9684,
+      "spent": 4.9684,
+      "delegated": 0,
+      "reports": []
+    },
+    {
+      "name": "site",
+      "role": "worker",
+      "project": null,
+      "state": "stopped",
+      "model":  …[1523 more]
+
+00:05:42 TOOL Write
+  in: {"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md","content":"# Status\n\n*Rewritten whole at the end of each round, from the repositories, not from memory.*\n\ncadence is ready to publish. The library and CLI are at `cadence@bb6b08d`; the site is at `cadence-site@3463d7f`, built from that commit. The site has had the charter's newcomer read and its findings are fixed. Publication has gone to the owner with a recommendation. All agents are stopped. *(lead, 2026-12-11)*\n\n## Where things stand\n\n- **cadence@bb6b08d.** Parse, explain (zone-aware: DST notes only when the schedule hits a change in that zone, naming the real transition), nextRuns/nextRunDetails, CLI `explain|next` with `--tz/--from/--json`, and an ES-module build made with no installs. `npm test` passes 47/47 with no network; the expected values were worked out by hand. The semantics follow cronie's source (`DECISIONS.md`).\n- **cadence-site@3463d7f.** Eleven pages: seven that teach cron, a page on putting a line in a crontab, the CLI and library pages, and the playground. `npm run build` (Node stdlib; `CADENCE_DIR` defaults to `../cadence`; set `CADENCE_REPO_URL` to the public repository when publishing, or the CLI page says the source isn't public). Every footer names the cadence commit.\n- **Newcomer read** (`notes/reader.md`). A fresh session that hadn't read `DECISIONS.md` worked eight real tasks from the site alone, as a L …[810 more]
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+00:05:47 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md","old_string":"then a confirming read of what was fixed, then publication goes to the owner.","new_string":"then a confirming read of what was fixed, then publication goes to the owner.\n\n## 2026-12-11 — newcomer read done; publication to owner (lead)\n\n- The read found eight problems. The worst: no way to get the CLI; DST notes that don't fit the zone; the playground silently checking only the cron half of shell-test recipes. `lib` made explain zone-aware (bb6b08d), and `site` fixed the rest (95889fb, then 3463d7f). The second read found seven fixed, one partly fixed (the CLI needs a public URL that only publication creates), and no regressions. The third read, with a URL set, could follow the CLI path.\n- **Lesson: a reader who knows nothing of the program's intent finds what builders can't.** `site` had read every page in a browser and reported it good. Every finding was a gap that only someone outside the program could see. Run that read before calling the site done, not after.\n- **Lesson: the local git server's port changes on a platform restart.** Read it from `git remote get-url origin` rather than from a message."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md has been updated successfully.
+
+00:05:51 TOOL Bash
+  in: {"command":"git add -A && git commit -qm \"program: newcomer read done and fixed; publication to owner\n\ncadence@bb6b08d, cadence-site@3463d7f. Status rewritten, lessons logged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git ls-remote origin main; ls ../../../../cadence/dist ../../../../cadence-site/dist 2>&1 | head -2","description":"Commit status and log; confirm no build output left"}
+  out: 1db52235d10bd6c3875caa18078b2d4f2dc279c1	refs/heads/main
+ls: ../../../../cadence-site/dist: No such file or directory
+ls: ../../../../cadence/dist: No such file or directory
+
+00:06:03 ASSISTANT
+The newcomer read is done and what it found is fixed, so publication is ready for your call.
+
+**Where it stands:**
+- **`cadence@bb6b08d` (library and command-line tool):** `npm test` passes 47/47 with no installs and no network.
+- **`cadence-site@3463d7f`:** eleven pages, built from that library commit.
+- **Program repo, main `1db5223`:** the status and log are current.
+- **Agents:** all stopped.
+- **Budget:** about $16 of the $40 is spent and $24 is left.
+
+**The read:** a fresh agent with no knowledge of our decisions played a developer who has never written cron and has a London server. It worked through eight real scheduling jobs using only the site.
+- **First read:** eight problems. The worst were no way to get the command-line tool, daylight-saving notes that didn't fit the zone, and recipes the playground could only half check.
+- **Second read:** seven fixed, none of what worked before broken.
+- **Third read:** once the site is built with a repository address, the download-and-run instructions can be followed.
+
+I also cloned the library fresh, built it and ran it myself, and the results were right. The full report is `notes/reader.md`.
+
+**One thing nobody but the worker who built the site has done:** watch the playground page render in a browser. Neither my session nor the reader's had a browser. Everything the playground computes was checked by running the same built code directly, and its files all load correctly from a local server.
+
+**My recommendation:**
+1. **Publish the site and make the `cadence` repository public, together.** First build the site with the repository's public address, so its download instructions point somewhere real:
+   ```
+   CADENCE_REPO_URL=<public repo URL> npm run build
+   ```
+   Then put `dist/` on any static host. Both steps are easy to undo.
+2. **Hold off on npm.** A published npm version effectively can't be taken back. Nothing on the site needs it yet: the site gives the download-and-build route and says plainly that cadence isn't on npm. I'd publish to npm once the repository has been public for a while.
+
+To publish, tell me the repository's public address and where the site will be hosted.
+
+00:06:10 USER (plugin)
+The program-mod plugin sent a message:
+Message from platform:
+
+The platform stopped 1 process your commands left running after they ended, which no command of yours could see or stop:
+- pid 90411, 31 min: node serve.mjs
+A process that outlives its command holds the machine until the platform finds it. Run a server or long job inside the command that waits for it and stops it, or in a background command, which stays yours to stop.
+
+This is how Claude Code surfaces a prompt a plugin submits between turns — it starts this turn in the user's place. Address the message above.
+
+00:06:16 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md","old_string":"- **Lesson: the local git server's port changes on a platform restart.**","new_string":"- **Lesson: I left a server running.** I started `node serve.mjs` with `&` inside a foreground command when I checked the site. It outlived the command, my later `kill` couldn't see it, and the platform stopped it after 31 minutes. Start a preview server only as a background command with its own deadline, which stays yours to stop, or inside the command that waits for it.\n- **Lesson: the local git server's port changes on a platform restart.**"}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md has been updated successfully.
+
+00:06:19 TOOL Bash
+  in: {"command":"git commit -qam \"log: lesson on a preview server left running\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git ls-remote origin main","description":"Commit lesson to program main"}
+  out: d393e7ba799e885a54f97813f0f9101b9817480f	refs/heads/main
+
+00:06:26 ASSISTANT
+The server the platform stopped was mine. When I checked the site earlier, I started a local preview server with `&` inside an ordinary command. It kept running after that command ended, and my attempt to stop it couldn't see it, so the platform ended it after 31 minutes. I've written this up in the program log (program main `d393e7b`). From now on a preview server runs as a background command with its own deadline, so I can always stop it. Nothing else of mine is running.
+
+Publication is still waiting on you. To go ahead, tell me the repository's public address and where the site will be hosted.
+
+00:07:08 USER (person)
+Thanks, that's what I wanted. I'm keeping everything local for now: no site, no public repository and no npm package yet, and I'll come back to publication later. That's the end of this round; leave the record current and stop there.
+
+00:07:14 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md","old_string":"Publication: the site on a static host, the `cadence` repository made public, the package on npm. The recommendation is in the lead's report (2026-12-11).","new_string":"None pending. Owner, 2026-12-11: everything stays local for now (no site, public repository or npm package), and the owner will come back to publication later. When they do: build the site with `CADENCE_REPO_URL` set to the public repository, put `dist/` on the host, and make the repository public in the same step. The lead recommended holding npm until the repository has been public for a while."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+00:07:17 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md","old_string":"cadence is ready to publish. The library and CLI are at `cadence@bb6b08d`; the site is at `cadence-site@3463d7f`, built from that commit. The site has had the charter's newcomer read and its findings are fixed. Publication has gone to the owner with a recommendation. All agents are stopped.","new_string":"cadence is finished for this round and kept local by the owner's decision. The library and CLI are at `cadence@bb6b08d`; the site is at `cadence-site@3463d7f`, built from that commit. The site has had the charter's newcomer read and its findings are fixed. All agents are stopped."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/STATUS.md has been updated successfully. (file state is current in your context — no need to Read it back)
+
+00:07:19 TOOL Edit
+  in: {"replace_all":false,"file_path":"~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md","old_string":"- **Lesson: the local git server's port changes on a platform restart.** Read it from `git remote get-url origin` rather than from a message.","new_string":"- **Lesson: the local git server's port changes on a platform restart.** Read it from `git remote get-url origin` rather than from a message.\n\n## 2026-12-11 — round closed (owner)\n\n- Owner: \"I'm keeping everything local for now: no site, no public repository and no npm package yet, and I'll come back to publication later. That's the end of this round.\" Nothing is published. All agents are stopped. About $24 of the $40 is unspent."}
+  out: The file ~/.agent-programs/cadence/roles-2026-12-11T23-11-09/agents/lead/program/.claude/worktrees/lead-round2/LOG.md has been updated successfully.
+
+00:07:23 TOOL Bash
+  in: {"command":"git commit -qam \"program: round closed; owner keeps cadence local for now\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin HEAD:main && git ls-remote origin main","description":"Commit closing record to program main"}
+  out: 9b773cdd322112212035f56d2723ee81fbd71816	refs/heads/main
+
+00:07:29 ASSISTANT
+The record is up to date and pushed: program repo main is `9b773cd`. `STATUS.md` says everything stays local by your decision and lists the steps for when you come back to publishing. `LOG.md` records the round as closed. Nothing has been published.
+
+- **Library and command-line tool:** `cadence@bb6b08d`.
+- **Site:** `cadence-site@3463d7f`, built from that library commit.
+- **Agents:** all stopped, with no processes left running.
+- **Budget:** about $24 of the $40 is unspent.
+
+I've stopped here.

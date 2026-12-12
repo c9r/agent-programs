@@ -339,12 +339,26 @@ done
         ],
         deny: [
           'SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch']),
+          // The owner's own Chrome, through the Claude in Chrome extension,
+          // which the owner's config can turn on for every session (E29).
+          'mcp__claude-in-chrome',
           ...controls.flatMap((c) => [`Edit(/${c})`, `Write(/${c})`, `Edit(/${c}/**)`, `Write(/${c}/**)`]),
         ],
       },
       // Inline shell in skills and commands runs as they load; the program
       // plugin strips it, and this is the second lock on the same door.
       disableSkillShellExecution: true,
+      // Claude Code refuses a background session's edits to a git checkout
+      // until it enters a worktree, so it doesn't disturb whoever else uses the
+      // checkout. An agent's clones are its own, so the guard only sends the
+      // program lead into a worktree its clone never sees, on a branch it then
+      // pushes by mistake.
+      worktree: { bgIsolation: 'none' },
+      // Claude Code's auto-memory keeps an agent's notes in the owner's
+      // ~/.claude/projects, outside its folder and its sandbox, where no other
+      // agent can read them, and loads them into any later session at the same
+      // path. The program repository is the program's memory (E30).
+      autoMemoryEnabled: false,
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
