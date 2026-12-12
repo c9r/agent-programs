@@ -54,7 +54,7 @@ A githost plugin for Claude Code, with an MCP server: what agent-programs' `prog
 - funding, stopping and retiring;
 - metering the session's usage against its budget.
 
-It calls only the user's own githost, so it's first-party in the sense Anthropic's MCP directory asks for. Any Claude Code session, anywhere, becomes a githost agent by installing it.
+It calls only the user's own githost, so it's first-party in the sense Anthropic's MCP directory asks for. Any Claude Code session, anywhere, becomes a githost agent by installing it. Its tools also present **interactive views inline (MCP UI)**: an approval with what's being approved, a choice between directions with each shown, a design to look at, a run's evidence. A person decides in the conversation with their lead, not by switching to another app. That's what keeps steering conversational, and views do what elicitations can't, since an elicitation asks for a value without showing what's being decided.
 
 ### 4. No programs, only projects
 
