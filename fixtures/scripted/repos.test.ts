@@ -47,11 +47,13 @@ test('a rewound or deleted branch leaves its tip under refs/archive', () => {
     fails('push', '--quiet', 'origin', `:${kept[0]!.split(' ')[0]}`);
     fails('push', '--quiet', 'origin', 'HEAD:refs/archive/heads/forged/1');
 
-    // main moves only forward.
-    fails('push', '--quiet', 'origin', ':main');
+    // main can be rewritten like any branch, and its old tip is kept.
     git('commit', '--quiet', '--allow-empty', '-m', 'three');
     git('push', '--quiet', 'origin', 'HEAD:main');
-    fails('push', '--quiet', '--force', 'origin', 'HEAD~1:main');
+    const three = git('rev-parse', 'HEAD');
+    git('push', '--quiet', '--force', 'origin', 'HEAD~1:main');
+    assert.equal(git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0], git('rev-parse', 'HEAD~1'));
+    assert.ok(git('for-each-ref', '--format=%(objectname)', 'refs/archive/heads/main').split('\n').includes(three) || archived().some((r) => r.startsWith('refs/archive/heads/main/') && r.endsWith(three)));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

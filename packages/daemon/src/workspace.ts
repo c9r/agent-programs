@@ -113,19 +113,14 @@ while read old new ref; do
 done
 `;
     const guard = `#!/bin/sh
-# Installed by the agent-programs daemon: main is never deleted or rewound,
-# and the tips kept under refs/archive are the platform's alone.
-zero=0000000000000000000000000000000000000000
+# Installed by the agent-programs daemon: the tips kept under refs/archive
+# are the platform's alone. Any branch, main included, can be rewritten: the
+# post-receive hook keeps every tip a push replaces under refs/archive.
 while read old new ref; do
   case "$ref" in refs/archive/*)
     if [ -n "$REMOTE_USER" ]; then echo "refs/archive is the platform's record of rewritten branches; fetch from it, don't push to it" >&2; exit 1; fi
-    continue ;;
+    ;;
   esac
-  [ "$ref" = refs/heads/main ] || continue
-  if [ "$new" = "$zero" ]; then echo "main can't be deleted" >&2; exit 1; fi
-  if [ "$old" != "$zero" ] && ! git merge-base --is-ancestor "$old" "$new"; then
-    echo "main only moves forward: $new doesn't contain $old" >&2; exit 1
-  fi
 done
 `;
     for (const f of readdirSync(this.repos)) {
