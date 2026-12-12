@@ -66,5 +66,5 @@ All six milestones of the plan have run live on the test program: the hierarchy,
 - `packages/shared`: types, the event log's variants, and state as a fold over the log.
 - `packages/mcp`: the `program` MCP server, and the `program-mod`, the platform's half inside every session: it delivers messages and goals, adds the agent's role from the program repository and the platform's part to its prompt, and meters usage.
 - `packages/daemon`: the event log, the gate, the owner API, git over HTTP, the relay Worker for cloud agents, and the session backends.
-- `packages/ui`: the owner's UI, in Astro.
+- `packages/ui`: the owner's UI, an Astro app whose pages the daemon renders from the program's state.
 - `fixtures`: the test program, the capstone programs, and every scripted and live run with its record.

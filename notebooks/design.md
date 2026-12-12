@@ -11,9 +11,9 @@ The platform enforces the hard limits the owner sets for each managed program: d
 | `shared` | types and event types, used by the daemon and the UI |
 | `daemon` | the store, the spawn gate, the session backends, the repository hooks' receiver, the owner API, the event stream |
 | `mcp` | the `program` MCP server's tools, served by the daemon over HTTP, and the `program-mod` |
-| `ui` | Astro 7 |
+| `ui` | Astro 7, rendered on the server by the daemon |
 
-Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step.
+Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step. Its build is a module the daemon imports and its static assets (see Owner access).
 
 ## Types
 
@@ -131,6 +131,7 @@ A role is the prompt a session works under: `roles/<role>.md` in the program rep
 
 - **Naming one:** `spawn` takes `role`, by default `project-lead` for a project's lead and `worker` for anyone else; the owner starts the program lead in `program-lead`. The role must have a file on the program repository's `main`, or the spawn is refused with the roles that are there and their descriptions. Starting the agent anyway would leave it working without the guidance it was meant to have, and nobody would know. A role reaches agents only from `main`, so a new one is named once the program lead has merged it.
 - **Loading it:** every agent's `program-mod` calls `guide` each time the system prompt is composed, at the session's start and after each compaction, and adds the answer with a `prompt.compose` hook. The daemon reads it afresh from `main`, so a change to a role reaches every new session in it and every running one at its next compaction. The same mod does this for local agents, cloud agents and the program lead. The section sits after the cache boundary.
+- **Recording what it got:** the daemon reads every part of a guide at one commit of `main`, and logs `prompt.composed` whenever a session is given something different from what it last had, and once at the start of every session: the commit, the agent-programs commit the platform's part came from (`+modified` when the guides differ from it in the working tree), and a digest of the whole text. So the log answers what an agent knew when it decided, which role and which charter, and `git show <commit>:roles/<role>.md` shows it again. Every compose fetches the guide, so the last `prompt.composed` before a moment is what the session had then. A move of `main` that changes nothing a session is given isn't recorded: `main` moves hundreds of times a day. A cloud session reads `CLAUDE.md` from its clone, not from the commit recorded.
 - **What the session gets,** in order: the role file without its front matter; the platform's part, `packages/daemon/guides/platform.md`; a line naming the role and its file, with the roles a report can be started in and their descriptions for an agent above the depth limit; and, except for cloud sessions, which read it from their clone, the program's `CLAUDE.md` from `main`.
 - **Front matter:** a role file may start with a one-line `description`. It describes the role to whoever chooses one, in a refused spawn and in the list of roles a lead is shown, and never reaches the session itself.
 - **The platform's part** is what no program can change, so rewriting a role can't drop it: how the `program` tools, messages, goals and budgets work, the branch mechanics (`project/<project>`, `main` only moving forward, `refs/archive/`), the sandbox and the processes the platform ends, and the browser and what its screenshots cost (E26). The template's roles leave these out and are all practice.
@@ -148,9 +149,9 @@ A role is the prompt a session works under: `roles/<role>.md` in the program rep
 
 ## Event log
 
-The event log records what the platform does, and nothing else.
+The event log records what the platform does, and what the owner does. It is the record an eval reads first, so it holds the facts a later reader can't reconstruct: who typed each of the owner's acts, the owner's own conversation with the lead, and what each session was given.
 
-- **Format:** every state change is one JSON line: `seq`, `ts`, `type`, `actor` and `data`.
+- **Format:** every state change is one JSON line: `seq`, `ts`, `type`, `actor` and `data`, and `source` on the owner's acts.
 - **What it records**, as the variants of `EventBody` in `shared`:
   - spawns, each with its brief and goal
   - goals set, stops, retirements and reassignments
@@ -161,16 +162,59 @@ The event log records what the platform does, and nothing else.
   - pushes and merges, as refs and SHAs, reported by the repositories' hooks
   - messages sent with `send`: sender, recipients and text, and their delivery
   - `whoami` calls with the answer given
-- **What it doesn't record:** transcripts and file contents. Each session's transcript is Claude Code's record of the session, and the repositories hold the files.
+  - what the owner typed straight into a session (below)
+  - what each session was given as its role and the program's instructions, by commit (`prompt.composed`, under Roles)
+  - where each session's transcript is kept (`transcript.kept`, below)
+- **What it doesn't record:** transcripts and file contents. The platform keeps each session's transcript beside the log, and the repositories hold the files.
 - **Why it's enough for oversight:** every decision that goes through the platform is in the log, with its stated reason: a spawn's brief, a goal, a merge's commit message. The reasoning behind decisions that never touch the platform is in the transcripts and the program repository.
 - **Storage:** the daemon appends to SQLite and rebuilds its state by replaying the log.
 - **Audit:** the log is the audit log.
 
+### Who typed it
+
+Every event the owner is the actor of carries `source`, how the act reached the platform, which says who typed it. The daemon records it from the channel; nobody declares it, so it is right whether or not a caller remembers to say. Before December 11 only `via` told them apart, optional, used inconsistently and arriving mid-run on githost, where about 110 messages sent as the owner mixed the owner's own, relays of the owner's and the owner's side's observations.
+
+| `source.channel` | How it came | Who typed it |
+| :- | :- | :- |
+| `ui` | the owner's UI, in a browser | the owner |
+| `session` | typed straight into the agent's session, over Remote Control or `claude attach` | the owner |
+| `api` | the owner API, from a client that isn't a browser | a tool acting for the owner, such as the owner's own Claude Code session |
+| `script` | code running the daemon in its own process | a harness or test script playing the owner, such as the battery |
+
+- **Telling the UI from a tool:** a browser marks a page's own requests `Sec-Fetch-Site: same-origin`, a header no page script can set; `curl` and Node's `fetch` send none. A tool driving a browser into the UI would count as the UI; nothing on githost does.
+- **Names:** `source.name` is what a tool or script calls itself, from `via`. A message from a tool or script also keeps `data.via`, now always set for them (`owner API` or `script` when unnamed), so what reads `via` to find the owner's own words, the UI among them, is right with no change.
+- **What it can't say:** whether a tool's message relays the owner's words or is the tool's own observation. That is in its text and in the tool's own session, which an eval reads beside the log.
+- **Steers and approvals too:** goals, approvals, settings and the lead's start and resumption carry `source` like messages, since a steer from the owner's side is not a steer from the owner.
+
+### The owner's conversation with the lead
+
+The owner types into the lead's session over Remote Control, and none of it passed through the platform: on December 11 that was 82 messages, 28 of them in one hour, against 21 the lead sent the owner through the platform in the whole run. The lead's transcript holds them, as user entries whose `origin.kind` is `human` or `bridge`, beside the lead's replies.
+
+They are imported into the log rather than read in place. The log is where every other act of the owner's is, so an eval sees the owner's attention and steering in one place, and the UI's chat shows the whole conversation with no change. The lead's transcripts are hundreds of megabytes across a dozen sessions, each resumed session repeating what came before, so finding the owner's side in them is the platform's job once rather than every reader's.
+
+- **The event:** `message.sent` from the owner to the agent, with `source.channel` `session` and `inSession`: the session, the entry's `uuid` and when it was typed. The reducer files it in the state's messages at that time and queues nothing: the session has it.
+- **What counts:** a user entry marked `human` or `bridge`, but not the session's opening prompt (the brief the platform passed it, which the log has), not what the `program-mod` submits (marked as a plugin's), and not tool results, hook text or compaction summaries. Each entry is recorded once, by `uuid`, however many transcripts repeat it.
+- **When:** the same pass that keeps transcripts reads what each gained, every 30 seconds and when the daemon stops. Any agent's session is read the same way; only the lead's takes typing today.
+- **The lead's replies** stay in its transcript: the `uuid` opens the transcript at the owner's message, with the replies around it.
+
+### Transcripts
+
+Claude Code files each session's transcript under its working directory in `~/.claude/projects`, and deletes transcripts older than its cleanup period, 30 days unless the owner's settings say otherwise, whenever any session on the machine starts. githost's first transcripts would go in early January. So the platform keeps them with the program (`transcripts.ts`).
+
+- **Where:** `transcripts/<agent>/<sessionId>.jsonl` in the program's folder, with the session's own folder (its subagents' transcripts, saved tool results) beside it. Agent names are unique in a program for good. Sessions an agent ran in a worktree are filed under the worktree's folder, and are kept with the agent's others. The folder is outside every agent's sandbox, like the rest of the program's folder, so no agent reads another's transcript or writes to its own record.
+- **How a reader finds one:** `transcript.kept` names each session's kept transcript once, by agent and session, with its path relative to the program's folder. `agent.session` events give every session an agent had, and a `TranscriptRef` in an event names an entry by `uuid`.
+- **By hard link:** each file is kept as a second name for Claude Code's own, which costs no disk while Claude Code's copy exists, is current to the moment, and outlives Claude Code deleting its own. githost's transcripts are 1.8 GB, on a disk with 30 GB free. A file found under a kept name that isn't the same file was replaced; what was kept is set aside under a timestamped name, never lost. Where a link can't be made, as across volumes, the platform copies instead, appending what each transcript gained up to its last complete line.
+- **For how long:** as long as the program's folder. Nothing is deleted or compressed.
+- **Cloud sessions' transcripts** are at claude.ai, and the log has each session's link. They aren't kept.
+- **The owner's view** of an agent's transcript reads Claude Code's file while it exists and the kept one after.
+
 ## Owner access
 
 - The owner talks to the program lead in its session, over Remote Control or in the UI's program lead chat.
-- The UI reads local agents' transcripts through the daemon. For a cloud agent it links to the session at claude.ai.
-- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. The token survives restarts, so a browser signed in once stays signed in; deleting the file revokes it, and the next start mints another. It reaches a browser through `pnpm ui`, which opens the UI with the token in the address's fragment, never sent to a server or logged, which the page keeps and strips from the address. The daemon also prints a one-time login link when it starts.
+- The UI is an Astro app in server mode, and the daemon is its server. `pnpm build` produces `packages/ui/dist/server/entry.mjs`, which exports `render(request, locals)`, and `dist/client/`, the static assets. The owner's port serves the assets and calls `render` for every other request, in the daemon's own process, with `Astro.locals` holding the program as the daemon has it (an `OwnerSource`, in `shared`: its state, its log, the transcripts on this machine, the repositories) and who is asking. So each page is HTML rendered from the state the daemon enforces limits against, with no second server and no copy of the state in the browser. Islands hydrate only what is interactive and act through Astro actions, which run the owner API's operations on the server. Everything the pages read and do goes through one module, `packages/ui/src/server/program.ts`, so moving the UI onto a Worker (`notebooks/architecture.md`) means replacing that module and the adapter, not the pages. A page stays current by following `/live`, which says when the program changed, and morphing itself into the server's newer render. `notebooks/ui.md` ("A server-rendered app") has the structure and its reasons.
+- The UI reads local agents' transcripts through the daemon, from the platform's kept copy once Claude Code's is gone. For a cloud agent it links to the session at claude.ai.
+- The owner API runs on a separate local port. It is the only way to approve a project or change the program's settings, and the UI is its client. The owner's token lives in the daemon's memory and in `owner-token`, a file in the program's folder that only the owner can read and that no agent's sandbox or browser reaches. The token survives restarts, so a browser signed in once stays signed in; deleting the file revokes it, and the next start mints another. It reaches a browser through `pnpm ui`, which opens the UI with the token in the address's fragment, never sent to a server or logged, which the page keeps and strips from the address. The daemon also prints a one-time login link when it starts, which redirects into the same fragment.
+- The token travels as an `Authorization` header, never a cookie, page loads included. A server-rendered page is requested by the browser's own navigation, which a page's script can't add a header to, so the UI's service worker does: it reads the token from the origin's Cache Storage and adds the header to every request the origin's pages make. A cookie would be simpler and was weighed again for this, and rejected again: a browser sends a host's cookies to every port on the host, so an agent's server on this machine that the owner opens would receive the owner's token. A service worker and its storage belong to one origin, port included. The daemon refuses any change whose `Origin` isn't its own.
 - The UI is for a running program and reads only a live daemon. A replay server that served recorded event logs to the UI, and the read-only mode the UI grew for it, were removed on December 11: the owner never asked for them, and a running program's UI has no business showing recorded runs. To review the UI on real data, `fixtures/review-ui.ts` starts a daemon on a copy of a program's record with every agent an idle script.
 - The subscription login is checked once when the daemon starts (E7).
 

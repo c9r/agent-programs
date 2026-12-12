@@ -132,6 +132,12 @@ Roles live in it too, at `roles/<role>.md`: the prompt a session runs under, one
 
 **Run live** (December 11, notebooks/build.md): a fresh fixture program's lead read all it inherited, landed the requested function itself, cut the template down to the program's size with each cut and its reason in `DECISIONS.md`, and reported, in three minutes and $0.98. Not yet run live: an agent started in a role the program defined, and a template met by a program large enough to keep its structures.
 
+## Convergence with githost
+
+agent-programs isn't built as a separate service. The owner chose convergence (December 11): githost is the primary, the home where programs of agents run, and agent-programs is the bootstrap that builds it, running githost's program on the owner's machine until githost can run its own. `notebooks/convergence.md` is the proposal: what converges, what githost adds (agent runs beside CI, budgets as grants down the delegation tree, a Claude Code plugin against githost's API, programs as spaces started from templates, evals as a host feature), and the path past githost-product's V1 to V6. The separate Cloudflare service started earlier that day is stopped; its first steps are on the branch `archive/control-stage1`. `notebooks/architecture.md` records the view that was dropped.
+
+Meanwhile agent-programs' own work is what the bootstrap needs and what carries into githost: the owner's UI and its design system, the capture for evals, the template and roles.
+
 ## Evaluation: the program-eval
 
 A program running for months, or indefinitely, is evaluated as it goes, the way a company is reviewed, not only at an end it may never reach. So evaluation is part of the platform, and its agent is a standing role beside the program lead: the **program-eval**. `notebooks/evals.md` is the reasoning about what it does: many small evals of decisions, steers and claims, found by search and composed up the tree, a lessons report with the weighted tree behind it, every finding linked to its evidence, revised with the owner.
@@ -147,7 +153,7 @@ A program running for months, or indefinitely, is evaluated as it goes, the way 
 - lets it message only the program lead and the owner. That's a scope, like a credential: the program-eval can't spawn, commit to the program's repositories, or reach agents below the lead, which keeps it from meddling;
 - keeps its record beside the program rather than in the program repository, so agents don't learn to write for it, with each checkpoint kept;
 - records its feedback as messages from the program-eval, so feedback is a key event of its own, distinct from steering, and a later checkpoint can judge whether the feedback helped or caused thrash;
-- captures what an eval needs and doesn't have yet, all of which also serves oversight: who typed each message sent as the owner; the owner's Remote Control conversation with the lead; which version of its role and the charter each session ran with, a commit SHA once roles load from the program repository; transcripts kept as long as evals need them;
+- captures what an eval needs and didn't have, all of which also serves oversight: who typed each message sent as the owner; the owner's Remote Control conversation with the lead; which version of its role and the charter each session ran with, by commit; transcripts kept as long as evals need them (built, below);
 - shows the report and the tree in the UI, with every piece of evidence opening in the views that exist: the message, the transcript, the commit.
 
 The program-eval's role belongs to the platform and the owner, not to the program's `roles/`, so a program doesn't shape its own evaluator. It isn't a mentor or a counselor; those would be other roles, built on evals if they're ever wanted. Agents logging decisions in a set form isn't part of it either: the decisions are in the record, and a form would be written for whoever checks it.
@@ -155,6 +161,14 @@ The program-eval's role belongs to the platform and the owner, not to the progra
 The owner's side of this repository has played the program-eval on githost, far more intensively than it should run, because the platform was being built at the same time. What it learned is in `notebooks/lessons.md`, the thrash included.
 
 Sequence: the capture first, after the template wiring lands, since it touches the same code and serves oversight now. Then the program-eval itself, checked live by running it on githost, with the casebook built by hand as its calibration.
+
+**The capture, built** (December 11; notebooks/design.md, Event log, and `fixtures/scripted/record.test.ts`). Each piece has the event shape the service's Program Domain will keep (notebooks/architecture.md), so it carries over by replaying the log:
+- **Who typed it:** every act of the owner's carries `source`, the channel it came through (`ui`, `session`, `api`, `script`) and a tool's name. The daemon records it, so nothing depends on a caller passing `via`.
+- **The owner's Remote Control conversation:** imported from the lead's transcript as the owner's `message.sent`, with `source.channel` `session` and a reference to the transcript entry. Imported rather than referenced, so the owner's acts are all in the log and the UI shows them unchanged.
+- **What a session was given:** `prompt.composed`, with the program repository's commit, the platform's commit and a digest, whenever it changes and at each session's start.
+- **Transcripts:** kept by hard link in `transcripts/<agent>/` in the program's folder, past Claude Code's 30-day cleanup, at no cost in disk; `transcript.kept` names where.
+
+Not built, with the reasons: cloud sessions' transcripts, which are at claude.ai and would need fetching from there; compression, which hard links make unnecessary while Claude Code's copies exist; requiring `via`, since the channel already says a tool sent it and a name is a nicety; telling a relay of the owner's words from the owner's side's own observation, which only the text and the tool's session can; and the intent line at each steer, the owner's verdicts and repository snapshots, which are the owner's side's to write, not facts the platform sees. Not yet run live: githost's daemon takes the capture up at its next restart, and that run is the live check.
 
 ## Not built
 

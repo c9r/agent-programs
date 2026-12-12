@@ -1,8 +1,8 @@
 import type { ProgramEvent, ProgramState } from '@ap/shared';
 import { branchOf } from '@ap/shared';
 import { Fragment } from 'preact';
-import { useContext, useState } from 'preact/hooks';
-import { Button, ClockContext, Empty, InlineText, List, ListFoot, ListRow, Time, dayLabel } from '../design/index.ts';
+import { useContext } from 'preact/hooks';
+import { ClockContext, Empty, InlineText, List, ListFoot, ListRow, Time, dayLabel } from '../design/index.ts';
 import { money, nameOf, roleLabel } from '../lib/program.ts';
 import { AgentLink } from './bits.tsx';
 
@@ -45,11 +45,10 @@ export function describe(s: ProgramState, e: ProgramEvent) {
 }
 
 /**
- * The decisions, newest first: the last few, and all of them on request, so
+ * The decisions, newest first: the last few, and all of them at `href`, so
  * oversight never has to leave the page.
  */
-export function Activity({ s, events, limit }: { s: ProgramState; events: ProgramEvent[]; limit: number }) {
-  const [all, setAll] = useState(false);
+export function Activity({ s, events, limit, all, href }: { s: ProgramState; events: ProgramEvent[]; limit: number; all: boolean; href: string }) {
   const clock = useContext(ClockContext);
   const rows = events.map((e) => ({ e, text: describe(s, e) })).filter((r) => r.text !== null).reverse();
   if (!rows.length) return <Empty>Nothing has happened yet.</Empty>;
@@ -77,7 +76,7 @@ export function Activity({ s, events, limit }: { s: ProgramState; events: Progra
       </List>
       {rows.length > limit && (
         <ListFoot>
-          <Button variant="text" onClick={() => setAll(!all)}>{all ? 'Show the latest only' : `Show all ${rows.length}`}</Button>
+          <a class="btn btn--text" href={href}>{all ? 'Show the latest only' : `Show all ${rows.length}`}</a>
         </ListFoot>
       )}
     </>

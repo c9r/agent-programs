@@ -1,14 +1,8 @@
-import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { agentByName, branchOf, notifiedOf, type ProgramEvent, type ProgramState, type RepoView } from '@ap/shared';
 import { Badge, Empty, Icon, InlineText, Tabs, Time, ViewBar } from '../design/index.ts';
 import { hueOf, hueStyle } from '../lib/hue.ts';
-import { nameOf, useFetch, type View } from '../lib/program.ts';
-import { AgentLink, Names } from './bits.tsx';
-
-interface RepoView {
-  name: string;
-  branches: Array<{ name: string; sha: string; subject: string; author: string; date: string; ahead: number; behind: number }>;
-  main: Array<{ sha: string; subject: string; author: string; date: string; parents: string[] }>;
-}
+import { nameOf, type View } from '../lib/program.ts';
+import { AgentLink, Names, Provide } from './bits.tsx';
 
 type Update = Extract<ProgramEvent, { type: 'repo.updated' }>;
 type Branch = RepoView['branches'][number];
@@ -27,14 +21,19 @@ const KINDS = [
 ] as const;
 const kindOf = (b: string) => (b.startsWith('project/') ? 'project' : b.startsWith('proposal/') ? 'proposal' : 'other');
 
-export function Repo({ v, repo }: { v: View; repo?: string }) {
+/** The program repository first, then the deliverables. */
+export function orderRepos(names: string[]): string[] {
+  return [...names].sort((a, b) => Number(b === 'program') - Number(a === 'program'));
+}
+
+export function Repo({ v, repos, current, view }: { v: View; repos: string[]; current: string; view: RepoView | null }) {
+  return <Provide v={v}><RepoBody v={v} repos={repos} current={current} view={view} /></Provide>;
+}
+
+function RepoBody({ v, repos, current, view }: { v: View; repos: string[]; current: string; view: RepoView | null }) {
   const s = v.state;
-  const names = useFetch<string[]>('/api/repos');
-  // The program repository first, then the deliverables.
-  const repos = [...(names ?? [])].sort((a, b) => Number(b === 'program') - Number(a === 'program'));
-  const current = repo ?? repos[0] ?? 'program';
+  const names = repos;
   const updates = v.events.filter((e): e is Update => e.type === 'repo.updated');
-  const view = useFetch<RepoView>(names?.length ? `/api/repos/${encodeURIComponent(current)}` : null, updates.length);
   const main = view?.main ?? [];
   const mine = updates.filter((u) => u.data.repo === current);
 
@@ -48,12 +47,12 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
     <>
     <ViewBar title="Repository" width="wide">
       {repos.length > 1 && (
-        <Tabs bar label="Repositories" current={current} href={(n) => `#/repo/${encodeURIComponent(n)}`}
+        <Tabs bar label="Repositories" current={current} href={(n) => `/repo/${encodeURIComponent(n)}`}
           items={repos.map((n) => ({ key: n, label: <code>{n}</code> }))} />
       )}
     </ViewBar>
     <div class="page page--wide">
-      {names && !names.length ? <Empty>No repositories on this machine.</Empty> : <>
+      {!names.length ? <Empty>No repositories on this machine.</Empty> : <>
         <p class="repo__about">
           {current === 'program'
             ? <><code>program</code> is the program’s memory: whatever it uses to organize its work. Each stream commits to its own branch as it works, and the program lead curates <code>main</code>.</>
@@ -63,7 +62,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
         <div class="repo">
           <section class="repo__main" aria-labelledby="repo-main">
             <div class="section-head"><h2 id="repo-main"><code>main</code></h2><span class="section-head__aside">first-parent history, newest first</span></div>
-            {!view ? <p class="loading-rows t-meta">Reading the history…</p> : (
+            {!view ? <Empty>No repository named <code>{current}</code> on this machine.</Empty> : (
               <ol class="commits" role="list" aria-label="Commits on main">
                 {main.map((c) => {
                   const u = mine.find((x) => x.data.after === c.sha && branchOf(x.data.ref) === 'main');
@@ -99,7 +98,7 @@ export function Repo({ v, repo }: { v: View; repo?: string }) {
               <h2 id="repo-branches">Branches</h2>
               {view && <span class="section-head__aside t-num">{open.length} open · {merged.length} merged</span>}
             </div>
-            {!view ? <p class="loading-rows t-meta">Reading the branches…</p> : !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
+            {!view ? null : !branches.length ? <Empty>Only <code>main</code> so far.</Empty> : (
               KINDS.map((k) => {
                 const these = open.filter((b) => kindOf(b.name) === k.key);
                 if (!these.length) return null;

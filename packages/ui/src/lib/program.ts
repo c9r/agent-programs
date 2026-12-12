@@ -1,158 +1,26 @@
-import { useEffect, useState } from 'preact/hooks';
-import { apply, emptyState, LIVE, type Agent, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { LIVE, type Agent, type OwnerAccess, type ProgramEvent, type ProgramState } from '@ap/shared';
 
 /**
- * The program as the UI sees it: the same fold of the event log the daemon
- * keeps, built here from the owner API's event stream, plus the log itself.
+ * The program as a page renders it, on the server: the daemon's own state and
+ * log, who is reading, and the moment the page was rendered.
  */
 export interface View {
   state: ProgramState;
   events: ProgramEvent[];
-  connected: boolean;
-  /**
-   * Who is reading: the signed-in owner, or a browser the daemon refuses,
-   * because it never signed in or the daemon has restarted since and minted a
-   * new token.
-   */
-  access: 'checking' | 'owner' | 'signed-out';
-}
-
-let view: View = { state: emptyState(), events: [], connected: false, access: 'checking' };
-const listeners = new Set<() => void>();
-let started = false;
-let pending = false;
-
-function notify(): void {
-  // Events arrive in bursts; render once per frame.
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(() => {
-    pending = false;
-    view = { ...view };
-    for (const l of listeners) l();
-  });
-}
-
-/** Where this browser keeps the owner token: its own origin's storage. */
-const TOKEN = 'ap_owner';
-
-// `pnpm ui` opens the UI with the token in the fragment, which never
-// reaches a server or a log. Keep it, and take it out of the address bar and
-// the history at once.
-if (typeof location !== 'undefined' && location.hash.startsWith('#token=')) {
-  localStorage.setItem(TOKEN, decodeURIComponent(location.hash.slice('#token='.length)));
-  history.replaceState(null, '', location.pathname + location.search);
+  access: OwnerAccess;
+  now: number;
 }
 
 /**
- * A request to the owner API, carrying the owner token as a header. The token
- * stays in this origin's storage, which no other port's page can read.
+ * What is ready for the owner, everywhere in the chrome: projects proposed,
+ * and what the program has said to the owner since the owner last spoke.
+ * States the owner acts on when they choose, never a queue they owe.
  */
-export function api(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = localStorage.getItem(TOKEN);
-  const headers = new Headers(init.headers);
-  if (token) headers.set('authorization', `Bearer ${token}`);
-  return fetch(path, { ...init, headers });
-}
-
-/** Forgets this browser's sign-in. */
-export function signOut(): void {
-  localStorage.removeItem(TOKEN);
-  location.reload();
-}
-
-/** Asks the owner API who this browser is; false when it refuses. */
-async function check(): Promise<boolean> {
-  const r = await api('/api/state');
-  if (r.status === 401) {
-    view.access = 'signed-out';
-    view.connected = false;
-    notify();
-    return false;
-  }
-  view.access = 'owner';
-  notify();
-  return true;
-}
-
-async function start(): Promise<void> {
-  if (started) return;
-  started = true;
-  if (!(await check().catch(() => true))) return;
-  void stream();
-}
-
-function receive(e: ProgramEvent): void {
-  if (e.seq <= view.state.seq) return;
-  apply(view.state, e);
-  view.events.push(e);
-  notify();
-}
-
-/**
- * Follows the event stream. An EventSource can't send the owner token as a
- * header, so this reads the server-sent events through fetch, and reconnects
- * from the last event it has, until the daemon refuses this browser.
- */
-async function stream(): Promise<void> {
-  for (;;) {
-    try {
-      const r = await api(`/api/events/stream?after=${view.state.seq}`, { headers: { accept: 'text/event-stream' } });
-      if (r.ok && r.body) {
-        view.connected = true;
-        notify();
-        const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-        let buffer = '';
-        for (let next = await reader.read(); !next.done; next = await reader.read()) {
-          buffer += next.value;
-          for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
-            const block = buffer.slice(0, end);
-            buffer = buffer.slice(end + 2);
-            if (/^event: ping$/m.test(block)) continue;
-            const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
-            if (data) receive(JSON.parse(data) as ProgramEvent);
-          }
-        }
-      }
-    } catch {
-      // The connection dropped; check whether the daemon still knows this
-      // browser.
-    }
-    view.connected = false;
-    notify();
-    // A daemon that restarted refuses the old sign-in; stop then.
-    if (!(await check().catch(() => true))) return;
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-}
-
-export function useProgram(): View {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    void start();
-    const l = () => tick((n) => n + 1);
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  }, []);
-  return view;
-}
-
-/** Fetches JSON once per key, refetching when `again` changes. */
-export function useFetch<T>(url: string | null, again: unknown = null): T | null {
-  const [data, setData] = useState<T | null>(null);
-  useEffect(() => {
-    if (!url) { setData(null); return; }
-    let live = true;
-    api(url).then((r) => (r.ok ? (r.headers.get('content-type')?.includes('json') ? r.json() : r.text()) : null)).then((d) => { if (live) setData(d as T); }).catch(() => {});
-    return () => { live = false; };
-  }, [url, again]);
-  return data;
-}
-
-export async function post(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<{ ok: boolean; error?: string }> {
-  const r = await api(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (r.ok) return { ok: true };
-  return { ok: false, error: ((await r.json().catch(() => ({}))) as any).error ?? r.statusText };
+export function readyForOwner(s: ProgramState) {
+  const proposed = Object.values(s.projects).filter((p) => !p.approvedAt);
+  const lastSaid = [...s.messages].reverse().find((m) => m.from === 'owner');
+  const fresh = s.messages.filter((m) => m.to.includes('owner') && (!lastSaid || m.ts > lastSaid.ts));
+  return { proposed, fresh };
 }
 
 // ---- Text and numbers, as the owner reads them ----

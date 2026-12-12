@@ -1,0 +1,79 @@
+---
+// The frame every page sits in: the sidebar and the main pane, rendered on the
+// server for the place the owner is. Navigation is Astro's client router, so a
+// page change swaps the page in place, cross-fading the main pane, while the
+// live stream and its script stay up.
+//
+// Static cuts only, each weight the UI sets: Regular, Medium and Semibold of
+// the text face, Regular and Medium of the mono, the wordmark's one cut.
+import '@fontsource/red-hat-text/400.css';
+import '@fontsource/red-hat-text/500.css';
+import '@fontsource/red-hat-text/600.css';
+import '@fontsource/red-hat-mono/400.css';
+import '@fontsource/red-hat-mono/500.css';
+import '@fontsource/newsreader/500.css';
+import '../design/layers.css';
+import '../design/tokens.css';
+import '../design/base.css';
+import '../design/layout.css';
+import '../design/components.css';
+import '../styles/views.css';
+import { ClientRouter } from 'astro:transitions';
+import { programLead } from '@ap/shared';
+import { Sidebar, type Place } from '../components/Sidebar.tsx';
+import { Account } from '../components/Account.tsx';
+import OwnerSignIn from '../components/OwnerSignIn.astro';
+import { programOf } from '../server/program.ts';
+
+interface Props { place: Place; title?: string }
+const { place, title } = Astro.props;
+const v = programOf(Astro.locals).view();
+const name = v.access === 'owner' ? v.state.settings?.name : undefined;
+const lead = programLead(v.state);
+---
+<!doctype html>
+<html lang="en" data-access={v.access} data-seq={v.state.seq} data-place={place}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{[title, name ?? 'Program'].filter(Boolean).join(' · ')}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23c8643c'/></svg>" />
+    <script is:inline>
+      // Before the first paint, what only this browser knows.
+      (() => {
+        const root = document.documentElement;
+        // The owner's color mode, chosen in Settings, so a dark page never
+        // flashes light.
+        const theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+
+        // Addresses from when the UI routed by fragment (#/org/lead) reach
+        // the same page at its path.
+        const old = location.hash.match(/^#\/([^?]*)/);
+        if (old) {
+          const [view = '', ...rest] = old[1].split('/');
+          const path = { '': '', home: '', chat: 'lead' }[view] ?? view;
+          location.replace('/' + [path, ...rest].filter(Boolean).join('/'));
+          return;
+        }
+      })();
+    </script>
+    <OwnerSignIn />
+    <ClientRouter />
+  </head>
+  <body>
+    <div class="shell">
+      <Sidebar v={v} place={place} transition:animate="none">
+        <Account slot="account" client:load program={name ?? null} access={v.access} leadUrl={v.access === 'owner' ? lead?.url ?? null : null} />
+      </Sidebar>
+      <main class="main" transition:animate="fade">
+        <slot />
+      </main>
+    </div>
+    <script>
+      import '../scripts/live.ts';
+      import '../scripts/behave.ts';
+    </script>
+  </body>
+</html>

@@ -1,19 +1,24 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { serve, type ServerType } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Refusal, programServer, replacedSession } from '@ap/mcp';
-import { LIVE, type AgentId, type ProgramEvent } from '@ap/shared';
+import { LIVE, agentByName, type AgentId, type OwnerAccess, type ProgramReader, type ProgramEvent, type RepoView } from '@ap/shared';
 import type { Daemon } from './daemon.ts';
 import type { Workspace } from './workspace.ts';
 import { gitHttp } from './githttp.ts';
+import { ownerChannel } from './store.ts';
 import { repoFile, repoNames, repoView, transcript } from './views.ts';
 
 const UI_DIST = new URL('../../ui/dist/', import.meta.url).pathname;
+
+/** The built UI's entry: renders a page for a request, from what the daemon knows. */
+type Render = (request: Request, locals: { program: ProgramReader; access: OwnerAccess }) => Promise<Response>;
 
 /**
  * A copy of the UI as built when this process started. The daemon serves the
@@ -116,9 +121,12 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
   const ui = uiSnapshot(root);
   const codes = new Set<string>();
 
-  // The token goes to the page, which keeps it in this origin's localStorage
-  // and sends it as a header. Not a cookie: a browser sends a cookie to every
-  // port on the host, agents' dev servers included, and storage is per origin.
+  // The token goes to the page through the address's fragment, which never
+  // reaches a server or a log, as `pnpm ui` sends it. The page keeps it in this
+  // origin's storage, and the UI's service worker sends it as a header with
+  // every request, page loads included. Not a cookie: a browser sends a cookie
+  // to every port on the host, agents' dev servers included, and storage and
+  // service workers are per origin.
   app.get('/login/:code', (c) => {
     const code = c.req.param('code');
     if (!codes.delete(code)) return c.text('This login link has been used or never existed.', 403);
@@ -127,7 +135,8 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
     const next = asked.startsWith('/') && !asked.startsWith('//') && !asked.includes('\\') ? asked : '/';
     c.header('Cache-Control', 'no-store');
     c.header('Referrer-Policy', 'no-referrer');
-    return c.html(`<!doctype html><meta charset="utf-8"><title>Signing in</title><script>localStorage.setItem('ap_owner', ${JSON.stringify(token)}); location.replace(${JSON.stringify(next).replace(/</g, '\\u003c')});</script>`);
+    const to = `${next.split('#')[0]}#token=${encodeURIComponent(token)}`;
+    return c.html(`<!doctype html><meta charset="utf-8"><title>Signing in</title><script>location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')});</script>`);
   });
 
   app.use('/api/*', async (c, next) => {
@@ -137,7 +146,10 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && origin && origin !== new URL(c.req.url).origin) {
       return c.json({ error: 'cross-origin request refused' }, 403);
     }
-    await next();
+    // Who the owner's acts come from, for the log: the UI's own pages, in a
+    // browser, which marks their requests same-origin in a header no page can
+    // set, or a tool holding the owner's token.
+    await ownerChannel.run({ channel: c.req.header('sec-fetch-site') === 'same-origin' ? 'ui' : 'api' }, next);
   });
 
   app.get('/api/state', (c) => c.json(store.state));
@@ -189,8 +201,30 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
   app.post('/api/projects/:name/approve', async (c) => op(c, async () => daemon.approveProject(c.req.param('name'), (await body(c)).budget)));
   app.post('/api/stop', async (c) => op(c, async () => daemon.stopAll('stopped by the owner')));
 
-  app.use('/*', serveStatic({ root: ui, rewriteRequestPath: (p) => p }));
-  app.get('*', serveStatic({ root: ui, path: 'index.html' }));
+  // The pages: rendered by the UI's server, in this process, from the store.
+  // Its scripts, styles, fonts and service worker are static, and hold nothing
+  // of the program's.
+  const source = ownerSource(daemon, root);
+  let renderer: Promise<Render | null> | null = null;
+  const load = () => renderer ??= import(pathToFileURL(join(ui, 'server', 'entry.mjs')).href)
+    .then((m: { render: Render }) => m.render)
+    .catch(() => null);
+  app.use('/*', serveStatic({ root: join(ui, 'client'), rewriteRequestPath: (p) => p }));
+  app.all('*', async (c) => {
+    const render = await load();
+    if (!render) return c.text('The owner UI is not built. Run pnpm build, then restart the daemon.', 503);
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.header('origin') !== new URL(c.req.url).origin) {
+      return c.text('cross-origin request refused', 403);
+    }
+    const sent = bearer(c);
+    const access: OwnerAccess = !sent ? 'signed-out' : same(sent, token) ? 'owner' : 'refused';
+    const res = await render(c.req.raw, { program: source.read, access });
+    const headers = new Headers(res.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.set('Vary', 'Authorization');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  });
 
   return {
     app,
@@ -199,8 +233,71 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
       codes.add(code);
       return code;
     },
-    close: () => rmSync(ui, { recursive: true, force: true }),
+    close: () => { source.close(); rmSync(ui, { recursive: true, force: true }); },
   };
+}
+
+/**
+ * The program as the owner's pages read it: the store, the transcripts on this
+ * machine, and the repositories. The log is held in memory, read from the
+ * store once and followed after, since every page reads all of it. A
+ * repository is read again only when a push has changed it, since every live
+ * refresh of a page reads it.
+ */
+function ownerSource(daemon: Daemon, root: string): { read: ProgramReader; close: () => void } {
+  const store = daemon.store;
+  const log = store.events();
+  const changed = new Map<string, number>();
+  for (const e of log) if (e.type === 'repo.updated') changed.set(e.data.repo, e.seq);
+  const off = store.subscribe((e) => {
+    log.push(e);
+    if (e.type === 'repo.updated') changed.set(e.data.repo, e.seq);
+  });
+  const views = new Map<string, { seq: number; view: RepoView | null }>();
+  const files = new Map<string, { seq: number; text: string | null }>();
+  let names: { at: number; list: string[] } | null = null;
+  const read: ProgramReader = {
+    get state() { return store.state; },
+    // The whole log is the array itself, which pages only read.
+    events: (after = 0) => (after ? log.filter((e) => e.seq > after) : log),
+    subscribe: (l) => store.subscribe(l),
+    transcript: async (name) => {
+      const agent = agentByName(store.state, name);
+      const entries = agent ? transcript(root, agent) : [];
+      return entries.length ? entries : null;
+    },
+    repos: async () => {
+      if (!names || Date.now() - names.at > 10_000) names = { at: Date.now(), list: repoNames(root) };
+      return names.list;
+    },
+    repo: async (name) => {
+      const seq = changed.get(name) ?? 0;
+      const known = views.get(name);
+      if (known && known.seq === seq) return known.view;
+      const view = repoView(root, name);
+      views.set(name, { seq, view });
+      return view;
+    },
+    file: async (repo, path) => {
+      const seq = changed.get(repo) ?? 0;
+      const key = `${repo}:${path}`;
+      const known = files.get(key);
+      if (known && known.seq === seq) return known.text;
+      const text = repoFile(root, repo, path);
+      files.set(key, { seq, text });
+      return text;
+    },
+    // The same operations the owner API runs; a refusal rejects with its reason.
+    act: {
+      approve: async (project, budget) => { daemon.approveProject(project, budget); },
+      startLead: async (lead) => { await daemon.startLead(lead); },
+      say: async (text) => { daemon.say(text); },
+      steer: async (condition) => { daemon.steer(condition); },
+      changeSettings: async (patch) => { daemon.changeSettings(patch); },
+      stopAll: () => daemon.stopAll('stopped by the owner'),
+    },
+  };
+  return { read, close: off };
 }
 
 export function listen(app: Hono, port: number, hostname = '127.0.0.1'): Promise<ServerType & { port: number }> {

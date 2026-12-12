@@ -1,8 +1,22 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { apply, emptyState, type AgentId, type EventBody, type Principal, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { apply, emptyState, type AgentId, type EventBody, type OwnerSource, type Principal, type ProgramEvent, type ProgramState } from '@ap/shared';
 
 type Listener = (e: ProgramEvent) => void;
+
+/**
+ * How the owner's act in progress reached the platform, set by whatever
+ * carried it: the owner API, for each request it serves. An act of the owner's
+ * with none set comes from code running the daemon in its own process, a
+ * script.
+ */
+export const ownerChannel = new AsyncLocalStorage<OwnerSource>();
+
+/** How the owner's act in progress reached the platform. */
+export function currentOwnerSource(): OwnerSource {
+  return ownerChannel.getStore() ?? { channel: 'script' };
+}
 
 /**
  * The event log, in SQLite, and the state it folds to. Every change to the
@@ -25,7 +39,12 @@ export class Store {
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, ts TEXT NOT NULL, type TEXT NOT NULL, actor TEXT NOT NULL, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, agent TEXT NOT NULL);
     `);
-    for (const row of this.db.prepare('SELECT seq, ts, type, actor, data FROM events ORDER BY seq').all()) {
+    // How each of the owner's acts reached the platform, recorded since
+    // December 11; older logs have no column for it.
+    if (!this.db.prepare('PRAGMA table_info(events)').all().some((c) => c.name === 'source')) {
+      this.db.exec('ALTER TABLE events ADD COLUMN source TEXT');
+    }
+    for (const row of this.db.prepare(`SELECT ${COLUMNS} FROM events ORDER BY seq`).all()) {
       apply(this.state, toEvent(row));
     }
     for (const row of this.db.prepare('SELECT token, agent FROM tokens ORDER BY rowid').all()) {
@@ -34,10 +53,16 @@ export class Store {
     }
   }
 
-  append(actor: Principal, body: EventBody): ProgramEvent {
-    const e = { seq: this.state.seq + 1, ts: new Date().toISOString(), actor, ...body } as ProgramEvent;
-    this.db.prepare('INSERT INTO events (seq, ts, type, actor, data) VALUES (?, ?, ?, ?, ?)')
-      .run(e.seq, e.ts, e.type, e.actor, JSON.stringify(e.data));
+  /**
+   * Records one event. An act of the owner's carries how it reached the
+   * platform: `source` when the caller knows better, such as a message typed
+   * into a session, and otherwise the channel of the act in progress.
+   */
+  append(actor: Principal, body: EventBody, source?: OwnerSource): ProgramEvent {
+    const by = actor === 'owner' ? source ?? currentOwnerSource() : undefined;
+    const e = { seq: this.state.seq + 1, ts: new Date().toISOString(), actor, ...body, ...(by ? { source: by } : {}) } as ProgramEvent;
+    this.db.prepare('INSERT INTO events (seq, ts, type, actor, data, source) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(e.seq, e.ts, e.type, e.actor, JSON.stringify(e.data), by ? JSON.stringify(by) : null);
     apply(this.state, e);
     for (const l of this.listeners) {
       try { l(e); } catch (err) { console.error('event listener failed', err); }
@@ -46,7 +71,7 @@ export class Store {
   }
 
   events(after = 0): ProgramEvent[] {
-    return this.db.prepare('SELECT seq, ts, type, actor, data FROM events WHERE seq > ? ORDER BY seq').all(after).map(toEvent);
+    return this.db.prepare(`SELECT ${COLUMNS} FROM events WHERE seq > ? ORDER BY seq`).all(after).map(toEvent);
   }
 
   subscribe(l: Listener): () => void {
@@ -83,6 +108,10 @@ export class Store {
   }
 }
 
+const COLUMNS = 'seq, ts, type, actor, data, source';
+
 function toEvent(row: Record<string, unknown>): ProgramEvent {
-  return { seq: Number(row.seq), ts: String(row.ts), type: row.type, actor: String(row.actor), data: JSON.parse(String(row.data)) } as ProgramEvent;
+  const e = { seq: Number(row.seq), ts: String(row.ts), type: row.type, actor: String(row.actor), data: JSON.parse(String(row.data)) } as ProgramEvent;
+  if (typeof row.source === 'string') e.source = JSON.parse(row.source);
+  return e;
 }

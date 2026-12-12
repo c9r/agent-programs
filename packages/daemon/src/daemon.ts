@@ -1,14 +1,15 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   LIVE, agentByName, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
-  type Agent, type AgentId, type Backend, type Settings, type Usage,
+  type Agent, type AgentId, type Backend, type OwnerSource, type Settings, type TranscriptRef, type Usage,
 } from '@ap/shared';
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
 import { allOf, strays, type Processes } from './processes.ts';
 import { frontMatter } from './roles.ts';
-import type { Store } from './store.ts';
+import { currentOwnerSource, type Store } from './store.ts';
 
 /**
  * The platform's part of every session's prompt, `platform.md`: how the
@@ -17,6 +18,26 @@ import type { Store } from './store.ts';
  * still work under, in `without-roles/`.
  */
 const GUIDES = new URL('../guides/', import.meta.url);
+
+let platformCommit: string | null | undefined;
+
+/**
+ * The agent-programs commit the daemon's guides come from, read once: with
+ * `+modified` when they differ from it in the working tree. Null when the
+ * daemon doesn't run from a git checkout.
+ */
+function platformVersion(): string | null {
+  if (platformCommit !== undefined) return platformCommit;
+  try {
+    const opts = { cwd: GUIDES.pathname, encoding: 'utf8' as const, stdio: ['ignore', 'pipe', 'ignore'] as Array<'ignore' | 'pipe'> };
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], opts).trim();
+    const modified = execFileSync('git', ['status', '--porcelain', '--', '.'], opts).trim() !== '';
+    platformCommit = modified ? `${head}+modified` : head;
+  } catch {
+    platformCommit = null;
+  }
+  return platformCommit;
+}
 
 /** The roles the platform starts its agents in when no other is named. */
 const DEFAULT_ROLE: Record<Agent['role'], string> = { 'program-lead': 'program-lead', 'project-lead': 'project-lead', worker: 'worker' };
@@ -28,12 +49,14 @@ export function roleOf(a: Agent): string {
 
 /** What the daemon reads from the program repository, as it stands on `main`. */
 export interface ProgramRepository {
-  /** `CLAUDE.md` with its imports expanded, or null. */
-  programContext(): string | null;
-  /** The roles in `roles/`, with their descriptions; null when the program has no `roles/`. */
-  roles(): Array<{ name: string; description: string | null }> | null;
-  /** The text of `roles/<name>.md`, or null. */
-  role(name: string): string | null;
+  /** The commit `main` stands at, or null. */
+  main(): string | null;
+  /** `CLAUDE.md` with its imports expanded, at commit `at` (by default `main`), or null. */
+  programContext(at?: string): string | null;
+  /** The roles in `roles/` at commit `at`, with their descriptions; null when the program has no `roles/`. */
+  roles(at?: string): Array<{ name: string; description: string | null }> | null;
+  /** The text of `roles/<name>.md` at commit `at`, or null. */
+  role(name: string, at?: string): string | null;
 }
 
 export interface LeadArgs {
@@ -158,6 +181,7 @@ export class Daemon implements Platform {
         // messages or act for it, even if it outlives this.
         const token = this.store.mintToken(a.id);
         this.handed.delete(a.id);
+        this.served.delete(a.id);
         this.touch(a.id);
         await backend.revive({ agent: a, token, resume: true });
         if (!(await this.settle(a.id))) continue;
@@ -249,11 +273,60 @@ export class Daemon implements Platform {
     return this.agent(agent.id);
   }
 
-  /** The owner's words to the program lead, delivered into its session as typed. */
+  /**
+   * The owner's words to the program lead, delivered into its session as
+   * typed. `via` is what a tool or script sending them calls itself. Whether
+   * the owner typed them is the channel's to say, not the caller's: a message
+   * that came from a tool or a script names one in the log however it was
+   * sent, so the record never takes it for the owner's own.
+   */
   say(text: string, via?: string): void {
     const lead = programLead(this.state);
     if (!lead || !LIVE.has(lead.state)) throw new Refusal('The program lead is not running.');
-    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true, ...(via ? { via } : {}) } });
+    const source: OwnerSource = { ...currentOwnerSource(), ...(via ? { name: via } : {}) };
+    const typed = source.channel === 'ui' || source.channel === 'session';
+    const label = typed ? undefined : source.name ?? (source.channel === 'api' ? 'owner API' : 'script');
+    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true, ...(label ? { via: label } : {}) } }, source);
+  }
+
+  /** Transcript entries already recorded as typed into a session, by uuid; read from the log once. */
+  private typed: Set<string> | null = null;
+  /** Sessions whose kept transcript is already named in the log, by agent and session; read from the log once. */
+  private kept: Set<string> | null = null;
+
+  /**
+   * Names, once, where the platform keeps a session's transcript, relative to
+   * the program's folder, so a reader finds it from the log.
+   */
+  transcriptKept(agentId: AgentId, sessionId: string, path: string): void {
+    if (!this.state.agents[agentId]) return;
+    if (!this.kept) {
+      this.kept = new Set();
+      for (const e of this.store.events()) if (e.type === 'transcript.kept') this.kept.add(`${e.data.id} ${e.data.sessionId}`);
+    }
+    const key = `${agentId} ${sessionId}`;
+    if (this.kept.has(key)) return;
+    this.kept.add(key);
+    this.store.append('daemon', { type: 'transcript.kept', data: { id: agentId, sessionId, path } });
+  }
+
+  /**
+   * Records a message the owner typed straight into an agent's session, over
+   * Remote Control or `claude attach`, as its transcript holds it. The session
+   * has it already, so nothing is delivered. An entry recorded before, such as
+   * one a resumed session's transcript repeats, is recorded once.
+   */
+  typedInSession(agentId: AgentId, text: string, at: TranscriptRef): boolean {
+    const a = this.state.agents[agentId];
+    if (!a) return false;
+    if (!this.typed) {
+      this.typed = new Set();
+      for (const e of this.store.events()) if (e.type === 'message.sent' && e.data.inSession) this.typed.add(e.data.inSession.uuid);
+    }
+    if (this.typed.has(at.uuid)) return false;
+    this.typed.add(at.uuid);
+    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text, inSession: at } }, { channel: 'session' });
+    return true;
   }
 
   /** The owner steers: a new goal for the program lead. */
@@ -476,6 +549,8 @@ export class Daemon implements Platform {
     // session, still holding its token.
     const token = kind === 'cloud' && resume ? this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id) : this.store.mintToken(agent.id);
     this.handed.delete(agent.id);
+    // A new session records what it is given, even what its last one had.
+    this.served.delete(agent.id);
     // A session starting now hasn't had the chance to reach the platform.
     this.touch(agent.id);
     try {
@@ -705,23 +780,43 @@ export class Daemon implements Platform {
    * without its front matter; the platform's part, which no role can drop; and
    * the program's `CLAUDE.md`.
    *
-   * A program with no `roles/` on `main` was founded before programs defined
-   * their roles, and its agents keep the platform's guides they started with,
-   * as does an agent in one of the platform's three roles whose file the
-   * program hasn't written.
+   * Everything is read at one commit of `main`, and what the session was given
+   * is recorded whenever it differs from what that session had: the commit,
+   * the platform's own version and a digest of the text. So the log says what
+   * an agent knew when it decided, and the repository can show it again.
    */
   guide(caller: AgentId): string {
     const a = this.agent(caller);
+    const main = this.repository?.main() ?? null;
+    const text = this.composeGuide(a, main ?? undefined);
+    const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
+    if (this.served.get(caller) !== digest) {
+      this.served.set(caller, digest);
+      this.store.append(caller, { type: 'prompt.composed', data: { id: caller, role: roleOf(a), commit: main, platform: platformVersion(), digest } });
+    }
+    return text;
+  }
+
+  /** The digest of the guide each agent's current session was last given. */
+  private readonly served = new Map<AgentId, string>();
+
+  /**
+   * The guide, read at commit `at` of the program repository. A program with
+   * no `roles/` there was founded before programs defined their roles, and its
+   * agents keep the platform's guides they started with, as does an agent in
+   * one of the platform's three roles whose file the program hasn't written.
+   */
+  private composeGuide(a: Agent, at: string | undefined): string {
     const name = roleOf(a);
     // A cloud session reads the program's CLAUDE.md from its clone; any other
     // loads no settings from its clone, where agents could put hooks, so it
     // gets the program's instructions here, as they stand on main.
-    const program = a.backend === 'cloud' ? null : this.repository?.programContext() ?? null;
+    const program = a.backend === 'cloud' ? null : this.repository?.programContext(at) ?? null;
     const withProgram = (text: string) => (program ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : text);
-    const roles = this.repository?.roles() ?? null;
+    const roles = this.repository?.roles(at) ?? null;
     if (roles === null) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
 
-    const file = this.repository!.role(name);
+    const file = this.repository!.role(name, at);
     // A program that has begun defining roles may not have written all three of
     // the platform's own yet: an agent in one of those keeps the platform's
     // guide rather than being left with only its brief.

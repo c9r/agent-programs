@@ -1,6 +1,6 @@
 # Evaluating a program
 
-*December 11, 2026. A proposal: what an eval of an agent program means, what to do now with githost, and what to leave for later, with the reasons. Nothing in it is built. Evaluation is to be a platform feature: a standing program-eval role beside the program lead, run periodically; PLAN.md says what the platform's part is.*
+*December 11, 2026. A proposal: what an eval of an agent program means, what to do now with githost, and what to leave for later, with the reasons. Evaluation is to be a platform feature: a standing program-eval role beside the program lead, run periodically; PLAN.md says what the platform's part is. Of it, only the capture the record lacked is built (December 11, "What's missing from the record" below, and notebooks/design.md, Event log); the program-eval itself is not.*
 
 An eval exists to change a decision. For a model on a benchmark, the decision is usually which model or method to use, and a score against a reference answer can settle it. A program has no reference answer. Its goal moves under its owner's steering, the owner is inside the loop, it runs once, and most of what matters about it has no oracle: whether it decides what it should, whether what it makes is good, whether its owner can stop watching. Evaluating a program is closer to evaluating a team and the person running it than to scoring a model. You read what it did, check what it claims, sample its decisions, ask the person it serves, and compare against references where the work has them. What comes out is a judgment, made for a particular reader, of how well the program served its owner's purpose and at what cost, built from evidence someone else could check.
 
@@ -179,6 +179,15 @@ Several of these the record answers plainly enough to seed the casebook describe
 - **Reasons beyond what agents wrote.** Of about 68 MB of text in the transcripts, about 0.3 MB is visible reasoning. Judgment has to be inferred from what agents did and the reasons they gave, which is also all a human manager sees.
 - **The outcome in use.** githost has never run on Cloudflare, so the subrequest audits against real R2 and the Container path are untested. Most programs have something like it: the outcome that matters arrives after the run, when a model is used, a deal closes or a result is reproduced, and an eval should say what it couldn't see yet.
 
+**What the platform now captures** (December 11; notebooks/design.md, Event log). The first three gaps, and the transcripts every link into the record depends on, are closed by the platform recording facts, with nothing asked of agents:
+
+- **Who sent an owner message:** every act of the owner's carries `source`, how it reached the platform: the UI, typed into a session, a tool on the owner API, or a script. The daemon reads it from the channel, so it no longer depends on a caller remembering `via`. Steers and approvals carry it too. What it can't say is whether a tool's message relays the owner or is the tool's own observation; that stays a reading of its text and the tool's session.
+- **The owner's conversation with the lead:** what the owner types into the lead's session over Remote Control is imported from its transcript into the log as the owner's messages, each pointing at its transcript entry, so the owner's attention and steering are in one place. Read over githost's lead transcripts without writing anything, the filter finds 82 such messages on December 11, against 21 the lead sent the owner through the platform in the whole run. A running daemon brings in what its lead's transcripts still hold when it restarts on this code.
+- **What an agent knew when it decided:** `prompt.composed` records, whenever a session is given something different and at every session's start, the program repository's commit its role and the charter were read at, the platform's commit and a digest of the whole text.
+- **Transcripts kept:** each local session's transcript is kept in the program's folder by hard link, so Claude Code's 30-day cleanup can't take it, and `transcript.kept` names where.
+
+What the owner read, and the time spent looking at what the program made, is still recorded nowhere. Neither is the intent line at each steer, the owner's verdicts tied to SHAs, or snapshots at phase boundaries (below): each is the owner's side's to write when it happens, not the platform's to capture.
+
 None of this calls for agents to log their decisions in a set form. That would add the kind of mechanism the charter warns against, and agents would write it for whoever checks it. The decisions are already in the record, and a reader can extract them.
 
 ## The owner's attention, and steering
@@ -326,10 +335,10 @@ We're co-designing agent-programs while githost runs, so the eval can't wait for
 
 **Record what a later reader will need, when it happens:**
 
-- every item that reaches the owner and everything the owner does, with who typed it: the owner, a relay of the owner's message, the owner's side, or the battery. That means bringing the lead's Remote Control conversation into the record and using `via` consistently;
+- every item that reaches the owner and everything the owner does, with who typed it: the owner, a relay of the owner's message, the owner's side, or the battery. The platform now records the channel of each and brings the lead's Remote Control conversation into the log; telling a relay from the owner's side's own observation is still the text's;
 - at each steer, a line on what it concerns, what it doesn't, and its size;
 - each verdict of the owner's, with the SHA or frames it was given on;
-- the platform, guide and charter versions each agent ran with;
+- the platform, guide and charter versions each agent ran with, which the platform now records;
 - snapshots of both repositories at phase boundaries.
 
 **Observations are interventions.** The lead acted on the owner's side's observations within minutes, every time lessons.md records. In co-design that's the point, and it means an eval of this run is an eval of the program with its oversight. To see what the program catches by itself, hold observations back for a window: write each one down with its time, send only reserved calls and the owner's own steering, and afterwards compare what the program caught, and when, with what was written. The queue's first hour is the example. The owner's side told the lead at 12:41, and the lead loosened the queue within a minute. Whether it would have noticed by itself, and when, is what a held observation would have shown. Choose windows where a late correction is cheap, and send what was held when the window ends.
@@ -350,7 +359,7 @@ In order, each with what it would tell us.
 4. **Trace the main steers:** the four goal settings, the subrequest constraint, the identity direction and the framing point, from the owner's message to the actions, with where each grew or shrank.
 5. **Map the outcome** against githost's own definition of success: coverage against GitHub's features and API, a differential run of `gh` and the API against a private organization on GitHub, the production questions still open, and the owner's verdicts by area. With the attention ledger, this is what others would need to judge the idea.
 6. **Replay one decision:** the two design briefs on the same SHA, judged blind by the owner.
-7. **Close the recording gaps** before githost's next phase, and try one held-observation window.
+7. **Close the recording gaps** before githost's next phase, and try one held-observation window. The platform's part is built; githost's daemon takes it up at its next restart.
 
 ## Later
 

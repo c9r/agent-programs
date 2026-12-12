@@ -13,6 +13,19 @@ import { QUIET_MS, doingOf, type TranscriptState } from '../lib/doing.ts';
  */
 export const ProgramContext = createContext<{ s: ProgramState; usual: string }>({ s: emptyState(), usual: '' });
 
+/**
+ * What every server-rendered part of a page reads from: the program, and the
+ * moment the page was rendered. Each part an Astro page places gets its own,
+ * since a context doesn't cross from one part to the next.
+ */
+export function Provide({ v, children }: { v: View; children: ComponentChildren }) {
+  return (
+    <ClockContext.Provider value={{ now: v.now }}>
+      <ProgramContext.Provider value={{ s: v.state, usual: usualFamily(v.state) }}>{children}</ProgramContext.Provider>
+    </ClockContext.Provider>
+  );
+}
+
 /** The model family most agents run on. */
 export function usualFamily(s: ProgramState): string {
   const n = new Map<string, number>();
@@ -40,7 +53,7 @@ export function AgentLink({ name }: { name: string }) {
   const { s } = useContext(ProgramContext);
   if (name === 'owner' || name === 'platform' || name === 'daemon') return <span class={`agent agent--${name === 'owner' ? 'owner' : 'platform'}`}>{name === 'daemon' ? 'platform' : name}</span>;
   const a = agentByName(s, name);
-  return <a class="agent hued" style={hueStyle(hueOf(s, a?.project))} data-project={a?.project ? '' : undefined} href={`#/org/${encodeURIComponent(name)}`}>{name}</a>;
+  return <a class="agent hued" style={hueStyle(hueOf(s, a?.project))} data-project={a?.project ? '' : undefined} href={`/org/${encodeURIComponent(name)}`}>{name}</a>;
 }
 
 /** A list of names: "a, b and c". */
@@ -83,7 +96,7 @@ export function DoingLine({ v, agent, t, standalone }: { v: View; agent: Agent; 
   const d = doingOf(v, agent, t);
   const local = agent.backend !== 'cloud' && agent.backend !== 'scripted';
   if (!d) {
-    return <p class={`${cls} t-meta`}>{t?.status === 'loading' ? 'Reading its transcript…' : 'Nothing yet.'}</p>;
+    return <p class={`${cls} t-meta`}>Nothing yet.</p>;
   }
   const verb = d.running && !live ? 'ran' : d.verb;
   const quiet = live && agent.state === 'working' && clock.now - Date.parse(d.ts) > QUIET_MS;

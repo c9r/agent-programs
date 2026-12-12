@@ -10,7 +10,7 @@ export type MenuEntry =
  * A button that opens a short menu of places to go, in the menu button pattern.
  * Enter, Space or an arrow opens it on its first item; the arrows, Home and End
  * move; Enter follows an item; Escape and Tab close it, Escape returning focus
- * to the button; a click outside closes it. A head, such as who is signed in,
+ * to the button; a click outside or a change of page closes it. A head, such as who is signed in,
  * can sit above the items without being one of them.
  */
 export function MenuButton({ trigger, triggerClass, label, head, entries, placement = 'up' }: {
@@ -37,8 +37,8 @@ export function MenuButton({ trigger, triggerClass, label, head, entries, placem
     const outside = (e: PointerEvent) => { if (!anchor.current?.contains(e.target as Node)) close(false); };
     const away = () => close(false);
     document.addEventListener('pointerdown', outside);
-    addEventListener('hashchange', away);
-    return () => { document.removeEventListener('pointerdown', outside); removeEventListener('hashchange', away); };
+    document.addEventListener('astro:before-swap', away);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('astro:before-swap', away); };
   }, [open]);
 
   const onMenuKey = (e: KeyboardEvent) => {

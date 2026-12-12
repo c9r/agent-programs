@@ -1,14 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Agent } from '@ap/shared';
+import type { Agent, RepoView, TranscriptEntry } from '@ap/shared';
+import { keptTranscripts } from './transcripts.ts';
 
-/** One entry of a session's transcript, as the owner reads it. */
-export type TranscriptEntry =
-  | { kind: 'user'; ts: string; text: string; from: 'person' | 'plugin' | 'goal' | 'system' }
-  | { kind: 'assistant'; ts: string; text: string }
-  | { kind: 'tool'; ts: string; name: string; input: string; result: string | null; isError: boolean };
+export type { RepoView, TranscriptEntry };
 
 /** Where Claude Code keeps a session's transcript: its folder is the working directory with every other character a dash. */
 export function transcriptPath(cwd: string, sessionId: string): string {
@@ -38,6 +35,10 @@ function textOf(content: unknown): string {
   return '';
 }
 
+// Transcripts already read, by file, kept while the file's size and time are
+// unchanged: the owner's pages read a live agent's transcript on every render.
+const read = new Map<string, { stamp: string; entries: TranscriptEntry[] }>();
+
 /**
  * A local agent's transcript, read from Claude Code's own record of the
  * session. The event log never holds transcripts; this is the owner's window
@@ -45,8 +46,21 @@ function textOf(content: unknown): string {
  */
 export function transcript(root: string, agent: Agent): TranscriptEntry[] {
   if (!agent.sessionId || agent.backend === 'cloud' || agent.backend === 'scripted') return [];
-  const file = findTranscript(join(root, 'agents', agent.name, 'program'), agent.sessionId);
+  // Claude Code's own file while it has one, which is current to the moment;
+  // the platform's copy once Claude Code has cleaned it up.
+  const kept = join(keptTranscripts(root, agent.name), `${agent.sessionId}.jsonl`);
+  const file = findTranscript(join(root, 'agents', agent.name, 'program'), agent.sessionId) ?? (existsSync(kept) ? kept : null);
   if (!file) return [];
+  const st = statSync(file);
+  const stamp = `${st.size}:${st.mtimeMs}`;
+  const known = read.get(file);
+  if (known?.stamp === stamp) return known.entries;
+  const entries = parseTranscript(file);
+  read.set(file, { stamp, entries });
+  return entries;
+}
+
+function parseTranscript(file: string): TranscriptEntry[] {
   const out: TranscriptEntry[] = [];
   const tools = new Map<string, Extract<TranscriptEntry, { kind: 'tool' }>>();
   for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -87,13 +101,6 @@ function classify(text: string): 'person' | 'plugin' | 'goal' | 'system' {
   if (/<command-name>\/goal|Stop hook feedback|session-scoped Stop hook/.test(text)) return 'goal';
   if (/^<|^Caveat:|^\[Request interrupted/.test(text)) return 'system';
   return 'person';
-}
-
-export interface RepoView {
-  name: string;
-  branches: Array<{ name: string; sha: string; subject: string; author: string; date: string; ahead: number; behind: number }>;
-  /** main's history, newest first. */
-  main: Array<{ sha: string; subject: string; author: string; date: string; parents: string[] }>;
 }
 
 /** A bare repository's branches against main, and main's recent history. */

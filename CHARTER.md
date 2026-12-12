@@ -4,7 +4,7 @@ This charter governs the development of **agent-programs**. Every session workin
 
 ## Purpose
 
-Build a working proof of concept of **agent-programs**: Claude running a whole program, meaning many related projects carried on over months, as a hierarchy of Claude Code sessions with one human owner. The concept is in `notebooks/concept.md`, and the prototype plan is in `notebooks/prototype.md`.
+Build **agent-programs**: Claude running a whole program, meaning many related projects carried on over months, as a hierarchy of Claude Code sessions with one human owner. It began as a proof of concept, whose six criteria below are met, and it is the bootstrap that builds githost. Its direction is convergence: githost, the git host built for agents, becomes the home where programs run, with git as the safety that lets agents have real autonomy, and agent-programs runs githost's own program until githost can run it itself. The concept is in `notebooks/concept.md`, the prototype in `notebooks/prototype.md`, and the proposal for convergence in `notebooks/convergence.md`.
 
 The goal is autonomy with oversight: the owner steers the program instead of micromanaging it. The reason: the owner's attention is the scarcest resource. Each level uses judgment, decides what it is entitled to decide, absorbs noise, and passes up decisions with recommendations. The owner then spends attention only where it matters.
 
@@ -12,7 +12,7 @@ Developing agent-programs is ordinary software development, not a program run by
 
 ## Success
 
-The proof of concept is done when all of these work end to end:
+The proof of concept was done when all of these worked end to end, and they still have to hold:
 
 1. **Hierarchy:** locally, a program lead starts a project lead, and the project lead starts workers, through the `program` MCP server. Every agent's `whoami` returns its supervisor and direct reports correctly.
 2. **Repository loop:** a worker's proposal is merged into a project branch, reported up, and curated into `main` of the program repository. The resulting notification reaches only the agents it concerns.
