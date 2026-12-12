@@ -36,6 +36,17 @@ export interface AgentDirs {
  * Hosts every agent's Bash reaches, whatever its program adds: the package
  * registries and GitHub, which almost any software work needs.
  */
+/**
+ * Lock folders pnpm 12 keeps at fixed paths in /tmp, shared by every pnpm of
+ * the user: without write access there, `pnpm install` fails in the sandbox
+ * with ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK (E35). The platform creates
+ * them, since the sandbox can't create folders in /tmp.
+ */
+export function toolLockDirs(): string[] {
+  const uid = process.getuid!();
+  return [`/private/tmp/pnpm-store-operation-locks-${uid}`, `/private/tmp/pnpm-dir-locks-${uid}`];
+}
+
 export const COMMON_DOMAINS = [
   'registry.npmjs.org',
   'pypi.org', 'files.pythonhosted.org',
@@ -86,6 +97,7 @@ export class Workspace {
     this.repos = join(root, 'repos');
     this.agents = join(root, 'agents');
     mkdirSync(this.repos, { recursive: true });
+    for (const d of toolLockDirs()) mkdirSync(d, { recursive: true, mode: 0o700 });
     mkdirSync(this.agents, { recursive: true });
   }
 
@@ -399,7 +411,7 @@ done
           // after every command.
           denyRead: [homedir(), this.root, `/private/tmp/claude-${process.getuid!()}`],
           allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
-          allowWrite: [dirs.root, ...(this.reach.writable ?? [])],
+          allowWrite: [dirs.root, ...(this.reach.writable ?? []), ...toolLockDirs()],
           // And no writing into the shared Claude Code folder's subfolders,
           // which hold the owner's sessions' scratchpads and task outputs, some
           // of them scripts those sessions run. Its top level stays writable:

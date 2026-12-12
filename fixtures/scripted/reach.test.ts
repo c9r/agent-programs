@@ -1,11 +1,11 @@
 // What a program's reach does to its agents' sessions: the hosts Bash reaches
 // and whether the web is open.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { COMMON_DOMAINS, Workspace, type Reach } from '../../packages/daemon/src/workspace.ts';
+import { COMMON_DOMAINS, Workspace, toolLockDirs, type Reach } from '../../packages/daemon/src/workspace.ts';
 
 function session(reach: Reach): { domains: string[]; allow: string[]; deny: string[]; trust: unknown } {
   const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
@@ -43,4 +43,17 @@ test('a program can close the common hosts and the web, keeping only its own', (
   assert.deepEqual(s.domains.sort(), ['127.0.0.1', 'crates.io']);
   assert.ok(!s.allow.includes('WebFetch') && s.deny.includes('WebFetch') && s.deny.includes('WebSearch'));
   assert.equal(s.trust, undefined);
+});
+
+test("pnpm 12's lock folders in /tmp exist and agents' sandboxes may write them (E35)", () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-reach-'));
+  try {
+    const s = new Workspace(root).settings({ root: join(root, 'agents', 'w1'), cwd: join(root, 'agents', 'w1', 'program'), extra: [] }) as any;
+    for (const d of toolLockDirs()) {
+      assert.ok(s.sandbox.filesystem.allowWrite.includes(d), d);
+      assert.ok(existsSync(d), d);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

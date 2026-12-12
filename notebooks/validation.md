@@ -572,3 +572,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - Not measured, from the SDK's settings documentation: `allowedMcpServers` is an enterprise allowlist, and `disableClaudeAiConnectors` turns every connector off, explicit ones included. Denying the other connectors' tools would leave them connected, and admit any connector the owner adds later. None of these was needed.
 
 **Means:** a program names the connectors its agents get in its reach (`Reach.connectors`), and gets none by default. The daemon looks each up by name on the owner's account when it starts (`findConnectors`, in `packages/daemon/src/connectors.ts`), adds it to every local session's strict MCP config beside the `program` server, and allows its tools. A name the account doesn't have is reported and skipped. A connector acts as the owner, with whatever the owner connected it to, which is why it is the program's choice. Cloud sessions are untouched: what they get comes from the cloud environment. *Reverse if:* Claude Code stops accepting `claudeai-proxy` entries in an explicit config, or its strict mode starts admitting connectors.
+
+## E35. pnpm 12 locks its store through folders at fixed paths in /tmp, which an agent's sandbox can't write
+
+*pnpm 12.29.0 (Homebrew), Claude Code 2.1.346, December 12, 2026. Measured with `claude -p` on Haiku in a sandbox configured like an agent's (home and the shared Claude Code folder unreadable, writes only to its own folder), on the subscription login.*
+
+- **The failure:** `pnpm install` fails before creating anything with `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK: Failed to open the store operation lock at "pnpm-store-operation-locks": Operation not permitted`. A fresh store in the agent's own folder, `HOME` moved into the sandbox, or `TMPDIR` pointed at an allowed folder each fail the same way.
+- **Where the lock is:** not under `$TMPDIR` or the store. pnpm 12 keeps its locks in `/private/tmp/pnpm-store-operation-locks-<uid>` and `/private/tmp/pnpm-dir-locks-<uid>`, one lock file per store, shared by every pnpm of the user. The sandbox allows writes in `/tmp` only under Claude Code's own folder.
+- **The fix:** with both folders in the sandbox's `allowWrite`, the same install succeeds. The sandbox can't create a folder in `/tmp`, so they must exist first.
+
+**Means:** the platform creates both folders when it starts and lets every agent's sandbox write them (`toolLockDirs()` in workspace.ts). Agents run current pnpm, with no wrapper or older version needed.
