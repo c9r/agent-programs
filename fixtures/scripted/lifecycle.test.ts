@@ -81,13 +81,14 @@ test('a paused agent: its supervisor hears at once, in the log, and funding wake
   again.store.close();
 });
 
-test('an agent cannot hand away all of its headroom', async (t) => {
+test('an agent may hand away all of its headroom, but no more', async (t) => {
   const { d, lead } = await program(t);
   d.meter(lead, { usage: REQUEST });
   const room = 20 - d.state.agents[lead]!.spent;
-  await assert.rejects(d.spawn(lead, { name: 'w1', brief: 'b', goal: 'g', budget: room }), /all of your headroom/);
-  assert.throws(() => d.project(lead, 'p1', room, 'x'), /all of your headroom/);
-  assert.equal(d.inbox(lead).exhausted, false);
+  await assert.rejects(d.spawn(lead, { name: 'w1', brief: 'b', goal: 'g', budget: room + 1 }), /more than your headroom/);
+  await d.spawn(lead, { name: 'w1', brief: 'b', goal: 'g', budget: room });
+  const w1 = Object.values(d.state.agents).find((a) => a.name === 'w1')!;
+  assert.equal(w1.budget, room);
 });
 
 test('the owner raising the program budget wakes a paused lead', async (t) => {

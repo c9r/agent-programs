@@ -487,14 +487,13 @@ export class Daemon implements Platform {
   }
 
   /**
-   * Refuses a grant from an agent's headroom that it doesn't have, or that
-   * would leave it nothing: the platform would pause it, with nobody to fund
-   * it but its supervisor.
+   * Refuses a grant from an agent's headroom that it doesn't have. Giving all
+   * of it away is the agent's call: the platform then pauses it, as it does any
+   * agent whose budget is spent, and its supervisor hears.
    */
   private grant(caller: AgentId, self: Agent, amount: number, request: string): void {
     const room = headroom(self);
     if (amount > room) this.refuse(caller, request, 'budget', `${money(amount)} is more than your headroom of ${money(room)}`);
-    if (Math.round((room - amount) * 100) <= 0) this.refuse(caller, request, 'budget', `${money(amount)} is all of your headroom, which would leave nothing for your own turns: the platform would pause you`);
   }
 
   private ended(agentId: AgentId, reason: string): void {
