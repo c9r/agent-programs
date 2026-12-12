@@ -105,7 +105,7 @@ The deliverable repositories have a branch per project too, but code is reviewed
 
 ## Talking to the program lead
 
-The program lead runs as a Claude Code background session with Remote Control, so the owner can talk to it from a phone, or open it in a terminal with `claude attach` (E15). The owner's messages from the UI reach it through the daemon, as the user's own messages. Escalations that reach the top arrive as messages to the owner.
+The program lead runs as a Claude Code background session with Remote Control, so the owner can talk to it from a phone, or open it in a terminal with `claude attach` (E15). Its link stays the same when the platform restarts: the daemon restarts the session in place, and the owner's thread carries on (E36). The owner's messages from the UI reach it through the daemon, as the user's own messages. Escalations that reach the top arrive as messages to the owner.
 
 ## The UI
 

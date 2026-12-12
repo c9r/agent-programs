@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -43,24 +43,25 @@ export class LeadBackend implements SessionBackend {
     const session = join(dirs.root, '.session');
     const settingsFile = join(session, 'settings.json');
     const mcpFile = join(session, 'mcp.json');
-    const program = programPlugins(dirs);
+    const launchFile = join(session, 'launch.json');
+    // Built afresh, into one folder of plugins whatever the program shares, so
+    // the session's options stay the same when that changes.
+    programPlugins(dirs);
+    const plugins = join(session, 'program-plugins');
+    mkdirSync(plugins, { recursive: true });
     writeFileSync(settingsFile, JSON.stringify(this.ws.settings(dirs), null, 2));
     writeFileSync(mcpFile, JSON.stringify({ mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token) }), { mode: 0o600 });
     const env = { ...this.ws.env(dirs) };
     for (const dir of [dirs.cwd, ...dirs.extra]) ensureTrusted(this.claude, dir, env);
 
-    // A background session outlives the daemon, but it is cut off from the new
-    // one for good: Claude Code doesn't reconnect an MCP server that went away,
-    // and its environment predates the daemon's. Stop it, and resume its
-    // conversation in a new session below, so it never runs twice.
-    if (spec.resume && agent.sessionId) await this.halt(agent.sessionId);
-
     const label = `${this.program()}-${agent.name}`;
-    const resume = spec.resume && agent.sessionId;
-    const args = [
+    // What Claude Code keeps with a background session and starts it with
+    // again. Everything that changes from one start to the next lives in the
+    // files these name, never in the options themselves.
+    const options = [
       // Remote Control is how the owner reaches the lead; an automated run has
       // no owner to reach, and leaves it off.
-      '--bg', '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
+      '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
       '--model', agent.model,
       // Claude in Chrome drives the owner's own browser, and the owner's
       // config may turn it on for every session (E29). The program's browser
@@ -72,10 +73,28 @@ export class LeadBackend implements SessionBackend {
       '--setting-sources', '',
       '--settings', settingsFile,
       '--mcp-config', mcpFile, '--strict-mcp-config',
-      '--plugin-dir', MOD_DIR, ...program.flatMap((d) => ['--plugin-dir', d]),
+      '--plugin-dir', MOD_DIR, '--plugin-dir', plugins,
       ...(dirs.extra.length ? ['--add-dir', ...dirs.extra] : []),
-      ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief]),
     ];
+
+    const resume = spec.resume && agent.sessionId;
+    if (resume) {
+      // A background session outlives the daemon, but it is cut off from the
+      // new one for good: Claude Code doesn't reconnect an MCP server that went
+      // away. Restarting it in place, with the options it keeps, reconnects it
+      // with its memory, under the same id and the same Remote Control session,
+      // so the owner's link and thread carry on (E36). Starting it with
+      // options of any kind makes a copy, with a link of its own.
+      if (sameLaunch(launchFile, agent.sessionId!, options) && await this.respawn(agent.sessionId!, env)) {
+        if (this.remoteControl) void this.findUrl(agent.id, agent.sessionId!, env);
+        return;
+      }
+      // Its options changed, or Claude Code no longer has it: resume its
+      // conversation in a copy. Stop the old one first, so it never runs twice.
+      await this.halt(agent.sessionId!);
+    }
+
+    const args = ['--bg', ...options, ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief])];
     const { stdout, stderr } = await run(this.claude, args, { cwd: dirs.cwd, env });
     // A background session takes an id of its own (it ignores --session-id);
     // its short id is the prefix.
@@ -89,8 +108,27 @@ export class LeadBackend implements SessionBackend {
       await run(this.claude, ['stop', short], { env }).catch(() => {});
       throw err;
     }
+    writeFileSync(launchFile, JSON.stringify({ sessionId, options } satisfies Launch, null, 2));
     this.reporter.session(agent.id, sessionId, null);
     if (this.remoteControl) void this.findUrl(agent.id, sessionId, env);
+  }
+
+  /**
+   * Restarts a background session in place with `claude respawn`, running or
+   * stopped, and waits until it runs. False when Claude Code has no record of
+   * it, or it can't be seen to run, so the caller starts a copy instead.
+   */
+  private async respawn(sessionId: string, env: Record<string, string>): Promise<boolean> {
+    try {
+      await run(this.claude, ['respawn', sessionId.slice(0, 8)], { env });
+    } catch {
+      return false;
+    }
+    for (let i = 0; i < 20; i++) {
+      if (await this.running(sessionId, env)) return true;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return false;
   }
 
   /** Whether a background session is still running, by `claude agents`; undefined when that can't say. */
@@ -114,13 +152,16 @@ export class LeadBackend implements SessionBackend {
     throw new Error(`background session ${short} doesn't appear in claude agents`);
   }
 
-  /** The Remote Control link appears in the session's terminal output a few seconds after it starts. */
+  /**
+   * The Remote Control link appears in the session's terminal output a few
+   * seconds after it starts; the last one there is the session's now.
+   */
   private async findUrl(id: string, sessionId: string, env: Record<string, string>): Promise<void> {
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       try {
         const { stdout } = await run(this.claude, ['logs', sessionId.slice(0, 8)], { env });
-        const url = stdout.match(/https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/)?.[0];
+        const url = stdout.match(/https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g)?.at(-1);
         if (url) {
           this.reporter.session(id, sessionId, url);
           return;
@@ -134,8 +175,8 @@ export class LeadBackend implements SessionBackend {
   /**
    * A background session keeps running when the daemon goes away, but Claude
    * Code doesn't reconnect an MCP server that refused it, so the session is cut
-   * off from the program for good. Stopping it and resuming its conversation in
-   * a new session restores the connection with its memory.
+   * off from the program for good. Restarting it restores the connection with
+   * its memory, and its Remote Control link.
    */
   async revive(spec: SessionSpec): Promise<void> {
     await this.start({ ...spec, resume: true });
@@ -160,6 +201,25 @@ export class LeadBackend implements SessionBackend {
   async stop(agent: Agent): Promise<void> {
     if (!agent.sessionId) return;
     await run(this.claude, ['stop', agent.sessionId.slice(0, 8)], { env: scrubbed() }).catch(() => {});
+  }
+}
+
+/** How the daemon last started a lead's background session: its id, and the options Claude Code keeps with it. */
+interface Launch {
+  sessionId: string;
+  options: string[];
+}
+
+/**
+ * Whether `sessionId` was last started with exactly `options`, so restarting
+ * it as Claude Code kept it is the same as starting it now.
+ */
+function sameLaunch(file: string, sessionId: string, options: string[]): boolean {
+  try {
+    const last = JSON.parse(readFileSync(file, 'utf8')) as Launch;
+    return last.sessionId === sessionId && JSON.stringify(last.options) === JSON.stringify(options);
+  } catch {
+    return false;
   }
 }
 

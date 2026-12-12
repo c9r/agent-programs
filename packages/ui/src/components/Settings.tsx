@@ -106,7 +106,7 @@ function Session({ v }: { v: View }) {
           </Setting>
         )}
         {v.access === 'owner' && (
-          <Setting name="Remote Control" hint="The program lead runs as a Claude Code session with Remote Control on, so you can also talk to it at claude.ai, outside this UI.">
+          <Setting name="Remote Control" hint="The program lead runs as a Claude Code session with Remote Control on, so you can also talk to it at claude.ai, outside this UI. Its link stays the same when the platform restarts, so you can keep it on your phone.">
             {!lead ? <span class="t-secondary">No program lead yet.</span>
               : lead.url ? <span><AgentLink name={lead.name} />'s session: {external(lead.url, 'open it at claude.ai')}{!LIVE.has(lead.state) && <span class="t-meta"> · {lead.state}</span>}</span>
               : <span class="t-secondary">Its link appears when its session starts.</span>}
