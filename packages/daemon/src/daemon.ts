@@ -88,6 +88,9 @@ function money(n: number): number {
  */
 export const QUIET_MS = 120_000;
 
+/** What a message the owner didn't type is labeled, when what sent it gave no name. */
+const DEFAULT_VIA: Record<OwnerSource['channel'], string | undefined> = { ui: undefined, session: undefined, api: 'owner API', connector: 'Claude chat', script: 'script' };
+
 /**
  * The platform stand-in. It enforces the hard limits (depth, concurrency,
  * budget, project approval, credentials) and records everything it does in the
@@ -425,13 +428,15 @@ export class Daemon implements Platform {
    * that came from a tool or a script names one in the log however it was
    * sent, so the record never takes it for the owner's own.
    */
-  say(text: string, via?: string): void {
+  say(text: string, via?: string): string {
     const lead = programLead(this.state);
     if (!lead || !LIVE.has(lead.state)) throw new Refusal('The program lead is not running.');
     const source: OwnerSource = { ...currentOwnerSource(), ...(via ? { name: via } : {}) };
     const typed = source.channel === 'ui' || source.channel === 'session';
-    const label = typed ? undefined : source.name ?? (source.channel === 'api' ? 'owner API' : 'script');
-    this.store.append('owner', { type: 'message.sent', data: { id: id('m_'), to: [lead.name], text, asUser: true, ...(label ? { via: label } : {}) } }, source);
+    const label = typed ? undefined : source.name ?? DEFAULT_VIA[source.channel];
+    const m = id('m_');
+    this.store.append('owner', { type: 'message.sent', data: { id: m, to: [lead.name], text, asUser: true, ...(label ? { via: label } : {}) } }, source);
+    return m;
   }
 
   /**
@@ -713,15 +718,30 @@ export class Daemon implements Platform {
   }
 
   whoami(caller: AgentId): WhoAmI {
-    const a = this.agent(caller);
+    const answer = this.describe(this.agent(caller));
+    this.store.append(caller, { type: 'whoami', data: { id: caller, answer } });
+    return answer;
+  }
+
+  /** An agent's place in the program, as `whoami` answers it. */
+  private describe(a: Agent): WhoAmI {
     const sup = a.supervisor === 'owner' ? 'owner' : this.state.agents[a.supervisor]?.name ?? a.supervisor;
-    const answer: WhoAmI = {
+    return {
       name: a.name, role: roleOf(a), project: a.project, supervisor: sup, goal: a.goal, model: a.model,
       budget: { total: money(a.budget), spent: money(a.spent), delegated: money(a.delegated), headroom: money(headroom(a)) },
       reports: reportsOf(this.state, a.id).map((r) => ({ name: r.name, role: roleOf(r), state: r.state, project: r.project })),
     };
-    this.store.append(caller, { type: 'whoami', data: { id: caller, answer } });
-    return answer;
+  }
+
+  /**
+   * The program as its lead's `whoami` and `status` show it, for the owner:
+   * read, not asked by the lead, so the log records no act of the lead's, and
+   * given whether the lead is running or not.
+   */
+  overview(): { lead: WhoAmI; status: unknown } {
+    const lead = programLead(this.state);
+    if (!lead) throw new Refusal('The program has no lead yet.');
+    return { lead: this.describe(lead), status: this.statusOf(lead) };
   }
 
   async spawn(caller: AgentId, args: SpawnArgs): Promise<string> {
@@ -842,7 +862,10 @@ export class Daemon implements Platform {
 
   status(caller: AgentId, name?: string): unknown {
     this.live(caller);
-    const self = this.agent(caller);
+    return this.statusOf(this.agent(caller), name);
+  }
+
+  private statusOf(self: Agent, name?: string): unknown {
     const view = (a: Agent) => ({
       name: a.name, role: roleOf(a), project: a.project, state: a.state, model: a.model, goal: a.goal,
       budget: money(a.budget), spent: money(a.spent), delegated: money(a.delegated),

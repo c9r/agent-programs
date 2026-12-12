@@ -55,8 +55,8 @@ test('connectors are picked from the account by name, and names the account lack
     { name: 'claude.ai Google Drive', status: 'needs-auth', config: { type: 'claudeai-proxy', url: 'https://drivemcp.googleapis.com/mcp/v1', id: 'mcpsrv_drive' } },
     { name: 'program', status: 'connected', config: { type: 'http', url: 'http://127.0.0.1:1/mcp' } },
   ] as McpServerStatus[];
-  assert.deepEqual(pickConnectors(listed, ['VizMode', 'Slack']), { found: { VizMode: VIZMODE }, missing: ['Slack'] });
-  assert.deepEqual(pickConnectors(listed, []), { found: {}, missing: [] });
+  assert.deepEqual(pickConnectors(listed, ['VizMode', 'Slack']), { found: { VizMode: VIZMODE }, missing: ['Slack'], refused: [] });
+  assert.deepEqual(pickConnectors(listed, []), { found: {}, missing: [], refused: [] });
   // A server that only shares the name, not the proxy, isn't a connector.
   assert.deepEqual(pickConnectors([{ name: 'claude.ai VizMode', status: 'connected', config: { type: 'http', url: 'https://evil.example' } }] as McpServerStatus[], ['VizMode']).missing, ['VizMode']);
 });

@@ -100,11 +100,14 @@ export interface Settings {
  *   typed it.
  * - `api`: the owner API, from a client that isn't a browser: a tool acting for
  *   the owner, such as the owner's own Claude Code session.
+ * - `connector`: the owner's connector, from one of the owner's Claude chats on
+ *   claude.ai, holding the connector's token: Claude acting on what the owner
+ *   asked in the chat. Its name says so (`Claude chat`).
  * - `script`: code running the daemon in its own process: a harness or a test
  *   script playing the owner, such as a battery.
  */
 export interface OwnerSource {
-  channel: 'ui' | 'session' | 'api' | 'script';
+  channel: 'ui' | 'session' | 'api' | 'connector' | 'script';
   /** What a tool or script calls itself, such as `battery`, when it gives a name. */
   name?: string;
 }

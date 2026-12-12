@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "pnpm --filter @ap/ui build",
+    "connector": "node packages/daemon/src/owner-connector.ts",
     "daemon": "node packages/daemon/src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test 'fixtures/scripted/*.test.ts'",

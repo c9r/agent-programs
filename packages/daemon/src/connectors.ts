@@ -25,14 +25,47 @@ export function connectorRule(name: string): string {
   return `mcp__${connectorServer(name).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 }
 
-/** The named connectors among a session's MCP servers, and the names that aren't there. */
-export function pickConnectors(servers: McpServerStatus[], names: string[]): { found: Record<string, ConnectorConfig>; missing: string[] } {
-  const found: Record<string, ConnectorConfig> = {};
-  for (const name of names) {
-    const c = servers.find((x) => x.name === connectorServer(name))?.config;
-    if (c?.type === 'claudeai-proxy') found[name] = { type: 'claudeai-proxy', url: c.url, id: c.id };
+/**
+ * Whether a connector's URL is an owner's connector of any program: the path
+ * every program's ends in (`connector.ts`). No program may hand one to its
+ * agents, whatever the owner named it on claude.ai, since it acts as the owner.
+ */
+export function isOwnerConnector(url: string): boolean {
+  try {
+    return /\/owner\/mcp\/?$/.test(new URL(url).pathname);
+  } catch {
+    return false;
   }
-  return { found, missing: names.filter((n) => !found[n]) };
+}
+
+export interface PickedConnectors {
+  found: Record<string, ConnectorConfig>;
+  /** Names the account has no connector by. */
+  missing: string[];
+  /** Names of an owner's connector, which acts as the owner, and which no program may give its agents. */
+  refused: string[];
+}
+
+/**
+ * The named connectors among a session's MCP servers, the names that aren't
+ * there, and the names refused: an owner's connector of any program, known by
+ * its URL whatever the owner named it, or by `owner`, the name this program's
+ * own is given.
+ */
+export function pickConnectors(servers: McpServerStatus[], names: string[], owner?: string): PickedConnectors {
+  const found: Record<string, ConnectorConfig> = {};
+  const refused: string[] = [];
+  for (const name of names) {
+    if (owner && connectorRule(name) === connectorRule(owner)) {
+      refused.push(name);
+      continue;
+    }
+    const c = servers.find((x) => x.name === connectorServer(name))?.config;
+    if (c?.type !== 'claudeai-proxy') continue;
+    if (isOwnerConnector(c.url)) refused.push(name);
+    else found[name] = { type: 'claudeai-proxy', url: c.url, id: c.id };
+  }
+  return { found, missing: names.filter((n) => !found[n] && !refused.includes(n)), refused };
 }
 
 /**
@@ -44,8 +77,8 @@ export function pickConnectors(servers: McpServerStatus[], names: string[]): { f
  * It is sent no message, so it makes no model request, and it is closed as
  * soon as the list arrives.
  */
-export async function findConnectors(claude: string, names: string[], timeoutMs = 30_000): Promise<{ found: Record<string, ConnectorConfig>; missing: string[] }> {
-  if (!names.length) return { found: {}, missing: [] };
+export async function findConnectors(claude: string, names: string[], owner?: string, timeoutMs = 30_000): Promise<PickedConnectors> {
+  if (!names.length) return { found: {}, missing: [], refused: [] };
   const cwd = mkdtempSync(join(tmpdir(), 'ap-connectors-'));
   let release!: () => void;
   const closed = new Promise<void>((r) => (release = r));
@@ -73,12 +106,12 @@ export async function findConnectors(claude: string, names: string[], timeoutMs 
       if (servers.some((s) => s.config?.type === 'claudeai-proxy')) break;
       await new Promise((r) => setTimeout(r, 500));
     }
-    return pickConnectors(servers, names);
+    return pickConnectors(servers, names, owner);
   } catch (err) {
     // Not signed in to claude.ai, or Claude Code failed to start: no
     // connectors, which the caller reports.
     console.error('looking up claude.ai connectors failed', err);
-    return { found: {}, missing: names };
+    return { found: {}, missing: names, refused: [] };
   } finally {
     release();
     q.close();

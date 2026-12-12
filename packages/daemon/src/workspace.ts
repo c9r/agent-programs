@@ -2,7 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Agent } from '@ap/shared';
 import { connectorRule, connectorServer, type ConnectorConfig } from './connectors.ts';
 import type { Heads } from './reclaim.ts';
@@ -75,6 +75,8 @@ export interface Reach {
    * The owner's claude.ai connectors the program's agents get, by the name
    * claude.ai shows, such as `VizMode`. None unless the program names them:
    * a connector acts as the owner, with whatever the owner connected it to.
+   * The owner's connector to a program (`connector.ts`) is refused by name
+   * and by URL: it is the owner's door, and no agent's.
    */
   connectors?: string[];
 }
@@ -90,6 +92,13 @@ export class Workspace {
   webkit: { base: string; version: string } | null = null;
   /** The program's connectors, as the daemon found them on the owner's account when it started (`findConnectors`). */
   connectors: Record<string, ConnectorConfig> = {};
+  /**
+   * The name the owner gives this program's own connector on claude.ai, whose
+   * tools every agent's session is denied: a local one never loads it, under
+   * its strict MCP config, but a cloud session gets every connector on the
+   * account from its host.
+   */
+  ownerConnector: string | null = null;
 
   constructor(root: string, reach: Reach = {}) {
     this.root = root;
@@ -170,14 +179,25 @@ done
       mcpServers: { program: { type: 'http', url: `${base}/mcp`, headers: { 'X-Agent-Session': '${CLAUDE_CODE_REMOTE_SESSION_ID}' } } },
     }, null, 2) + '\n';
     const bare = join(this.repos, 'program.git');
-    const there = git(bare, 'ls-tree', '--name-only', 'main', '.mcp.json') !== '';
-    const current = there ? git(bare, 'show', 'main:.mcp.json') : '';
-    if (current.trim() === mcp.trim()) return;
+    const onMain = (path: string) => git(bare, 'ls-tree', '--name-only', 'main', path) !== '' ? git(bare, 'show', `main:${path}`) : '';
+    const current = onMain('.mcp.json');
+    // A cloud session gets every connector on the owner's account, the
+    // owner's own connector to this program among them, so the settings it
+    // loads from the repository deny that connector's tools.
+    const settingsNow = onMain('.claude/settings.json');
+    const settings = this.ownerConnector ? denying(settingsNow, connectorRule(this.ownerConnector)) : null;
+    const changes: Array<[string, string]> = [];
+    if (current.trim() !== mcp.trim()) changes.push(['.mcp.json', mcp]);
+    if (settings !== null && settings.trim() !== settingsNow.trim()) changes.push(['.claude/settings.json', settings]);
+    if (!changes.length) return;
     const work = mkdtempSync(join(tmpdir(), 'ap-connect-'));
     try {
       git(work, 'clone', '--quiet', bare, '.');
-      writeFileSync(join(work, '.mcp.json'), mcp);
-      git(work, 'add', '.mcp.json');
+      for (const [path, text] of changes) {
+        mkdirSync(dirname(join(work, path)), { recursive: true });
+        writeFileSync(join(work, path), text);
+        git(work, 'add', path);
+      }
       git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', 'platform: connect cloud agents to the program');
       git(work, 'push', '--quiet', 'origin', 'main');
     } finally {
@@ -377,6 +397,8 @@ done
         ],
         deny: [
           'SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch']),
+          // The owner's connector to this program, which acts as the owner.
+          ...(this.ownerConnector ? [connectorRule(this.ownerConnector)] : []),
           // The owner's own Chrome, through the Claude in Chrome extension,
           // which the owner's config can turn on for every session (E29).
           'mcp__claude-in-chrome',
@@ -501,4 +523,24 @@ export async function gitAsync(cwd: string, ...args: Array<string | { env: Recor
   const env = typeof last === 'object' ? last.env : { ...process.env, GIT_CONFIG_NOSYSTEM: '1' };
   const argv = args.filter((a): a is string => typeof a === 'string');
   return (await execFileAsync('git', argv, { cwd, encoding: 'utf8', env, maxBuffer: 64 << 20 })).stdout.trim();
+}
+
+/**
+ * Claude Code settings, as `text` holds them, with `rule` among their denied
+ * tools: the text itself when they deny it already, and null when it isn't
+ * settings that can be read, which are left alone.
+ */
+export function denying(text: string, rule: string): string | null {
+  let settings: any;
+  try {
+    settings = text.trim() ? JSON.parse(text) : {};
+  } catch {
+    return null;
+  }
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+  const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : (settings.permissions = {});
+  const deny: unknown[] = Array.isArray(permissions.deny) ? permissions.deny : (permissions.deny = []);
+  if (deny.includes(rule)) return text;
+  deny.push(rule);
+  return JSON.stringify(settings, null, 2) + '\n';
 }

@@ -194,7 +194,7 @@ export function ownerApp(daemon: Daemon, root: string, token: string): { app: Ho
   // from what the owner wrote.
   app.post('/api/lead/say', async (c) => op(c, async () => {
     const b = await body(c);
-    return daemon.say(b.text, typeof b.via === 'string' && b.via.trim() ? b.via.trim().slice(0, 40) : undefined);
+    return { ok: true, id: daemon.say(b.text, typeof b.via === 'string' && b.via.trim() ? b.via.trim().slice(0, 40) : undefined) };
   }));
   app.post('/api/lead/goal', async (c) => op(c, async () => daemon.steer((await body(c)).condition)));
   app.post('/api/lead/resume', async (c) => op(c, async () => ({ text: await daemon.resumeLead() })));

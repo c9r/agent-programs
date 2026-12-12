@@ -16,7 +16,7 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 - `notebooks/architecture.md`: a separate-service architecture, superseded by convergence.
 - `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number (E1–E14).
 - `notebooks/evals.md`: what evaluating a program means, what to do now and later, and why: a proposal, nothing built.
-- `notebooks/owner-connector.md`: steering a program from any of the owner's Claude chats through a connector, now through the relay and later through githost: a design note, nothing built.
+- `notebooks/owner-connector.md`: steering a program from any of the owner's Claude chats through a connector, now through the relay and later through githost: a design note, with its first step built (`program_status`, `ask_lead`, `lead_replies`; `pnpm connector` shows how to add it).
 - `notebooks/lessons.md`: what agents running a live program learned about running one, at each level, and what it asks of the platform.
 
 ## Working rules

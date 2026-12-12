@@ -9,6 +9,7 @@ import { LIVE, type Agent, type Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
 import { ProgramBrowser } from './browser.ts';
 import { findConnectors } from './connectors.ts';
+import { CONNECTOR_PATH, connectorApp, connectorName, connectorToken, forConnector } from './connector.ts';
 import { PLAYWRIGHT_VERSION, ProgramWebKit, versionRefusal } from './webkit.ts';
 import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
@@ -28,6 +29,8 @@ export { Store } from './store.ts';
 export { Workspace, git, type Reach } from './workspace.ts';
 export { TEMPLATE, createRepository, foundProgram } from './found.ts';
 export { readRelayConfig, type RelayConfig } from './relay.ts';
+export { CONNECTOR_PATH, connectorName } from './connector.ts';
+export { isOwnerConnector, pickConnectors } from './connectors.ts';
 export { Transcripts, keptTranscripts, projectFolder, promptOf, responseOf, typedByOwner, type Prompt } from './transcripts.ts';
 export type { Script, ScriptContext } from './backends/scripted.ts';
 
@@ -61,6 +64,8 @@ export interface RunningDaemon {
   mcpUrl: string;
   /** Where cloud agents reach the daemon, when it has a relay. */
   relayUrl: string | null;
+  /** The owner's connector, which any of the owner's Claude chats adds by this URL and token, when the daemon has a relay. */
+  connector: { url: string; token: string; name: string } | null;
   loginUrl(): string;
   scripted?: ScriptedBackend;
   /** Copies what agents' transcripts gained now, rather than at the next pass. */
@@ -136,14 +141,31 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   writeFileSync(join(opts.root, 'owner-url'), ownerUrl + '\n');
 
   // Cloud agents reach the agents' port through the relay, on a channel this
-  // program keeps.
+  // program keeps; and the owner's Claude chats reach the owner's connector
+  // through the same channel, under /owner, with a token of its own.
   let relay: RelayLink | null = null;
+  let connector: RunningDaemon['connector'] = null;
+  let closeConnector = () => {};
+  // Bound once transcripts are kept, below.
+  let keepNow: () => Promise<void> = async () => {};
+  // The connector's tools are the owner's: no agent's session may have them,
+  // whatever the program names (`Reach.connectors`), and local or cloud.
+  ws.ownerConnector = connectorName(opts.root);
   if (opts.relay) {
-    relay = linkRelay(opts.relay, channelOf(opts.root), (req) => Promise.resolve(agentsApp.fetch(req)));
+    const channel = channelOf(opts.root);
+    const url = `${opts.relay.url}/${channel}${CONNECTOR_PATH}`;
+    const token = connectorToken(opts.root);
+    const owner = connectorApp(daemon, { token, url, keep: () => keepNow(), ownerUrl: () => ownerBase });
+    closeConnector = owner.close;
+    connector = { url, token, name: ws.ownerConnector };
+    relay = linkRelay(opts.relay, channel, (req) => Promise.resolve(forConnector(new URL(req.url).pathname) ? owner.app.fetch(req) : agentsApp.fetch(req)));
     try {
       await relay.ready;
       ws.connectCloud(relay.base);
+      // Where `pnpm connector` finds it.
+      writeFileSync(join(opts.root, 'connector-url'), url + '\n');
     } catch (err) {
+      closeConnector();
       relay.close();
       agents.close();
       ownerServer.close();
@@ -163,9 +185,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     // The owner's connectors the program names, found once, before any
     // session starts or resumes. One that isn't there leaves the program
     // without it, not stopped.
-    const { found, missing } = await findConnectors(claude, opts.reach?.connectors ?? []);
+    const { found, missing, refused } = await findConnectors(claude, opts.reach?.connectors ?? [], ws.ownerConnector ?? undefined);
     ws.connectors = found;
     if (missing.length) console.error(`no claude.ai connector named ${missing.join(', ')} on the owner's account; the program's agents go without it`);
+    if (refused.length) console.error(`${refused.join(', ')} is an owner's connector, which acts as the owner; no program's agents get one`);
     backends.local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
     backends.lead = new LeadBackend(ws, mcpUrl, daemon.reporter, claude, () => daemon.state.settings?.name ?? 'program', opts.remoteControl ?? true);
     if (relay) backends.cloud = new CloudBackend(ws, daemon.reporter, claude);
@@ -200,11 +223,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     seen: (a, prompts, reply) => daemon.seenInSession(a.id, prompts, reply),
   }, { projects: opts.transcripts });
   const keepTranscripts = () => transcripts.keep(Object.values(daemon.state.agents)).catch((err) => console.error('keeping transcripts failed', err));
+  keepNow = keepTranscripts;
   void keepTranscripts();
   const keeper = setInterval(keepTranscripts, TRANSCRIPT_MS);
 
   return {
-    daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null,
+    daemon, ownerToken, ownerUrl, mcpUrl, scripted, relayUrl: relay?.base ?? null, connector,
     loginUrl: () => `${ownerUrl}/login/${owner.loginCode()}`,
     keepTranscripts,
     async close() {
@@ -213,6 +237,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       clearInterval(sweeper);
       clearInterval(keeper);
       relay?.close();
+      closeConnector();
       for (const b of Object.values(backends)) await b.detach?.();
       for (const server of [agents, ownerServer]) {
         server.close();

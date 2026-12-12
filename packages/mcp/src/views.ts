@@ -5,6 +5,7 @@
 // (it advertises `mcp_tool_ui_meta_v1` and `mcp_read_resource_v1`), and
 // Remote Control is one of them. A host that renders none still gets the
 // result as text, so a view never replaces what the model reads.
+import { createHash } from 'node:crypto';
 import type { WhoAmI } from './platform.ts';
 
 /** MCP Apps' media type for a view. */
@@ -86,12 +87,30 @@ export function statusView(me: WhoAmI, status: unknown, owner: string | null, no
 }
 
 /**
+ * The status view's page, refreshing itself through `tool`, the tool that
+ * drew it: `show_status` on the `program` server, `program_status` on the
+ * owner's connector.
+ */
+export function statusViewHtml(tool: string): string {
+  return STATUS_PAGE.replace("name: 'show_status'", `name: ${JSON.stringify(tool)}`);
+}
+
+/**
+ * The sandbox origin claude.ai gives a custom connector's views: the first 32
+ * hex characters of the SHA-256 of the server's URL, under
+ * claudemcpcontent.com. A view's resource names it as its `ui.domain`.
+ */
+export function viewDomain(serverUrl: string): string {
+  return `${createHash('sha256').update(serverUrl).digest('hex').slice(0, 32)}.claudemcpcontent.com`;
+}
+
+/**
  * The status view's page: self-contained, with no request beyond the host's
  * frame. It speaks MCP Apps' JSON-RPC over postMessage by hand, so it carries
  * no SDK. Its look follows claude.ai's spirit (warm neutrals, one clay accent,
  * quiet type) and takes the host's style variables where the host sends them.
  */
-export const STATUS_VIEW_HTML = `<!doctype html>
+const STATUS_PAGE = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -349,3 +368,6 @@ footer button:hover { text-decoration: underline; }
 </body>
 </html>
 `;
+
+/** The status view's page as the `program` server serves it. */
+export const STATUS_VIEW_HTML = statusViewHtml('show_status');
