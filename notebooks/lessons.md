@@ -89,7 +89,7 @@ What this doesn't extend to is judgment. On December 11 the same habit, applied 
 
 ### Paraphrase gains authority as it travels down
 
-The program lead turned the owner's point ("a selection bar shouldn't sit in a rounded pill") into "never a bar or border on a rounded box", and filed it under "never break". That rule would have banned every outlined button and field, and design-lead had already started a worker on it before the correction came (design.md, lead.md §3). Briefs had amplified rules the same way all run. Platform-lead described a worker's real brief as "its first message plus thirty amendments".
+The program lead turned the owner's point ("a selection bar shouldn't sit in a rounded pill") into "never a bar or border on a rounded box", and filed it under "never break". That rule would have banned every outlined button and field (lead.md §3). design.md says design-lead had already started a worker on it before the correction came; the log says otherwise: the correction arrived at 03:04:59 and design-gate was started at 03:06:29 with the corrected rule in its brief (`evals/githost/readers/reader-steering.md`, E2). Briefs had amplified rules the same way all run. Platform-lead described a worker's real brief as "its first message plus thirty amendments".
 
 **Guidance:**
 - Quote the owner's words, or link the incident, and give your reading beside it as yours.
