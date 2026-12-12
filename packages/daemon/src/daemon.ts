@@ -525,8 +525,11 @@ export class Daemon implements Platform {
    * context. The owner's are found by their entry; the program-mod's by the
    * text it submitted, which ends with the message's or goal's own text, each
    * matched to the oldest item the session took in and hasn't been seen to
-   * respond to. A prompt matching nothing, such as one taken in before the
-   * platform recorded deliveries, is left out.
+   * respond to. A prompt matching nothing waits a while for its delivery to
+   * be recorded: the mod acknowledges an item when `prompt.submit` resolves,
+   * which can trail the model's response by many seconds (17 s, live). One
+   * that never matches, such as one taken in before the platform recorded
+   * deliveries, is left out.
    */
   seenInSession(agentId: AgentId, prompts: Array<{ by: 'owner' | 'platform'; text: string; uuid: string }>, reply: TranscriptRef): string[] {
     if (!this.state.agents[agentId]) return [];
@@ -541,11 +544,19 @@ export class Daemon implements Platform {
       }
       const at = waiting.findIndex((i) => submitted(p.text, i.text));
       if (at >= 0) items.push(waiting.splice(at, 1)[0]!.id);
+      else {
+        const early = this.early.get(agentId) ?? [];
+        early.push({ text: p.text, reply });
+        this.early.set(agentId, early.slice(-EARLY));
+      }
     }
     for (const i of items) seen.add(i);
     if (items.length) this.store.append('daemon', { type: 'inbox.seen', data: { to: agentId, items, inSession: reply } });
     return items;
   }
+
+  /** Each agent's last prompts from the program-mod that a response followed before their delivery was recorded. */
+  private readonly early = new Map<AgentId, Array<{ text: string; reply: TranscriptRef }>>();
 
   /** The owner steers: a new goal for the program lead. */
   steer(condition: string): void {
@@ -1033,15 +1044,25 @@ export class Daemon implements Platform {
     const box = new Map((this.state.inbox[caller] ?? []).map((i) => [i.id, i]));
     const taken = items.filter((i) => box.has(i));
     if (!taken.length) return;
-    // Waiting for the model's response, which the transcript shows.
-    const { unseen } = this.sessions();
+    // Waiting for the model's response, which the transcript shows, unless
+    // it was read there already.
+    const { unseen, seen } = this.sessions();
     const list = unseen.get(caller) ?? [];
+    const early = this.early.get(caller) ?? [];
+    const answered = new Map<string, TranscriptRef>();
     for (const i of taken) {
       const item = box.get(i)!;
-      list.push({ id: i, text: item.kind === 'goal' ? goalText(item.condition) : item.text });
+      const text = item.kind === 'goal' ? goalText(item.condition) : item.text;
+      const at = early.findIndex((p) => submitted(p.text, text));
+      if (at >= 0) answered.set(i, early.splice(at, 1)[0]!.reply);
+      else list.push({ id: i, text });
     }
     unseen.set(caller, list);
     this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
+    for (const [i, reply] of answered) {
+      seen.add(i);
+      this.store.append('daemon', { type: 'inbox.seen', data: { to: caller, items: [i], inSession: reply } });
+    }
   }
 
   /** The program repository, which roles and the program's instructions are read from. */
@@ -1121,6 +1142,9 @@ export class Daemon implements Platform {
     if (report.state) this.setState(a.id, report.state);
   }
 }
+
+/** How many of an agent's prompts wait for their delivery to be recorded. */
+const EARLY = 50;
 
 /** A goal as the program-mod puts it into a session (`program-mod/hooks/register.ts`). */
 function goalText(condition: string): string {

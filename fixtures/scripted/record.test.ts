@@ -361,6 +361,20 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
     await d.keepTranscripts();
     assert.deepEqual(seen().at(-1), [lead.id, [late.id], 'r5']);
 
+    // The mod acknowledges an item once `prompt.submit` resolves, which can
+    // come after the model has answered it: the response read first waits
+    // for the delivery, which settles it.
+    d.daemon.say('One more thing.');
+    const slow = items().find((i) => i.kind === 'message' && i.text === 'One more thing.')!;
+    appendFileSync(file, queued('p4', '2026-12-01T10:03:00.000Z', 'One more thing.', { ...MOD, asUser: true })
+      + reply('r6', '2026-12-01T10:03:02.000Z', [{ type: 'text', text: 'Noted.' }]));
+    await d.keepTranscripts();
+    assert.deepEqual(seen().at(-1), [lead.id, [late.id], 'r5'], 'nothing to match yet');
+    d.daemon.ack(lead.id, [slow.id]);
+    const tail = d.daemon.store.events().slice(-2).map((e) => e.type);
+    assert.deepEqual(tail, ['inbox.delivered', 'inbox.seen']);
+    assert.deepEqual(seen().at(-1), [lead.id, [slow.id], 'r6']);
+
     // A daemon on this reading, opening a ledger an earlier one wrote, reads
     // every kept transcript again from its start, and records nothing twice.
     const count = d.daemon.store.events().length;
