@@ -1,6 +1,6 @@
 # The UI
 
-*December 10, 2026, revised that night (see "An application, not a poster" below), its color reworked December 11 (see "Color for reading in"), its layers, contrast and type reworked later that day (see "The page you read in"), its type rebuilt in static cuts with a real hierarchy that evening (see "Type, set in real cuts"), and that night rebuilt as a server-rendered Astro app, its pages rendered by the daemon, working at every width (see "A server-rendered app"). Decisions extracted from the views as built and reviewed, in light and dark, at 1440 and 1100 px, against githost running (a snapshot of its event log, about 49,700 events and 47 agents, served with its live transcripts and repositories), milestone 4 whole, and cuts of milestone 4 with projects proposed, a report ready for the owner, and nothing but a created program. The design system is in `packages/ui/src/design/`, the views in `packages/ui/src/components/`, and their layout in `packages/ui/src/styles/views.css`.*
+*December 10, 2026, revised that night (see "An application, not a poster" below), its color reworked December 11 (see "Color for reading in"), its layers, contrast and type reworked later that day (see "The page you read in"), its type rebuilt in static cuts with a real hierarchy that evening (see "Type, set in real cuts"), and that night rebuilt as a server-rendered Astro app, its pages rendered by the daemon, working at every width (see "A server-rendered app"), and later rebuilt as a design system its views are composed from, with a library of every component (see "A design system"). Decisions extracted from the views as built and reviewed, in light and dark, at 1440 and 1100 px, against githost running (a snapshot of its event log, about 49,700 events and 47 agents, served with its live transcripts and repositories), milestone 4 whole, and cuts of milestone 4 with projects proposed, a report ready for the owner, and nothing but a created program. The design system is in `packages/ui/src/design/`, the views in `packages/ui/src/components/`, and the library of every component at `/library`.*
 
 ## Who it is for, and what they come to do
 
@@ -103,48 +103,101 @@ Why the theme lives in Settings > Appearance: choosing System, Light or Dark is 
 
 ## The system
 
+The UI is a design system and the views composed from it. The system is the single source of how the UI looks and behaves: its tokens are every raw value, its components are every pattern a view uses, each built once with its states, and a view arranges them. View-specific CSS is kept to what is genuinely one view's own. How it came to be this, and what it replaced, is under "A design system" below.
+
 ### Structure
 
-- `design/layers.css` declares the cascade: `reset, tokens, base, layout, components, views, utilities`. Every rule lives in one layer, so the layer order, not specificity, decides between a component and a view.
-- `design/tokens.css` holds every raw value. `design/base.css` holds the reset, element defaults, the focus ring and the type roles. `design/layout.css` holds the frame. `design/components.css` holds the components, and the Preact components beside it render them. `styles/views.css` arranges components per view.
-- `layouts/App.astro` is the frame every page sits in: it imports the typefaces as static cuts, one file per weight the UI sets (OFL, from Fontsource, served with the UI), and the CSS in layer order; its inline script applies the stored color mode before the first paint, replaces an old fragment address, and signs the browser in; it renders the sidebar for the page's place and holds Astro's client router.
-- `pages/` holds a page per view (see the table above), and `pages/live.ts`, the stream that says when the program changed. `components/` holds the views as Preact components rendered on the server; `islands/` the few that hydrate in the browser; `scripts/` the page's two scripts, `live.ts` and `behave.ts`. See "A server-rendered app".
+- `design/` is the system. `design/system.css` is its one entry: it declares the cascade (`reset, tokens, base, layout, components, views, utilities`) and imports the rest in order. Every rule lives in one layer, so the layer order, not specificity, decides between a component and a view.
+  - `tokens.css`: every raw value, named for its role.
+  - `base.css`: the reset, the elements' defaults, the focus ring, and the type roles.
+  - `layout.css` and `Layout.tsx`: the page, a section's head, and the primitives every arrangement is made of (see "Layout").
+  - `Shell.css` and `Shell.tsx`: the frame (the main pane, `main`, which every container query answers to) and the sidebar.
+  - One CSS file beside each component's Preact module: `Button.css` beside `Button.tsx`, and so on. `index.ts` exports them all.
+  - `Library.tsx` and `Library.css`: the library page (see "The library").
+- `components/` holds the views, Preact components rendered on the server, and beside them the CSS that is each view's alone (`Home.css`, `Pulse.css`, `Org.css`, `Repo.css`, `Messages.css`, `Chat.css`), gathered by `components/views.css` in the `views` layer. `components/bits.tsx` holds the compositions views share that read the program: `AgentLink`, `Names`, `ModelBadge`, `AgentRow` and `DoingLine` take an agent or a name and hand the system's components what to show.
+- `islands/` holds the few components that hydrate; `Appearance.css` beside the color mode's miniature.
+- `layouts/App.astro` is the frame every page sits in: it imports the typefaces as static cuts (OFL, from Fontsource, served with the UI), `design/system.css` and `components/views.css`; its inline script applies the stored color mode before the first paint, replaces an old fragment address, and signs the browser in; it renders the sidebar for the page's place and holds Astro's client router.
+- `pages/` holds a page per view (see the table above), `pages/library.astro`, and `pages/live.ts`, the stream that says when the program changed. `scripts/` holds the page's two scripts, `live.ts` and `behave.ts`. See "A server-rendered app".
+
+Nothing in `design/` reads the program or the host. A component takes what it shows as props (a name, a hue, a state, a spend already formatted), so the system needs neither the daemon nor `src/server/program.ts`, and moves to a Worker with the UI unchanged. The one host type it names is the agent's state, from `shared`.
 
 ### Tokens
 
-Colors are OKLCH, so lightness means the same at every hue, and every color that differs by scheme is a `light-dark()` pair; `color-scheme` picks one. It follows the device unless the owner chose Light or Dark in Settings (`lib/theme.ts`, `localStorage.theme`, `data-theme` on the root).
+Colors are OKLCH, so lightness means the same at every hue, and every color that differs by scheme is a `light-dark()` pair; `color-scheme` picks one. It follows the device unless the owner chose Light or Dark in Settings (`lib/theme.ts`, `localStorage.theme`, `data-theme` on the root). Because a pair resolves where it is used, an element that fixes its own `color-scheme` shows that scheme's colors inside it: the Appearance miniatures and the library's panes are drawn that way.
 
-- **Surfaces:** `--color-bg` (the page, the base layer: near white in light, near black in dark), `--color-bg-chrome` (the sidebar's layer, a step toward the middle: a light grey; a lighter charcoal), `--color-surface` (a contained thing on the page), `--color-surface-overlay` (menus, dialogs), `--color-surface-chrome` (a card raised on the sidebar), `--color-composer` (the composer's box), `--color-float` (a round button over content), `--color-surface-sunken` (wells: a transcript's given turns), `--color-code` (inline code, a wash that works on any ground), `--color-surface-owner` (the owner's chat bubbles), the washes `--color-surface-hover` and `-pressed`, and `--color-material`, the page's own color, for bars over scrolling content. Every ground is chroma 0.006 or less at hue 80.
+- **Surfaces:** `--color-bg` (the page, the base layer: near white in light, near black in dark), `--color-bg-chrome` (the sidebar's layer, a step toward the middle: a light grey; a lighter charcoal), `--color-surface` (a contained thing on the page), `--color-surface-overlay` (menus, dialogs), `--color-surface-chrome` (a card raised on the sidebar), `--color-composer` (the composer's box), `--color-float` (a round button over content), `--color-surface-sunken` (wells: a transcript's given turns, code blocks), `--color-code` (inline code, a wash that works on any ground), `--color-surface-owner` (the owner's chat bubbles), the washes `--color-surface-hover` and `-pressed`, and `--color-material`, the page's own color, for bars over scrolling content. Every ground is chroma 0.006 or less at hue 80.
 - **Text:** `--color-text`, `-secondary`, `-tertiary` (at least 5:1 on every ground and surface in both schemes, the owner's bubble and the sidebar included), `-disabled`.
-- **Lines:** `--color-border` (hairlines), `-strong` (a section's head), `-hover`.
+- **Lines:** `--color-border` (hairlines), `-strong` (a head's rule), `-hover`.
 - **Inverse,** for the primary button.
 - **The accent, clay:** `--color-accent`, `-text`, `-soft`, `-border`: what is ready for the owner, and the owner. `--color-highlight`, a clay wash, marks what a search found and the selection.
 - **Feedback:** success, danger, focus.
-- **Project hues:** an element sets `--hue` (an angle) and `--hue-c` (1, or 0 for ink) with the class `.hued`, and gets `--color-hue` (marks and lines), `--color-hue-text` (names on the page, 4.5:1 or better), `--color-hue-soft` (a selected row) and `--color-hue-wash` (the pulse's areas). `lib/hue.ts` gives projects their hues in the order they were proposed, from a sequence that spreads them apart and keeps clear of clay and of failure's red.
+- **Project hues:** an element sets `--hue` (an angle) and `--hue-c` (1, or 0 for ink) with the class `.hued` (`hueStyle` in `design/hue.ts`; components take a `hue` prop and do it themselves), and gets `--color-hue` (marks and lines), `--color-hue-text` (git names and counts, 4.5:1 or better), `--color-hue-soft` (a chosen row) and `--color-hue-wash` (the pulse's areas). A name in ink is the text color; a git name or a count in ink is the hue's own grey. `lib/hue.ts` gives projects their hues in the order they were proposed, from a sequence that spreads them apart and keeps clear of clay and of failure's red.
 - **States:** `--color-state-idle`, `-ended`, `-failed`, `--color-owner`; working and starting draw in the agent's hue.
 - **The pulse:** `--color-pulse-grid`, `--color-pulse-now`, the lane, label and axis sizes, and the strokes a drawing uses, unitless as SVG takes them.
 - **Elevation:** `--shadow-raised`, `-overlay`, `-dialog`, `-composer` and `-composer-focus`, each a hairline and a shadow together, so a raised thing needs no border.
 - **Type:** `--font-sans` (Red Hat Text), `--font-mono` (Red Hat Mono), `--font-serif` (Newsreader, the wordmark only); five sizes, `xs` 11, `sm` 12, `md` 14, `lg` 16, `xl` 20; leadings `tight` 1.25 (heads), `snug` 1.34 (meta, 16 on 12), `normal` 1.43 (the interface, 20 on 14), `prose` 1.5 (reading, 24 on 16, and messages in lists), `chat` 1.625; weights 400, 500 and 600, each a loaded cut; tracking for small capitals and for heads; `--mono-scale` and `--code-scale` for mono set inline. See "Type, set in real cuts".
-- **Space:** a 4 px grid. **Shape:** radii `xs` to `xl` and `full`; containers soft, marks crisp. **Sizes:** controls (28, 32 and 36), the sidebar, the time and spend columns, the lane, and the rest a view needs.
-- **Motion:** `--duration-fast` (hover), `-moderate`, `-slow`, `--duration-pulse`; `--ease-standard`, `-out`, and `--ease-spring` (a `linear()` spring that overshoots and settles, for menus, dialogs, a disclosure's chevron and arriving rows). Under `prefers-reduced-motion` durations fall to zero and animations stop.
+- **Space:** a 4 px grid, `--space-0-5` (2) to `--space-16` (64). **Shape:** radii `xs` to `xl` and `full`; containers soft, marks crisp. **Sizes:** controls (28, 32 and 36), a thumb's target (44), the sidebar, the time and spend columns, the lane, and the rest a part needs.
+- **Motion:** `--duration-fast` (hover), `-moderate`, `-slow`, `--duration-pulse`, `--duration-shimmer`; `--ease-standard`, `-out`, and `--ease-spring` (a `linear()` spring that overshoots and settles, for menus, dialogs, a disclosure's chevron and arriving rows). Under `prefers-reduced-motion` durations fall to zero and animations stop.
+- **Breakpoints** can't be tokens, since a container query can't read a custom property, so they are a fixed scale, the same everywhere: a page narrower than 480 (a narrow phone), 600 (a phone), 760 (narrow), 1000 (medium: two columns no longer fit). The figures' strip has one of its own, 1100, the width it needs in a row; the frame reads the window once, at 900, to decide whether the sidebar is a column or a bar.
 
-The only raw values outside `tokens.css` are the container-query breakpoints, which CSS can't take from a variable, and the pulse's drawing geometry in `Pulse.tsx`.
+The only raw values outside `tokens.css` are those breakpoints and the pulse's drawing geometry in `Pulse.tsx`.
 
 ### Type roles
 
-A view names a role, never a size: `t-prose` (what agents wrote to be read, 16 on 24), `t-talk` (messages in a list, 14 on 21), `t-lede`, `t-meta` (12 on 16, tertiary), `t-label` (small capitals over a part, 11 Semibold, tracked, used sparingly), `t-secondary`, `t-small`, `t-num`, `t-mono`, `t-strong`, `t-danger`, `t-truncate`, `t-clamp-2`. Heads lead by weight within the interface's sizes: a view's name in its bar at 16 Semibold; a section's head at 14 Semibold over a strong hairline the section's rows continue from; a part's head at 12 Semibold. The program's name in the sidebar is the serif at 20 px, a wordmark, the one place the serif is used. Nothing in the app is set larger than 20 px. Paragraphs are left-aligned; the one centered thing is a goal the owner set, marked in the chat, as an event in a conversation is.
+A view names a role, never a size: the role says what the text is, and the system sets it.
+
+| Role | Set | For |
+|---|---|---|
+| `t-wordmark` | the serif, 20 Medium | the program's name in the sidebar, the one serif on screen |
+| `t-title` | 20 Medium, close | a figure's value, the name heading the agent panel or a proposed project |
+| `t-prose` | 16 on 24 | what agents wrote to be read: goals, status, reports, briefs |
+| `t-chat` | 16 on 26 | the owner's own conversation with the lead |
+| `t-lede` | 16 on 24, secondary, at a measure | a paragraph introducing what follows |
+| `t-talk` | 14 on 21 | messages in a list, scanned many at a time |
+| (none) | 14 on 20 | the interface: rows, names, controls |
+| `t-small` | 12 on 16 | a quiet line in the text's own color |
+| `t-meta` | 12 on 16, tertiary | who and when |
+| `t-label` | 11 Semibold, tracked capitals | over a part, sparingly |
+| `t-kind` | 11 Semibold, clay | the kind of a thing that is the owner's, over it |
+
+And modifiers: `t-secondary`, `t-tertiary`, `t-hue`, `t-accent`, `t-danger`, `t-success` (color); `t-medium`, `t-strong` (weight); `t-num` (tabular figures); `t-mono`; `t-truncate`. Heads lead by weight within the interface's sizes: a view's name in its bar at 16 Semibold; a section's head at 14 Semibold over a strong rule the section's rows continue from; a part's head at 12 Semibold. Nothing in the app is set larger than 20 px. Paragraphs are left-aligned; the one centered thing is an event in a conversation (a goal the owner set).
+
+### Layout
+
+Every arrangement is made of a few primitives, so a view says what it wants (these, one under another, a step apart) instead of writing a flex rule of its own.
+
+- **Page** (`page`, `wide`): a view's content column under its view bar. **ViewBar**: what the view is, a line of context, and its controls, sticky and opaque on the page, its inner column matching the page's (`page`, `wide`, `chat`); `fill` lets its controls take the rest of the bar.
+- **Section**, **SectionHead**: a part of a page under its head, its name, an aside on what it shows, its controls at the end, over the strong rule. **PartHead**: a part within a section, its name in Semibold at 12 with its source beside it or `below`.
+- **Stack**: things one under another, a step of the space scale apart. **Cluster**: things side by side on a baseline, or centered, wrapping where asked; `inline` makes it a span in a line of text. Children of a cluster take `u-grow` (the room left) or `u-none` (their own width).
+- **Columns** (`even`, `main`, `detail`, `nav`): two columns that stack when the page is too narrow. `detail`, a list and the detail of what is chosen in it (the org chart), keeps them side by side longest, so choosing a row always shows its detail.
+- **Split**: content and its act at the end, the act under it on a phone (a proposed project). **Actions**: a form's acts at its end, its status at the start.
+- `measure` (a reading measure) and `measure--form`; `hang`, a line set under a row's name past the row's mark.
 
 ### Components
 
-Each has one state vocabulary: hover, active (pressed), focus-visible (the ring), disabled, and selected where a choice is shown, with one indicator per state.
+Each has one state vocabulary: hover, active (pressed), focus-visible (the ring), disabled, and selected or current where a choice is shown, with one indicator per state. Each takes `data-demo` (`hover`, `active`, `focus`) where it has such a state, so the library can hold the state still.
 
-- **Button:** `secondary` (a raised surface, no border), `primary` (inverse), `ghost`, `text`, `danger-quiet`, `danger`; sizes `sm` and `md`. Pressing scales it a touch.
-- **IconButton,** **Badge** (neutral, `accent`, `success`, `danger`, `count`; a model is an outlined name, never a color, since hue belongs to projects).
-- **StatusDot:** an agent's state as a mark in its project's hue. Working is filled and breathes a halo; starting is a ring with the same breath; idle, a session between turns spending nothing, is a ring; stopped and retired are a faint dash, off; failed is a red diamond. It carries the state's name as its accessible name and tooltip. Like every mark beside text (`.swatch`, a lane, a commit node), it centers on the x-height of the text it sits with, through its baseline; see "An application, not a poster".
-- **ViewBar:** the bar every view opens on: its name, a line of context, and its controls, sticky and opaque on the page, its inner column matching the page's (`page`, `wide`, `chat`). **`.shimmer`:** a light passing along text whose work is still running.
-- **Card** (a raised surface, used for the agent panel and little else), **List**, **ListRow**, **ListFoot** (rows on hairlines, set straight on the page), **Tabs** (a flat bar on the straight edge; `bar` sets them in a view bar, filling its height, the current one's mark on its lower edge), **NavList** (the current place a pressed wash, on the sidebar's layer or the page), **Segmented**, **ChoiceCards**, **MenuButton**, **Avatar** (the owner's mark, in clay), **Dialog**, **Setting**, **Field** and the inputs, a **search** field with its icon, **Composer** (its own opaque box floating over the conversation; **ComposerNote** is the same box holding a note while there is no lead to write to), **Button** `float` (round and raised over content: the chat's way back to the latest turn), **Callout**, **Empty**, **Meter** (spend in ink, a reserve lighter), **Disclosure**, **Expandable**, **RichText** and **InlineText**, **Time**, and `.arrives`: a row new to a live list fades and settles into place, keyed so only the new row moves.
+- **Button** (`secondary`, `primary`, `ghost`, `text`, `danger-quiet`, `danger`, `float`; sizes `sm` and `md`), **IconButton**, **LinkButton**; **Icon**, line drawings on a 16-unit grid.
+- **Name** (an agent, a stream, a repository: Medium, never broken at its hyphens, a link where it goes somewhere; in its project's hue, or `owner` in clay, `quiet`, `mono`), **Sha** (a SHA in its author's hue), **Link** (underlined; `external` with its icon).
+- **Badge** (neutral, `accent`, `success`, `danger`, `model`, `count`; a model is an outlined name, never a color, since hue belongs to projects).
+- **Mark**, a small shape beside text (dot, square, ring, dash, diamond, the pulse's area; in the hue or a tone; `breathe` for work under way), **StatusDot** (an agent's state as a mark: working filled and breathing, starting a ring that breathes, idle a ring, stopped and retired a faint dash, failed a red diamond, carrying the state's name) and **Swatch** (a project's square). Every mark beside text centers on the text's x-height, through its baseline; see "An application, not a poster".
+- **Card** (`accent`, ringed in clay; `chrome`, raised on the sidebar's layer; `sm`; `panel`, a column with **CardBody**, a sticky **CardBar** and a **CardScroll**; with `href` the whole card links, and a linked card is something ready for the owner, so its hover ring is clay).
+- **List** (rows on hairlines; density `tight`, `dense`, `compact`, `normal`, `loose`, `roomy`; `inset` to a card's edge; `found` marks what a search found in place), **ListRow** (`owner`, a clay rule at its edge, for what passed between the owner and the program; `arrives`, settling into a live list), **ListDay** (a day as a head over its rows, with the strong rule), **ListFoot**, **Entry** (something that happened at a time: the time in a column so a log's times line up, the head beside it, a body under it).
+- **Tabs** (a flat bar on the straight edge; `bar` sets them in a view bar), **Segmented** and **SegmentedLinks**, **NavList** (the current place a pressed wash on whatever layer it sits on), **ChoiceCards**, **MenuButton** with **MenuPanel** and **AccountLabel**, **Avatar**.
+- **Field**, **TextInput** (`narrow`, `sm`; invalid draws its edge in red), **TextArea**, **Select**, **Search**; **Setting** and **SettingsGroup** (`apart`, the last resort under a rule of its own); **Dialog** and **DialogPanel**.
+- **Composer** and **ComposerNote** (its own opaque box floating over the conversation; the same box holding a note while there is no lead to write to), **Callout**, **Empty**.
+- **Meter** and **MeterBar** (spend in ink, a reserve lighter), **Key** (what a drawing's marks mean), **Figures** and **Figure** (a strip of labeled values at their natural widths, wrapping to three and then two a row).
+- **RichText** and **InlineText**, **Expandable**, **Disclosure**, **CodeBlock**, **Time**; `.shimmer`, a light passing along text whose work is still running.
+- **Conversation** (`page`, the owner's own, at chat size; `panel`, an agent's, in a card) with **TurnText** (the side whose conversation it is, as text on its ground), **TurnBubble** (the other side, in a bubble on the right, under who sent it), **TurnEvent** (a goal set, centered), **TurnTime** (where it resumed after a pause), **TurnStatus**, **TurnMore** and **TurnTool** (a tool call as one folded mono line).
+- **Rail** and **RailItem** (a history as a line of nodes in their authors' hues, a merge a ring).
+- **AgentRow** (an agent as one line: state, name, role, model where unusual, lane, spend in a fixed column; as a link the whole row, washing on hover and taking its hue's soft wash when chosen), **Doing** (what it is doing, hung under its row or standalone), **Lane** (its activity as a strip).
+- **Sidebar**, **SidebarSection**, **SidebarNote**, **SidebarFoot**: the chrome, as a bar and a drawer narrower than a desk.
 
-Views share compositions in `components/bits.tsx`: **ProgramContext** (the state, and the model family most agents run on), **ModelBadge** (only where the model is the exception, unless `always`), **AgentLink** (a name in its project's hue, linking to the org chart; the owner's in clay), **AgentRow** and **DoingLine**. `components/Pulse.tsx` holds the **Pulse** and the **AgentLane**; `lib/pulse.ts` folds the log into working spans, landings and the owner's exchanges with the lead.
+`components/Pulse.tsx` holds the **Pulse**, a chart drawn on the server, and the **AgentLane** it computes for a row; `lib/pulse.ts` folds the log into working spans, landings and the owner's exchanges with the lead.
+
+### The library
+
+`/library`, reached from the account menu ("Design library"), shows every component in every state it has, each specimen twice, side by side, under a light and a dark pane. A pane fixes its own `color-scheme`, so every token inside it resolves as it would on a page in that scheme, and it is a container, so a component in it answers to the pane's width as it would to a page's. It begins with the tokens themselves (the grounds, text and lines, clay and feedback, the project hues, the type roles, the space scale, radii and elevation). It is drawn from the system alone with made-up data, needs no program, and renders signed out, so it is the place to review a change to the system: the owner's, and any agent's working on the UI. A change to a component is checked there, in both schemes, before the views.
 
 ### What an agent is doing
 
@@ -152,11 +205,13 @@ Views share compositions in `components/bits.tsx`: **ProgramContext** (the state
 
 ### Rules
 
-- Views compose components and arrange them in `views.css`; the only `style` attributes carry data (a hue, a meter's share, a span's extent).
-- A new look is a new variant in `design/`, used everywhere.
-- Every state a view can be in gets a decided rendering: loading, empty, live, something ready for the owner, finished, failed, signed out. Until the log arrives no view claims the program is empty; it says it is reading the record. Counts never say zero out loud.
-- Everything the owner can see has an address, a path the server renders.
-- Terms are the platform's own: working, idle, stopped, retired, failed; project lead, worker; landed, pushed, merged.
+What tends to keep the system whole, and why:
+
+- **A view composes; it doesn't style.** A view uses the system's components and primitives, and writes CSS of its own only for what is its alone (a chart's geometry, the chat's floating composer, the org chart's tree, Home's reordering in one column), in the `views` layer beside it, with a comment saying why it is the view's. A look a view needs that the system lacks becomes a component or a variant in `design/`, and then the library shows it.
+- **Style attributes carry data only:** a hue, a meter's share, a span's extent, a token the library displays.
+- **Every state a view can be in gets a decided rendering:** loading, empty, live, something ready for the owner, finished, failed, signed out. Until the log arrives no view claims the program is empty; it says it is reading the record. Counts never say zero out loud.
+- **Everything the owner can see has an address,** a path the server renders.
+- **Terms are the platform's own:** working, idle, stopped, retired, failed; project lead, worker; landed, pushed, merged.
 
 ## Chrome
 
@@ -354,3 +409,44 @@ The UI was one Astro page holding the whole app as a single `client:only` Preact
 - The sign-in page says what works: `pnpm ui`.
 
 **How it was checked.** `fixtures/review-ui.ts` on a copy of githost's record (about 70,500 events, 75 agents), served by the daemon with the new build, driven with Playwright and captured as screencast frames (E26), every view in light and dark at 1440, 1024, 768 and 390, compared with the same views before the change. Driven: the five views through the sidebar with one `/live` request across every change, back and forward, an agent and its tabs, deep links and the old fragment addresses, the pulse under the pointer and its range, a search typed in place and narrowed to an agent, a message sent from the composer appearing without a reload with the conversation kept at its end, the drawer on a phone, nothing past the edge of the page at 390 on any view, and signing in as `pnpm ui` does in a browser with no header: Home signed in, deep links, reloads and island requests carrying the token through the worker, signing out, and a refused token. `fixtures/scripted/pages.test.ts` checks the pages the daemon renders for the owner and for a stranger, and the actions: only the owner's run, a refusal comes back with its reason, and a change made through one lands. `fixtures/live/ui-smoke.ts` passes in Chrome: the login link signs a browser in through the service worker and lands on Home.
+
+## A design system (December 11)
+
+The owner asked for a proper design system: not components and styles inlined and hacked at every use site. The UI had the start of one in `design/` (tokens, base, layout, about 25 components), but the views carried about 300 class names of their own and `styles/views.css` 626 lines, and the same patterns were made again in each view: rows on hairlines five ways (the standing's parts, the streams, the repositories on Home, the branches, the panel's messages, each its own `x + x` border rule), the agent panel and a proposed project each a hand-made card, the figures' meter a second meter, chat bubbles twice, a mark beside text written out wherever one was needed, and a flex rule with a gap for nearly every block. A view could only be changed by reading its CSS, and the system couldn't be reviewed anywhere but in the views.
+
+**What was decided:**
+
+- **The system is the single source.** Tokens hold every raw value; base holds the type roles; `layout.css` the page and the primitives every arrangement is made of; and each pattern a view used is a component in `design/`, its CSS in a file beside it, all gathered by `design/system.css`. The structure, the tokens, the roles, the primitives and the components are under "The system" above.
+- **Layout primitives, not a rule per block.** About half of the old view rules were a flex or grid with a gap. They are `Stack`, `Cluster`, `Columns`, `Split` and `Actions` now, their gaps steps of the space scale, so a view says what it wants and the spacing stays on the grid. Classes for gaps were weighed against a style attribute carrying the gap; the rule that style attributes carry only data decided it.
+- **Components take what they show, already decided.** `AgentRow` takes a state, a name, a hue and a spend as a string; `Doing` a verb and a time; `Lane` its spans as shares. The views (and `components/bits.tsx`) read the program and decide; the system draws. This keeps `design/` free of the program and the host, so it moves to a Worker with the UI and renders in the library from made-up data.
+- **Breakpoints are a scale.** The views had seven (720, 760, 900, 940, 1000, 1100 and the window's 900), each chosen for its view. They are 480, 600, 760 and 1000 now, the figures keep 1100, and the frame keeps the window's 900. Components query their nearest container rather than `main` by name, so a component answers to the room it is given: a page's, a card's, a library pane's.
+- **The sidebar is a component on the frame.** It sat in the views layer, overriding the button and the list it uses; it is in the components layer now, after them, and the frame (`.shell`, `.main`) is layout.
+- **The library is the review surface** (see "The library" above): every component in every state, light and dark side by side, at `/library`, reached from the account menu. States a page can't hold still (hover, pressing, focus) are shown with `data-demo`, which each component's CSS reads alongside the real pseudo-class; this costs one attribute selector per state and buys a library where the states can be compared at a glance.
+
+**What stays the views' own, and why (150 lines, from 626):**
+
+- `Pulse.css` (46): a chart's geometry and its SVG's strokes and fills; its marks and key are the system's.
+- `Org.css` (49): the tree's indentation and its spines in each project's hue, the head over the lanes, the panel held to the window, and the panel first when stacked and chosen by its address. Its rows, card, tabs and conversation are the system's.
+- `Messages.css` (21): how the search and its two filters share the view bar at each width, and the bar scrolling away on a phone.
+- `Chat.css` (18): the conversation's column and its own scroll, with the composer floating over its end and the way back to the latest turn.
+- `Home.css` (13): Home's four parts reordered in one column, so the two questions still come first.
+- `Repo.css` (6): the branch groups spaced apart.
+
+**Changed visibly, on purpose.** The work was not to change the design, and every view was compared with the build before it, frame by frame, in light and dark at 390, 768, 1024 and 1440. Settings, the chat and Messages are the same to the pixel but for the clock. Where they differ, it is one of these:
+
+- **A rule that never applied now does.** The figures, wrapped on a narrow page, were meant to set a value and the "of $10,000" after it with no gap between their lines; the base rule came after the narrow one and put a 6 px gap back. The same ordering defect the view bar had (see "A server-rendered app").
+- **Ink is one thing.** A name in ink (the lead's own stream on Home, a lead's branch) was drawn in the hue's text color at chroma 0, a grey (0.45), while the same lead's name elsewhere was ink. Names in ink are the text color now; SHAs and counts keep the hue's grey, as marks do.
+- **Names in mono are at the mono scale.** A repository's name on Home was set in mono at the full 14 px while every other mono name (branches, SHAs, the repository tabs) is at 0.92 em; it is too now.
+- **A day over a log draws the head's rule.** Messages drew a strong rule under a day's heading; the decisions on Home drew none. Both draw it now, as every head over rows does.
+- **Rows line up the same everywhere.** The org chart's rows set their columns 12 px apart and Home's agent rows 10; both are 10 now, so the lanes moved 2 px. A model badge sits in the name's line in both, where on Home it had a column of its own.
+- **Small regularizations:** a meter's fill ends square, as the meter beside the reserve always did, where the figures' rounded; a key's line (the pulse's, a meter's) is set at the meta leading; the branch lists draw lines between rows, not after the last; "Show older" under the messages has a list foot's room (12 px, from 16); a disabled segment no longer takes the hover wash or the count's quieter color. The meter key's leading is the cause of the 1 px the agent panel's head moved.
+- **New, where a state had no rendering:** an invalid input draws its edge in red (the limits form said so only in words), and an empty tab in the agent panel keeps the card's padding instead of sitting on its edge.
+
+**Rejected:**
+
+- **Utility classes for everything** (a class per property, as Tailwind does): it moves the inline styling the owner objected to from a stylesheet into the markup. The primitives are a handful, named for what they arrange, and the gap classes are their one parameter.
+- **A component per view** (`HomeLanded`, `RepoBranch`) in `design/`: it would fill the system with things used once. A view composes from components; what is genuinely one view's stays beside it.
+- **Every list density snapped to three.** The branches' rows at 10 px of room each became 8 or 12 px rows, and with 234 branches the list moved by a screen; `compact` keeps them as they were.
+- **Storybook or a separate catalogue app:** another build and dependency for what one server-rendered page does, inside the app, with the app's own fonts, tokens and router.
+
+**How it was checked.** Two daemons on copies of githost's record taken together (`fixtures/review-ui.ts`), one serving the build before this work and one serving the system, captured as screencast frames (E26), every view (Home, the org chart with the lead's transcript, a lead's goal and brief and the lead's messages, both repositories, Messages and a search, the chat, the three Settings sections) and the library, in light and dark at 390, 768, 1024 and 1440, each pair differenced with ImageMagick and the differing regions read side by side; geometry where a frame differed by scroll position was measured in the page and found equal. `pnpm typecheck`, `npx tsc --noEmit -p packages/ui`, `pnpm --filter @ap/ui build` and `pnpm test` pass; `fixtures/scripted/pages.test.ts` also checks that the library renders for anyone and shows nothing of the program.

@@ -146,7 +146,7 @@ export function Library() {
                 <p>Mono for what tools name: <code>proposal/plat-d1</code> at <Sha sha="3f9a1c2b7e" /></p>
                 <h1>A view's name · h1</h1>
                 <h2>A section's head · h2</h2>
-                <Cluster gap="4"><span class="t-secondary">secondary</span><span class="t-tertiary">tertiary</span><span class="t-accent">accent</span><span class="t-danger">danger</span><span class="t-success">success</span><span class="t-num">1,234.50</span></Cluster>
+                <Cluster gap="4" wrap><span class="t-secondary">secondary</span><span class="t-tertiary">tertiary</span><span class="t-accent">accent</span><span class="t-danger">danger</span><span class="t-success">success</span><span class="t-num">1,234.50</span></Cluster>
               </Stack>
             )} />
           </Part>
@@ -489,7 +489,7 @@ export function Library() {
             )} />
             <Specimen title="Time, shimmer, inline" show={() => (
               <Stack gap="2">
-                <Cluster gap="4"><Time ts={ago(4)} /><Time ts={ago(90)} format="clock" /><Time ts={ago(3000)} format="clock" /></Cluster>
+                <Cluster gap="4" wrap><Time ts={ago(4)} /><Time ts={ago(90)} format="clock" /><Time ts={ago(3000)} format="clock" /></Cluster>
                 <p><span class="shimmer">lead is working</span> · the light passing along text under way, still under reduced motion</p>
                 <p><InlineText text="ui baselines: pulls as the gate settles it (`collab/pr-pages`)" /></p>
               </Stack>
