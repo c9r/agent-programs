@@ -12,6 +12,7 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 - `notebooks/prototype.md`: how the prototype implements it.
 - `notebooks/design.md`: how the prototype is built.
 - `notebooks/convergence.md`: the proposal for githost as the home of agent programs, with agent-programs as the bootstrap.
+- `notebooks/handover.md`: what agent-programs does that githost must do to take it over, as requirements on VISION's V7–V12.
 - `notebooks/architecture.md`: a separate-service architecture, superseded by convergence.
 - `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number (E1–E14).
 - `notebooks/evals.md`: what evaluating a program means, what to do now and later, and why: a proposal, nothing built.

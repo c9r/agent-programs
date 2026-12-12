@@ -1,5 +1,7 @@
 # githost as the home of agent programs: a proposal
 
+*Superseded in part on December 12: githost's VISION.md now carries the direction and the path (V1–V12), the model has six mechanisms (hooks added), and a program is a repository whose projects are places in it, which replaces section 4 below. What githost must do to take over each piece of agent-programs is in handover.md. The rest stands as the reasoning.*
+
 *December 11–12, 2026, the owner's side. The owner's decision: the product is githost. This began as a proposal and is now the direction, shaped with githost's lead and product lead, whose decisions (the five mechanisms, the sentence, conversations in git) are recorded in githost's product notebooks and VISION.md.*
 
 ## The claim
