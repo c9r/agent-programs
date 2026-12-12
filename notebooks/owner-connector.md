@@ -1,6 +1,6 @@
 # The owner's connector: steering a program from any Claude chat
 
-*December 12, 2026, the owner's side. A design note and a first step. Nothing here is built.*
+*December 12, 2026, the owner's side. A design note and a first step. The first step's endpoint and tools are built and shown live ("Built: the first step", below). Adding it on claude.ai, its second check, comes next.*
 
 ## The direction
 
@@ -153,6 +153,37 @@ Build the owner endpoint, its token and the first two tools (`program_status`, `
    - The event log shows the message as the owner's `via: 'Claude chat'` and the reply as the lead's.
 2. **Live:** the owner adds the connector once and, from a chat on the phone, asks the fixture lead how things stand. It is done when the status view is drawn inline, the lead's answer comes back in the chat, and the record shows both sides attributed. That also settles E37's open question, whether claude.ai draws this server's views, for chats.
 3. **Then githost:** turn it on for githost's program at its next planned restart, which costs nothing extra because the relay is already linked. Then measure MCP tasks as the next step: the SDK upgrade, `ask_lead` as a task, `watch`, and how long claude.ai takes to pick up a result after the owner leaves. Record that as a validation entry.
+
+## Built: the first step
+
+*December 12, 2026, `17c2509`.*
+
+**What exists:**
+- **The endpoint.** `https://<relay>/<channel>/owner/mcp`. The relay Worker is unchanged: it already forwards every path under a channel. The daemon sends `/owner/*` to the connector (`packages/daemon/src/connector.ts`) and everything else to the agents' port, as before. The connector is reachable only through the relay, and only when the daemon has one.
+- **The token.** `connector-token` in the program's folder, mode 0600, minted at the first start with a relay and kept across restarts (`apc_…`). It is not the owner UI's token, which it refuses. Every request without it gets a 401 and nothing else, on every path and method. It can be sent as `Authorization: Bearer` or as `x-api-key`. Deleting the file and restarting revokes it.
+- **The server.** `ownerServer` (`packages/mcp/src/owner.ts`) is separate from the agents' `program` server. It has three tools:
+  - **`program_status`** draws the status view, with its data as text too. It reads the lead's `whoami` and `status` without acting as the lead, so no `whoami` event is recorded for it. The view refreshes through `program_status`, and its resource names `ui.domain` from the connector's URL.
+  - **`ask_lead`** says the text to the lead through `daemon.say`, the path `POST /api/lead/say` uses, under the owner channel `connector` with the name `Claude chat`. It then holds the call for up to 200 s, reading the lead's transcript every 2 s.
+  - **`lead_replies`** takes `after`, a handle from `ask_lead`, and an optional `wait_seconds` of up to 200. Given one of the lead's own message ids instead, or nothing, it returns the lead's messages to the owner since then, or its latest.
+- **Matching** (`repliesTo`, `packages/shared/src/replies.ts`). The owner's message is matched to the first response the lead's model made with it in context (`inbox.seen`). The reply is everything the lead said to the owner from that response on, both its session text and `send`. The response's time in the session decides, because `inbox.seen` can be recorded after the text it names. The turn is done once the message has been seen and the lead's latest state since it was sent is idle.
+- **The record.** Each act is an owner `message.sent` with `source: { channel: 'connector', name: 'Claude chat' }` and `via: 'Claude chat'`, so an eval tells it from Remote Control (`session`), the UI (`ui`) and tools on the owner API (`api`). `POST /api/lead/say` now also returns the message's id.
+- **No agent gets it.**
+  - `Reach.connectors` refuses an owner's connector by its URL (any `…/owner/mcp`), whatever the owner named it, and by this program's connector name.
+  - Every local session's settings deny `mcp__claude_ai_<program> owner`.
+  - At each start with a relay, the platform adds the same deny rule to the program repository's `.claude/settings.json`, which cloud sessions load (E14), in the commit that writes `.mcp.json`. For githost that is one platform commit on its program repository's `main` at the restart that turns the connector on.
+  - The rule names the connector. So the owner must add it under the name `pnpm connector` prints, `<program folder> owner` (for githost, `githost owner`).
+- **Adding it.** `pnpm connector [program folder]` prints the name, URL and token, and the one-time steps from section 2.
+
+**The live check** (`fixtures/runs/owner-connector-smoke-2026-12-12T23-24-03/`). `fixtures/live/owner-connector-smoke.ts` ran on the test fixture with a Haiku lead, through the real relay, with `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` removed. An MCP client played claude.ai, sending the MCP Apps capability, and all nine checks held:
+- **Refusals.** Through the relay, no token, a wrong token, the owner UI's token, and another `/owner` path were all 401. The token was 200.
+- **Status.** The three tools were listed in order. The view's page carried `ui.domain` `edb782b1…claudemcpcontent.com`, the SHA-256 of the URL, and refreshes through `program_status`. `program_status` returned the view's data as structured content and as text.
+- **A reply inside the hold.** The lead was idle. `ask_lead` returned in 6 s with the lead's reply ("MANGO: My goal is…"), matched through the record and marked done.
+- **A reply after the hold.** The lead was asked to run a 215 s command first. `ask_lead` took the message in 7 s and returned at 199 s with the handle, `seen` set and no reply. `lead_replies(after: handle, wait_seconds: 180)` returned 24 s later, when the turn ended, with "PAPAYA: The foreground command finished…".
+- **The record.** Both owner messages are recorded as `connector` / `Claude chat`. The replies are the lead's own `message.sent` events, from its session.
+
+The lead's earlier text to the owner, from its first turn, was rightly left out of both replies.
+
+**Still to show:** the second check, the owner adding the connector on claude.ai and asking from a chat on the phone. It would settle whether claude.ai draws this server's view through the relay, and how claude.ai treats a held call near 200 s.
 
 ## Sources
 

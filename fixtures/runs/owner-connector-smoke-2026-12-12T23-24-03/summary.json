@@ -1,0 +1,247 @@
+{
+  "name": "owner-connector-smoke-2026-12-12T23-24-03",
+  "url": "https://agent-programs-relay.vizmodeai.workers.dev/p-93771ee707fbf3724d995b56/owner/mcp",
+  "connectorName": "owner-connector-smoke-2026-12-12T23-24-03 owner",
+  "refusals": {
+    "noToken": 401,
+    "wrongToken": 401,
+    "ownerUiToken": 401,
+    "otherPath": 401,
+    "withToken": 200
+  },
+  "tools": [
+    {
+      "name": "program_status",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "ui": {
+        "resourceUri": "ui://program/status.html",
+        "visibility": [
+          "model",
+          "app"
+        ]
+      }
+    },
+    {
+      "name": "ask_lead",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "ui": null
+    },
+    {
+      "name": "lead_replies",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      },
+      "ui": null
+    }
+  ],
+  "view": {
+    "mimeType": "text/html;profile=mcp-app",
+    "bytes": 13728,
+    "domain": "edb782b1f0283f926b101aa135300b46.claudemcpcontent.com",
+    "expectedDomain": "edb782b1f0283f926b101aa135300b46.claudemcpcontent.com",
+    "refreshesWith": true
+  },
+  "status": {
+    "view": "status",
+    "at": "2026-12-12T23:24:29.488Z",
+    "agent": {
+      "name": "lead",
+      "role": "program-lead",
+      "project": null,
+      "goal": "You have answered every message the owner sent you.",
+      "model": "haiku",
+      "budget": {
+        "total": 20,
+        "spent": 0.0029,
+        "delegated": 0,
+        "headroom": 19.9971
+      }
+    },
+    "reports": [],
+    "links": {
+      "program": "http://127.0.0.1:50587/",
+      "org": "http://127.0.0.1:50587/org",
+      "agents": {
+        "lead": "http://127.0.0.1:50587/org/lead"
+      }
+    },
+    "program": {
+      "budget": 20,
+      "spent": 0.0029,
+      "delegated": 0,
+      "headroom": 19.9971
+    },
+    "projects": []
+  },
+  "ask": {
+    "seconds": 6,
+    "isError": false,
+    "message": "m_15d3b80cd093",
+    "lead": "lead",
+    "leadState": "idle",
+    "seen": "2026-12-12T23:24:33.136Z",
+    "done": true,
+    "replies": [
+      {
+        "id": "m_c8f8c0faf5ff",
+        "text": "MANGO: My goal is to answer each of your messages in this session in one or two plain-text sentences, doing exactly what each one asks and then ending my turn, without starting agents or proposing projects.",
+        "at": "2026-12-12T23:24:33.136Z",
+        "how": "session"
+      }
+    ],
+    "text": "lead replied:\n\nMANGO: My goal is to answer each of your messages in this session in one or two plain-text sentences, doing exactly what each one asks and then ending my turn, without starting agents or proposing projects."
+  },
+  "askLong": {
+    "seconds": 199,
+    "isError": false,
+    "message": "m_0bb5fb33b385",
+    "lead": "lead",
+    "leadState": "working",
+    "seen": "2026-12-12T23:24:38.365Z",
+    "done": false,
+    "replies": [],
+    "text": "lead has taken the message in and is working on it, with no reply yet. Call lead_replies with after: \"m_0bb5fb33b385\" for its reply."
+  },
+  "repliesByHandle": {
+    "seconds": 24,
+    "isError": false,
+    "message": "m_0bb5fb33b385",
+    "lead": "lead",
+    "leadState": "idle",
+    "seen": "2026-12-12T23:24:38.365Z",
+    "done": true,
+    "replies": [
+      {
+        "id": "m_862d63b37589",
+        "text": "PAPAYA: The foreground command finished, printing \"waited\" after the full 215 seconds.",
+        "at": "2026-12-12T23:28:16.768Z",
+        "how": "session"
+      }
+    ],
+    "text": "lead replied:\n\nPAPAYA: The foreground command finished, printing \"waited\" after the full 215 seconds."
+  },
+  "latest": {
+    "after": null,
+    "lead": "lead",
+    "leadState": "idle",
+    "replies": [
+      {
+        "id": "m_3010f09480e5",
+        "text": "Got it. I'll answer each message in one or two plain-text sentences, start no agents, and end my turn now.",
+        "at": "2026-12-12T23:24:26.304Z",
+        "how": "session"
+      },
+      {
+        "id": "m_98c99efd8563",
+        "text": "I've answered every message you've sent so far. The last one only stated that goal and didn't include a new request, so I have nothing further to do until you send another message.",
+        "at": "2026-12-12T23:24:30.480Z",
+        "how": "session"
+      },
+      {
+        "id": "m_c8f8c0faf5ff",
+        "text": "MANGO: My goal is to answer each of your messages in this session in one or two plain-text sentences, doing exactly what each one asks and then ending my turn, without starting agents or proposing projects.",
+        "at": "2026-12-12T23:24:33.136Z",
+        "how": "session"
+      },
+      {
+        "id": "m_862d63b37589",
+        "text": "PAPAYA: The foreground command finished, printing \"waited\" after the full 215 seconds.",
+        "at": "2026-12-12T23:28:16.768Z",
+        "how": "session"
+      }
+    ],
+    "latest": "m_862d63b37589"
+  },
+  "record": {
+    "owners": [
+      {
+        "id": "m_15d3b80cd093",
+        "source": {
+          "channel": "connector",
+          "name": "Claude chat"
+        },
+        "via": "Claude chat",
+        "text": "Owner here, through a Claude chat. In one sentence: what is your goal? Include t"
+      },
+      {
+        "id": "m_0bb5fb33b385",
+        "source": {
+          "channel": "connector",
+          "name": "Claude chat"
+        },
+        "via": "Claude chat",
+        "text": "Owner here again. First run this with Bash in the foreground, not in the backgro"
+      }
+    ],
+    "leads": [
+      {
+        "id": "m_3010f09480e5",
+        "from": "lead",
+        "inSession": true,
+        "sentAt": "2026-12-12T23:24:26.304Z",
+        "text": "Got it. I'll answer each message in one or two plain-text sentences, start no agents, and end my turn now."
+      },
+      {
+        "id": "m_98c99efd8563",
+        "from": "lead",
+        "inSession": true,
+        "sentAt": "2026-12-12T23:24:30.480Z",
+        "text": "I've answered every message you've sent so far. The last one only stated that goal and didn't include a new request, so "
+      },
+      {
+        "id": "m_c8f8c0faf5ff",
+        "from": "lead",
+        "inSession": true,
+        "sentAt": "2026-12-12T23:24:33.136Z",
+        "text": "MANGO: My goal is to answer each of your messages in this session in one or two plain-text sentences, doing exactly what"
+      },
+      {
+        "id": "m_862d63b37589",
+        "from": "lead",
+        "inSession": true,
+        "sentAt": "2026-12-12T23:28:16.768Z",
+        "text": "PAPAYA: The foreground command finished, printing \"waited\" after the full 215 seconds."
+      }
+    ],
+    "seen": [
+      {
+        "items": [
+          "g_841e076adb7d"
+        ],
+        "at": "2026-12-12T23:24:30.119Z"
+      },
+      {
+        "items": [
+          "m_15d3b80cd093"
+        ],
+        "at": "2026-12-12T23:24:33.136Z"
+      },
+      {
+        "items": [
+          "m_0bb5fb33b385"
+        ],
+        "at": "2026-12-12T23:24:38.365Z"
+      }
+    ]
+  },
+  "checks": {
+    "refusedWithoutToken": true,
+    "servedWithToken": true,
+    "threeTools": true,
+    "viewDomain": true,
+    "statusView": true,
+    "replyMatchedInHold": true,
+    "holdReturnedHandle": true,
+    "replyByHandle": true,
+    "ownerActsRecorded": true
+  }
+}

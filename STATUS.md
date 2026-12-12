@@ -33,6 +33,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **Idle agents' build output reclaimed under disk pressure,** largest first, skipping anything a process is using, and telling the agent what was removed.
   - **An ended agent's unpushed work is kept** under `refs/archive/ended/`, and the daemon runs none of an agent's git filters (E32).
 - **The first eval of githost** (`evals/githost/review-2026-12-12.md`): a casebook, six blind readers and a calibration. The lead acted on remarks before judging their size, and the readers matched the casebook's direction on every paired item.
+- **The owner's connector, first step** (`notebooks/owner-connector.md`, `fixtures/runs/owner-connector-smoke-2026-12-12T23-24-03/`). Any of the owner's Claude chats can add the program as a custom connector at `https://<relay>/<channel>/owner/mcp`, with a token of its own; `pnpm connector` prints the steps. It has `program_status` (the status view), `ask_lead`, which holds up to 200 s for the reply the record matches, and `lead_replies` by handle. Live on the fixture through the real relay: requests without the token refused, a Haiku lead's reply matched in 6 s, and one that outlasted the hold fetched by handle. No agent can be given it. Next: the owner adds it on claude.ai, and githost gets it at its next planned restart.
 - **The handover** (`notebooks/handover.md`): what githost must do to take over each piece of agent-programs, as requirements on VISION's V7–V12, given to githost-product.
 
 ## In flight
