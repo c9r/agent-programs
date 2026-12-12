@@ -26,14 +26,13 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 ## In flight
 
-- **The githost program is running,** toward its charter's purpose and the owner's direction of December 11: open source under MIT, self-hostable on anyone's Cloudflare account, and githost.ai as a managed service, running for months. Its budget is $10,000. At 19:30 UTC on December 11 it has 15 live agents: the lead, web-review, design (design-director, pr-type, design-land, design-pages; milestone 1, the new pull request page, landed as #140), platform (platform-lead, plat-d1: D1 read paths), selfhost (selfhost-lead, sh-durability, sh-signin, sh-setup) and managed (managed-lead, managed-plans, managed-stripe).
-  - **The harness runs on its own,** detached (reparented to pid 1, so nothing restarts it after a reboot): pid 90861 since 19:27 UTC on December 11, on `52fd202`. The lead's Remote Control session is https://claude.ai/code/session_01V6KSLTuY6cQRho3UDUS8U3.
-  - **GitHub:** the program lead publishes both repositories itself with deploy keys in `agents/lead/.github/`; the program repository's public copy is rewritten by `publish-program.sh` first, and should leave out `.claude/plugins/backend`.
-  - **The owner's side** plays the program-eval's part by hand: it reads the log, reports each event to the owner, sends the lead observations, and cleans up after agents that end (build output of ended agents deleted when the disk runs low; 13 to 17 GB free through the afternoon).
-
-- **Two agents of the owner's side are working, each in its own worktree:**
-  - the UI rebuilt as a server-first Astro app, with transcripts that read as a chat, a layout that works at every width, and every page looked at whole;
-  - the capture the program-eval needs: who typed each owner message, the owner's Remote Control conversation with the lead, the role and charter version per session, and transcript retention;
+- **The githost program is running,** toward its charter and the owner's direction: githost is the product, the home where people delegate work to agents (VISION.md on its program repository's main carries the convergence: projects, grants, runs, conversations and the record; conversations in git; mods; tenants isolated). Budget $10,000, about $3,000 spent; the lead may start projects within its budget by the owner's grant (leadStartsProjects).
+  - **The harness runs on its own,** detached: pid 82248, on agent-programs `383208b`, which brings the server-rendered UI and its design system, the record's capture (who typed each owner act, the owner's Remote Control turns, prompt commits, kept transcripts), roles from the program repository with the platform's guide as fallback, the disk cleanup after agents end, and E28–E30's session settings.
+  - **GitHub:** the lead publishes both repositories with deploy keys in `agents/lead/.github/`; githost's key was re-added under a token with the workflow scope on December 12.
+  - **The owner's side** watches budgets, failures, pauses, messages to the owner and the harness; the platform now stops leftover processes and reclaims disk itself.
+- **Overnight, December 12, two agents of the owner's side are working, each in its own worktree:**
+  - the first eval of githost: a hand-built casebook of its decisions, blind readers compared with it, and a review of how the program has been led (`evals/githost/`), per notebooks/evals.md;
+  - the second memory check, on a fresh program: a worker retired mid-work and a successor started from the repository alone, now that auto-memory is off (E30).
 
 ## Built
 
