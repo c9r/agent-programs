@@ -744,6 +744,12 @@ export class Daemon implements Platform {
       type: 'project.created',
       data: { project: { name, budget, purpose, createdBy: caller, createdAt: new Date().toISOString(), approvedAt: null } },
     });
+    // The owner may have granted the lead the authority to start projects; a
+    // project the owner asked for, or the lead judged right, then starts at once.
+    if (this.settings().leadStartsProjects) {
+      this.store.append(caller, { type: 'project.approved', data: { name, budget } });
+      return `Started ${name}, under the authority the owner granted you to start projects. Spawn its lead.`;
+    }
     return `Proposed ${name}. The owner approves it out of band; spawn its lead once status shows it approved.`;
   }
 

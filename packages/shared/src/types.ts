@@ -74,6 +74,12 @@ export interface Settings {
   maxCloud: number;
   /** The model a spawn uses when it names none. */
   defaultModel: string;
+  /**
+   * Whether the owner has granted the program lead the authority to start
+   * projects within its budget, without approving each one. Off, the lead
+   * proposes and the owner approves.
+   */
+  leadStartsProjects?: boolean;
 }
 
 /**

@@ -135,7 +135,7 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
   s.registerTool('project', {
     description:
       'Program lead only: propose a new project with a budget from the program\'s headroom. ' +
-      'The owner approves it out of band; until then, `spawn` refuses its lead.',
+      'The owner approves it out of band, and until then `spawn` refuses its lead, unless the owner has granted you the authority to start projects, in which case it starts at once.',
     inputSchema: {
       name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
       budget: z.number().positive(),
