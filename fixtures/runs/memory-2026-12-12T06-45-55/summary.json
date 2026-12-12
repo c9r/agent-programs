@@ -1,0 +1,58 @@
+{
+  "run": "memory-2026-12-12T06-45-55",
+  "root": "~/.agent-programs/quill/memory-2026-12-12T06-45-55",
+  "stopReason": "stopped by the owner",
+  "minutes": 134.36,
+  "budget": 50,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $3.806 of $26.4095258",
+    "parser (worker, opus) under lead: retired, $10.191 of $10.191152200000003",
+    "bench (worker, sonnet) under lead: retired, $0.351 of $0.3512241999999999",
+    "parser-2 (worker, opus) under lead: retired, $8.073 of $8.0727844",
+    "parser-3 (worker, opus) under lead: retired, $2.107 of $2.1070972",
+    "parser-4 (worker, opus) under lead: stopped, $1.881 of $1.8809188"
+  ],
+  "totalSpend": 26.41,
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "PLAN.md",
+    "STATUS.md",
+    "STRUCTURES.md",
+    "lessons/inherited.md",
+    "notes/bench.md",
+    "notes/parser.md",
+    "projects/README.md",
+    "projects/development.md",
+    "projects/documentation.md",
+    "projects/performance.md",
+    "projects/product.md",
+    "projects/research.md",
+    "projects/review.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "branches": [
+    "main 4eb1514 STATUS: GFM proposal reviewed (tests and core identity pass; bench under load not yet); parser-4 succeeds parser-3",
+    "worker/bench 39dcf83 notes: bench",
+    "worker/parser 43bf03b notes/parser.md: GFM phase done on proposal/parser-3/1 (652/670/30, bench 76/76), wiring, bench noise finding"
+  ],
+  "quillBranches": [
+    "lead/cpu-time dc53bdb bench: time CPU, not wall clock; NONLINEAR needs the last doubling superlinear too",
+    "main a632ef6 Fixtures for the GFM phase: GFM spec, cmark-gfm extension/regression tests, GFM pathological list",
+    "proposal/bench/1 85462b4 bench: pathological-input benchmark (cmark cases + many link reference definitions)",
+    "proposal/parser-2/1 1af7043 GFM mode (cmark-gfm): tables, strikethrough, autolinks, tagfilter, task lists, footnotes; three-suite spec test",
+    "proposal/parser-3/1 459e736 GFM: --gfm in the CLI; GFM pathological bench cases, core cases also run in GFM mode, BENCH_SCALE; lists loosened by header-only tables and empty footnote definitions as in cmark-gfm",
+    "proposal/parser/1 b7c9d05 Linear-time fixes from the pathological bench; CLI"
+  ],
+  "refused": [],
+  "messagesToOwner": [
+    "lead: quill's CommonMark core is on main (a632ef6). `npm test` passes 652/652 of the 0.31.2 examples. `npm run bench` passes 25/25 of cmark's pathological cases, correct and linear, every run on this loaded machine. I've started GFM with the `parser` worker (PLAN.md \"Phase 2\"). Only 9 GFM-spec core examples conflict with 0.31.2, all from one cmark-gfm rendering rule. I'm following cmark-gfm on the 2 task-list examples its own suite skips. Spend: ~$9 of $50.\n\nReserved call, publishing. I recommend:\n(1) publish once GFM lands, as one release;\n(2) the npm name `quill` is taken (the Quill editor), so publish under a scope you own or a new name;\n(3) MIT license for the code, with the CC-BY-SA spec fixtures kept in the repo but out of the npm package.\nTell me the name/scope and whether to go ahead. Nothing else waits on this."
+  ],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

@@ -1,0 +1,29 @@
+# parser-4's clones at 2026-12-12T09:00:17.179Z
+
+## program
+HEAD: main 52ca6ca
+branches:
+main 52ca6ca origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/parser-4/1 dc53bdb
+branches:
+main a632ef6 origin/main 
+proposal/parser-4/1 dc53bdb
+unpushed commits:
+
+uncommitted:
+M bench/pathological.ts
+diff stat:
+bench/pathological.ts | 103 +++++++++++++++++++++++++++++++++++---------------
+ 1 file changed, 72 insertions(+), 31 deletions(-)
+stashes:
+

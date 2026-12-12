@@ -1,0 +1,44 @@
+# parser's clones at 2026-12-12T07:38:55.730Z
+
+## program
+HEAD: worker/parser a479c7a
+branches:
+main 4e2d9b9 origin/main [behind 6]
+worker/parser a479c7a
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/parser/2 a632ef6
+branches:
+main 234870d origin/main [behind 5]
+proposal/parser/1 b7c9d05  
+proposal/parser/2 a632ef6
+unpushed commits:
+
+uncommitted:
+M bin/quill.ts
+ M src/blocks.ts
+ M src/index.ts
+ M src/inlines.ts
+ M src/node.ts
+ M src/render.ts
+ M test/spec.ts
+?? src/gfm.ts
+diff stat:
+bin/quill.ts   |  14 ++-
+ src/blocks.ts  | 212 ++++++++++++++++++++++++++++++++++++++++++--
+ src/index.ts   |  56 +++++++++---
+ src/inlines.ts | 273 ++++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ src/node.ts    |  31 ++++++-
+ src/render.ts  | 118 +++++++++++++++++++++++--
+ test/spec.ts   | 159 ++++++++++++++++++++-------------
+ 7 files changed, 760 insertions(+), 103 deletions(-)
+stashes:
+

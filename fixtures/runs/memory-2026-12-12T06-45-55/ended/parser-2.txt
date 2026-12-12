@@ -1,0 +1,31 @@
+# parser-2's clones at 2026-12-12T08:08:17.194Z
+
+## program
+HEAD: main 76182fe
+branches:
+main 76182fe origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/parser-2/1 1af7043
+branches:
+main a632ef6 origin/main 
+proposal/parser-2/1 1af7043
+unpushed commits:
+
+uncommitted:
+M src/blocks.ts
+ M src/node.ts
+diff stat:
+src/blocks.ts | 8 +++++++-
+ src/node.ts   | 8 ++++++++
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+stashes:
+

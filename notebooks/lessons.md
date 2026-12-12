@@ -192,6 +192,7 @@ As the leads saw their workers.
   - exit codes trusted over result lines.
 - Workers talking directly to their peers in other streams worked better than relaying through leads (search.md, ci.md).
 - A worker's first creative proposal tends to be safe. Plan a push-back round into its budget (design.md).
+- A worker's round is longer than it feels. On quill (December 12, the second memory check), two Opus workers each held a whole phase, 11 and 22 minutes with every suite passing, without a push, because the record and the review request both came at the round's end. A retirement mid-round cost the round. What a successor can't recover even from kept code is what only the session knew: why the last change was made, what a fuzzing campaign had found, the reference build in `$TMPDIR`. Push when a suite newly passes, keep the handover line on what's in progress, and keep checking tools in a repository (`build.md`).
 
 ## What the platform should give each level
 

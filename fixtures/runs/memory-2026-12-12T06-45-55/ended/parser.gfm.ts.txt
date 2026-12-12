@@ -1,0 +1,219 @@
+// GFM post-processing after inline parsing, as cmark-gfm does it:
+// email autolinks in text (outside links), and footnote resolution/numbering.
+// Both are single document-order walks with no recursion.
+
+import { Node, textNode, type Extensions } from "./node.ts";
+import { normalizeLabel, normalizeURI } from "./common.ts";
+
+function isAlnum(c: number): boolean {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+function isAlpha(c: number): boolean {
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+
+/** Visits nodes in document order; `fn` may replace the node's following siblings. */
+function walk(root: Node, fn: (n: Node) => void, skip: (n: Node) => boolean): void {
+  let node: Node | null = root.firstChild;
+  while (node) {
+    fn(node);
+    if (node.firstChild && !skip(node)) {
+      node = node.firstChild;
+      continue;
+    }
+    while (node && !node.next && node !== root) node = node.parent;
+    if (!node || node === root) break;
+    node = node.next;
+  }
+}
+
+/** Trailing punctuation rules shared with the inline autolinks (cmark-gfm autolink_delim). */
+function autolinkDelim(s: string, start: number, end: number): number {
+  let opens = -1;
+  let closes = 0;
+  while (end > start) {
+    const c = s[end - 1];
+    if ("?!.,:*_~'\"".includes(c)) end--;
+    else if (c === ";") {
+      let ne = end - 2;
+      while (ne > start && isAlpha(s.charCodeAt(ne))) ne--;
+      if (ne < end - 2 && s[ne] === "&") end = ne;
+      else end--;
+    } else if (c === ")") {
+      if (opens < 0) {
+        opens = 0;
+        for (let i = start; i < end; i++) {
+          if (s[i] === "(") opens++;
+          else if (s[i] === ")") closes++;
+        }
+      }
+      if (closes <= opens) break;
+      end--;
+      closes--;
+    } else break;
+  }
+  return end - start;
+}
+
+/** `protocol` ends just before index `at` in s, and is not preceded by an alphanumeric. */
+function hasProtocol(s: string, at: number, protocol: string, floor: number): boolean {
+  const start = at - protocol.length;
+  if (start < floor || !s.startsWith(protocol, start)) return false;
+  return start === floor || !isAlnum(s.charCodeAt(start - 1));
+}
+
+/**
+ * Finds the first email autolink in s at or after `from` (cmark-gfm
+ * postprocess_text). Returns [start, end, url] or null. Each '@' is examined
+ * once, and the forward scan stops at a second '@' (the match fails there
+ * anyway), so the total work is linear in s.
+ */
+function findEmail(s: string, from: number): [number, number, string] | null {
+  let offset = from;
+  for (;;) {
+    const at = s.indexOf("@", offset);
+    if (at === -1) return null;
+    let rewind = 0;
+    let autoMailto = true;
+    let xmpp = false;
+    const maxRewind = at - offset;
+    while (rewind < maxRewind) {
+      const c = s.charCodeAt(at - rewind - 1);
+      if (isAlnum(c) || c === 46 || c === 43 || c === 45 || c === 95) {
+        rewind++;
+        continue;
+      }
+      if (c === 58) {
+        const colon = at - rewind - 1;
+        if (hasProtocol(s, colon + 1, "mailto:", offset)) {
+          autoMailto = false;
+          rewind++;
+          continue;
+        }
+        if (hasProtocol(s, colon + 1, "xmpp:", offset)) {
+          autoMailto = false;
+          xmpp = true;
+          rewind++;
+          continue;
+        }
+      }
+      break;
+    }
+    if (rewind > 0) {
+      let nb = 0;
+      let np = 0;
+      let end = at;
+      const size = s.length;
+      for (; end < size; end++) {
+        const c = s.charCodeAt(end);
+        if (isAlnum(c)) continue;
+        if (c === 64) {
+          if (++nb > 1) break;
+        } else if (c === 46 && end < size - 1 && isAlnum(s.charCodeAt(end + 1))) np++;
+        else if (c === 47 && xmpp) continue;
+        else if (c !== 45 && c !== 95) break;
+      }
+      const len = end - at;
+      const lastC = s.charCodeAt(end - 1);
+      if (len >= 2 && nb === 1 && np > 0 && (isAlpha(lastC) || lastC === 46)) {
+        const linkLen = autolinkDelim(s, at, end);
+        if (linkLen > 0) {
+          const start = at - rewind;
+          const text = s.slice(start, at + linkLen);
+          return [start, at + linkLen, (autoMailto ? "mailto:" : "") + text];
+        }
+      }
+    }
+    offset = at + 1;
+  }
+}
+
+function linkEmails(doc: Node): void {
+  const texts: Node[] = [];
+  walk(
+    doc,
+    (n) => {
+      if (n.type !== "text" || (n.prev && n.prev.type === "text")) return;
+      // Consolidate adjacent text nodes first, as cmark-gfm does.
+      let next = n.next;
+      if (next && next.type === "text") {
+        const parts = [n.literal];
+        while (next && next.type === "text") {
+          parts.push(next.literal);
+          const after: Node | null = next.next;
+          next.unlink();
+          next = after;
+        }
+        n.literal = parts.join("");
+      }
+      if (n.literal.includes("@")) texts.push(n);
+    },
+    (n) => n.type === "link" || n.type === "image",
+  );
+  for (const text of texts) {
+    let node = text;
+    let s = node.literal;
+    let from = 0;
+    for (;;) {
+      const m = findEmail(s, from);
+      if (!m) break;
+      const [start, end, url] = m;
+      const link = new Node("link");
+      link.destination = normalizeURI(url);
+      link.appendChild(textNode(s.slice(start, end)));
+      node.literal = s.slice(0, start);
+      node.insertAfter(link);
+      if (end >= s.length) break;
+      const rest = textNode(s.slice(end));
+      link.insertAfter(rest);
+      node = rest;
+      s = rest.literal;
+      from = 0;
+    }
+  }
+}
+
+/**
+ * Numbers footnote references in document order, turns references without a
+ * definition back into text, and moves referenced definitions into a final
+ * footnote section (unreferenced ones are dropped).
+ */
+function resolveFootnotes(doc: Node, defs: Map<string, Node>): void {
+  const refs: Node[] = [];
+  const allDefs: Node[] = [];
+  walk(
+    doc,
+    (n) => {
+      if (n.type === "footnote_ref") refs.push(n);
+      else if (n.type === "footnote_definition") allDefs.push(n);
+    },
+    () => false,
+  );
+  if (refs.length === 0 && allDefs.length === 0) return;
+  const used: Node[] = [];
+  for (const ref of refs) {
+    const def = defs.get(normalizeLabel(ref.label));
+    if (!def) {
+      ref.insertAfter(textNode("[^" + ref.label + "]"));
+      ref.unlink();
+      continue;
+    }
+    if (def.footnoteIndex === 0) {
+      used.push(def);
+      def.footnoteIndex = used.length;
+    }
+    ref.refIndex = ++def.refCount;
+    ref.footnoteIndex = def.footnoteIndex;
+    ref.label = def.label;
+  }
+  for (const def of allDefs) def.unlink();
+  if (used.length === 0) return;
+  const section = new Node("footnote_section");
+  for (const def of used) section.appendChild(def);
+  doc.appendChild(section);
+}
+
+export function postprocessGfm(doc: Node, footnotes: Map<string, Node>, ext: Extensions): void {
+  if (ext.autolink) linkEmails(doc);
+  if (ext.footnotes) resolveFootnotes(doc, footnotes);
+}

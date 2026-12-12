@@ -535,3 +535,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **A clone alone:** a 512 MiB file of random bytes and its `cp -c` clone. Deleting the clone moved free space by −1 MB; deleting the original then freed 513 MiB.
 
 **Means:** reclaiming an agent's pnpm `node_modules` frees little on this machine, though it costs nothing to rebuild; its Rust `target/`, which the agent's own compiler wrote, frees in full. So `disk.reclaimed` reports du's size for each thing removed and the volume's free space before and after, and claims no total freed (design.md, Disk). *Reverse if:* pnpm's import method or the volume changes, so `node_modules` holds copies or hard links.
+
+## E32. git run by the daemon in an agent's clone runs the filters the clone's own config defines, and a repository of the daemon's own borrowing the clone's objects runs none
+
+*git 2.50.1 (Apple Git-155), December 12, 2026. `fixtures/scripted/reclaim.test.ts`, "keepWork": a clone whose `.git/config` defines `filter.evil.clean = touch <marker>; cat` and whose working tree has a `.gitattributes` of `* filter=evil`, read by the daemon's `gitOut` (no system or global config, `core.hooksPath=/dev/null`, `core.fsmonitor=false`).*
+
+- **`git status` in the clone** created the marker: git re-hashes racily clean and changed files through the clean filter, and the repository's own config is read whatever `GIT_CONFIG_NOSYSTEM` and `GIT_CONFIG_GLOBAL` say. Reclaiming an ended agent's folder ran exactly this, as the daemon, outside the agent's sandbox. With the old `holdsWork` restored, the test fails on the marker.
+- **The same `status`, and `add -A`, `write-tree` and `commit-tree`,** run in a temporary bare repository of the daemon's whose `objects/info/alternates` names the clone's object store, with `GIT_WORK_TREE` the clone and `HEAD` and the index read from the clone's HEAD, created no marker. `.gitattributes` names the filter, but only config defines one, and that config is the daemon's. The clone's own status and index were unchanged afterwards.
+- The marker also appears when the test's own `git status` runs in the clone, at random, since only racily clean files are re-hashed: a check for it has to clear it after any git command it runs there itself.
+
+**Means:** a clone's `.git/config` is the agent's to write, so any git command the daemon runs that reads or hashes a clone's working tree runs through a borrowed repository (`withBorrowed` in `packages/daemon/src/reclaim.ts`). Commands that read only refs and objects, such as `for-each-ref` and `rev-parse`, stay in the clone. *Reverse if:* git gains a switch that ignores repository-level config.

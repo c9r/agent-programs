@@ -1,0 +1,1198 @@
+diff --git a/bin/quill.ts b/bin/quill.ts
+index 854d357..e47ffe1 100755
+--- a/bin/quill.ts
++++ b/bin/quill.ts
+@@ -1,14 +1,20 @@
+ #!/usr/bin/env node
+ // quill: render CommonMark 0.31.2 to HTML.
+-//   quill [file ...]   render the named files (concatenated), or stdin if none
++//   quill [--gfm] [file ...]   render the named files (concatenated), or stdin if none
++//   --gfm   GitHub Flavored Markdown (tables, strikethrough, autolinks, tagfilter,
++//           task lists, footnotes), as cmark-gfm renders it
+ 
+ import { readFileSync } from "node:fs";
+ import { markdownToHtml } from "../src/index.ts";
+ 
+-const args = process.argv.slice(2);
++const argv = process.argv.slice(2);
++const gfm = argv.includes("--gfm");
++const args = argv.filter((a) => a !== "--gfm");
+ if (args.includes("-h") || args.includes("--help")) {
+   process.stdout.write(
+-    "usage: quill [file ...]\nRenders CommonMark 0.31.2 to HTML on stdout; reads stdin when no file is given.\n",
++    "usage: quill [--gfm] [file ...]\n" +
++      "Renders CommonMark 0.31.2 (or with --gfm, GitHub Flavored Markdown) to HTML on stdout;\n" +
++      "reads stdin when no file is given.\n",
+   );
+ } else {
+   let input = "";
+@@ -18,5 +24,5 @@ if (args.includes("-h") || args.includes("--help")) {
+     process.stderr.write(`quill: ${e instanceof Error ? e.message : String(e)}\n`);
+     process.exit(1);
+   }
+-  process.stdout.write(markdownToHtml(input));
++  process.stdout.write(markdownToHtml(input, { gfm }));
+ }
+diff --git a/src/blocks.ts b/src/blocks.ts
+index 3a0b072..b8d359b 100644
+--- a/src/blocks.ts
++++ b/src/blocks.ts
+@@ -15,9 +15,9 @@
+ // - Block-start tests look at a single character before any (sticky,
+ //   non-backtracking) regex, and nothing slices the rest of a line per level.
+ 
+-import { Node, type ListData, type NodeType } from "./node.ts";
++import { Node, type Extensions, type ListData, type NodeType } from "./node.ts";
+ import { InlineParser, scanOpenOrClosingTag, type RefMap } from "./inlines.ts";
+-import { isSpaceOrTab, trimWs, unescapeString } from "./common.ts";
++import { isSpaceOrTab, normalizeLabel, trimWs, unescapeString } from "./common.ts";
+ 
+ const CODE_INDENT = 4;
+ 
+@@ -48,6 +48,7 @@ function canContain(parent: NodeType, child: NodeType): boolean {
+     case "document":
+     case "block_quote":
+     case "item":
++    case "footnote_definition":
+       return child !== "item";
+     case "list":
+       return child === "item";
+@@ -69,7 +70,14 @@ export class BlockParser {
+   /** Depths of open containers a blank line can't continue (block quotes, empty items). */
+   blankStops: number[] = [];
+   refmap: RefMap = new Map();
+-  inlineParser = new InlineParser(this.refmap);
++  /** GFM extensions in effect, or null for CommonMark. */
++  ext: Extensions | null;
++  inlineParser: InlineParser;
++  /** GFM footnote definitions by normalized label (first definition wins). */
++  footnotes = new Map<string, Node>();
++  /** Table cells added beyond each row's own (bounded, see addTableRow). */
++  private autocompletedCells = 0;
++  private maxAutocompletedCells = 0;
+   /** Paragraphs and headings, to be inline-parsed at the end. */
+   inlineBlocks: Node[] = [];
+ 
+@@ -90,8 +98,16 @@ export class BlockParser {
+   /** Per line: thematic-break suffix start by character (see isThematicBreak). */
+   private tbFrom = new Map<string, number>();
+ 
++  constructor(ext: Extensions | null = null) {
++    this.ext = ext;
++    this.inlineParser = new InlineParser(this.refmap, ext);
++  }
++
+   parse(input: string): Node {
+     if (input.includes("\0")) input = input.replaceAll("\0", "�");
++    // Padding cells in short table rows make output grow with rows x columns;
++    // like cmark-gfm, cap them (here at the input size), after which a table ends.
++    this.maxAutocompletedCells = Math.max(0x80000, input.length);
+     let start = 0;
+     const len = input.length;
+     while (start < len) {
+@@ -251,6 +267,14 @@ export class BlockParser {
+           break;
+         }
+         block.lines = [rest];
++        if (this.ext?.tasklist && parent && parent.type === "item" && parent.firstChild === block && block.startLine === parent.startLine) {
++          // GFM task list item: [ ], [x] or [X] then whitespace.
++          const m = /^\[([ xX])\](?:[ \t\n]|$)/.exec(rest);
++          if (m) {
++            parent.task = m[1] !== " ";
++            block.lines = [rest.slice(3)];
++          }
++        }
+         this.inlineBlocks.push(block);
+         break;
+       }
+@@ -346,7 +370,14 @@ export class BlockParser {
+       case "html_block":
+         return this.blank && container.htmlBlockType >= 6 ? 1 : 0;
+       case "paragraph":
++      case "table":
+         return this.blank ? 1 : 0;
++      case "footnote_definition":
++        if (this.indent >= 4) {
++          this.advanceOffset(4, true);
++          return 0;
++        }
++        return this.blank ? 0 : 1;
+       default:
+         return 1;
+     }
+@@ -397,11 +428,98 @@ export class BlockParser {
+       }
+     }
+     if (c === 42 || c === 43 || c === 45 || (c >= 48 && c <= 57)) {
+-      return this.tryListItem(container);
++      const r = this.tryListItem(container);
++      if (r) return r;
++    }
++    if (c === 91 && this.ext?.footnotes) return this.tryFootnoteDefinition();
++    if ((c === 124 || c === 58 || c === 45) && this.ext?.table && container.type === "paragraph") {
++      return this.tryTable(container);
+     }
+     return 0;
+   }
+ 
++  // ---- GFM blocks ----
++
++  /** `[^label]:` starts a footnote definition (cmark-gfm: label has no spaces or `]`). */
++  private tryFootnoteDefinition(): number {
++    const line = this.line;
++    const p = this.nextNonspace;
++    if (line.charCodeAt(p + 1) !== 94) return 0;
++    let i = p + 2;
++    while (i < line.length) {
++      const c = line.charCodeAt(i);
++      if (c === 93 || c === 32 || c === 9) break;
++      i++;
++    }
++    if (i === p + 2 || line.charCodeAt(i) !== 93 || line.charCodeAt(i + 1) !== 58) return 0;
++    const label = line.slice(p + 2, i);
++    let end = i + 2;
++    while (isSpaceOrTab(line[end])) end++;
++    this.closeUnmatchedBlocks();
++    const def = this.addChild("footnote_definition");
++    def.label = label;
++    const key = normalizeLabel(label);
++    if (!this.footnotes.has(key)) this.footnotes.set(key, def);
++    this.advanceNextNonspace();
++    this.advanceOffset(end - p, false);
++    return 1;
++  }
++
++  /** A delimiter row under a paragraph whose last line has as many cells starts a table. */
++  private tryTable(paragraph: Node): number {
++    const aligns = parseDelimiterRow(this.line, this.nextNonspace);
++    if (aligns === null) return 0;
++    const lines = paragraph.lines!;
++    const header = parseTableRow(lines[lines.length - 1]);
++    if (header === null || header.length !== aligns.length) return 0;
++    this.closeUnmatchedBlocks();
++    lines.pop();
++    if (lines.length > 0) {
++      paragraph.endLine = this.lineNumber - 2;
++      this.finalize(paragraph);
++    } else {
++      // The paragraph was only the header row: the table takes its place.
++      paragraph.unlink();
++      this.open.pop();
++      this.tip = this.open[this.open.length - 1];
++    }
++    const table = this.addChild("table");
++    table.startLine = this.lineNumber - 1;
++    table.alignments = aligns;
++    const row = new Node("table_row");
++    row.header = true;
++    table.appendChild(row);
++    for (let i = 0; i < header.length; i++) this.addTableCell(row, header[i], aligns[i]);
++    this.offset = this.line.length;
++    return 2;
++  }
++
++  private addTableCell(row: Node, content: string, align: string): void {
++    const cell = new Node("table_cell");
++    cell.align = align;
++    row.appendChild(cell);
++    if (content !== "") {
++      cell.lines = [content];
++      this.inlineBlocks.push(cell);
++    }
++  }
++
++  /** Adds the rest of the line as a body row; false if it can't be one. */
++  private addTableRow(table: Node): boolean {
++    const cells = parseTableRow(this.line.slice(this.offset));
++    const aligns = table.alignments!;
++    if (cells === null) return false;
++    const missing = Math.max(0, aligns.length - cells.length);
++    if (this.autocompletedCells + missing > this.maxAutocompletedCells) return false;
++    this.autocompletedCells += missing;
++    const row = new Node("table_row");
++    table.appendChild(row);
++    for (let i = 0; i < aligns.length; i++) this.addTableCell(row, i < cells.length ? cells[i] : "", aligns[i]);
++    table.endLine = this.lineNumber;
++    return true;
++  }
++
++
+   /**
+    * Whether line[p..] is a thematic break. Per line and character, the start of
+    * the suffix holding only that character and spaces/tabs is computed once, so
+@@ -487,7 +605,8 @@ export class BlockParser {
+     const p = this.nextNonspace;
+     let end = scanOpenOrClosingTag(line, p);
+     if (end === -1) return false;
+-    const name = /^<\/?([A-Za-z][A-Za-z0-9-]*)/.exec(line.slice(p, Math.min(end, p + 16)));
++    // The name exclusion applies to open tags only; any closing tag qualifies.
++    const name = /^<([A-Za-z][A-Za-z0-9-]*)/.exec(line.slice(p, Math.min(end, p + 16)));
+     if (name && /^(?:pre|script|style|textarea)$/i.test(name[1])) return false;
+     while (isSpaceOrTab(line[end])) end++;
+     return end === line.length;
+@@ -620,7 +739,10 @@ export class BlockParser {
+     while (depth + 1 < open.length) {
+       const child = open[depth + 1];
+       this.findNextNonspace();
+-      if (this.blank && (child.type === "list" || (child.type === "item" && child.firstChild))) {
++      if (
++        this.blank &&
++        (child.type === "list" || (child.type === "item" && child.firstChild) || child.type === "footnote_definition")
++      ) {
+         // Skip the run of lists and non-empty items a blank line passes through.
+         const stop = this.firstBlankStopAfter(depth + 1);
+         const last = Math.min(stop, open.length) - 1;
+@@ -656,7 +778,8 @@ export class BlockParser {
+       if (
+         !this.indented &&
+         !(c === 35 || c === 96 || c === 126 || c === 42 || c === 61 || c === 95 ||
+-          c === 60 || c === 62 || c === 43 || c === 45 || (c >= 48 && c <= 57))
++          c === 60 || c === 62 || c === 43 || c === 45 || (c >= 48 && c <= 57)) &&
++        !(this.ext !== null && (c === 91 || c === 124 || c === 58))
+       ) {
+         this.advanceNextNonspace();
+         break;
+@@ -685,6 +808,7 @@ export class BlockParser {
+         if (re.test(this.line.slice(this.offset))) this.finalize(container);
+       }
+     } else if (this.offset < this.line.length && !this.blank) {
++      if (t === "table" && this.addTableRow(container)) return;
+       this.addChild("paragraph");
+       this.advanceNextNonspace();
+       this.addLine();
+@@ -705,6 +829,76 @@ export class BlockParser {
+   }
+ }
+ 
+-export function parseBlocks(markdown: string): Node {
+-  return new BlockParser().parse(markdown);
++/** Delimiter row (cmark-gfm): `|`-separated `:?-+:?` cells. Returns alignments or null. */
++function parseDelimiterRow(s: string, p: number): string[] | null {
++  const isSp = (c: number) => c === 32 || c === 9 || c === 11 || c === 12;
++  const aligns: string[] = [];
++  let i = p;
++  if (s.charCodeAt(i) === 124) i++;
++  for (;;) {
++    while (isSp(s.charCodeAt(i))) i++;
++    const left = s.charCodeAt(i) === 58;
++    if (left) i++;
++    const d = i;
++    while (s.charCodeAt(i) === 45) i++;
++    if (i === d) return null;
++    const right = s.charCodeAt(i) === 58;
++    if (right) i++;
++    while (isSp(s.charCodeAt(i))) i++;
++    aligns.push(left && right ? "center" : left ? "left" : right ? "right" : "");
++    if (i === s.length) return aligns;
++    if (s.charCodeAt(i) !== 124) return null;
++    i++;
++    while (isSp(s.charCodeAt(i))) i++;
++    if (i === s.length) return aligns;
++  }
++}
++
++/**
++ * Splits a table row into cells (cmark-gfm row_from_string): optional leading
++ * and trailing pipes, `\|` escapes a pipe, cells trimmed of spaces and tabs.
++ */
++function parseTableRow(s: string): string[] | null {
++  const cells: string[] = [];
++  let i = 0;
++  if (s.charCodeAt(0) === 124) {
++    i = 1;
++    while (i < s.length && " \t\v\f".includes(s[i])) i++;
++  }
++  while (i < s.length) {
++    const start = i;
++    let hasEscapedPipe = false;
++    while (i < s.length) {
++      const c = s.charCodeAt(i);
++      if (c === 124) break;
++      if (c === 92 && i + 1 < s.length) {
++        if (s.charCodeAt(i + 1) === 124) hasEscapedPipe = true;
++        i += 2;
++      } else i++;
++    }
++    let cell = s.slice(start, i);
++    if (hasEscapedPipe) cell = cell.replaceAll("\\|", "|");
++    cells.push(trimSpaceTab(cell));
++    if (i < s.length) {
++      // The pipe and any spaces after it (cmark-gfm's table_cell_end).
++      i++;
++      while (i < s.length && " \t\v\f".includes(s[i])) i++;
++    }
++  }
++  return cells.length ? cells : null;
+ }
++
++function trimSpaceTab(s: string): string {
++  let a = 0;
++  let b = s.length;
++  while (a < b && isSpaceOrTab(s[a])) a++;
++  while (b > a && isSpaceOrTab(s[b - 1])) b--;
++  return s.slice(a, b);
++}
++
++export function parseBlocks(markdown: string, ext: Extensions | null = null): BlockParser {
++  const parser = new BlockParser(ext);
++  parser.parse(markdown);
++  return parser;
++}
++
+diff --git a/src/index.ts b/src/index.ts
+index 78d8e6e..935a6d0 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -2,21 +2,57 @@
+ 
+ import { parseBlocks } from "./blocks.ts";
+ import { renderHtml } from "./render.ts";
+-import type { Node } from "./node.ts";
++import { postprocessGfm } from "./gfm.ts";
++import type { Extensions, Node } from "./node.ts";
+ 
+ export type { Node, NodeType, ListData } from "./node.ts";
+ 
+-/** Parses CommonMark 0.31.2 into a document tree. */
+-export function parse(markdown: string): Node {
+-  return parseBlocks(markdown);
++export type GfmExtension = keyof Extensions;
++
++export interface Options {
++  /**
++   * GitHub Flavored Markdown as cmark-gfm renders it. Off by default; without
++   * it output is exactly CommonMark 0.31.2. With it, all extensions are on:
++   * table, strikethrough, autolink, tagfilter, tasklist and footnotes.
++   */
++  gfm?: boolean;
++  /**
++   * With `gfm`, enable only these extensions (cmark-gfm's `-e` flags). An
++   * empty list gives cmark-gfm's core behavior with no extensions.
++   */
++  extensions?: GfmExtension[];
++}
++
++const ALL: GfmExtension[] = ["table", "strikethrough", "autolink", "tagfilter", "tasklist", "footnotes"];
++
++function extensionsOf(options: Options): Extensions | null {
++  if (options.gfm !== true) return null;
++  const on = new Set(options.extensions ?? ALL);
++  return {
++    table: on.has("table"),
++    strikethrough: on.has("strikethrough"),
++    autolink: on.has("autolink"),
++    tagfilter: on.has("tagfilter"),
++    tasklist: on.has("tasklist"),
++    footnotes: on.has("footnotes"),
++  };
++}
++
++/** Parses Markdown into a document tree. */
++export function parse(markdown: string, options: Options = {}): Node {
++  const ext = extensionsOf(options);
++  const parser = parseBlocks(markdown, ext);
++  if (ext) postprocessGfm(parser.doc, parser.footnotes, ext);
++  return parser.doc;
+ }
+ 
+-/** Renders a document tree (from `parse`) to HTML. */
+-export function render(doc: Node): string {
+-  return renderHtml(doc);
++/** Renders a document tree (from `parse`, with the same options) to HTML. */
++export function render(doc: Node, options: Options = {}): string {
++  const ext = extensionsOf(options);
++  return renderHtml(doc, { gfm: ext !== null, tagfilter: ext?.tagfilter ?? false });
+ }
+ 
+-/** Renders CommonMark 0.31.2 to HTML exactly as the specification's examples show. */
+-export function markdownToHtml(markdown: string): string {
+-  return renderHtml(parseBlocks(markdown));
++/** Renders Markdown to HTML: CommonMark 0.31.2, or GFM with `{ gfm: true }`. */
++export function markdownToHtml(markdown: string, options: Options = {}): string {
++  return render(parse(markdown, options), options);
+ }
+diff --git a/src/inlines.ts b/src/inlines.ts
+index adc4c16..06ed45d 100644
+--- a/src/inlines.ts
++++ b/src/inlines.ts
+@@ -14,7 +14,7 @@
+ //   `>` remember their last result, so repeated failures cost O(1).
+ // - Every regex is sticky (`y`) and matches a bounded or non-backtracking token.
+ 
+-import { Node, textNode } from "./node.ts";
++import { Node, textNode, type Extensions } from "./node.ts";
+ import {
+   ENTITY,
+   decodeEntity,
+@@ -62,6 +62,8 @@ const MAX_LINK_PAREN_DEPTH = 32;
+ const MAX_LABEL = 999;
+ 
+ const reText = /[^\n`[\]\\!<&*_]+/y;
++/** GFM also stops at ~ (strikethrough), w (www. autolinks) and : (URL autolinks). */
++const reTextGfm = /[^\n`[\]\\!<&*_~w:]+/y;
+ const reEntity = new RegExp(ENTITY, "y");
+ const reAutolinkUri = /<([A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*)>/y;
+ const reAutolinkEmail =
+@@ -82,6 +84,29 @@ function isAttrNameStart(c: number): boolean {
+ function isAttrNameChar(c: number): boolean {
+   return isAttrNameStart(c) || isDigit(c) || c === 46 || c === 45;
+ }
++function isAlphaCode(c: number): boolean {
++  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
++}
++function isAlnumCode(c: number): boolean {
++  return isAlphaCode(c) || (c >= 48 && c <= 57);
++}
++const reNotHost = /^[\p{P}\p{Zs}]$/u;
++/** A non-ASCII character that is neither Unicode whitespace nor punctuation. */
++function isHostChar(s: string, i: number): boolean {
++  return !reNotHost.test(String.fromCodePoint(s.codePointAt(i)!));
++}
++/** First index in sorted `a` with a[i] >= x. */
++function lowerBound(a: number[], x: number): number {
++  let lo = 0;
++  let hi = a.length;
++  while (lo < hi) {
++    const mid = (lo + hi) >> 1;
++    if (a[mid] < x) lo = mid + 1;
++    else hi = mid;
++  }
++  return lo;
++}
++
+ function isSpaceTab(c: number): boolean {
+   return c === 32 || c === 9;
+ }
+@@ -154,13 +179,25 @@ export class InlineParser {
+   private inactiveBelow = 0;
+   /** Backtick runs by length: positions ascending, plus a forward cursor. */
+   private backtickRuns: Map<number, { pos: number[]; i: number }> | null = null;
++  /** Last host-character run scanned by checkDomain (see there). */
++  private domainRun: { start: number; end: number; dots: number[]; us: number[] } | null = null;
+   /** Memoized forward searches: pattern -> last result (-1 = none ahead). */
+   private searchMemo = new Map<string, number>();
+   /** The last plain text node appended (never a delimiter or bracket node). */
+   private lastText: Node | null = null;
+ 
+-  constructor(refmap: RefMap) {
++  // GFM extensions handled inline.
++  private strikethrough: boolean;
++  private autolink: boolean;
++  private footnotes: boolean;
++  private textRe: RegExp;
++
++  constructor(refmap: RefMap, ext: Extensions | null = null) {
+     this.refmap = refmap;
++    this.strikethrough = ext?.strikethrough ?? false;
++    this.autolink = ext?.autolink ?? false;
++    this.footnotes = ext?.footnotes ?? false;
++    this.textRe = this.strikethrough || this.autolink ? reTextGfm : reText;
+   }
+ 
+   /** Appends plain text, extending the previous plain text node if it is last. */
+@@ -185,6 +222,7 @@ export class InlineParser {
+     this.inactiveBelow = 0;
+     this.backtickRuns = null;
+     this.searchMemo.clear();
++    this.domainRun = null;
+   }
+ 
+   /** Parses `content` (already trimmed) as the inline children of `block`. */
+@@ -235,13 +273,27 @@ export class InlineParser {
+       case 38: // &
+         handled = this.parseEntity(block);
+         break;
+-      default:
+-        reText.lastIndex = this.pos;
+-        if (reText.test(s)) {
+-          this.appendText(block, s.slice(this.pos, reText.lastIndex));
+-          this.pos = reText.lastIndex;
++      case 126: // ~
++        if (this.strikethrough) {
++          this.handleDelim("~", block);
+           return;
+         }
++        break;
++      case 119: // w
++        if (this.autolink) handled = this.parseWwwAutolink(block);
++        break;
++      case 58: // :
++        if (this.autolink) handled = this.parseUrlAutolink(block);
++        break;
++    }
++    if (!handled) {
++      const re = this.textRe;
++      re.lastIndex = this.pos;
++      if (re.test(s)) {
++        this.appendText(block, s.slice(this.pos, re.lastIndex));
++        this.pos = re.lastIndex;
++        return;
++      }
+     }
+     if (!handled) {
+       this.appendText(block, s[this.pos]);
+@@ -383,7 +435,11 @@ export class InlineParser {
+     const rightFlanking = !beforeWs && (!beforePunct || afterWs || afterPunct);
+     let canOpen: boolean;
+     let canClose: boolean;
+-    if (cc === "_") {
++    if (cc === "~") {
++      // GFM strikethrough: only runs of one or two tildes are delimiters.
++      canOpen = numdelims <= 2 && leftFlanking;
++      canClose = numdelims <= 2 && rightFlanking;
++    } else if (cc === "_") {
+       canOpen = leftFlanking && (!rightFlanking || beforePunct);
+       canClose = rightFlanking && (!leftFlanking || afterPunct);
+     } else {
+@@ -422,7 +478,7 @@ export class InlineParser {
+     // openers_bottom as subject positions: openers at or below are excluded.
+     // Positions (not pointers) stay valid when the bottom delimiter is removed.
+     const bottomPos = stackBottom ? stackBottom.position : -1;
+-    const openersBottom: number[] = new Array(12).fill(bottomPos);
++    const openersBottom: number[] = new Array(18).fill(bottomPos);
+     let closer = this.delimiters;
+     while (closer !== null && closer.previous !== stackBottom) closer = closer.previous;
+     while (closer !== null) {
+@@ -430,7 +486,8 @@ export class InlineParser {
+         closer = closer.next;
+         continue;
+       }
+-      const idx = (closer.cc === "_" ? 0 : 6) + (closer.canOpen ? 3 : 0) + (closer.origdelims % 3);
++      const idx =
++        (closer.cc === "_" ? 0 : closer.cc === "*" ? 6 : 12) + (closer.canOpen ? 3 : 0) + (closer.origdelims % 3);
+       let opener = closer.previous;
+       let found = false;
+       while (opener !== null && opener.position > openersBottom[idx]) {
+@@ -445,7 +502,31 @@ export class InlineParser {
+         opener = opener.previous;
+       }
+       const oldCloser = closer;
+-      if (found && opener) {
++      if (found && opener && closer.cc === "~") {
++        // Strikethrough needs equal runs; otherwise both stay literal text.
++        if (opener.numdelims === closer.numdelims) {
++          const del = new Node("strikethrough");
++          let tmp = opener.node.next;
++          while (tmp && tmp !== closer.node) {
++            const next = tmp.next;
++            del.appendChild(tmp);
++            tmp = next;
++          }
++          opener.node.insertAfter(del);
++          opener.node.unlink();
++          closer.node.unlink();
++        }
++        let d = closer.previous;
++        while (d !== null && d !== opener) {
++          const prev = d.previous;
++          this.removeDelimiter(d);
++          d = prev;
++        }
++        const next = closer.next;
++        this.removeDelimiter(opener);
++        this.removeDelimiter(closer);
++        closer = next;
++      } else if (found && opener) {
+         const use = closer.numdelims >= 2 && opener.numdelims >= 2 ? 2 : 1;
+         const openerInl = opener.node;
+         const closerInl = closer.node;
+@@ -566,6 +647,15 @@ export class InlineParser {
+         }
+       }
+       if (!matched) this.pos = startpos;
++      if (!matched && this.footnotes) {
++        // GFM footnote reference [^label]; resolved against definitions after parsing.
++        const text = opener.bracketAfter ? null : s.slice(opener.index, closePos);
++        if (text !== null && text.length > 1 && text[0] === "^" && text.length <= MAX_LABEL) {
++          this.pos = startpos;
++          this.makeFootnoteRef(block, opener, text.slice(1));
++          return;
++        }
++      }
+     }
+     if (!matched) {
+       this.brackets = opener.previous;
+@@ -589,6 +679,167 @@ export class InlineParser {
+     if (!opener.image) this.inactiveBelow = opener.seq;
+   }
+ 
++  private makeFootnoteRef(block: Node, opener: Bracket, label: string): void {
++    this.processEmphasis(opener.previousDelimiter);
++    this.brackets = opener.previous;
++    let tmp = opener.node.next;
++    while (tmp) {
++      const next = tmp.next;
++      tmp.unlink();
++      tmp = next;
++    }
++    if (opener.image) {
++      opener.node.literal = "!";
++      this.lastText = null;
++    } else {
++      opener.node.unlink();
++    }
++    const ref = new Node("footnote_ref");
++    ref.label = label;
++    block.appendChild(ref);
++  }
++
++  // ---- GFM extended autolinks (www. and URL forms; emails are a post-pass) ----
++
++  /** cmark-gfm's domain check: returns the domain length from p, or 0. */
++  private checkDomain(p: number, allowShort: boolean): number {
++    const s = this.subject;
++    const limit = s.length - 1;
++    let run = this.domainRun;
++    if (run === null || p + 1 < run.start || p + 1 > run.end) {
++      // Scan the run of host characters once; later starts inside it reuse it.
++      const dots: number[] = [];
++      const us: number[] = [];
++      let i = p + 1;
++      while (i < limit) {
++        const c = s.charCodeAt(i);
++        if (c === 95) us.push(i);
++        else if (c === 46) dots.push(i);
++        else if (c === 45 || isAlnumCode(c)) {
++          // valid
++        } else if (c >= 128 && isHostChar(s, i)) {
++          i++;
++          break; // cmark-gfm stops after the first byte of a multi-byte character
++        } else break;
++        i++;
++      }
++      run = this.domainRun = { start: p + 1, end: i, dots, us };
++    }
++    const end = run.end;
++    const dots = run.dots;
++    // Dots in (p, end): the last and second-to-last decide the underscore rule.
++    const firstDot = lowerBound(dots, p + 1);
++    const np = dots.length - firstDot;
++    const countUs = (a: number, b: number) => lowerBound(run!.us, b) - lowerBound(run!.us, a);
++    let us1 = 0;
++    let us2: number;
++    if (np === 0) {
++      us2 = countUs(p + 1, end);
++    } else {
++      const last = dots[dots.length - 1];
++      us2 = countUs(last + 1, end);
++      const prev = np >= 2 ? dots[dots.length - 2] : p;
++      us1 = countUs(prev + 1, last);
++    }
++    if (us1 > 0 || us2 > 0) return 0;
++    const len = end - p;
++    if (allowShort) return len;
++    return np ? len : 0;
++  }
++
++  /** Trims trailing punctuation, unbalanced ) and entity-like &x; from [start, end). */
++  private autolinkDelim(start: number, end: number): number {
++    const s = this.subject;
++    let opens = -1;
++    let closes = 0;
++    while (end > start) {
++      const c = s[end - 1];
++      if ("?!.,:*_~'\"".includes(c)) {
++        end--;
++      } else if (c === ";") {
++        let ne = end - 2;
++        while (ne > start && isAlphaCode(s.charCodeAt(ne))) ne--;
++        if (ne < end - 2 && s[ne] === "&") end = ne;
++        else end--;
++      } else if (c === ")") {
++        if (opens < 0) {
++          opens = 0;
++          for (let i = start; i < end; i++) {
++            if (s[i] === "(") opens++;
++            else if (s[i] === ")") closes++;
++          }
++        }
++        if (closes <= opens) break;
++        end--;
++        closes--;
++      } else break;
++    }
++    return end;
++  }
++
++  /** Extends a link from `from` to the next whitespace or `<`. */
++  private linkExtent(from: number): number {
++    const s = this.subject;
++    let i = from;
++    while (i < s.length) {
++      const c = s.charCodeAt(i);
++      if (c === 60 || c === 32 || (c >= 9 && c <= 13)) break;
++      i++;
++    }
++    return i;
++  }
++
++  private emitAutolink(block: Node, text: string, url: string): void {
++    const link = new Node("link");
++    link.destination = normalizeURI(url);
++    link.appendChild(textNode(text));
++    block.appendChild(link);
++  }
++
++  private parseWwwAutolink(block: Node): boolean {
++    const s = this.subject;
++    const p = this.pos;
++    if (this.brackets !== null || !s.startsWith("www.", p)) return false;
++    if (p > 0) {
++      const b = s.charCodeAt(p - 1);
++      if (!(b === 42 || b === 95 || b === 126 || b === 40 || b === 32 || (b >= 9 && b <= 13))) return false;
++    }
++    const d = this.checkDomain(p, false);
++    if (d === 0) return false;
++    const end = this.autolinkDelim(p, this.linkExtent(p + d));
++    if (end === p) return false;
++    const text = s.slice(p, end);
++    this.emitAutolink(block, text, "http://" + text);
++    this.pos = end;
++    return true;
++  }
++
++  private parseUrlAutolink(block: Node): boolean {
++    const s = this.subject;
++    const p = this.pos;
++    if (this.brackets !== null || s.charCodeAt(p + 1) !== 47 || s.charCodeAt(p + 2) !== 47) return false;
++    let r = 0;
++    while (r < 6 && p - r - 1 >= 0 && isAlphaCode(s.charCodeAt(p - r - 1))) r++;
++    if (r === 0 || r === 6) return false;
++    const scheme = s.slice(p - r, p);
++    const lower = scheme.toLowerCase();
++    if (lower !== "http" && lower !== "https" && lower !== "ftp") return false;
++    const last = block.lastChild;
++    if (last === null || last !== this.lastText || !last.literal.endsWith(scheme)) return false;
++    const d = this.checkDomain(p + 3, true);
++    if (d === 0) return false;
++    const start = p - r;
++    const end = this.autolinkDelim(start, this.linkExtent(p + 3 + d));
++    if (end <= p + 3) return false;
++    last.literal = last.literal.slice(0, last.literal.length - r);
++    if (last.literal === "") last.unlink();
++    const text = s.slice(start, end);
++    this.emitAutolink(block, text, text);
++    this.lastText = null;
++    this.pos = end;
++    return true;
++  }
++
+   /** Skips spaces/tabs and at most one line ending. */
+   private spnl(): void {
+     const s = this.subject;
+diff --git a/src/node.ts b/src/node.ts
+index fd632d5..33c0e1f 100644
+--- a/src/node.ts
++++ b/src/node.ts
+@@ -19,7 +19,25 @@ export type NodeType =
+   | "emph"
+   | "strong"
+   | "link"
+-  | "image";
++  | "image"
++  // GFM
++  | "table"
++  | "table_row"
++  | "table_cell"
++  | "strikethrough"
++  | "footnote_ref"
++  | "footnote_definition"
++  | "footnote_section";
++
++/** GFM extensions in effect (null when parsing plain CommonMark). */
++export interface Extensions {
++  table: boolean;
++  strikethrough: boolean;
++  autolink: boolean;
++  tagfilter: boolean;
++  tasklist: boolean;
++  footnotes: boolean;
++}
+ 
+ export interface ListData {
+   type: "bullet" | "ordered";
+@@ -67,6 +85,17 @@ export class Node {
+   // link and image
+   destination = "";
+   title = "";
++  // GFM: table (column alignments), cell (its alignment), row (header?)
++  alignments: string[] | null = null;
++  align = "";
++  header = false;
++  /** Task list item: null if not a task, else whether checked. */
++  task: boolean | null = null;
++  // Footnotes: label (definition's, as written), number, which reference this is.
++  label = "";
++  footnoteIndex = 0;
++  refIndex = 0;
++  refCount = 0;
+ 
+   constructor(type: NodeType) {
+     this.type = type;
+diff --git a/src/render.ts b/src/render.ts
+index 6e52f39..ec0fc70 100644
+--- a/src/render.ts
++++ b/src/render.ts
+@@ -2,7 +2,41 @@
+ // iteratively (enter/exit events), so nesting depth never touches the stack.
+ 
+ import { Node } from "./node.ts";
+-import { escapeHtml } from "./common.ts";
++import { escapeHtml, normalizeURI } from "./common.ts";
++
++export interface RenderOptions {
++  /** cmark-gfm rendering rules (nested strong collapses). */
++  gfm?: boolean;
++  /** GFM tagfilter: disable title, textarea, style, xmp, iframe, noembed, noframes, script, plaintext. */
++  tagfilter?: boolean;
++}
++
++/** GFM tagfilter: these tags are disabled by escaping their `<`. */
++const reTagFilter = /<(?=\/?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext)(?:[ \t\n\r\f>]|\/>))/gi;
++
++function filterTags(html: string): string {
++  return html.includes("<") ? html.replace(reTagFilter, "&lt;") : html;
++}
++
++function footnoteId(label: string): string {
++  return escapeHtml(normalizeURI(label));
++}
++
++function backrefs(def: Node): string {
++  const id = footnoteId(def.label);
++  const n = def.footnoteIndex;
++  let out = "";
++  for (let i = 1; i <= def.refCount; i++) {
++    const suffix = i > 1 ? `-${i}` : "";
++    if (i > 1) out += " ";
++    out +=
++      `<a href="#fnref-${id}${suffix}" class="footnote-backref" data-footnote-backref` +
++      ` data-footnote-backref-idx="${n}${suffix}" aria-label="Back to reference ${n}${suffix}">↩` +
++      (i > 1 ? `<sup class="footnote-ref">${i}</sup>` : "") +
++      "</a>";
++  }
++  return out;
++}
+ 
+ function isContainer(n: Node): boolean {
+   switch (n.type) {
+@@ -16,13 +50,21 @@ function isContainer(n: Node): boolean {
+     case "strong":
+     case "link":
+     case "image":
++    case "table":
++    case "table_row":
++    case "table_cell":
++    case "strikethrough":
++    case "footnote_section":
++    case "footnote_definition":
+       return true;
+     default:
+       return false;
+   }
+ }
+ 
+-export function renderHtml(root: Node): string {
++export function renderHtml(root: Node, options: RenderOptions = {}): string {
++  const gfm = options.gfm === true;
++  const tagfilter = options.tagfilter === true;
+   const out: string[] = [];
+   let last = "\n";
+   /** Inside image alt text: only text content is written. */
+@@ -67,14 +109,71 @@ export function renderHtml(root: Node): string {
+         tag("</code>");
+         break;
+       case "html_inline":
+-        tag(n.literal);
++        tag(tagfilter ? filterTags(n.literal) : n.literal);
+         break;
+       case "emph":
+         tag(entering ? "<em>" : "</em>");
+         break;
+       case "strong":
+-        tag(entering ? "<strong>" : "</strong>");
++        // cmark-gfm renders strong directly inside strong without its own tags.
++        if (!(gfm && n.parent?.type === "strong")) tag(entering ? "<strong>" : "</strong>");
++        break;
++      case "strikethrough":
++        tag(entering ? "<del>" : "</del>");
++        break;
++      case "footnote_ref": {
++        const id = footnoteId(n.label);
++        const suffix = n.refIndex > 1 ? `-${n.refIndex}` : "";
++        tag(
++          `<sup class="footnote-ref"><a href="#fn-${id}" id="fnref-${id}${suffix}" data-footnote-ref>` +
++            `${n.footnoteIndex}</a></sup>`,
++        );
++        break;
++      }
++      case "footnote_section":
++        if (entering) {
++          cr();
++          tag('<section class="footnotes" data-footnotes>\n<ol>\n');
++        } else {
++          tag("</ol>\n</section>\n");
++        }
+         break;
++      case "footnote_definition":
++        if (entering) {
++          tag(`<li id="fn-${footnoteId(n.label)}">\n`);
++        } else {
++          if (n.lastChild?.type !== "paragraph") {
++            cr();
++            tag(backrefs(n) + "\n");
++          }
++          tag("</li>\n");
++        }
++        break;
++      case "table":
++        if (entering) {
++          cr();
++          tag("<table>\n");
++        } else {
++          if (n.lastChild && !n.lastChild.header) tag("</tbody>\n");
++          tag("</table>\n");
++        }
++        break;
++      case "table_row":
++        if (entering) {
++          if (n.header) tag("<thead>\n");
++          else if (n.prev?.header) tag("<tbody>\n");
++          tag("<tr>\n");
++        } else {
++          tag("</tr>\n");
++          if (n.header) tag("</thead>\n");
++        }
++        break;
++      case "table_cell": {
++        const name = n.parent!.header ? "th" : "td";
++        if (entering) tag(n.align ? `<${name} align="${n.align}">` : `<${name}>`);
++        else tag(`</${name}>\n`);
++        break;
++      }
+       case "link":
+         if (entering) {
+           let s = `<a href="${escapeHtml(n.destination)}"`;
+@@ -98,6 +197,8 @@ export function renderHtml(root: Node): string {
+           cr();
+           tag("<p>");
+         } else {
++          const p = n.parent!;
++          if (p.type === "footnote_definition" && p.lastChild === n) tag(" " + backrefs(p));
+           tag("</p>");
+           cr();
+         }
+@@ -122,7 +223,7 @@ export function renderHtml(root: Node): string {
+       }
+       case "html_block":
+         cr();
+-        lit(n.literal);
++        lit(tagfilter ? filterTags(n.literal) : n.literal);
+         cr();
+         break;
+       case "thematic_break":
+@@ -148,7 +249,12 @@ export function renderHtml(root: Node): string {
+         break;
+       }
+       case "item":
+-        if (entering) tag("<li>");
++        if (entering) {
++          tag("<li>");
++          if (n.task !== null) {
++            tag(n.task ? '<input type="checkbox" checked="" disabled="" /> ' : '<input type="checkbox" disabled="" /> ');
++          }
++        }
+         else {
+           tag("</li>");
+           cr();
+diff --git a/test/spec.ts b/test/spec.ts
+index f27603d..1d761d4 100644
+--- a/test/spec.ts
++++ b/test/spec.ts
+@@ -1,89 +1,124 @@
+-// Runs every example in the CommonMark 0.31.2 specification and compares the
+-// output byte for byte (no HTML normalization).
++// Runs the specification suites and compares output byte for byte
++// (no HTML normalization):
++//   CommonMark 0.31.2 spec        652 examples, no options
++//   GFM spec (cmark-gfm, 0.29)     670 runnable, { gfm: true } with the extensions
++//                                  each example is tagged with (as cmark-gfm's
++//                                  spec_tests.py runs them); the 2 tagged
++//                                  `disabled` are skipped, as spec_tests.py does
++//   cmark-gfm extensions.txt       30 examples, { gfm: true }
+ //
+-//   node test/spec.ts            run all, list failures, print "N/652 passed"
+-//   node test/spec.ts -v         also print expected/actual for each failure
+-//   node test/spec.ts 42 108     run only the given example numbers, verbosely
++//   node test/spec.ts              run all suites, list failures, one line per suite
++//   node test/spec.ts -v           also print expected/actual for each failure
++//   node test/spec.ts 42 gfm:108 ext:3   run only these examples (cm: is the default), verbosely
+ 
+ import { readFileSync } from "node:fs";
+-import { markdownToHtml } from "../src/index.ts";
++import { markdownToHtml, type GfmExtension, type Options } from "../src/index.ts";
+ 
+ interface Example {
+   number: number;
+   section: string;
++  tags: string[];
+   markdown: string;
+   html: string;
+ }
+ 
++interface Suite {
++  key: string;
++  name: string;
++  file: string;
++  options: Options;
++  perExampleExtensions?: boolean;
++}
++
++const SUITES: Suite[] = [
++  { key: "cm", name: "CommonMark 0.31.2 spec", file: "fixtures/spec-0.31.2.txt", options: {} },
++  {
++    key: "gfm",
++    name: "GFM spec (gfm: true, extensions per example tag)",
++    file: "fixtures/gfm/spec-0.29-gfm.txt",
++    options: { gfm: true },
++    perExampleExtensions: true,
++  },
++  { key: "ext", name: "cmark-gfm extensions (gfm: true)", file: "fixtures/gfm/extensions.txt", options: { gfm: true } },
++];
++
+ const FENCE = "`".repeat(32);
+ 
+-export function readExamples(): Example[] {
+-  const path = new URL("./fixtures/spec-0.31.2.txt", import.meta.url);
+-  const lines = readFileSync(path, "utf8").split("\n");
++export function readExamples(file: string): Example[] {
++  const lines = readFileSync(new URL(file, import.meta.url), "utf8").split("\n");
+   const examples: Example[] = [];
+   let section = "";
+-  let i = 0;
+-  while (i < lines.length) {
++  for (let i = 0; i < lines.length; i++) {
+     const line = lines[i];
+-    if (line.startsWith("#")) {
+-      const m = /^#{1,6} +(.*)$/.exec(line);
+-      if (m) section = m[1];
+-    }
+-    if (line === FENCE + " example") {
+-      const md: string[] = [];
+-      const html: string[] = [];
+-      i++;
+-      while (lines[i] !== ".") md.push(lines[i++]);
+-      i++;
+-      while (lines[i] !== FENCE) html.push(lines[i++]);
+-      const fix = (s: string[]) =>
+-        s.map((l) => l + "\n").join("").replaceAll("→", "\t");
+-      examples.push({
+-        number: examples.length + 1,
+-        section,
+-        markdown: fix(md),
+-        html: fix(html),
+-      });
+-    }
++    const m = /^#{1,6} +(.*)$/.exec(line);
++    if (m) section = m[1];
++    if (!line.startsWith(FENCE + " example")) continue;
++    const tags = line.slice(FENCE.length + " example".length).trim().split(/\s+/).filter(Boolean);
++    const md: string[] = [];
++    const html: string[] = [];
++    i++;
++    while (lines[i] !== ".") md.push(lines[i++]);
+     i++;
++    while (lines[i] !== FENCE) html.push(lines[i++]);
++    const fix = (s: string[]) => s.map((l) => l + "\n").join("").replaceAll("→", "\t");
++    examples.push({ number: examples.length + 1, section, tags, markdown: fix(md), html: fix(html) });
+   }
+   return examples;
+ }
+ 
+ const args = process.argv.slice(2);
+ const verbose = args.includes("-v");
+-const only = new Set(args.filter((a) => /^\d+$/.test(a)).map(Number));
+-const examples = readExamples();
+-let passed = 0;
+-let run = 0;
+-const failedBySection = new Map<string, number[]>();
++const only = new Set(
++  args.filter((a) => /^(?:[a-z]+:)?\d+$/.test(a)).map((a) => (a.includes(":") ? a : "cm:" + a)),
++);
++let allPassed = true;
+ 
+-for (const ex of examples) {
+-  if (only.size && !only.has(ex.number)) continue;
+-  run++;
+-  let actual: string;
+-  try {
+-    actual = markdownToHtml(ex.markdown);
+-  } catch (e) {
+-    actual = "THREW: " + (e instanceof Error ? e.stack : String(e));
+-  }
+-  if (actual === ex.html) {
+-    passed++;
+-    continue;
++for (const suite of SUITES) {
++  const examples = readExamples(suite.file);
++  let passed = 0;
++  let run = 0;
++  let skipped = 0;
++  const failedBySection = new Map<string, number[]>();
++  for (const ex of examples) {
++    if (only.size && !only.has(`${suite.key}:${ex.number}`)) continue;
++    if (ex.tags.includes("disabled")) {
++      skipped++;
++      continue;
++    }
++    run++;
++    let actual: string;
++    let threw = false;
++    try {
++      // cmark-gfm's spec_tests.py enables exactly the extensions an example is tagged with.
++      const options: Options = suite.perExampleExtensions
++        ? { gfm: true, extensions: ex.tags.filter((t): t is GfmExtension => t !== "disabled") as GfmExtension[] }
++        : suite.options;
++      actual = markdownToHtml(ex.markdown, options);
++    } catch (e) {
++      threw = true;
++      actual = "THREW: " + (e instanceof Error ? e.stack : String(e));
++    }
++    // cmark-gfm's convention: <IGNORE> means only "must not crash".
++    if (actual === ex.html || (ex.html === "<IGNORE>\n" && !threw)) {
++      passed++;
++      continue;
++    }
++    const list = failedBySection.get(ex.section) ?? [];
++    list.push(ex.number);
++    failedBySection.set(ex.section, list);
++    if (verbose || only.size) {
++      console.log(`--- ${suite.key}:${ex.number} (${ex.section})`);
++      console.log("markdown: " + JSON.stringify(ex.markdown));
++      console.log("expected: " + JSON.stringify(ex.html));
++      console.log("actual:   " + JSON.stringify(actual));
++    }
+   }
+-  const list = failedBySection.get(ex.section) ?? [];
+-  list.push(ex.number);
+-  failedBySection.set(ex.section, list);
+-  if (verbose || only.size) {
+-    console.log(`--- example ${ex.number} (${ex.section})`);
+-    console.log("markdown: " + JSON.stringify(ex.markdown));
+-    console.log("expected: " + JSON.stringify(ex.html));
+-    console.log("actual:   " + JSON.stringify(actual));
++  if (only.size && run === 0) continue;
++  for (const [section, nums] of failedBySection) {
++    console.log(`FAIL ${suite.key} ${section}: ${nums.join(" ")}`);
+   }
++  const skip = skipped ? ` (${skipped} skipped: tagged \`disabled\`, as cmark-gfm's spec_tests.py skips them)` : "";
++  console.log(`${suite.name}: ${passed}/${run} passed${skip}`);
++  if (passed !== run) allPassed = false;
+ }
+-
+-for (const [section, nums] of failedBySection) {
+-  console.log(`FAIL ${section}: ${nums.join(" ")}`);
+-}
+-console.log(`${passed}/${run} passed`);
+-process.exitCode = passed === run && run > 0 ? 0 : 1;
++process.exitCode = allPassed ? 0 : 1;
