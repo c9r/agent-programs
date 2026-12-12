@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { AgentId } from '@ap/shared';
 import { Refusal, type Platform } from './platform.ts';
+import { STATUS_VIEW_HTML, STATUS_VIEW_URI, VIEW_MIME, statusView } from './views.ts';
 
 /** The tools only the program-mod calls. The mod hides them from Claude. */
 export const MOD_TOOLS = ['inbox', 'ack', 'guide', 'meter'] as const;
@@ -52,8 +53,13 @@ export function replacedSession(platform: Platform): Platform {
   };
 }
 
+export interface ServerOptions {
+  /** The owner UI's address, for the deep links in views; null while unknown. */
+  ownerUrl?: () => string | null;
+}
+
 /** Builds the `program` MCP server for one authenticated agent. */
-export function programServer(platform: Platform, caller: AgentId): McpServer {
+export function programServer(platform: Platform, caller: AgentId, opts: ServerOptions = {}): McpServer {
   const s = new McpServer({ name: 'program', version: '0.1.0' });
 
   s.registerTool('whoami', {
@@ -92,6 +98,32 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
     description: 'The state and spend of one direct report, or of all of them. For the program lead, also the projects and whether the owner has approved each.',
     inputSchema: { name: z.string().optional() },
   }, (a) => run(() => platform.status(caller, a.name)));
+
+  // A view: the host of the session (Remote Control, the desktop app) draws it
+  // in the conversation; every host still gets the same data as text.
+  s.registerResource('status-view', STATUS_VIEW_URI, {
+    title: 'Program status',
+    description: 'The view show_status draws in the conversation.',
+    mimeType: VIEW_MIME,
+  }, (uri) => ({ contents: [{ uri: uri.href, mimeType: VIEW_MIME, text: STATUS_VIEW_HTML, _meta: { ui: { prefersBorder: true } } }] }));
+
+  s.registerTool('show_status', {
+    description:
+      'Show the program at a glance to the person you are talking with, as an interactive view in your conversation: ' +
+      'the projects, your reports, their states and spend, each linking to the owner UI. ' +
+      'Use it when they ask how things stand, or when a picture says it better than a paragraph. ' +
+      'You get the same data as JSON, so say only what the view doesn\'t: what changed, and what you\'re doing about it.',
+    inputSchema: {},
+    _meta: { ui: { resourceUri: STATUS_VIEW_URI, visibility: ['model', 'app'] }, 'ui/resourceUri': STATUS_VIEW_URI },
+  }, async (): Promise<CallToolResult> => {
+    try {
+      const view = statusView(platform.whoami(caller), platform.status(caller), opts.ownerUrl?.() ?? null);
+      return { content: [{ type: 'text', text: JSON.stringify(view, null, 2) }], structuredContent: view as unknown as Record<string, unknown> };
+    } catch (err) {
+      if (err instanceof Refusal) return { isError: true, content: [{ type: 'text', text: err.message }] };
+      throw err;
+    }
+  });
 
   s.registerTool('stop', {
     description: 'Stop a direct report\'s session. Its unspent budget returns to you, and its own reports become yours. What it hadn\'t pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.',

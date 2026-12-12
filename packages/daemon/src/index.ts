@@ -98,7 +98,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const backends: Partial<Record<Backend, SessionBackend>> = {};
   const daemon = new Daemon(store, backends, opts.scripts ? 'scripted' : undefined);
 
-  const agentsApp = agentApp(daemon, ws);
+  // The owner UI starts after the agents' port; views link to it once it has.
+  let ownerBase: string | null = null;
+  const agentsApp = agentApp(daemon, ws, () => ownerBase);
   const agents = await listen(agentsApp, opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
   ws.gitBase = `http://127.0.0.1:${agents.port}/git`;
@@ -129,6 +131,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const owner = ownerApp(daemon, opts.root, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
   const ownerUrl = `http://127.0.0.1:${ownerServer.port}`;
+  ownerBase = ownerUrl;
   // Where `pnpm ui` finds the UI.
   writeFileSync(join(opts.root, 'owner-url'), ownerUrl + '\n');
 

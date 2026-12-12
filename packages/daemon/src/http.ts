@@ -64,7 +64,7 @@ async function op(c: Context, fn: () => unknown): Promise<Response> {
  * repository's `.mcp.json` and its git config send as `X-Agent-Session`. The
  * relay forwards cloud agents' requests here unchanged.
  */
-export function agentApp(daemon: Daemon, ws: Workspace): Hono {
+export function agentApp(daemon: Daemon, ws: Workspace, ownerUrl: () => string | null = () => null): Hono {
   const app = new Hono();
   // An agent's every session gets a token of its own; a cloud session is
   // always its agent's current one.
@@ -86,7 +86,7 @@ export function agentApp(daemon: Daemon, ws: Workspace): Hono {
     // one is alive.
     if (s.current) daemon.touch(s.agent);
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    await programServer(s.current ? daemon : replacedSession(daemon), s.agent).connect(transport);
+    await programServer(s.current ? daemon : replacedSession(daemon), s.agent, { ownerUrl }).connect(transport);
     return transport.handleRequest(c.req.raw);
   });
   // What a cloud session's setup script needs before it can do anything else:
