@@ -1,0 +1,32 @@
+0
+   26s ready: true · session 6de47ea4-98b0-42b5-a7e2-74a115cc08e6 · https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS · Claude Code's record: cse_01NeoCLwCz2Th7sE43wbL9bS
+   59s daemon restart, session running: answered true · kept true · https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS · Claude Code's record: cse_01NeoCLwCz2Th7sE43wbL9bS | 4827. Yes, I remember writing it: I picked it and wrote it to NUMBER.txt in the program directory, and the write succeeded.
+  326s daemon restart after Claude Code stopped the session: answered false · kept true · https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS · Claude Code's record: cse_01NeoCLwCz2Th7sE43wbL9bS | 
+{
+  "first": {
+    "sessionId": "6de47ea4-98b0-42b5-a7e2-74a115cc08e6",
+    "url": "https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS",
+    "bridge": "cse_01NeoCLwCz2Th7sE43wbL9bS"
+  },
+  "daemon restart, session running": {
+    "answered": true,
+    "kept": true,
+    "sessionId": "6de47ea4-98b0-42b5-a7e2-74a115cc08e6",
+    "url": "https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS",
+    "bridge": "cse_01NeoCLwCz2Th7sE43wbL9bS",
+    "reply": "4827. Yes, I remember writing it: I picked it and wrote it to NUMBER.txt in the program directory, and the write succeeded."
+  },
+  "daemon restart after Claude Code stopped the session": {
+    "answered": false,
+    "kept": true,
+    "sessionId": "6de47ea4-98b0-42b5-a7e2-74a115cc08e6",
+    "url": "https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS",
+    "bridge": "cse_01NeoCLwCz2Th7sE43wbL9bS",
+    "reply": ""
+  },
+  "links": [
+    "https://claude.ai/code/session_01NeoCLwCz2Th7sE43wbL9bS"
+  ]
+}
+FAIL
+exit 1

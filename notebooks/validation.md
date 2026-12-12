@@ -274,6 +274,7 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - The program lead is a background session, not a session under a pseudo-terminal. The daemon needs no terminal, the owner reaches the lead over Remote Control or with `claude attach`, and Claude Code keeps the session.
 - The daemon accepts the trust prompt once for each of the lead's clones: folders the platform made itself.
 - The daemon reads the session's id from `claude --bg`'s output, never assumes the one it asked for.
+- *Later (E36, 2.1.346):* `claude --bg --resume <id>` with options starts a copy, with an id and a Remote Control link of its own. `claude respawn` restarts a session in place and keeps both, so the daemon restarts the lead with it.
 
 ## E16. `/goal` keeps sending a waiting agent back; a `wait` tool holds its turn open instead
 
@@ -582,3 +583,30 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **The fix:** with both folders in the sandbox's `allowWrite`, the same install succeeds. The sandbox can't create a folder in `/tmp`, so they must exist first.
 
 **Means:** the platform creates both folders when it starts and lets every agent's sandbox write them (`toolLockDirs()` in workspace.ts). Agents run current pnpm, with no wrapper or older version needed.
+
+## E36. A background session keeps its Remote Control link when `claude respawn` restarts it, and gets a new one when `--bg --resume` copies it
+
+*Claude Code 2.1.346, December 12, 2026. Measured on a scratch folder with `claude --bg -n rcprobe --remote-control rcprobe --model haiku` and the daemon's other options, on the subscription login, with `--debug-file` so the bridge's log outlived each process. Each session was stopped and removed afterwards.*
+
+**Ran:**
+- The binary's strings and help, for how a Remote Control session is assigned and kept.
+- After one start, five ways back: `claude respawn <short>` on the running session; `claude stop`, then `claude respawn`; `claude stop`, then `claude --bg --resume <id>` with the daemon's options, as the daemon did; the same with `CLAUDE_BRIDGE_REATTACH_SESSION` set in the caller's environment and in the session's settings `env`; and `claude --bg --resume <id>` with no options, stopped and running.
+- `claude respawn` on an id Claude Code had removed (`claude rm`).
+- A folder of plugins given as one `--plugin-dir`: holding one plugin, empty, and missing.
+
+**Happened:**
+- **What the link is:** a Remote Control session on claude.ai's side, `cse_<id>`, which the link shows as `https://claude.ai/code/session_<id>`. The process creates it when it starts (`[remote-bridge] Created session cse_…`) and archives it when it exits (`Torn down (archive=200)`). Claude Code's service keeps the id in the background session's record, `~/.claude/jobs/<short>/state.json` (`bridgeSessionId`), beside the options it was started with (`respawnFlags`).
+- **`claude respawn`**, running or stopped: `restarted 8cf221e5`, then `[remote-bridge] Reattaching to session cse_01NeoCLsznxxfVDNogXsK1yq` 5 s later, with a new epoch on the same session. Same session id, same link.
+- **`claude --bg --resume <id>` with options:** "background session 8cf221e5 keeps its own saved options, so the flags you passed started a copy as d3b52543. Without flags, the same command continues 8cf221e5 itself." The copy created a new Remote Control session. That is what the daemon did on every restart, and why githost's lead came back with a new link and a new id each time. githost's lead's record carries `bridgeNoHistoryBackfill: true`: a copy's thread doesn't show what came before it.
+- **`CLAUDE_BRIDGE_REATTACH_SESSION`**, in either environment: no effect, the copy created a new session. The service hands a respawned session its bridge through the socket a pre-started spare claims, not the environment.
+- **`claude --bg --resume <id>` with no options:** on a stopped session, "woke session 8cf221e5 with its saved options", and it reattached. On a running one, it started a copy.
+- **A removed session:** `No session matching '8cf221e5'`, exit 1. `respawn` takes the short id only.
+- **One folder of plugins:** its plugin's command ran (`/p1:hello` answered `BANANA`); an empty or missing folder started normally.
+- **Through the daemon** (`fixtures/live/lead-link-smoke.ts`, `fixtures/runs/lead-link-smoke-2026-12-12T22-44-36/`): a Haiku lead with Remote Control wrote a number down. The daemon then restarted twice: once with the session running, and once after `claude stop`, as after the machine restarts. Each time the lead answered with its number, 25 s after the restart, and its session id, its link and Claude Code's `bridgeSessionId` were the ones it started with. The event log has one link across the three starts. In the first attempt (`attempts/lead-link-smoke-1.txt`) the link held too, but after the second restart the lead answered in its own thread instead of with `send`, which the check didn't yet read.
+
+**Means:**
+- The link belongs to the background session's record, not to the conversation or the process. Restarting the session in place keeps it; any start with options makes a copy and a new link. Nothing passed in from outside picks an existing Remote Control session.
+- On a restart the daemon runs `claude respawn` when the session's options are the ones it last started it with, recorded in the agent's `.session/launch.json`. It stops the session and copies it, as before, when they differ or Claude Code no longer has it.
+- `respawn` starts the session with the options Claude Code kept, so whatever changes between starts must live in files those options name: the settings file, the MCP config with the new token, and one folder of the program's plugins instead of one `--plugin-dir` each. A change to the lead's model, its deliverables (`--add-dir`) or the daemon's options still makes a copy, once.
+- A stable address the daemon serves, redirecting to the current link, would have been the fallback. It serves only the owner's machine at 127.0.0.1, so it does nothing for a phone, and with the link kept it isn't needed.
+- *Reverse if:* `claude respawn` stops keeping the bridge, or `--bg --resume` comes to accept options without copying.

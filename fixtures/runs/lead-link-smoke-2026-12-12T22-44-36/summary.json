@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "first": {
+    "sessionId": "f26246e6-6789-4117-b3e7-de3edfd7962e",
+    "url": "https://claude.ai/code/session_01NeoCLtTa2qcLk4VkTcXbJd",
+    "bridge": "cse_01NeoCLtTa2qcLk4VkTcXbJd"
+  },
+  "daemon restart, session running": {
+    "answered": true,
+    "kept": true,
+    "sessionId": "f26246e6-6789-4117-b3e7-de3edfd7962e",
+    "url": "https://claude.ai/code/session_01NeoCLtTa2qcLk4VkTcXbJd",
+    "bridge": "cse_01NeoCLtTa2qcLk4VkTcXbJd",
+    "reply": "The number I wrote to NUMBER.txt is 4827. Yes, I remember writing it: I created the file in the program directory with that value during this session, and the write succeeded."
+  },
+  "daemon restart after Claude Code stopped the session": {
+    "answered": true,
+    "kept": true,
+    "sessionId": "f26246e6-6789-4117-b3e7-de3edfd7962e",
+    "url": "https://claude.ai/code/session_01NeoCLtTa2qcLk4VkTcXbJd",
+    "bridge": "cse_01NeoCLtTa2qcLk4VkTcXbJd",
+    "reply": "The number is 4827. I wrote it to NUMBER.txt in the program directory earlier in this session, and the write succeeded."
+  },
+  "links": [
+    "https://claude.ai/code/session_01NeoCLtTa2qcLk4VkTcXbJd"
+  ]
+}
