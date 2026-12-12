@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { LIVE, type Agent, type Backend } from '@ap/shared';
 import type { SessionBackend } from './backend.ts';
 import { ProgramBrowser } from './browser.ts';
+import { PLAYWRIGHT_VERSION, ProgramWebKit, versionRefusal } from './webkit.ts';
 import { CloudBackend } from './backends/cloud.ts';
 import { LeadBackend } from './backends/lead.ts';
 import { LocalBackend } from './backends/local.ts';
@@ -73,6 +74,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const browser = !opts.scripts && (opts.reach?.browser ?? true) && ProgramBrowser.available()
     ? new ProgramBrowser(opts.root, { web: opts.reach?.web ?? true })
     : null;
+  // And Safari's engine, for a program that reaches the web: WebKit's network
+  // process runs in WebKit's own sandbox, which reaches any host (webkit.ts).
+  const webkit = !opts.scripts && (opts.reach?.browser ?? true) && (opts.reach?.web ?? true) && ProgramWebKit.available()
+    ? new ProgramWebKit(opts.root)
+    : null;
   const store = new Store(join(opts.root, 'daemon.db'));
   // The owner token outlives the daemon, so a browser signed in once stays
   // signed in across restarts. It lives in a file readable by the owner alone,
@@ -95,21 +101,29 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const agents = await listen(agentsApp, opts.agentPort ?? 0);
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
   ws.gitBase = `http://127.0.0.1:${agents.port}/git`;
-  if (browser) {
-    // An agent's browser, on the agents' port with its current token in the
-    // path, before any session starts, so each gets its endpoint.
-    const sockets = new WebSocketServer({ noServer: true });
+  if (browser || webkit) {
+    // An agent's browsers, on the agents' port with its current token in the
+    // path, before any session starts, so each gets its endpoints.
+    const sockets = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 * 1024 });
     agents.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-      const token = req.url?.match(/^\/browser\/([A-Za-z0-9_-]+)$/)?.[1];
+      const [, kind, token] = req.url?.match(/^\/(browser|webkit)\/([A-Za-z0-9_-]+)$/) ?? [];
+      const serving = kind === 'browser' ? browser : kind === 'webkit' ? webkit : null;
       const who = token ? store.agentForToken(token) : undefined;
       const a = who?.current ? daemon.state.agents[who.agent] : undefined;
-      if (!a || !LIVE.has(a.state)) {
+      if (!serving || !a || !LIVE.has(a.state)) {
         socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         return;
       }
-      sockets.handleUpgrade(req, socket, head, (conn) => browser.connect(join(ws.agents, a.name), conn));
+      // Refused before a WebKit starts, in words that say which version to use.
+      const refusal = kind === 'webkit' ? versionRefusal(req.headers['user-agent']) : null;
+      if (refusal) {
+        socket.end(`HTTP/1.1 428 Precondition Required\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n${refusal}\n`);
+        return;
+      }
+      sockets.handleUpgrade(req, socket, head, (conn) => serving.connect(join(ws.agents, a.name), conn));
     });
-    ws.browser = `ws://127.0.0.1:${agents.port}/browser`;
+    if (browser) ws.browser = `ws://127.0.0.1:${agents.port}/browser`;
+    if (webkit) ws.webkit = { base: `ws://127.0.0.1:${agents.port}/webkit`, version: PLAYWRIGHT_VERSION };
   }
   const owner = ownerApp(daemon, opts.root, ownerToken);
   const ownerServer = await listen(owner.app, opts.ownerPort ?? 0);
@@ -131,6 +145,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       ownerServer.close();
       owner.close();
       await browser?.close();
+      await webkit?.close();
       store.close();
       throw err;
     }
@@ -195,6 +210,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       }
       owner.close();
       await browser?.close();
+      await webkit?.close();
       // What the transcripts gained since the last pass, before the log closes.
       await keepTranscripts();
       store.close();

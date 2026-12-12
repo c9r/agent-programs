@@ -1,0 +1,26 @@
+serveStatic: root path '~/.agent-programs/runs/webkit-smoke-2026-12-12T20-10-59-906Z/ui-DlJkmg/client' is not found, are you sure it's correct?
+Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+Started w2 (worker, haiku, budget 1). It will message you; you can message it with send.
+w1 said: w1 done: ran the probe command once. Output: endpoint/version 1.65.2 installed; direct WebKit launch failed (hiservices-xpcservice, launch timeout 30s, expected in sandbox); connect via PROGRAM_WEBKIT succeeded (webkit 27.2) but page.textContent timed out at 30s; forged token connect refused with 403 Forbidden.
+The probe wrote:
+endpoint=ws://127.0.0.1:51173/webkit/<token> version=1.65.2
+installed=1.65.2
+direct=failed (hiservices-xpcservice): browserType.launch: Timeout 30000ms exceeded.
+connected=webkit 27.2
+connect=failed: page.textContent: Timeout 30000ms exceeded.
+forged=refused: browserType.connect: WebSocket error: ws://127.0.0.1:51173/webkit/apt_forged 403 Forbidden
+done
+
+ok   the session has $PROGRAM_WEBKIT and the version to use
+ok   WebKit does not start in the session's own sandbox
+ok   the session connects to its WebKit
+FAIL it loads a server the session runs
+FAIL it screenshots it into the session's folder
+FAIL it reads the session's own files
+FAIL it cannot read the owner's files
+ok   a forged token is refused
+ok   w2's token reaches a WebKit that reads w2's folder
+ok   and not w1's
+ok   a client at another Playwright version is told which to use
+ok   a stopped agent's token reaches nothing
+4 FAILED (the run is kept in ~/.agent-programs/runs/webkit-smoke-2026-12-12T20-10-59-906Z)

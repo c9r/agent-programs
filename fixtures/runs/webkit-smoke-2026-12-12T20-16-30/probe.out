@@ -1,0 +1,11 @@
+endpoint=ws://127.0.0.1:54511/webkit/<token> version=1.65.2
+installed=1.65.2
+direct=failed (hiservices-xpcservice): browserType.launch: Timeout 30000ms exceeded.
+connected=webkit 27.2
+loopback=BUILT-IN-SANDBOX
+ua=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+screenshot=27066
+own-file=read
+owner-file=closed
+forged=refused: browserType.connect: WebSocket error: ws://127.0.0.1:54511/webkit/apt_forged 403 Forbidden
+done

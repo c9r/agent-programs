@@ -1,0 +1,30 @@
+serveStatic: root path '~/.agent-programs/runs/webkit-smoke-2026-12-12T20-16-30-389Z/ui-q1aLxv/client' is not found, are you sure it's correct?
+Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+Started w2 (worker, haiku, budget 1). It will message you; you can message it with send.
+w1 said: w1: done. Ran the probe command once; it exited 0 and tail output is in agents/w1/probe.out (WebKit connected via endpoint, direct launch failed with a timeout, forged-token connect was refused with 403).
+The probe wrote:
+endpoint=ws://127.0.0.1:54511/webkit/<token> version=1.65.2
+installed=1.65.2
+direct=failed (hiservices-xpcservice): browserType.launch: Timeout 30000ms exceeded.
+connected=webkit 27.2
+loopback=BUILT-IN-SANDBOX
+ua=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15
+screenshot=27066
+own-file=read
+owner-file=closed
+forged=refused: browserType.connect: WebSocket error: ws://127.0.0.1:54511/webkit/apt_forged 403 Forbidden
+done
+
+ok   the session has $PROGRAM_WEBKIT and the version to use
+ok   WebKit does not start in the session's own sandbox
+ok   the session connects to its WebKit
+ok   it loads a server the session runs
+ok   it screenshots it into the session's folder
+ok   it reads the session's own files
+ok   it cannot read the owner's files
+ok   a forged token is refused
+ok   w2's token reaches a WebKit that reads w2's folder
+ok   and not w1's
+ok   a client at another Playwright version is told which to use
+ok   a stopped agent's token reaches nothing
+PASS: an agent in Claude Code's sandbox drives a WebKit of its own, confined (the run is in ~/.agent-programs/runs/webkit-smoke-2026-12-12T20-16-30-389Z)

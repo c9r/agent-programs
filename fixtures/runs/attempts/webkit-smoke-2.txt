@@ -1,0 +1,19 @@
+serveStatic: root path '~/.agent-programs/runs/webkit-smoke-2026-12-12T20-15-28-425Z/ui-DNJJ3y/client' is not found, are you sure it's correct?
+Started w1 (worker, haiku, budget 1). It will message you; you can message it with send.
+Started w2 (worker, haiku, budget 1). It will message you; you can message it with send.
+w1 said: w1 done. I ran the command once. It failed: node reported "Cannot find module .../agents/w1/probe.mjs" (MODULE_NOT_FOUND), and probe.out does not exist in that folder, so the tail printed nothing. Neither file is in agents/w1 under the run folder. I did not retry or look for another copy. Tell me if you want the probe placed there and the command run again.
+The probe wrote:
+
+FAIL the session has $PROGRAM_WEBKIT and the version to use
+FAIL WebKit does not start in the session's own sandbox
+FAIL the session connects to its WebKit
+FAIL it loads a server the session runs
+FAIL it screenshots it into the session's folder
+FAIL it reads the session's own files
+FAIL it cannot read the owner's files
+FAIL a forged token is refused
+ok   w2's token reaches a WebKit that reads w2's folder
+ok   and not w1's
+ok   a client at another Playwright version is told which to use
+ok   a stopped agent's token reaches nothing
+8 FAILED (the run is kept in ~/.agent-programs/runs/webkit-smoke-2026-12-12T20-15-28-425Z)

@@ -165,7 +165,7 @@ function ancestorsOf(path: string): string[] {
 }
 
 /** The folders between the owner's home and each path, home and the paths left out. */
-function ancestors(paths: string[]): string[] {
+export function ancestors(paths: string[]): string[] {
   const home = homedir();
   const out = new Set<string>();
   for (const p of paths) {

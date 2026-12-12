@@ -194,6 +194,9 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
     devDependencies:
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
       puppeteer-core:
         specifier: ^26.0.0
         version: 26.0.0
@@ -218,6 +221,9 @@ importers:
       hono:
         specifier: ^5.0.0
         version: 5.0.0
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
       ws:
         specifier: ^8.23.1
         version: 8.23.1
@@ -2372,6 +2378,11 @@ packages:
   pkce-challenge@5.0.2:
     resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
     engines: {node: '>=16.20.0'}
+
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
@@ -4853,6 +4864,8 @@ snapshots:
   picomatch@4.0.7: {}
 
   pkce-challenge@5.0.2: {}
+
+  playwright-core@1.65.2: {}
 
   postcss@8.5.34:
     dependencies:

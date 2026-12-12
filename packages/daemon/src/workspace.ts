@@ -19,6 +19,8 @@ export interface AgentDirs {
   extra: string[];
   /** Its browser's DevTools endpoint, which carries its token, when the program has browsers. */
   browser?: string;
+  /** Its WebKit's Playwright endpoint, which carries its token, and the playwright-core version it takes, when the program has WebKit. */
+  webkit?: { endpoint: string; version: string };
 }
 
 /**
@@ -55,7 +57,7 @@ export interface Reach {
   env?: Record<string, string>;
   /** Whether agents may read the web, through WebFetch and WebSearch, as documentation and research need: on unless a program turns it off. */
   web?: boolean;
-  /** Whether the program has a browser its agents drive (`browser.ts`): on wherever Chrome is installed, unless this says no. */
+  /** Whether the program has browsers its agents drive: Chrome (`browser.ts`) wherever it is installed, and WebKit (`webkit.ts`) on macOS when the program reaches the web, unless this says no. */
   browser?: boolean;
 }
 
@@ -66,6 +68,8 @@ export class Workspace {
   readonly reach: Reach;
   /** Where agents reach their browsers, when the program has them: each adds its token. */
   browser: string | null = null;
+  /** Where agents reach their WebKits, and the playwright-core version a client must match, when the program has them. */
+  webkit: { base: string; version: string } | null = null;
 
   constructor(root: string, reach: Reach = {}) {
     this.root = root;
@@ -267,7 +271,11 @@ done
       git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
       return dir;
     };
-    return { root, cwd: clone('program'), extra: this.deliverables().map(clone), ...(this.browser ? { browser: `${this.browser}/${token}` } : {}) };
+    return {
+      root, cwd: clone('program'), extra: this.deliverables().map(clone),
+      ...(this.browser ? { browser: `${this.browser}/${token}` } : {}),
+      ...(this.webkit ? { webkit: { endpoint: `${this.webkit.base}/${token}`, version: this.webkit.version } } : {}),
+    };
   }
 
 
@@ -303,6 +311,7 @@ done
       GIT_CONFIG_NOSYSTEM: '1',
       XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
       ...(dirs.browser ? { PROGRAM_BROWSER: dirs.browser } : {}),
+      ...(dirs.webkit ? { PROGRAM_WEBKIT: dirs.webkit.endpoint, PROGRAM_WEBKIT_PLAYWRIGHT: dirs.webkit.version } : {}),
     };
   }
 
