@@ -48,7 +48,7 @@ Steering works only if a message reaches the agent while it works.
 The owner talks to the program lead live, by Remote Control from a phone or laptop, and that conversation is where most steering happens: 136 owner messages in three days (the review of December 12).
 - **The link must survive restarts.** Every harness restart today gives the lead a new Remote Control link, which the owner has to find again. On December 12 that happened twice in twenty minutes.
 - **Both sides are in the record.** Today the owner's side is captured and the lead's side isn't (evals.md, December 12).
-- On githost, this conversation is the project's conversation with its lead. It's reachable from githost's own UI as well as from Claude, with MCP UI views for approvals inline (convergence.md, "The plugin").
+- **githost comes to the conversation, not the other way round** (the owner, December 12). The conversation stays in Remote Control, where Anthropic already solves live conversation. githost doesn't host it or its transcripts. githost's MCP server brings interactive views into it: an approval with what's being approved, a project's status, a branch, a run's evidence. Each view deep-links into githost for the whole picture.
 
 ### 5. Identity, the tree and authority (V2, V11)
 
@@ -106,7 +106,7 @@ Running a fleet on one person's machine needs housekeeping that containers make 
 
   The program runs on the local runner, so V8 can retire the daemon only once the local runner exists, whatever containers can do.
 - **V10** needs mid-turn delivery and the platform label (E13), not only "a mention reaches its running session".
-- **No step covers the person's live conversation with a lead** (requirement 4). It belongs in V10 or V11, and the link surviving restarts is the part the owner feels every day.
+- **The live conversation with a lead** (requirement 4) belongs in V10: the plugin's views in Remote Control, and a link that survives restarts. The owner feels the link part every day.
 - **No step names the record's gaps** (requirement 7). Each is small, and V12 depends on all of them.
 
 ## The order, from this side
