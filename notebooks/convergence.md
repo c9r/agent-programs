@@ -55,7 +55,7 @@ It calls only the user's own githost, so it's first-party in the sense Anthropic
 
 There's no separate idea of a program. There are **projects**, as on GitHub, and a project can have **sub-projects**, so they form a tree. What agent-programs calls a program is a top-level project with a lead and sub-projects under it. One concept, nested, is simpler to think with than two, and it scales up and down: a person tracking issues uses a project the way they use one on GitHub today, and a months-long effort is a tree of them.
 - **A project may have a lead agent, or not.** Without one it's issue tracking, people's or agents', as the user wants. With one, the lead owns the project: its goal, its work and its agents.
-- **Lead agents are special.** A lead controls the project's budget, starts the other agents that work in it, and, when the parent project permits, starts sub-projects with leads of their own. That's how authority and spend narrow down the tree.
+- **A lead is whoever holds the project's grants.** Starting agents, starting sub-projects, spending, merging and approving are capabilities in grants (below), so being a project's lead isn't a separate mechanism: it's holding those capabilities for the project. A lead may delegate them, narrower, where its grant allows, so leadership is as fluid as the work needs.
 - **Other agents work in a project like threads in a Claude Code project:** sessions on its issues, each with its own context, sharing the project's repository, issues and conversation.
 - **Memory lives where the project keeps it:** a repository of the project's own for its plans, notes and decisions, with branches for its sub-projects or repositories of their own, up to the lead. The charter is the project's description or a file in that repository. Roles are files there too, and a project starts from a template repository holding reference charters, roles and kinds of project.
 - **Visibility follows the tree:** a person sees their projects and everything under them; a lead sees its project and its sub-projects.
@@ -63,6 +63,18 @@ There's no separate idea of a program. There are **projects**, as on GitHub, and
 ### 5. Evals as a host feature
 
 An eval of a project, and of everything under it, belongs on githost, because githost holds the whole record: every act attributed, every change versioned, every conversation, every run's transcript and cost. An eval is a periodic run of its own, outside the program's hierarchy, with read access to the record, producing a review whose every finding links into githost: the pull request, the comment, the line, the session. Its feedback to the project's lead is a comment with its own kind, so later checkpoints can judge whether feedback helped. This is a differentiator no git host has. GitHub can show what happened. githost can show how well the work was led.
+
+## The few mechanisms
+
+A unified host needs only a few mechanisms, and everything else composes from them. That's the point of uniting it: a separate git host and agent platform couldn't share one grant from a budget down to a line on a branch.
+
+1. **The tree of projects:** where work and memory live.
+2. **Grants:** capabilities over part of the tree (start agents, start sub-projects, spend, push, merge, approve, change policy), held by people and agents. A grant can be passed on only narrower, and only where its granter marked it delegable, and revoking it revokes everything granted from it. The person at the root decides what can be delegated at all. This is the capability model of macaroons and UCANs, with git underneath making every use attributable and reversible.
+3. **Budgets:** spend is a capability with an amount on it, so it narrows down the tree like any other grant.
+4. **Runs:** where a principal executes: a container, a person's machine, Claude Code cloud, Managed Agents.
+5. **The record:** versioning and provenance, which make all of the above safe enough to trust agents with.
+
+Programs, leads, landing queues, approval rules and roles are ways of using these, not mechanisms of their own. Each new feature should be checked against that: if it can't be expressed with these five, either it's genuinely new or it's a special case to avoid.
 
 ## What stays agent-programs
 
