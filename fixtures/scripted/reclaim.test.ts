@@ -323,6 +323,7 @@ test('keepWork: an ended agent\'s unpushed branches and uncommitted changes go i
     assert.equal(existsSync(marker), false);
     assert.equal(git(app, 'status', '--porcelain'), before);
     assert.equal(git(app, 'diff', '--cached', '--name-only'), staged);
+    rmSync(marker, { force: true });
     // Nor does reclaiming the folder later, which reads the same working tree.
     const r = await reclaim(agent, ['app'], (x) => join(root, 'repos', `${x}.git`), () => true);
     assert.match(r.kept[0]!.reason, /^uncommitted changes/);
