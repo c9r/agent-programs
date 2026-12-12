@@ -9,7 +9,7 @@ import {
 import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
 import type { Reporter, SessionBackend } from './backend.ts';
 import { allOf, strays, type Processes, type Snapshot } from './processes.ts';
-import { GRACE_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RETIRED_GRACE_MS, freeBytes, reclaim, type AgentFolders } from './reclaim.ts';
+import { GRACE_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RETIRED_GRACE_MS, freeBytes, keepWork, reclaim, type AgentFolders, type KeptWork } from './reclaim.ts';
 import { frontMatter } from './roles.ts';
 import { currentOwnerSource, type Store } from './store.ts';
 
@@ -690,8 +690,8 @@ export class Daemon implements Platform {
     const a = this.report(self, name, `stop ${name}`);
     // A failed agent can be stopped too, which returns its unspent budget.
     if (a.state === 'stopped' || a.state === 'retired') return `${name} is already ${a.state}.`;
-    await this.end(a, caller, `stopped by ${self.name}`);
-    return `Stopped ${name}.`;
+    const kept = await this.end(a, caller, `stopped by ${self.name}`);
+    return `Stopped ${name}.${keptLine(kept)}`;
   }
 
   async retire(caller: AgentId, name: string, successor?: string): Promise<string> {
@@ -701,12 +701,16 @@ export class Daemon implements Platform {
     const to = successor === undefined ? self : this.report(self, successor, `retire ${name} to ${successor}`);
     if (to.id === a.id) throw new Refusal('An agent cannot succeed itself.');
     if (!LIVE.has(to.state)) throw new Refusal(`${to.name} is ${to.state}: a successor must be live to take ${name}'s reports.`);
-    await this.end(a, caller, `retired by ${self.name}`, to);
-    return `Retired ${name}; its reports now report to ${to.name}.`;
+    const kept = await this.end(a, caller, `retired by ${self.name}`, to);
+    return `Retired ${name}; its reports now report to ${to.name}.${keptLine(kept)}`;
   }
 
-  /** Ends a session and hands the agent's reports to `to`, its supervisor by default. */
-  private async end(a: Agent, actor: AgentId | 'daemon' | 'owner', reason: string, to?: Agent): Promise<void> {
+  /**
+   * Ends a session and hands the agent's reports to `to`, its supervisor by
+   * default. What its clones held that it hadn't pushed is kept in the
+   * repositories (`keepWork`), and returned.
+   */
+  private async end(a: Agent, actor: AgentId | 'daemon' | 'owner', reason: string, to?: Agent): Promise<KeptWork[]> {
     if (LIVE.has(a.state)) {
       try {
         await this.backends[this.forceBackend ?? a.backend]?.stop(a);
@@ -721,6 +725,18 @@ export class Daemon implements Platform {
       if (!LIVE.has(r.state)) continue;
       this.store.append(actor, { type: 'agent.reassigned', data: { id: r.id, from: a.id, to: heir } });
     }
+    const kept = await this.keepWorkOf(a);
+    if (kept.length) this.store.append('daemon', { type: 'work.kept', data: { id: a.id, kept } });
+    return kept;
+  }
+
+  private async keepWorkOf(a: Agent): Promise<KeptWork[]> {
+    const folders = this.folders;
+    if (!folders || a.backend === 'cloud' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)) return [];
+    const root = join(folders.agents, a.name);
+    if (!existsSync(root)) return [];
+    return keepWork(a.name, root, ['program', ...folders.deliverables()], (repo) => join(folders.repos, `${repo}.git`), new Date())
+      .catch((err) => { console.error(`keeping ${a.name}'s work failed`, err); return []; });
   }
 
   /**
@@ -929,4 +945,10 @@ export class Daemon implements Platform {
     }
     if (report.state) this.setState(a.id, report.state);
   }
+}
+
+/** What an ended agent left unpushed and the platform kept, for the supervisor that ended it. */
+function keptLine(kept: KeptWork[]): string {
+  if (!kept.length) return '';
+  return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.ref}\` (${k.what})`).join('; ')}. Fetch a ref by name to read it.`;
 }

@@ -94,7 +94,7 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
   }, (a) => run(() => platform.status(caller, a.name)));
 
   s.registerTool('stop', {
-    description: 'Stop a direct report\'s session. Its unspent budget returns to you, and its own reports become yours.',
+    description: 'Stop a direct report\'s session. Its unspent budget returns to you, and its own reports become yours. What it hadn\'t pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.',
     inputSchema: { name: z.string() },
   }, (a) => run(() => platform.stop(caller, a.name)));
 
@@ -111,7 +111,7 @@ export function programServer(platform: Platform, caller: AgentId): McpServer {
   }, (a) => run(() => platform.resume(caller, a.name, a.budget)));
 
   s.registerTool('retire', {
-    description: 'Retire a direct report and hand its reports to `successor` (another of your reports) or to you.',
+    description: 'Retire a direct report and hand its reports to `successor` (another of your reports) or to you. What it hadn\'t pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.',
     inputSchema: { name: z.string(), successor: z.string().optional() },
   }, (a) => run(() => platform.retire(caller, a.name, a.successor)));
 

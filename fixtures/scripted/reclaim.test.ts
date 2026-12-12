@@ -1,7 +1,9 @@
-// Disk an ended agent leaves: the platform reclaims what can be rebuilt or
-// recovered (build output, its temporary folder, clones holding no work) once
-// nothing of the agent's runs and a grace period has passed, and keeps
-// everything that holds work. Real folders and git repositories throughout.
+// What an ended agent leaves. The moment it ends, the platform keeps in the
+// repositories what its clones held unpushed, so a successor can reach it.
+// Later it reclaims what can be rebuilt or recovered (build output, its
+// temporary folder, clones holding no work) once nothing of the agent's runs
+// and a grace period has passed, and keeps everything that holds work. Real
+// folders and git repositories throughout.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startDaemon, type Script } from '../../packages/daemon/src/index.ts';
 import { gitAsync } from '../../packages/daemon/src/workspace.ts';
-import { reclaim } from '../../packages/daemon/src/reclaim.ts';
+import { keepWork, reclaim } from '../../packages/daemon/src/reclaim.ts';
 import type { Snapshot } from '../../packages/daemon/src/processes.ts';
 import { LIVE, agentByName, programLead, type EventOf } from '../../packages/shared/src/index.ts';
 import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
@@ -250,6 +252,112 @@ test('reclaim: the daemon reclaims an ended agent\'s folder after its grace peri
     await d.daemon.reclaimDisk(nothing, Date.now() + 31 * 60_000);
     assert.equal(reclaimed().length, 2);
     assert.equal(existsSync(program), false);
+  } finally {
+    await d.daemon.stopAll('test over');
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('keepWork: an ended agent\'s unpushed branches and uncommitted changes go into the repository, and nothing of the clone\'s choosing runs', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-keep-'));
+  try {
+    const repo = bare(root, 'app', { 'README.md': 'app', 'src/a.ts': 'a', '.gitignore': 'node_modules/\n' });
+    const clean = bare(root, 'program', { 'README.md': 'p' });
+    const agent = join(root, 'agents', 'alpha');
+    git(root, 'clone', '--quiet', repo, join(agent, 'app'));
+    git(root, 'clone', '--quiet', clean, join(agent, 'program'));
+    const app = join(agent, 'app');
+    // A proposal pushed once, then a commit on it never pushed; a branch never pushed at all.
+    git(app, 'checkout', '--quiet', '-b', 'proposal/alpha/1');
+    put(join(app, 'src', 'a.ts'), 'a, round one');
+    git(app, 'commit', '--quiet', '-am', 'round one');
+    git(app, 'push', '--quiet', 'origin', 'proposal/alpha/1');
+    put(join(app, 'src', 'a.ts'), 'a, round two');
+    git(app, 'commit', '--quiet', '-am', 'round two');
+    git(app, 'branch', '--quiet', 'side', 'main');
+    git(app, 'checkout', '--quiet', 'side');
+    put(join(app, 'side.md'), 'side');
+    git(app, 'add', 'side.md');
+    git(app, 'commit', '--quiet', '-m', 'side');
+    git(app, 'checkout', '--quiet', 'proposal/alpha/1');
+    // The round in progress: an edit, a new file, a staged one, dependencies, and a large file.
+    put(join(app, 'src', 'a.ts'), 'a, round three in progress');
+    put(join(app, 'src', 'b.ts'), 'b, new');
+    put(join(app, 'src', 'c.ts'), 'c, staged');
+    git(app, 'add', 'src/c.ts');
+    put(join(app, 'node_modules', 'p', 'index.js'));
+    writeFileSync(join(app, 'data.bin'), Buffer.alloc(26 * 2 ** 20));
+    // A filter the clone's config defines and its attributes name: git would run it on add.
+    const marker = join(root, 'filter-ran');
+    git(app, 'config', 'filter.evil.clean', `touch ${marker}; cat`);
+    put(join(app, '.gitattributes'), '* filter=evil\n');
+    const before = git(app, 'status', '--porcelain');
+    const staged = git(app, 'diff', '--cached', '--name-only');
+    // git's own status runs the filter here, which is the point: forget that it did.
+    rmSync(marker, { force: true });
+
+    const kept = await keepWork('alpha', agent, ['program', 'app'], (r) => join(root, 'repos', `${r}.git`), new Date('2026-12-12T07:38:55.123Z'));
+    const base = 'refs/archive/ended/alpha/20261212T073855Z';
+    assert.deepEqual(kept.map((k) => `${k.repo} ${k.ref}`).sort(), [
+      `app ${base}/heads/proposal/alpha/1`,
+      `app ${base}/heads/side`,
+      `app ${base}/worktree`,
+    ]);
+    for (const k of kept) assert.equal(git(repo, 'rev-parse', k.ref), k.sha);
+    assert.equal(git(repo, 'log', '-1', '--format=%s', `${base}/heads/proposal/alpha/1`), 'round two');
+    assert.equal(git(repo, 'show', `${base}/heads/side:side.md`), 'side');
+    // The working tree, committed onto HEAD: tracked edits, staged and new files, and nothing ignored or large.
+    const wt = `${base}/worktree`;
+    assert.equal(git(repo, 'rev-parse', `${wt}^`), git(app, 'rev-parse', 'HEAD'));
+    assert.equal(git(repo, 'show', `${wt}:src/a.ts`), 'a, round three in progress');
+    assert.equal(git(repo, 'show', `${wt}:src/b.ts`), 'b, new');
+    assert.equal(git(repo, 'show', `${wt}:src/c.ts`), 'c, staged');
+    assert.equal(git(repo, 'show', `${wt}:.gitattributes`), '* filter=evil');
+    const files = git(repo, 'ls-tree', '-r', '--name-only', wt).split('\n');
+    assert.equal(files.some((f) => f.startsWith('node_modules/')), false);
+    assert.equal(files.includes('data.bin'), false);
+    assert.equal(git(repo, 'log', '-1', '--format=%an %s', wt), 'platform Uncommitted work alpha left on proposal/alpha/1 when it ended, kept by the platform');
+    assert.match(kept.find((k) => k.ref === wt)!.what, /^uncommitted changes to 4 files on proposal\/alpha\/1, committed onto [0-9a-f]{7}$/);
+    // Nothing of the clone's ran, and the clone is as it was.
+    assert.equal(existsSync(marker), false);
+    assert.equal(git(app, 'status', '--porcelain'), before);
+    assert.equal(git(app, 'diff', '--cached', '--name-only'), staged);
+    // Nor does reclaiming the folder later, which reads the same working tree.
+    const r = await reclaim(agent, ['app'], (x) => join(root, 'repos', `${x}.git`), () => true);
+    assert.match(r.kept[0]!.reason, /^uncommitted changes/);
+    assert.equal(existsSync(marker), false);
+    // A clean clone gives nothing.
+    assert.equal((await keepWork('alpha', join(root, 'agents', 'alpha'), ['program'], (r) => join(root, 'repos', `${r}.git`), new Date())).length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('keepWork: a retired agent\'s unpushed work reaches its supervisor\'s answer, the log, and any agent\'s fetch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ap-keep-daemon-'));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: () => idle });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: 'lead', brief: 'b', goal: 'g' });
+    const lead = programLead(d.daemon.state)!;
+    await d.daemon.spawn(lead.id, { name: 'w1', brief: 'b', goal: 'g', budget: 2 });
+    const w1 = join(root, 'agents', 'w1', 'program');
+    put(join(w1, 'notes', 'w1.md'), 'half a finding');
+
+    const answer = await d.daemon.retire(lead.id, 'w1');
+    assert.match(answer, /^Retired w1; its reports now report to lead\. It left work it hadn't pushed, which the platform kept: program `refs\/archive\/ended\/w1\/\d{8}T\d{6}Z\/worktree` \(uncommitted changes to 1 file on main, committed onto [0-9a-f]{7}\)\. Fetch a ref by name to read it\.$/);
+    const e = d.daemon.store.events().find((x): x is EventOf<'work.kept'> => x.type === 'work.kept');
+    assert.equal(e?.data.id, agentByName(d.daemon.state, 'w1')!.id);
+    const ref = e!.data.kept[0]!.ref;
+
+    // A successor fetches it through the platform's git server, as any agent can.
+    await d.daemon.spawn(lead.id, { name: 'w2', brief: 'b', goal: 'g', budget: 2 });
+    const w2 = join(root, 'agents', 'w2');
+    const env = { env: { ...ENV, GIT_CONFIG_GLOBAL: join(w2, '.session', 'gitconfig') } };
+    await gitAsync(join(w2, 'program'), 'fetch', '--quiet', 'origin', ref, env);
+    assert.equal(await gitAsync(join(w2, 'program'), 'show', 'FETCH_HEAD:notes/w1.md', env), 'half a finding');
   } finally {
     await d.daemon.stopAll('test over');
     await d.close();

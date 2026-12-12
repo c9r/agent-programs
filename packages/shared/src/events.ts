@@ -51,6 +51,12 @@ export type EventBody =
    * volume's free space before and after, which other agents' writes move too.
    */
   | { type: 'disk.reclaimed'; data: { id: AgentId; removed: Array<{ path: string; kind: 'build' | 'tmp' | 'clone'; bytes: number }>; kept: Array<{ path: string; reason: string }>; free: { before: number; after: number } } }
+  /**
+   * What an agent's clones held that the platform's repositories lacked when
+   * it ended, branches never pushed at their tips and uncommitted changes,
+   * kept in those repositories under `refs/archive/ended/`.
+   */
+  | { type: 'work.kept'; data: { id: AgentId; kept: Array<{ repo: string; ref: string; sha: string; what: string }> } }
   | { type: 'inbox.delivered'; data: { to: AgentId; items: string[] } }
   | { type: 'whoami'; data: { id: AgentId; answer: unknown } }
   | { type: 'repo.updated'; data: RefUpdate & { subject: string | null; pusher: string | null } };

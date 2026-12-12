@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -178,7 +179,7 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
     if (await gitOut(dir, 'for-each-ref', '--count=1', 'refs/stash')) return 'stashed changes';
     const worktrees = (await gitOut(dir, 'worktree', 'list', '--porcelain')).split('\n\n').filter((w) => w.trim() && !/^prunable/m.test(w));
     if (worktrees.length > 1) return 'linked worktrees';
-    const status = (await gitOut(dir, { raw: true }, 'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignored=traditional')).split('\0').filter(Boolean);
+    const status = await withBorrowed(dir, async (b) => (await gitOut(b.scratch, { raw: true, env: b.env }, 'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignored=traditional')).split('\0').filter(Boolean));
     const changed = status.filter((l) => !l.startsWith('!! '));
     if (changed.length) return `uncommitted changes (${changed.slice(0, 3).map((l) => l.slice(3)).join(', ')}${changed.length > 3 ? ', …' : ''})`;
     const ignored = status.map((l) => l.slice(3));
@@ -202,6 +203,116 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
     return `a repository git couldn't read (${err instanceof Error ? err.message.split('\n')[0] : String(err)})`;
   }
 }
+
+/** Work an ended agent's clone held that the platform's bare repository lacked, now kept there under `ref`. */
+export interface KeptWork {
+  repo: string;
+  ref: string;
+  sha: string;
+  /** A local branch whose tip was never pushed, or the working tree's uncommitted changes, committed onto HEAD. */
+  what: string;
+}
+
+/** Untracked files larger than this stay out of a kept working tree: they are data or output, not work in progress. */
+const KEEP_MAX_FILE = 25 * 2 ** 20;
+
+/**
+ * Keeps what an agent's clones held that the program can't otherwise reach,
+ * the moment the agent ends: in each clone, every local branch whose tip the
+ * platform's bare repository lacks, and the working tree's changes, tracked
+ * and untracked but not ignored, committed onto HEAD. Each goes into the bare
+ * repository under `refs/archive/ended/<agent>/<when>/`, as `heads/<branch>`
+ * and `worktree`, where any agent can fetch it and none can push. An agent is
+ * stopped or retired at a moment it doesn't choose, and its successor works
+ * from the repositories alone, so without this whatever it hadn't pushed is
+ * out of every other agent's reach, its folder being its own.
+ *
+ * The clone is never written to. Its commits are read through a temporary
+ * repository of the platform's own whose object store borrows the clone's, so
+ * no git config, hook or filter of the clone's choosing runs outside its
+ * sandbox; `.gitattributes` can name a filter, but only config defines one.
+ */
+export async function keepWork(agent: string, root: string, clones: string[], bare: (repo: string) => string, when: Date): Promise<KeptWork[]> {
+  const kept: KeptWork[] = [];
+  const stamp = when.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const base = `refs/archive/ended/${agent}/${stamp}`;
+  for (const repo of clones) {
+    const dir = join(root, repo);
+    const st = await lstat(join(dir, '.git')).catch(() => null);
+    if (!st?.isDirectory() || !existsSync(bare(repo))) continue;
+    try {
+      await withBorrowed(dir, async ({ scratch, t, env: inT, head }) => {
+        const take: Array<{ name: string; sha: string; what: string }> = [];
+
+        for (const line of (await gitOut(dir, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads')).split('\n').filter(Boolean)) {
+          const [branch, sha] = line.split(' ') as [string, string];
+          const there = await gitOut(bare(repo), 'for-each-ref', '--count=1', '--contains', sha).catch(() => '');
+          if (!there) take.push({ name: `heads/${branch}`, sha, what: `branch ${branch}, never pushed at this tip` });
+        }
+
+        const status = (await gitOut(scratch, { raw: true, env: inT }, 'status', '--porcelain=v1', '-z', '--untracked-files=all')).split('\0').filter(Boolean);
+        if (status.length) {
+          const big: string[] = [];
+          for (const l of status) {
+            if (!l.startsWith('?? ')) continue;
+            const s = await lstat(join(dir, l.slice(3))).catch(() => null);
+            if (s?.isFile() && s.size > KEEP_MAX_FILE) big.push('/' + l.slice(3));
+          }
+          if (big.length) await appendFile(join(t, 'info', 'exclude'), big.join('\n') + '\n');
+          await gitOut(scratch, { env: inT }, 'add', '-A');
+          const tree = await gitOut(scratch, { env: inT }, 'write-tree');
+          const headTree = head ? await gitOut(scratch, { env: inT }, 'rev-parse', `${head}^{tree}`) : '';
+          if (tree !== headTree) {
+            const branch = await gitOut(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD').catch(() => '');
+            const message = `Uncommitted work ${agent} left${branch ? ` on ${branch}` : ''} when it ended, kept by the platform`;
+            const sha = await gitOut(scratch, { env: { ...inT, ...PLATFORM } }, 'commit-tree', tree, ...(head ? ['-p', head] : []), '-m', message);
+            const files = status.filter((l) => !big.includes('/' + l.slice(3))).length;
+            take.push({ name: 'worktree', sha, what: `uncommitted changes to ${files} file${files === 1 ? '' : 's'}${branch ? ` on ${branch}` : ''}, committed onto ${head.slice(0, 7) || 'nothing'}` });
+          }
+        }
+
+        if (!take.length) return;
+        for (const k of take) await gitOut(scratch, { env: inT }, 'update-ref', `refs/kept/${k.name}`, k.sha);
+        await gitOut(bare(repo), 'fetch', '--quiet', '--no-tags', t, `refs/kept/*:${base}/*`);
+        for (const k of take) kept.push({ repo, ref: `${base}/${k.name}`, sha: k.sha, what: k.what });
+      });
+    } catch (err) {
+      console.error(`keeping ${agent}'s work in ${repo} failed`, err);
+    }
+  }
+  return kept;
+}
+
+/**
+ * Runs `f` with a temporary repository of the platform's own over a clone's
+ * working tree: its object store borrows the clone's, its index is read from
+ * the clone's HEAD, and its excludes are the clone's. Git commands that read
+ * or hash the working tree, such as `status` and `add`, run there instead of
+ * in the clone, because the clone's config is the agent's to write: a filter
+ * it defines would run as the daemon, outside the agent's sandbox.
+ */
+async function withBorrowed<T>(dir: string, f: (b: { scratch: string; t: string; env: Record<string, string>; head: string }) => Promise<T>): Promise<T> {
+  const scratch = await mkdtemp(join(tmpdir(), 'ap-borrow-'));
+  try {
+    const t = join(scratch, 'borrowed.git');
+    await gitOut(scratch, 'init', '--quiet', '--bare', t);
+    const gitDir = await realpath(join(dir, '.git'));
+    await writeFile(join(t, 'objects', 'info', 'alternates'), join(gitDir, 'objects') + '\n');
+    const exclude = await readFile(join(gitDir, 'info', 'exclude'), 'utf8').catch(() => '');
+    await writeFile(join(t, 'info', 'exclude'), exclude.endsWith('\n') || !exclude ? exclude : exclude + '\n');
+    const env = { GIT_DIR: t, GIT_WORK_TREE: dir, GIT_INDEX_FILE: join(t, 'index') };
+    const head = await gitOut(dir, 'rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '');
+    if (head) {
+      await gitOut(scratch, { env }, 'update-ref', '--no-deref', 'HEAD', head);
+      await gitOut(scratch, { env }, 'read-tree', head);
+    }
+    return await f({ scratch, t, env, head });
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+const PLATFORM = { GIT_AUTHOR_NAME: 'platform', GIT_AUTHOR_EMAIL: 'platform@agents.invalid', GIT_COMMITTER_NAME: 'platform', GIT_COMMITTER_EMAIL: 'platform@agents.invalid' };
 
 /** What a clone had checked out and its local branches, which a fresh clone restores. */
 export interface Heads {
@@ -237,10 +348,11 @@ async function sizeOf(path: string): Promise<number> {
  * clone's choosing outside the sandbox, and no optional locks, so `status`
  * leaves the index as it found it.
  */
-async function gitOut(cwd: string, ...argv: Array<string | { raw: true }>): Promise<string> {
-  const raw = typeof argv[0] === 'object';
+async function gitOut(cwd: string, ...argv: Array<string | { raw?: true; env?: Record<string, string> }>): Promise<string> {
+  const opts = typeof argv[0] === 'object' ? argv[0] : {};
+  const raw = opts.raw === true;
   const args = argv.filter((a): a is string => typeof a === 'string');
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' };
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', ...opts.env };
   const { stdout } = await execFileAsync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', env, maxBuffer: 256 << 20 });
   return raw ? stdout : stdout.trim();
 }

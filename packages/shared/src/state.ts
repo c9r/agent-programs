@@ -297,6 +297,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     case 'prompt.composed':
     case 'transcript.kept':
     case 'disk.reclaimed':
+    case 'work.kept':
       break;
   }
   return s;
