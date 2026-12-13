@@ -148,7 +148,7 @@ function shift(
   let x: Agent | undefined = node;
   while (x && x !== stop) {
     x.budget += b;
-    if (x.role === "project-lead" && x.project) {
+    if (x.role === "project-lead" && x.project !== null) {
       const p = s.projects[x.project];
       if (p) p.budget += b;
     }
@@ -178,7 +178,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
   const actor = s.agents[e.actor];
   if (actor) {
     const at = e.type === "message.sent" ? (e.data.sentAt ?? e.ts) : e.ts;
-    if (!actor.lastActed || at > actor.lastActed) actor.lastActed = at;
+    if (actor.lastActed === undefined || at > actor.lastActed) actor.lastActed = at;
   }
   switch (e.type) {
     case "program.created":
@@ -195,7 +195,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       s.totals.started[a.role] += 1;
       if (
         a.role !== "program-lead" &&
-        !(a.role === "project-lead" && a.project)
+        !(a.role === "project-lead" && a.project !== null)
       ) {
         const parent = parentOf(s, a);
         if (parent) parent.delegated += a.budget;
@@ -234,7 +234,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       // project's next lead.
       const unspent = Math.max(0, a.budget - a.spent - a.delegated);
       a.budget -= unspent;
-      if (!(a.role === "project-lead" && a.project)) {
+      if (!(a.role === "project-lead" && a.project !== null)) {
         const parent = parentOf(s, a);
         if (parent) parent.delegated -= unspent;
       }
@@ -250,7 +250,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       // new one's, up to where the two chains meet, so nothing above that point
       // changes. A project lead's reservation is its project's, which doesn't
       // move.
-      if (from && to && !(a.role === "project-lead" && a.project)) {
+      if (from && to && !(a.role === "project-lead" && a.project !== null)) {
         const meet = commonAncestor(s, from, to);
         shift(s, from, -a.budget, meet);
         shift(s, to, a.budget, meet);
@@ -284,8 +284,8 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       a.budget += e.data.amount;
       // A project lead funded from what its project hasn't committed: the
       // project's budget, reserved already, doesn't grow.
-      if (e.data.fromProject) break;
-      if (a.role === "project-lead" && a.project) {
+      if (e.data.fromProject === true) break;
+      if (a.role === "project-lead" && a.project !== null) {
         const p = s.projects[a.project];
         if (p) p.budget += e.data.amount;
       }
@@ -342,7 +342,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
         to: e.data.to,
         text: e.data.text,
         ts: e.data.sentAt ?? typed?.ts ?? e.ts,
-        ...(e.data.via ? { via: e.data.via } : {}),
+        ...(e.data.via === undefined ? {} : { via: e.data.via }),
         ...(e.source ? { channel: e.source.channel } : {}),
         direction: directionOf(s, from, e.data.to[0] ?? ""),
       };
@@ -367,7 +367,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
             from,
             text: e.data.text,
           };
-          if (e.data.asUser) item.asUser = true;
+          if (e.data.asUser === true) item.asUser = true;
           s.inbox[r.id]?.push(item);
         }
       }

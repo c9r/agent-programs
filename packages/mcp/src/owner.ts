@@ -85,7 +85,7 @@ function answer(
     text = `${lead} took the message in and ended its turn without a word to the owner. Its session or the record may show what it did.`;
   else if (r.replies.length) {
     text = `${lead} has replied so far:\n\n${quoted(r.replies)}\n\nIt is still working on it. For the rest, call lead_replies with after: "${id}".`;
-  } else if (r.seen)
+  } else if (r.seen !== null)
     text = `${lead} has taken the message in and is working on it, with no reply yet. Call lead_replies with after: "${id}" for its reply.`;
   else {
     text =
@@ -124,7 +124,7 @@ export function ownerServer(
         await platform.catchUp();
         return platform.repliesTo(id)!;
       }
-      if (Date.now() + pollMs > end || signal?.aborted) return r;
+      if (Date.now() + pollMs > end || signal?.aborted === true) return r;
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
   };
@@ -146,7 +146,9 @@ export function ownerServer(
           _meta: {
             ui: {
               prefersBorder: true,
-              ...(opts.url ? { domain: viewDomain(opts.url) } : {}),
+              ...(opts.url === undefined || opts.url === ""
+                ? {}
+                : { domain: viewDomain(opts.url) }),
             },
           },
         },
@@ -174,7 +176,7 @@ export function ownerServer(
         const view = statusView(lead, status, platform.ownerUrl());
         return {
           content: [{ type: "text", text: JSON.stringify(view, null, 2) }],
-          structuredContent: view as unknown as Record<string, unknown>,
+          structuredContent: { ...view },
         };
       } catch (err) {
         return failed(err);
@@ -247,13 +249,15 @@ export function ownerServer(
       try {
         const lead = platform.lead();
         const name = lead?.name ?? "The lead";
-        if (a.after && platform.repliesTo(a.after)) {
+        const after = a.after;
+        const since = after !== undefined && after !== "";
+        if (since && platform.repliesTo(after) !== null) {
           const r = await hold(
-            a.after,
+            after,
             (a.wait_seconds ?? 0) * 1000,
             extra.signal,
           );
-          return answer(name, a.after, r, platform.lead()?.state ?? null);
+          return answer(name, after, r, platform.lead()?.state ?? null);
         }
         await platform.catchUp();
         const messages = platform.leadMessages(a.after);
@@ -266,10 +270,10 @@ export function ownerServer(
           latest: messages.at(-1)?.id ?? a.after ?? null,
         };
         const text = messages.length
-          ? `${messages.length === 1 ? "One message" : `${messages.length} messages`} from ${name} to the owner${a.after ? " since then" : ""}, oldest first:\n\n` +
+          ? `${messages.length === 1 ? "One message" : `${messages.length} messages`} from ${name} to the owner${since ? " since then" : ""}, oldest first:\n\n` +
             messages.map((m) => `[${m.at}] ${m.text}`).join("\n\n---\n\n") +
             `\n\nFor anything newer, call lead_replies with after: "${data.latest}".`
-          : `Nothing from ${name} to the owner${a.after ? " since then" : " yet"}.`;
+          : `Nothing from ${name} to the owner${since ? " since then" : " yet"}.`;
         return { content: [{ type: "text", text }], structuredContent: data };
       } catch (err) {
         return failed(err);

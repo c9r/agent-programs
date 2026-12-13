@@ -17,16 +17,17 @@ export interface WhoAmI {
   }>;
 }
 
+/** What `spawn` asks for, as the tool's parsed input gives it. */
 export interface SpawnArgs {
   name: string;
   brief: string;
   goal: string;
   /** The role it works in, `roles/<role>.md` in the program repository; by default `project-lead` for a project's lead and `worker` for anyone else. */
-  role?: string;
-  project?: string;
-  model?: string;
-  budget?: number;
-  backend?: Backend;
+  role?: string | undefined;
+  project?: string | undefined;
+  model?: string | undefined;
+  budget?: number | undefined;
+  backend?: Backend | undefined;
 }
 
 export interface InboxReply {
@@ -66,6 +67,9 @@ export interface Platform {
   guide(caller: AgentId): string;
   meter(
     caller: AgentId,
-    report: { usage?: Usage; state?: "working" | "idle" },
+    report: {
+      usage?: Usage | undefined;
+      state?: "working" | "idle" | undefined;
+    },
   ): void;
 }

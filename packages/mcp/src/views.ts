@@ -106,7 +106,7 @@ export function statusView(
         null,
     }));
   }
-  if (owner) {
+  if (owner !== null) {
     const base = owner.replace(/\/+$/, "");
     const agent = (name: string) => `${base}/org/${encodeURIComponent(name)}`;
     view.links = {

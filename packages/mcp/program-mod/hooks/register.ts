@@ -12,16 +12,172 @@
 // mod acknowledges that the session took it in: an item the session never took
 // in, because it was dropped or the session ended first, is not lost.
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Api = any;
+// The host's API, as far as the mod uses it. Claude Code generates its full
+// types when it loads the mod (.claude-plugin/types, not committed, and of
+// whichever version loaded it), and the mod is copied into every program it
+// runs in, so it imports nothing and states here the shapes it relies on.
+// What the host hands back is read as unknown and narrowed where it is used.
 
+/** `$`, the host's calls, as the mod makes them. */
+interface Api {
+  readonly mcp: {
+    call(
+      server: string,
+      tool: string,
+      args: Record<string, unknown>,
+    ): Promise<unknown>;
+  };
+  readonly prompt: {
+    submit(args: {
+      text: string;
+      asUser?: boolean;
+      wait: boolean;
+    }): Promise<unknown>;
+  };
+  readonly clock: { every(ms: number, fn: () => unknown): unknown };
+  readonly session: { messages(): Promise<readonly unknown[]> };
+}
+
+/** A turn's start or end: a subagent's turn carries the subagent's id. */
+interface TurnEvent {
+  readonly agentId?: string;
+}
+
+interface StepEvent {
+  readonly turnId: string;
+  readonly index: number;
+  readonly model: string;
+}
+
+/** A model request's usage, as a step reports it. */
+interface StepUsage {
+  readonly model?: string;
+  readonly input_tokens?: number;
+  readonly output_tokens?: number;
+  readonly cache_read_input_tokens?: number;
+  readonly cache_creation_input_tokens?: number;
+  readonly ephemeral_5m_input_tokens?: number;
+  readonly ephemeral_1h_input_tokens?: number;
+}
+
+interface StepResult {
+  readonly usage?: StepUsage | null;
+}
+
+/** The context a conversation opens with: the mod adds a block. */
+interface PromptContext {
+  readonly blocks: readonly unknown[];
+}
+
+/** The system prompt as composed: the mod adds a section. */
+interface PromptComposition {
+  readonly sections: readonly unknown[];
+}
+
+type Next<E, R> = (e: E) => Promise<R>;
+
+/** `on`, for the events the mod hooks. */
+interface On {
+  (
+    event: "session.start",
+    hook: (
+      api: Api,
+      e: unknown,
+      next: Next<unknown, unknown>,
+    ) => Promise<unknown>,
+  ): void;
+  (
+    event: "turn.start" | "turn.complete",
+    hook: (
+      api: Api,
+      e: TurnEvent,
+      next: Next<TurnEvent, unknown>,
+    ) => Promise<unknown>,
+  ): void;
+  (
+    event: "turn.step",
+    hook: (
+      api: Api,
+      e: StepEvent,
+      next: (
+        e: StepEvent,
+      ) => AsyncGenerator<unknown, StepResult | null | undefined>,
+    ) => AsyncGenerator<unknown, unknown>,
+  ): void;
+  (
+    event: "tool.offer",
+    matcher: { readonly tool: readonly string[] },
+    hook: () => Promise<{ isOffered: boolean }>,
+  ): void;
+  (
+    event: "prompt.context",
+    hook: (
+      api: Api,
+      e: unknown,
+      next: Next<unknown, PromptContext>,
+    ) => Promise<PromptContext>,
+  ): void;
+  (
+    event: "prompt.compose",
+    hook: (
+      api: Api,
+      e: unknown,
+      next: Next<unknown, PromptComposition>,
+    ) => Promise<PromptComposition>,
+  ): void;
+}
+
+/** An inbox item, as the `program` server's `inbox` tool lists it. */
 interface Item {
-  kind: "message" | "goal";
-  id: string;
-  from: string;
-  text?: string;
-  condition?: string;
-  asUser?: boolean;
+  readonly kind: "message" | "goal";
+  readonly id: string;
+  readonly from: string;
+  readonly text?: string;
+  readonly condition?: string;
+  readonly asUser?: boolean;
+}
+
+/** The `inbox` tool's reply. */
+interface Inbox {
+  readonly items: readonly Item[];
+  readonly exhausted: boolean;
+  readonly goal: string | null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function optional(value: unknown, type: "string" | "boolean"): boolean {
+  return value === undefined || typeof value === type;
+}
+
+function isItem(value: unknown): value is Item {
+  return (
+    isRecord(value) &&
+    (value.kind === "message" || value.kind === "goal") &&
+    typeof value.id === "string" &&
+    typeof value.from === "string" &&
+    optional(value.text, "string") &&
+    optional(value.condition, "string") &&
+    optional(value.asUser, "boolean")
+  );
+}
+
+function inboxOf(value: unknown): Inbox | null {
+  if (!isRecord(value)) return null;
+  return {
+    items: Array.isArray(value.items) ? value.items.filter(isItem) : [],
+    exhausted: value.exhausted === true,
+    goal: typeof value.goal === "string" ? value.goal : null,
+  };
+}
+
+/** The text of a tool result's first block, if it has one. */
+function textOf(result: unknown): string | null {
+  if (!isRecord(result) || !Array.isArray(result.content)) return null;
+  const first: unknown = result.content[0];
+  return isRecord(first) && typeof first.text === "string" ? first.text : null;
 }
 
 const POLL_MS = 3000;
@@ -46,17 +202,16 @@ let lastRetry = 0;
 /** The agent's current goal, as the platform last said. */
 let goal: string | null = null;
 
-function decode(result: any): any {
-  const text = result?.content?.[0]?.text;
-  return typeof text === "string" ? JSON.parse(text) : null;
-}
-
+/** Calls one of the server's tools: its answer is JSON in a text block. */
 async function call(
   $: Api,
   tool: string,
   args: Record<string, unknown> = {},
-): Promise<any> {
-  return decode(await $.mcp.call(SERVER, tool, args));
+): Promise<unknown> {
+  const text = textOf(await $.mcp.call(SERVER, tool, args));
+  if (text === null) return null;
+  const value: unknown = JSON.parse(text);
+  return value;
 }
 
 function framed(item: Item): string {
@@ -76,12 +231,15 @@ function framed(item: Item): string {
 async function deliver($: Api, item: Item): Promise<void> {
   // The owner's words read bare, as typed; anything else is framed as a
   // message from its sender.
-  const args = item.asUser
-    ? { text: item.text ?? "", asUser: true, wait: false }
-    : { text: framed(item), wait: false };
+  const args =
+    item.asUser === true
+      ? { text: item.text ?? "", asUser: true, wait: false }
+      : { text: framed(item), wait: false };
   let dropped = false;
   try {
-    dropped = Boolean((await $.prompt.submit(args))?.drop);
+    const submitted = await $.prompt.submit(args);
+    // The host says `drop` when the session would not take the prompt in.
+    dropped = isRecord(submitted) && Boolean(submitted.drop);
   } catch {
     dropped = true;
   }
@@ -99,11 +257,11 @@ async function deliver($: Api, item: Item): Promise<void> {
 function poll($: Api): Promise<void> {
   reading ??= (async () => {
     try {
-      const reply = await call($, "inbox");
-      if (!reply) return;
-      exhausted = Boolean(reply.exhausted);
-      goal = reply.goal ?? null;
-      for (const item of reply.items as Item[]) {
+      const reply = inboxOf(await call($, "inbox"));
+      if (reply === null) return;
+      exhausted = reply.exhausted;
+      goal = reply.goal;
+      for (const item of reply.items) {
         if (item.kind === "goal" && !begun) pending.push(item);
         else void deliver($, item);
       }
@@ -142,15 +300,16 @@ async function meter($: Api, report: Record<string, unknown>): Promise<void> {
 async function loadGuide($: Api): Promise<void> {
   try {
     const result = await $.mcp.call(SERVER, "guide", {});
-    const text = result?.content?.[0]?.text;
-    if (typeof text === "string" && !result.isError) guide = text;
+    const text = textOf(result);
+    if (text !== null && !(isRecord(result) && result.isError === true))
+      guide = text;
   } catch {
     // Not connected yet; prompt.compose asks again.
   }
 }
 
-export function register(on: any): void {
-  on("session.start", async ($: Api, e: any, next: any) => {
+export function register(on: On): void {
+  on("session.start", async ($, e, next) => {
     if (!polling) {
       polling = true;
       $.clock.every(POLL_MS, () => poll($));
@@ -166,7 +325,7 @@ export function register(on: any): void {
     return next(e);
   });
 
-  on("turn.start", async ($: Api, e: any, next: any) => {
+  on("turn.start", async ($, e, next) => {
     if (e.agentId === undefined) {
       begun = true;
       void meter($, { state: "working" });
@@ -174,7 +333,7 @@ export function register(on: any): void {
     return next(e);
   });
 
-  on("turn.complete", async ($: Api, e: any, next: any) => {
+  on("turn.complete", async ($, e, next) => {
     if (e.agentId === undefined) {
       void meter($, { state: "idle" });
       flush($);
@@ -182,7 +341,7 @@ export function register(on: any): void {
     return next(e);
   });
 
-  on("turn.step", async function* ($: Api, e: any, next: any) {
+  on("turn.step", async function* ($, e, next) {
     if (exhausted) {
       // Answer in the model's place: the budget is spent, and the platform
       // stops the session.
@@ -222,10 +381,10 @@ export function register(on: any): void {
 
   // The goal stands in the context a conversation opens with, and again after
   // each compaction, so the agent never loses it; a change arrives as a message.
-  on("prompt.context", async ($: Api, e: any, next: any) => {
+  on("prompt.context", async ($, e, next) => {
     const context = await next(e);
     if (goal === null) await poll($);
-    if (!goal) return context;
+    if (goal === null || goal === "") return context;
     return {
       ...context,
       blocks: [
@@ -238,10 +397,10 @@ export function register(on: any): void {
     };
   });
 
-  on("prompt.compose", async ($: Api, e: any, next: any) => {
+  on("prompt.compose", async ($, e, next) => {
     const composed = await next(e);
     await loadGuide($);
-    if (!guide) return composed;
+    if (guide === null || guide === "") return composed;
     return {
       sections: [
         ...composed.sections,

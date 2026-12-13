@@ -226,7 +226,7 @@ export function programServer(
         );
         return {
           content: [{ type: "text", text: JSON.stringify(view, null, 2) }],
-          structuredContent: view as unknown as Record<string, unknown>,
+          structuredContent: { ...view },
         };
       } catch (err) {
         if (err instanceof Refusal)
@@ -303,7 +303,8 @@ export function programServer(
     (a) =>
       run(() => {
         const text = a.text ?? a.message;
-        if (!text) throw new Refusal("Give the message in `text`.");
+        if (text === undefined)
+          throw new Refusal("Give the message in `text`.");
         return platform.send(
           caller,
           typeof a.to === "string" ? [a.to] : a.to,
