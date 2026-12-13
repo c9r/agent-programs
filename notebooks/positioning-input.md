@@ -4,13 +4,13 @@
 
 ## The thrust
 
-githost is git as the long-term memory and organization of agents' work. It's the source of truth for fleets of agents. Everything a fleet does, decides and learns becomes files in a repository, versioned, attributed and undoable. Every agent and every person works from that record, whatever surface they're on.
+A central thread: git as the long-term memory and organization of a workspace for agents, and for an organization of agents and people. It's the source of truth for fleets of agents. What a fleet does, decides and learns becomes files in a repository, versioned, attributed and undoable, and every agent and person works from that record, whatever surface they're on.
 
-That is the product. The rest follows from it.
+That thread is central, but the product is about much more than memory. What else belongs at its center is the study's to find.
 
 ## The ethos underneath
 
-agent-programs was built on a view of how agents should work together, and githost carries that view without having to name it. "Program" is a fine word to use, but githost doesn't revolve around it or codify it. The essence is what matters:
+agent-programs was built on a view of how agents should work together, and githost carries it. How and when to use the word "program" is githost's to decide. The essence is what matters:
 - **Agents organize themselves.** Nobody hands them a fixed structure. A lead works out what an outcome means and how to get there, starts the agents it needs, and changes course as the work teaches. Structure comes from the work, so it adapts when the work changes.
 - **Judgment over rules.** Agents get what tends to work and why, and decide in their situation. Rules decided in advance fail wherever their assumption is false, all at once and silently.
 - **The repository is the memory.** Sessions end, compact and restart. What's committed persists, and anyone can read it without being told. When an agent is replaced mid-work, a successor reads the record and carries on.
@@ -44,7 +44,7 @@ githost sits under any agent harness as the place where the fleet's work lives. 
 
 ## Software factories, as a footnote
 
-A popular pattern today is the "software factory", a fixed pipeline of agents with roles and hand-offs decided in advance. githost's approach is the opposite: let the agents organize themselves, because a fixed structure is what makes a system rigid and brittle when the work changes. That contrast is worth stating somewhere, such as a note in the documentation. It isn't the thrust of the product, and githost shouldn't position itself against anything.
+A popular pattern today is the "software factory", a fixed pipeline of agents with roles and hand-offs decided in advance. githost's approach is the opposite: let the agents organize themselves, because a fixed structure is what makes a system rigid and brittle when the work changes. The owner doesn't want githost positioned in opposition to software factories. The comparison fits somewhere like a note in the documentation. What githost does position itself against, where that serves, is the study's call.
 
 ## What agent-programs showed
 
