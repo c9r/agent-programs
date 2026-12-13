@@ -1,6 +1,6 @@
 # Status
 
-Milestones 1 through 6 are done, each shown by a live run on the fixture kept in `fixtures/runs/` and written up in `notebooks/build.md`. What remains to show is that programs work and are usable (PLAN.md, "Intent"). githost, the capstone, is the evidence: it has run since December 9 and keeps running. New programs are now founded from the template, with roles loaded from the program repository. The program-eval is planned, and nothing of it is built.
+Milestones 1 through 6 are done, each shown by a live run on the fixture kept in `fixtures/runs/` and written up in `notebooks/build.md`. What remains to show is that programs work and are usable (PLAN.md, "Intent"). githost, the capstone, is the evidence: it has run since December 9 and keeps running. New programs are now founded from the template, with roles loaded from the program repository. The program-eval is a template role and rubric (`template/roles/program-eval.md`, `template/evals/rubric.md`), which each program copies and rewrites; no program has run it yet.
 
 ## Established
 
@@ -55,7 +55,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 1. **The worker role's live test** (in flight).
 2. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
-3. **The program-eval as a role:** with the capture complete, run it on githost periodically, read-only, with its review linked into the record (notebooks/evals.md).
+3. **The program-eval, run:** the role and rubric are in the template; start one on a program, reading its record, with its review linked into the record (notebooks/evals.md, December 13).
 4. **Watch the next program founded from the template** for what the quill runs left open: handover lines kept current mid-round, checking scripts on the worker's branch, and leads pushing their record.
 5. **A program that isn't software,** once the owner has said what they have in mind.
 6. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
