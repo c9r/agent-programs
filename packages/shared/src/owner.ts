@@ -1,19 +1,45 @@
-import type { ProgramEvent } from './events.ts';
-import type { ProgramState } from './state.ts';
-import type { Settings } from './types.ts';
+import type { ProgramEvent } from "./events.ts";
+import type { ProgramState } from "./state.ts";
+import type { Settings } from "./types.ts";
 
 /** One entry of a session's transcript, as the owner reads it. */
 export type TranscriptEntry =
-  | { kind: 'user'; ts: string; text: string; from: 'person' | 'plugin' | 'goal' | 'system' }
-  | { kind: 'assistant'; ts: string; text: string }
-  | { kind: 'tool'; ts: string; name: string; input: string; result: string | null; isError: boolean };
+  | {
+      kind: "user";
+      ts: string;
+      text: string;
+      from: "person" | "plugin" | "goal" | "system";
+    }
+  | { kind: "assistant"; ts: string; text: string }
+  | {
+      kind: "tool";
+      ts: string;
+      name: string;
+      input: string;
+      result: string | null;
+      isError: boolean;
+    };
 
 /** A repository's branches against main, and main's recent history. */
 export interface RepoView {
   name: string;
-  branches: Array<{ name: string; sha: string; subject: string; author: string; date: string; ahead: number; behind: number }>;
+  branches: Array<{
+    name: string;
+    sha: string;
+    subject: string;
+    author: string;
+    date: string;
+    ahead: number;
+    behind: number;
+  }>;
   /** main's history, newest first. */
-  main: Array<{ sha: string; subject: string; author: string; date: string; parents: string[] }>;
+  main: Array<{
+    sha: string;
+    subject: string;
+    author: string;
+    date: string;
+    parents: string[];
+  }>;
 }
 
 /**
@@ -39,7 +65,12 @@ export interface ProgramReader {
 /** The owner's acts, as the owner API takes them. */
 export interface OwnerActs {
   approve(project: string, budget?: number): Promise<void>;
-  startLead(lead: { name: string; brief: string; goal: string; model: string }): Promise<void>;
+  startLead(lead: {
+    name: string;
+    brief: string;
+    goal: string;
+    model: string;
+  }): Promise<void>;
   say(text: string): Promise<void>;
   steer(condition: string): Promise<void>;
   changeSettings(patch: Partial<Settings>): Promise<void>;
@@ -50,4 +81,4 @@ export interface OwnerActs {
  * Who sent a request to the owner's port: the owner, a browser that sent no
  * owner token, or one whose token the daemon refuses (from before a restart).
  */
-export type OwnerAccess = 'owner' | 'signed-out' | 'refused';
+export type OwnerAccess = "owner" | "signed-out" | "refused";

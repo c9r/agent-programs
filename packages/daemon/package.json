@@ -4,12 +4,12 @@
   "private": true,
   "description": "The daemon standing in for the platform, and the relay Worker for cloud agents",
   "license": "MIT",
+  "bin": {
+    "ap-daemon": "./src/main.ts"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "bin": {
-    "ap-daemon": "./src/main.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p relay/tsconfig.json",

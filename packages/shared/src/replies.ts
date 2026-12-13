@@ -1,5 +1,5 @@
-import type { EventOf, ProgramEvent, TranscriptRef } from './events.ts';
-import type { AgentId, AgentState } from './types.ts';
+import type { EventOf, ProgramEvent, TranscriptRef } from "./events.ts";
+import type { AgentId, AgentState } from "./types.ts";
 
 /** One of the program lead's messages to the owner. */
 export interface LeadReply {
@@ -8,7 +8,7 @@ export interface LeadReply {
   /** When the lead wrote it: by its session's clock for text read from its transcript. */
   at: string;
   /** How it came: text the lead's model wrote in its session, or a message it sent with the `send` tool. */
-  how: 'session' | 'send';
+  how: "session" | "send";
 }
 
 /** What the lead has made of one of the owner's messages, as the record shows it. */
@@ -23,12 +23,24 @@ export interface RepliesTo {
   replies: LeadReply[];
 }
 
-function isLead(leads: ReadonlySet<AgentId>, e: ProgramEvent): e is EventOf<'message.sent'> {
-  return e.type === 'message.sent' && leads.has(e.actor) && e.data.to.includes('owner');
+function isLead(
+  leads: ReadonlySet<AgentId>,
+  e: ProgramEvent,
+): e is EventOf<"message.sent"> {
+  return (
+    e.type === "message.sent" &&
+    leads.has(e.actor) &&
+    e.data.to.includes("owner")
+  );
 }
 
-function reply(e: EventOf<'message.sent'>): LeadReply {
-  return { id: e.data.id, text: e.data.text, at: e.data.sentAt ?? e.data.inSession?.ts ?? e.ts, how: e.data.inSession ? 'session' : 'send' };
+function reply(e: EventOf<"message.sent">): LeadReply {
+  return {
+    id: e.data.id,
+    text: e.data.text,
+    at: e.data.sentAt ?? e.data.inSession?.ts ?? e.ts,
+    how: e.data.inSession ? "session" : "send",
+  };
 }
 
 /**
@@ -49,20 +61,36 @@ function reply(e: EventOf<'message.sent'>): LeadReply {
  * acknowledgement trails the model, so replies are chosen by the response's
  * time in the session, not by their order in the log.
  */
-export function repliesTo(events: readonly ProgramEvent[], message: string, leads: ReadonlySet<AgentId>): RepliesTo | null {
-  const sent = events.find((e): e is EventOf<'message.sent'> => e.type === 'message.sent' && e.actor === 'owner' && e.data.id === message);
+export function repliesTo(
+  events: readonly ProgramEvent[],
+  message: string,
+  leads: ReadonlySet<AgentId>,
+): RepliesTo | null {
+  const sent = events.find(
+    (e): e is EventOf<"message.sent"> =>
+      e.type === "message.sent" && e.actor === "owner" && e.data.id === message,
+  );
   if (!sent) return null;
   let seen: TranscriptRef | null = null;
   let state: AgentState | null = null;
   for (const e of events) {
     if (e.seq <= sent.seq) continue;
-    if (!seen && e.type === 'inbox.seen' && e.data.items.includes(message)) seen = e.data.inSession;
-    if (e.type === 'agent.state' && leads.has(e.data.id)) state = e.data.state;
+    if (!seen && e.type === "inbox.seen" && e.data.items.includes(message))
+      seen = e.data.inSession;
+    if (e.type === "agent.state" && leads.has(e.data.id)) state = e.data.state;
   }
   const replies = seen
-    ? events.filter((e) => e.seq > sent.seq && isLead(leads, e)).map((e) => reply(e as EventOf<'message.sent'>)).filter((r) => r.at >= seen.ts)
+    ? events
+        .filter((e) => e.seq > sent.seq && isLead(leads, e))
+        .map((e) => reply(e as EventOf<"message.sent">))
+        .filter((r) => r.at >= seen.ts)
     : [];
-  return { message, seen: seen?.ts ?? null, done: !!seen && state === 'idle', replies };
+  return {
+    message,
+    seen: seen?.ts ?? null,
+    done: !!seen && state === "idle",
+    replies,
+  };
 }
 
 /**
@@ -70,7 +98,14 @@ export function repliesTo(events: readonly ProgramEvent[], message: string, lead
  * last `last` when there is no such point: what the owner hasn't read, asked
  * for or not.
  */
-export function leadMessages(events: readonly ProgramEvent[], leads: ReadonlySet<AgentId>, after: number | null, last = 10): LeadReply[] {
-  const all = events.filter((e) => isLead(leads, e) && (after === null || e.seq > after)).map((e) => reply(e as EventOf<'message.sent'>));
+export function leadMessages(
+  events: readonly ProgramEvent[],
+  leads: ReadonlySet<AgentId>,
+  after: number | null,
+  last = 10,
+): LeadReply[] {
+  const all = events
+    .filter((e) => isLead(leads, e) && (after === null || e.seq > after))
+    .map((e) => reply(e as EventOf<"message.sent">));
   return after === null ? all.slice(-last) : all;
 }

@@ -1,11 +1,19 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
-import type { Readable, Writable } from 'node:stream';
-import type { WebSocket } from 'ws';
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type { Readable, Writable } from "node:stream";
+import type { WebSocket } from "ws";
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 /**
  * Browsers for a program's agents: headless Chrome, which an agent drives over
@@ -37,12 +45,13 @@ export class ProgramBrowser {
 
   constructor(root: string, reach: { web: boolean }) {
     this.root = root;
-    this.dir = join(root, 'browser');
+    this.dir = join(root, "browser");
     this.web = reach.web;
     // Browsers left from an earlier daemon of this program, one that didn't
     // close, and their folders.
     if (existsSync(this.dir)) {
-      for (const name of readdirSync(this.dir)) stopUsing(join(this.dir, name, 'profile'));
+      for (const name of readdirSync(this.dir))
+        stopUsing(join(this.dir, name, "profile"));
       rmSync(this.dir, { recursive: true, force: true, maxRetries: 5 });
     }
     mkdirSync(this.dir, { recursive: true });
@@ -58,36 +67,57 @@ export class ProgramBrowser {
    * `agent`, and relays DevTools messages between them until either ends.
    */
   connect(agent: string, socket: WebSocket): void {
-    const dir = mkdtempSync(join(this.dir, 'b-'));
-    const tmp = join(dir, 'tmp');
+    const dir = mkdtempSync(join(this.dir, "b-"));
+    const tmp = join(dir, "tmp");
     mkdirSync(tmp);
-    const policy = join(dir, 'sandbox.sb');
+    const policy = join(dir, "sandbox.sb");
     writeFileSync(policy, this.policy(dir, agent));
-    const proc = spawn('sandbox-exec', ['-f', policy, CHROME,
-      '--headless=new', '--no-sandbox', `--user-data-dir=${join(dir, 'profile')}`, '--remote-debugging-pipe',
-      // Chrome's network service takes its cookie key from the keychain before
-      // it serves a request; a mock keychain keeps it out of the owner's.
-      '--use-mock-keychain', '--password-store=basic',
-      '--no-first-run', '--no-default-browser-check', '--disable-crashpad', 'about:blank',
-    ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: tmp } });
+    const proc = spawn(
+      "sandbox-exec",
+      [
+        "-f",
+        policy,
+        CHROME,
+        "--headless=new",
+        "--no-sandbox",
+        `--user-data-dir=${join(dir, "profile")}`,
+        "--remote-debugging-pipe",
+        // Chrome's network service takes its cookie key from the keychain before
+        // it serves a request; a mock keychain keeps it out of the owner's.
+        "--use-mock-keychain",
+        "--password-store=basic",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-crashpad",
+        "about:blank",
+      ],
+      {
+        stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+        env: { ...process.env, TMPDIR: tmp },
+      },
+    );
     this.running.add(proc);
     // Chrome reads messages on fd 3 and writes on fd 4, each ended by a NUL.
     const toChrome = proc.stdio[3] as Writable;
     const fromChrome = proc.stdio[4] as Readable;
-    fromChrome.setEncoding('utf8');
-    let pending = '';
-    fromChrome.on('data', (chunk: string) => {
+    fromChrome.setEncoding("utf8");
+    let pending = "";
+    fromChrome.on("data", (chunk: string) => {
       pending += chunk;
-      for (let end = pending.indexOf('\0'); end >= 0; end = pending.indexOf('\0')) {
+      for (
+        let end = pending.indexOf("\0");
+        end >= 0;
+        end = pending.indexOf("\0")
+      ) {
         socket.send(pending.slice(0, end));
         pending = pending.slice(end + 1);
       }
     });
-    toChrome.on('error', () => socket.close());
-    socket.on('message', (data) => toChrome.write(`${String(data)}\0`));
-    socket.on('close', () => proc.kill());
-    socket.on('error', () => proc.kill());
-    proc.on('exit', () => {
+    toChrome.on("error", () => socket.close());
+    socket.on("message", (data) => toChrome.write(`${String(data)}\0`));
+    socket.on("close", () => proc.kill());
+    socket.on("error", () => proc.kill());
+    proc.on("exit", () => {
       this.running.delete(proc);
       socket.close();
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -96,21 +126,23 @@ export class ProgramBrowser {
 
   /** Ends every browser, and resolves once they have exited. */
   async close(): Promise<void> {
-    await Promise.all([...this.running].map((proc) => {
-      const exited = new Promise((r) => proc.once('exit', r));
-      proc.kill();
-      return Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
-    }));
+    await Promise.all(
+      [...this.running].map((proc) => {
+        const exited = new Promise((r) => proc.once("exit", r));
+        proc.kill();
+        return Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+      }),
+    );
   }
 
   private policy(dir: string, agent: string): string {
     const q = (p: string) => JSON.stringify(p);
     return [
-      '(version 1)',
-      '(allow default)',
+      "(version 1)",
+      "(allow default)",
       // It writes only to its own folder and to devices. An agent can have it
       // download a file of its choosing anywhere it may write.
-      '(deny file-write*)',
+      "(deny file-write*)",
       '(allow file-write* (regex #"^/dev/"))',
       // Nothing of the owner's, of the program's own records, of other agents',
       // or of other sessions' temporary files. Its home's own entry only
@@ -130,37 +162,45 @@ export class ProgramBrowser {
       ...userFolder(),
       // The folders on the way to those: a path is resolved through them. Their
       // metadata only, never what is in them.
-      ...ancestors([dir, agent]).map((d) => `(allow file-read-metadata (literal ${q(d)}))`),
+      ...ancestors([dir, agent]).map(
+        (d) => `(allow file-read-metadata (literal ${q(d)}))`,
+      ),
       // Never an agent's session files, which hold its token.
       '(deny file-read* file-write* (regex #"/\\.session(/|$)"))',
-      ...(this.web ? [] : [
-        '(deny network-outbound)',
-        '(allow network-outbound (remote ip "localhost:*"))',
-        // Chrome's own processes talk over Unix sockets.
-        '(allow network-outbound (remote unix-socket))',
-      ]),
-      '',
-    ].join('\n');
+      ...(this.web
+        ? []
+        : [
+            "(deny network-outbound)",
+            '(allow network-outbound (remote ip "localhost:*"))',
+            // Chrome's own processes talk over Unix sockets.
+            "(allow network-outbound (remote unix-socket))",
+          ]),
+      "",
+    ].join("\n");
   }
 }
 
 /** What Chrome needs of the user's own folder under /private/var/folders. */
 function userFolder(): string[] {
-  const temp = realpathSync(execFileSync('getconf', ['DARWIN_USER_TEMP_DIR'], { encoding: 'utf8' }).trim());
+  const temp = realpathSync(
+    execFileSync("getconf", ["DARWIN_USER_TEMP_DIR"], {
+      encoding: "utf8",
+    }).trim(),
+  );
   const user = dirname(temp);
   const q = (p: string) => JSON.stringify(p);
-  const re = (p: string) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = (p: string) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return [
-    `(allow file-read-metadata ${[...ancestorsOf(temp), temp, join(user, '0')].map((d) => `(literal ${q(d)})`).join(' ')})`,
+    `(allow file-read-metadata ${[...ancestorsOf(temp), temp, join(user, "0")].map((d) => `(literal ${q(d)})`).join(" ")})`,
     `(allow file-read* file-write* (regex #"^${re(temp)}/\\.?com\\.google\\.Chrome\\.[A-Za-z0-9]+(/|$)"))`,
-    `(allow file-read* (subpath ${q(join(user, '0', 'com.apple.LaunchServices.dv'))}))`,
+    `(allow file-read* (subpath ${q(join(user, "0", "com.apple.LaunchServices.dv"))}))`,
   ];
 }
 
 /** Every folder above `path`, root left out. */
 function ancestorsOf(path: string): string[] {
   const out: string[] = [];
-  for (let d = dirname(path); d !== '/'; d = dirname(d)) out.push(d);
+  for (let d = dirname(path); d !== "/"; d = dirname(d)) out.push(d);
   return out;
 }
 
@@ -169,8 +209,13 @@ export function ancestors(paths: string[]): string[] {
   const home = homedir();
   const out = new Set<string>();
   for (const p of paths) {
-    if (!p.startsWith(home + '/')) continue;
-    for (let d = dirname(p); d !== home && d.startsWith(home + '/'); d = dirname(d)) out.add(d);
+    if (!p.startsWith(home + "/")) continue;
+    for (
+      let d = dirname(p);
+      d !== home && d.startsWith(home + "/");
+      d = dirname(d)
+    )
+      out.add(d);
   }
   return [...out];
 }
@@ -178,8 +223,18 @@ export function ancestors(paths: string[]): string[] {
 /** Stops every process using a browser profile. */
 function stopUsing(profile: string): void {
   try {
-    for (const pid of execFileSync('pgrep', ['-f', '--', `--user-data-dir=${profile}`], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
-      try { process.kill(Number(pid)); } catch { /* gone already */ }
+    for (const pid of execFileSync(
+      "pgrep",
+      ["-f", "--", `--user-data-dir=${profile}`],
+      { encoding: "utf8" },
+    )
+      .split("\n")
+      .filter(Boolean)) {
+      try {
+        process.kill(Number(pid));
+      } catch {
+        /* gone already */
+      }
     }
   } catch {
     // pgrep exits 1 when nothing matches.

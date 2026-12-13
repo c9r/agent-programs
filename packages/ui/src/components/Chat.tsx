@@ -1,14 +1,32 @@
-import type { ComponentChildren } from 'preact';
-import { useContext } from 'preact/hooks';
-import { programLead } from '@ap/shared';
+import type { ComponentChildren } from "preact";
+import { useContext } from "preact/hooks";
+import { programLead } from "@ap/shared";
 import {
-  ClockContext, Cluster, ComposerNote, Conversation, IconButton, LinkButton, RichText, StatusDot, TurnBubble, TurnEvent,
-  TurnStatus, TurnText, TurnTime, ViewBar, formatTime,
-} from '../design/index.ts';
-import type { View } from '../lib/program.ts';
-import { ModelBadge, Provide } from './bits.tsx';
+  ClockContext,
+  Cluster,
+  ComposerNote,
+  Conversation,
+  IconButton,
+  LinkButton,
+  RichText,
+  StatusDot,
+  TurnBubble,
+  TurnEvent,
+  TurnStatus,
+  TurnText,
+  TurnTime,
+  ViewBar,
+  formatTime,
+} from "../design/index.ts";
+import type { View } from "../lib/program.ts";
+import { ModelBadge, Provide } from "./bits.tsx";
 
-type Turn = { ts: string; kind: 'brief' | 'owner' | 'lead' | 'goal'; text: string; via?: string };
+type Turn = {
+  ts: string;
+  kind: "brief" | "owner" | "lead" | "goal";
+  text: string;
+  via?: string;
+};
 
 /** A pause long enough that the conversation marks the time it resumed. */
 const GAP_MS = 20 * 60_000;
@@ -22,63 +40,160 @@ const GAP_MS = 20 * 60_000;
  * composer, an island, is set where `composer` goes; with no lead, a note
  * stands in its place.
  */
-export function Chat({ v, composer }: { v: View; composer?: ComponentChildren }) {
-  return <Provide v={v}><ChatBody v={v} composer={composer} /></Provide>;
+export function Chat({
+  v,
+  composer,
+}: {
+  v: View;
+  composer?: ComponentChildren;
+}) {
+  return (
+    <Provide v={v}>
+      <ChatBody v={v} composer={composer} />
+    </Provide>
+  );
 }
 
 function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
   const s = v.state;
   const clock = useContext(ClockContext);
   const lead = programLead(s);
-  const opening = v.events.find((e) => e.type === 'agent.spawned' && e.actor === 'owner' && lead && e.data.agent.id === lead.id);
-  const turns: Turn[] = !lead ? [] : [
-    ...(opening && opening.type === 'agent.spawned' ? [{ ts: opening.ts, kind: 'brief' as const, text: opening.data.agent.brief }] : []),
-    ...s.messages.filter((m) => (m.from === 'owner' && m.to.includes(lead.name)) || (m.from === lead.name && m.to.includes('owner')))
-      .map((m) => ({ ts: m.ts, kind: m.from === 'owner' ? 'owner' as const : 'lead' as const, text: m.text, ...(m.via ? { via: m.via } : {}) })),
-    ...v.events.filter((e) => e.type === 'goal.set' && e.actor === 'owner' && e.data.id === lead.id)
-      .map((e) => ({ ts: e.ts, kind: 'goal' as const, text: (e as Extract<typeof e, { type: 'goal.set' }>).data.condition })),
-  ].sort((a, b) => a.ts.localeCompare(b.ts));
-  const full = (ts: string) => new Date(ts).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
+  const opening = v.events.find(
+    (e) =>
+      e.type === "agent.spawned" &&
+      e.actor === "owner" &&
+      lead &&
+      e.data.agent.id === lead.id,
+  );
+  const turns: Turn[] = !lead
+    ? []
+    : [
+        ...(opening && opening.type === "agent.spawned"
+          ? [
+              {
+                ts: opening.ts,
+                kind: "brief" as const,
+                text: opening.data.agent.brief,
+              },
+            ]
+          : []),
+        ...s.messages
+          .filter(
+            (m) =>
+              (m.from === "owner" && m.to.includes(lead.name)) ||
+              (m.from === lead.name && m.to.includes("owner")),
+          )
+          .map((m) => ({
+            ts: m.ts,
+            kind: m.from === "owner" ? ("owner" as const) : ("lead" as const),
+            text: m.text,
+            ...(m.via ? { via: m.via } : {}),
+          })),
+        ...v.events
+          .filter(
+            (e) =>
+              e.type === "goal.set" &&
+              e.actor === "owner" &&
+              e.data.id === lead.id,
+          )
+          .map((e) => ({
+            ts: e.ts,
+            kind: "goal" as const,
+            text: (e as Extract<typeof e, { type: "goal.set" }>).data.condition,
+          })),
+      ].sort((a, b) => a.ts.localeCompare(b.ts));
+  const full = (ts: string) =>
+    new Date(ts).toLocaleString("en-US", {
+      dateStyle: "medium",
+      timeStyle: "medium",
+    });
 
   return (
     <div class="chat">
-      <ViewBar width="wide" title="Program lead"
-        context={lead && <Cluster inline gap="2"><StatusDot state={lead.state} />{lead.name} · {lead.state}<ModelBadge model={lead.model} /></Cluster>}>
-        {lead?.url && <LinkButton href={lead.url} size="sm" variant="ghost" external>Open in Remote Control</LinkButton>}
+      <ViewBar
+        width="wide"
+        title="Program lead"
+        context={
+          lead && (
+            <Cluster inline gap="2">
+              <StatusDot state={lead.state} />
+              {lead.name} · {lead.state}
+              <ModelBadge model={lead.model} />
+            </Cluster>
+          )
+        }
+      >
+        {lead?.url && (
+          <LinkButton href={lead.url} size="sm" variant="ghost" external>
+            Open in Remote Control
+          </LinkButton>
+        )}
       </ViewBar>
 
       <div class="chat__scroll" data-scroll-end>
         <Conversation variant="page" label="Conversation" class="chat__column">
           {turns.map((t, i) => {
             const prev = turns[i - 1];
-            const gap = t.kind !== 'goal' && (!prev || Date.parse(t.ts) - Date.parse(prev.ts) > GAP_MS || new Date(prev.ts).toDateString() !== new Date(t.ts).toDateString());
-            const at = { id: `turn-${t.kind}-${Date.parse(t.ts)}`, title: full(t.ts) };
+            const gap =
+              t.kind !== "goal" &&
+              (!prev ||
+                Date.parse(t.ts) - Date.parse(prev.ts) > GAP_MS ||
+                new Date(prev.ts).toDateString() !==
+                  new Date(t.ts).toDateString());
+            const at = {
+              id: `turn-${t.kind}-${Date.parse(t.ts)}`,
+              title: full(t.ts),
+            };
             return (
               <>
-                {gap && <TurnTime>{formatTime(t.ts, clock, 'clock')}</TurnTime>}
-                {t.kind === 'goal'
-                  ? <TurnEvent {...at} icon="goal" marker={<>You set its goal · {formatTime(t.ts, clock, 'clock')}</>}>{t.text}</TurnEvent>
-                  : t.kind === 'lead'
-                    ? <TurnText {...at}><RichText class="t-chat" text={t.text} /></TurnText>
-                    : (
-                      <TurnBubble {...at} note={t.via && <>Via {t.via}</>}>
-                        {t.kind === 'brief' && <p class="t-label">Brief</p>}
-                        <RichText class="t-chat" text={t.text} />
-                      </TurnBubble>
-                    )}
+                {gap && <TurnTime>{formatTime(t.ts, clock, "clock")}</TurnTime>}
+                {t.kind === "goal" ? (
+                  <TurnEvent
+                    {...at}
+                    icon="goal"
+                    marker={
+                      <>You set its goal · {formatTime(t.ts, clock, "clock")}</>
+                    }
+                  >
+                    {t.text}
+                  </TurnEvent>
+                ) : t.kind === "lead" ? (
+                  <TurnText {...at}>
+                    <RichText class="t-chat" text={t.text} />
+                  </TurnText>
+                ) : (
+                  <TurnBubble {...at} note={t.via && <>Via {t.via}</>}>
+                    {t.kind === "brief" && <p class="t-label">Brief</p>}
+                    <RichText class="t-chat" text={t.text} />
+                  </TurnBubble>
+                )}
               </>
             );
           })}
-          {lead?.state === 'working' && (
-            <TurnStatus><StatusDot state="working" /><span class="t-small shimmer">{lead.name} is working</span></TurnStatus>
+          {lead?.state === "working" && (
+            <TurnStatus>
+              <StatusDot state="working" />
+              <span class="t-small shimmer">{lead.name} is working</span>
+            </TurnStatus>
           )}
           {lead && !turns.length && <li class="t-meta">Nothing said yet.</li>}
         </Conversation>
 
         <footer class="chat__foot">
           <div class="chat__column">
-            <IconButton class="chat__latest" variant="float" icon="down" label="Latest" />
-            {lead ? composer : <ComposerNote icon="lead" title="No program lead yet">Start it from Home; then you can talk to it here.</ComposerNote>}
+            <IconButton
+              class="chat__latest"
+              variant="float"
+              icon="down"
+              label="Latest"
+            />
+            {lead ? (
+              composer
+            ) : (
+              <ComposerNote icon="lead" title="No program lead yet">
+                Start it from Home; then you can talk to it here.
+              </ComposerNote>
+            )}
           </div>
         </footer>
       </div>

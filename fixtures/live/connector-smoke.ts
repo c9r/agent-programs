@@ -10,17 +10,18 @@
 // tools it defers behind ToolSearch, not from what the model says.
 //
 //   node fixtures/live/connector-smoke.ts
-import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { startDaemon, type Reach } from '../../packages/daemon/src/index.ts';
-import { agentByName, type Agent } from '../../packages/shared/src/index.ts';
-import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { startDaemon, type Reach } from "../../packages/daemon/src/index.ts";
+import { agentByName, type Agent } from "../../packages/shared/src/index.ts";
+import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const until = async (fn: () => boolean, ms: number) => {
   const end = Date.now() + ms;
-  while (Date.now() < end && !fn()) await new Promise((r) => setTimeout(r, 1000));
+  while (Date.now() < end && !fn())
+    await new Promise((r) => setTimeout(r, 1000));
   return fn();
 };
 
@@ -35,17 +36,35 @@ interface Seen {
 
 /** What a session's transcript shows it had and did. */
 function seen(a: Agent, reported: string | null): Seen {
-  const file = globSync(join(homedir(), '.claude', 'projects', '*', `${a.sessionId}.jsonl`))[0];
-  const entries = file ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const file = globSync(
+    join(homedir(), ".claude", "projects", "*", `${a.sessionId}.jsonl`),
+  )[0];
+  const entries = file
+    ? readFileSync(file, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+    : [];
   const tools = new Set<string>();
   let callId: string | null = null;
-  let sceneGuide: Seen['sceneGuide'] = null;
+  let sceneGuide: Seen["sceneGuide"] = null;
   for (const e of entries) {
-    for (const n of e.attachment?.type === 'deferred_tools_delta' ? e.attachment.addedNames ?? [] : []) if (n.startsWith('mcp__')) tools.add(n);
-    for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
-      if (c.type === 'tool_use' && c.name === 'mcp__claude_ai_VizMode__scene_guide') callId = c.id;
-      if (c.type === 'tool_result' && c.tool_use_id === callId && callId) {
-        const text = Array.isArray(c.content) ? c.content.map((p: { text?: string }) => p.text ?? '').join('') : String(c.content);
+    for (const n of e.attachment?.type === "deferred_tools_delta"
+      ? (e.attachment.addedNames ?? [])
+      : [])
+      if (n.startsWith("mcp__")) tools.add(n);
+    for (const c of Array.isArray(e.message?.content)
+      ? e.message.content
+      : []) {
+      if (
+        c.type === "tool_use" &&
+        c.name === "mcp__claude_ai_VizMode__scene_guide"
+      )
+        callId = c.id;
+      if (c.type === "tool_result" && c.tool_use_id === callId && callId) {
+        const text = Array.isArray(c.content)
+          ? c.content.map((p: { text?: string }) => p.text ?? "").join("")
+          : String(c.content);
         sceneGuide = { error: !!c.is_error, text: text.slice(0, 160) };
       }
     }
@@ -53,51 +72,112 @@ function seen(a: Agent, reported: string | null): Seen {
   return { agent: a.name, mcpTools: [...tools].sort(), sceneGuide, reported };
 }
 
-async function run(label: string, reach: Reach, task: string): Promise<{ root: string; seen: Seen[] }> {
-  const root = join(homedir(), '.agent-programs', 'runs', `connector-smoke-${stamp}-${label}`);
+async function run(
+  label: string,
+  reach: Reach,
+  task: string,
+): Promise<{ root: string; seen: Seen[] }> {
+  const root = join(
+    homedir(),
+    ".agent-programs",
+    "runs",
+    `connector-smoke-${stamp}-${label}`,
+  );
   mkdirSync(root, { recursive: true });
   createFixture(root);
   const d = await startDaemon({ root, reach, remoteControl: false });
   const { daemon } = d;
   daemon.createProgram(FIXTURE_SETTINGS);
-  const toOwner = (name: string) => daemon.state.messages.find((m) => m.from === name && m.to.includes('owner'))?.text ?? null;
-  const brief = (name: string) => `This is a smoke test of your session, ${name}. ${task} Send the owner one message with what you found, then end your turn and wait.`;
+  const toOwner = (name: string) =>
+    daemon.state.messages.find((m) => m.from === name && m.to.includes("owner"))
+      ?.text ?? null;
+  const brief = (name: string) =>
+    `This is a smoke test of your session, ${name}. ${task} Send the owner one message with what you found, then end your turn and wait.`;
   try {
-    const lead = await daemon.startLead({ name: 'lead', model: 'haiku', brief: brief('lead'), goal: 'You have sent the owner the message your brief asks for.' });
-    await until(() => toOwner('lead') !== null, 240_000);
-    console.log(label, await daemon.spawn(lead.id, { name: 'w1', brief: brief('w1'), goal: 'You have sent the owner the message your brief asks for.', model: 'haiku', budget: 1 }));
-    await until(() => toOwner('w1') !== null, 240_000);
+    const lead = await daemon.startLead({
+      name: "lead",
+      model: "haiku",
+      brief: brief("lead"),
+      goal: "You have sent the owner the message your brief asks for.",
+    });
+    await until(() => toOwner("lead") !== null, 240_000);
+    console.log(
+      label,
+      await daemon.spawn(lead.id, {
+        name: "w1",
+        brief: brief("w1"),
+        goal: "You have sent the owner the message your brief asks for.",
+        model: "haiku",
+        budget: 1,
+      }),
+    );
+    await until(() => toOwner("w1") !== null, 240_000);
     // Let the last turns end, so the transcripts are whole.
     await new Promise((r) => setTimeout(r, 10_000));
-    const out = ['lead', 'w1'].map((n) => seen(agentByName(daemon.state, n)!, toOwner(n)));
-    writeFileSync(join(root, 'events.jsonl'), daemon.store.events().map((e) => JSON.stringify(e)).join('\n') + '\n');
+    const out = ["lead", "w1"].map((n) =>
+      seen(agentByName(daemon.state, n)!, toOwner(n)),
+    );
+    writeFileSync(
+      join(root, "events.jsonl"),
+      daemon.store
+        .events()
+        .map((e) => JSON.stringify(e))
+        .join("\n") + "\n",
+    );
     return { root, seen: out };
   } finally {
-    await daemon.stopAll('connector smoke finished');
+    await daemon.stopAll("connector smoke finished");
     await d.close();
   }
 }
 
-const on = await run('vizmode', { connectors: ['VizMode'] },
-  'Use ToolSearch to find the tools whose names start with mcp__claude_ai, and call mcp__claude_ai_VizMode__scene_guide with no arguments. In your message, list those tool names and quote the first sentence scene_guide returned.');
-const off = await run('none', {},
-  'Use ToolSearch to look for VizMode, scene_guide and any claude.ai connector tools. In your message, list every MCP tool you have whose name does not start with mcp__program, or say there are none.');
+const on = await run(
+  "vizmode",
+  { connectors: ["VizMode"] },
+  "Use ToolSearch to find the tools whose names start with mcp__claude_ai, and call mcp__claude_ai_VizMode__scene_guide with no arguments. In your message, list those tool names and quote the first sentence scene_guide returned.",
+);
+const off = await run(
+  "none",
+  {},
+  "Use ToolSearch to look for VizMode, scene_guide and any claude.ai connector tools. In your message, list every MCP tool you have whose name does not start with mcp__program, or say there are none.",
+);
 
-const viz = (s: Seen) => s.mcpTools.filter((t) => t.startsWith('mcp__claude_ai_VizMode__'));
-const otherConnectors = (s: Seen) => s.mcpTools.filter((t) => t.startsWith('mcp__claude_ai_') && !t.startsWith('mcp__claude_ai_VizMode__'));
+const viz = (s: Seen) =>
+  s.mcpTools.filter((t) => t.startsWith("mcp__claude_ai_VizMode__"));
+const otherConnectors = (s: Seen) =>
+  s.mcpTools.filter(
+    (t) =>
+      t.startsWith("mcp__claude_ai_") &&
+      !t.startsWith("mcp__claude_ai_VizMode__"),
+  );
 const summary = {
-  vizmode: on.seen.map((s) => ({ ...s, vizTools: viz(s).length, otherConnectorTools: otherConnectors(s) })),
-  none: off.seen.map((s) => ({ ...s, claudeAiTools: s.mcpTools.filter((t) => t.startsWith('mcp__claude_ai')) })),
+  vizmode: on.seen.map((s) => ({
+    ...s,
+    vizTools: viz(s).length,
+    otherConnectorTools: otherConnectors(s),
+  })),
+  none: off.seen.map((s) => ({
+    ...s,
+    claudeAiTools: s.mcpTools.filter((t) => t.startsWith("mcp__claude_ai")),
+  })),
   pass: {
     // The list is the session's MCP tools: the program's own are in it.
-    everySessionListsProgramTools: [...on.seen, ...off.seen].every((s) => s.mcpTools.some((t) => t.startsWith('mcp__program__'))),
+    everySessionListsProgramTools: [...on.seen, ...off.seen].every((s) =>
+      s.mcpTools.some((t) => t.startsWith("mcp__program__")),
+    ),
     vizmodeSessionsHaveVizMode: on.seen.every((s) => viz(s).length > 0),
-    vizmodeSessionsHaveNoOtherConnector: on.seen.every((s) => otherConnectors(s).length === 0),
-    vizmodeSessionsCalledSceneGuide: on.seen.every((s) => s.sceneGuide !== null && !s.sceneGuide.error),
-    plainSessionsHaveNoClaudeAiTool: off.seen.every((s) => !s.mcpTools.some((t) => t.startsWith('mcp__claude_ai'))),
+    vizmodeSessionsHaveNoOtherConnector: on.seen.every(
+      (s) => otherConnectors(s).length === 0,
+    ),
+    vizmodeSessionsCalledSceneGuide: on.seen.every(
+      (s) => s.sceneGuide !== null && !s.sceneGuide.error,
+    ),
+    plainSessionsHaveNoClaudeAiTool: off.seen.every(
+      (s) => !s.mcpTools.some((t) => t.startsWith("mcp__claude_ai")),
+    ),
   },
   roots: [on.root, off.root],
 };
 console.log(JSON.stringify(summary, null, 2));
-writeFileSync(join(on.root, 'summary.json'), JSON.stringify(summary, null, 2));
+writeFileSync(join(on.root, "summary.json"), JSON.stringify(summary, null, 2));
 process.exit(0);

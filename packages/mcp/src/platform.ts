@@ -1,4 +1,4 @@
-import type { AgentId, Backend, InboxItem, Usage } from '@ap/shared';
+import type { AgentId, Backend, InboxItem, Usage } from "@ap/shared";
 
 /** What the platform tells an agent about itself and its place in the org chart. */
 export interface WhoAmI {
@@ -9,7 +9,12 @@ export interface WhoAmI {
   goal: string | null;
   model: string;
   budget: { total: number; spent: number; delegated: number; headroom: number };
-  reports: Array<{ name: string; role: string; state: string; project: string | null }>;
+  reports: Array<{
+    name: string;
+    role: string;
+    state: string;
+    project: string | null;
+  }>;
 }
 
 export interface SpawnArgs {
@@ -50,9 +55,17 @@ export interface Platform {
   resume(caller: AgentId, name: string, amount?: number): Promise<string>;
   retire(caller: AgentId, name: string, successor?: string): Promise<string>;
   send(caller: AgentId, to: string[], text: string): string;
-  project(caller: AgentId, name: string, budget: number, purpose: string): string;
+  project(
+    caller: AgentId,
+    name: string,
+    budget: number,
+    purpose: string,
+  ): string;
   inbox(caller: AgentId): InboxReply;
   ack(caller: AgentId, items: string[]): void;
   guide(caller: AgentId): string;
-  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void;
+  meter(
+    caller: AgentId,
+    report: { usage?: Usage; state?: "working" | "idle" },
+  ): void;
 }

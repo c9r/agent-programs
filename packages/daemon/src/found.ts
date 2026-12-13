@@ -1,28 +1,49 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { git, type Workspace } from './workspace.ts';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { git, type Workspace } from "./workspace.ts";
 
 /**
  * The template every program repository starts as a copy of: what earlier
  * programs learned, its roles among it. In this repository for now; a
  * platform would keep it as a repository of its own.
  */
-export const TEMPLATE = new URL('../../../template/', import.meta.url).pathname;
+export const TEMPLATE = new URL("../../../template/", import.meta.url).pathname;
 /** What the platform installs in every program repository, over the template. */
-const INSTALL = new URL('../install/', import.meta.url).pathname;
-const MOD = new URL('../../mcp/program-mod', import.meta.url).pathname;
+const INSTALL = new URL("../install/", import.meta.url).pathname;
+const MOD = new URL("../../mcp/program-mod", import.meta.url).pathname;
 
 /** Creates the bare repository `bare` with one commit on `main`, of what `files` writes into an empty folder. */
-export function createRepository(bare: string, files: (dir: string) => void, message: string): void {
-  git(dirname(bare), 'init', '--quiet', '--bare', '--initial-branch=main', bare);
-  const work = mkdtempSync(join(tmpdir(), 'ap-seed-'));
+export function createRepository(
+  bare: string,
+  files: (dir: string) => void,
+  message: string,
+): void {
+  git(
+    dirname(bare),
+    "init",
+    "--quiet",
+    "--bare",
+    "--initial-branch=main",
+    bare,
+  );
+  const work = mkdtempSync(join(tmpdir(), "ap-seed-"));
   try {
-    git(work, 'init', '--quiet', '--initial-branch=main');
+    git(work, "init", "--quiet", "--initial-branch=main");
     files(work);
-    git(work, 'add', '-A');
-    git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', message);
-    git(work, 'push', '--quiet', bare, 'main');
+    git(work, "add", "-A");
+    git(
+      work,
+      "-c",
+      "user.name=platform",
+      "-c",
+      "user.email=platform@agents.invalid",
+      "commit",
+      "--quiet",
+      "-m",
+      message,
+    );
+    git(work, "push", "--quiet", bare, "main");
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -37,12 +58,25 @@ export function createRepository(bare: string, files: (dir: string) => void, mes
  * clone. `own` writes any files of the program's own over the template's,
  * such as notes the owner hands the program at its start.
  */
-export function foundProgram(ws: Workspace, charter: string, own?: (dir: string) => void): void {
-  createRepository(join(ws.repos, 'program.git'), (dir) => {
-    cpSync(TEMPLATE, dir, { recursive: true });
-    writeFileSync(join(dir, 'CHARTER.md'), charter);
-    own?.(dir);
-    cpSync(INSTALL, dir, { recursive: true });
-    cpSync(MOD, join(dir, 'plugins', 'program-mod'), { recursive: true, filter: (src) => !src.includes('/.claude-plugin/types') && !src.endsWith('/tsconfig.json') });
-  }, 'program: founded from the template');
+export function foundProgram(
+  ws: Workspace,
+  charter: string,
+  own?: (dir: string) => void,
+): void {
+  createRepository(
+    join(ws.repos, "program.git"),
+    (dir) => {
+      cpSync(TEMPLATE, dir, { recursive: true });
+      writeFileSync(join(dir, "CHARTER.md"), charter);
+      own?.(dir);
+      cpSync(INSTALL, dir, { recursive: true });
+      cpSync(MOD, join(dir, "plugins", "program-mod"), {
+        recursive: true,
+        filter: (src) =>
+          !src.includes("/.claude-plugin/types") &&
+          !src.endsWith("/tsconfig.json"),
+      });
+    },
+    "program: founded from the template",
+  );
 }

@@ -3,24 +3,62 @@
    has handed its reports as a lighter reserve; its label and value over it.
    The bar alone sits under a figure. */
 @layer components {
-  .meter { display: flex; flex-direction: column; gap: var(--space-1-5); }
-  .meter__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); }
-  .meter__label { color: var(--color-text-secondary); }
-  .meter__value { color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .meter__value .t-meta { font-size: inherit; }
+  .meter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+  }
+  .meter__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .meter__label {
+    color: var(--color-text-secondary);
+  }
+  .meter__value {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .meter__value .t-meta {
+    font-size: inherit;
+  }
   .meter__track {
-    display: flex; overflow: hidden;
+    display: flex;
+    overflow: hidden;
     block-size: var(--size-meter);
     border-radius: var(--radius-full);
     background: var(--color-meter-track);
   }
-  .meter__fill, .meter__reserve { flex: none; block-size: 100%; inline-size: calc(var(--share) * 1%); }
-  .meter__fill { background: var(--color-meter-fill); }
-  .meter__reserve { background: var(--color-meter-reserve); }
+  .meter__fill,
+  .meter__reserve {
+    flex: none;
+    block-size: 100%;
+    inline-size: calc(var(--share) * 1%);
+  }
+  .meter__fill {
+    background: var(--color-meter-fill);
+  }
+  .meter__reserve {
+    background: var(--color-meter-reserve);
+  }
 
   /* ---- Key: what a drawing's marks mean, a mark beside each ---- */
-  .key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-tertiary); }
-  .key__item { display: inline-flex; align-items: baseline; gap: var(--space-1-5); }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    color: var(--color-text-tertiary);
+  }
+  .key__item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+  }
 
   /* ---- Figures: a strip of labeled values ----
      The figures that say how something is doing, at the interface's own
@@ -28,36 +66,87 @@
      each at its natural width, divided by hairlines. Where a row can't hold
      them they wrap to three, then two, a row. */
   .figures {
-    display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: start;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    justify-content: start;
     border-block-end: var(--border-width) solid var(--color-border);
     padding-block-end: var(--space-4);
   }
   .figure {
-    display: flex; flex-direction: column; gap: var(--space-0-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
     padding-inline: var(--space-5);
     min-inline-size: 0;
   }
-  .figure + .figure { border-inline-start: var(--border-width) solid var(--color-border); }
-  .figure:first-child { padding-inline-start: 0; }
-  .figure--wide { min-inline-size: var(--size-figure-min); }
-  .figure__label { font-size: var(--text-sm); color: var(--color-text-tertiary); }
-  .figure__value {
-    display: flex; align-items: baseline; gap: var(--space-1-5);
-    font-size: var(--text-xl); font-weight: var(--weight-medium);
-    line-height: var(--leading-snug); font-variant-numeric: tabular-nums;
+  .figure + .figure {
+    border-inline-start: var(--border-width) solid var(--color-border);
   }
-  .figure__of { font-size: var(--text-md); font-weight: var(--weight-normal); color: var(--color-text-tertiary); }
-  .figure__sub { font-size: var(--text-sm); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .figure__meter { margin-block: var(--space-1) var(--space-0-5); }
+  .figure:first-child {
+    padding-inline-start: 0;
+  }
+  .figure--wide {
+    min-inline-size: var(--size-figure-min);
+  }
+  .figure__label {
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  .figure__value {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-snug);
+    font-variant-numeric: tabular-nums;
+  }
+  .figure__of {
+    font-size: var(--text-md);
+    font-weight: var(--weight-normal);
+    color: var(--color-text-tertiary);
+  }
+  .figure__sub {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .figure__meter {
+    margin-block: var(--space-1) var(--space-0-5);
+  }
   @container (inline-size < 1100px) {
-    .figures { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; row-gap: var(--space-4); }
-    .figure:nth-child(3n + 1) { border-inline-start: 0; padding-inline-start: 0; }
-    .figure--wide { min-inline-size: 0; }
-    .figure__value { flex-wrap: wrap; row-gap: 0; }
+    .figures {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      justify-content: stretch;
+      row-gap: var(--space-4);
+    }
+    .figure:nth-child(3n + 1) {
+      border-inline-start: 0;
+      padding-inline-start: 0;
+    }
+    .figure--wide {
+      min-inline-size: 0;
+    }
+    .figure__value {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
   }
   @container (inline-size < 600px) {
-    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .figure:nth-child(3n + 1) { border-inline-start: var(--border-width) solid var(--color-border); padding-inline-start: var(--space-5); }
-    .figure:nth-child(2n + 1) { border-inline-start: 0; padding-inline-start: 0; }
+    .figures {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .figure:nth-child(3n + 1) {
+      border-inline-start: var(--border-width) solid var(--color-border);
+      padding-inline-start: var(--space-5);
+    }
+    .figure:nth-child(2n + 1) {
+      border-inline-start: 0;
+      padding-inline-start: 0;
+    }
   }
 }

@@ -1,15 +1,17 @@
-import { createContext } from 'preact';
-import { useContext } from 'preact/hooks';
+import { createContext } from "preact";
+import { useContext } from "preact/hooks";
 
 /**
  * Now, as the page reads it, ticking so that "4m ago" stays true.
  */
-export interface Clock { now: number }
+export interface Clock {
+  now: number;
+}
 export const ClockContext = createContext<Clock>({ now: Date.now() });
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-export type TimeStyle = 'relative' | 'clock' | 'clock-seconds' | 'time';
+export type TimeStyle = "relative" | "clock" | "clock-seconds" | "time";
 
 /**
  * relative: "4m ago" within the day, else the clock. clock: "11:52 PM", with the
@@ -19,15 +21,19 @@ export type TimeStyle = 'relative' | 'clock' | 'clock-seconds' | 'time';
 export function formatTime(ts: string, clock: Clock, style: TimeStyle): string {
   const t = new Date(ts);
   const ref = new Date(clock.now);
-  if (style === 'relative') {
+  if (style === "relative") {
     const s = Math.max(0, Math.round((clock.now - t.getTime()) / 1000));
-    if (s < 45) return 'just now';
+    if (s < 45) return "just now";
     if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m ago`;
     if (s < 86400 && sameDay(t, ref)) return `${Math.round(s / 3600)}h ago`;
   }
-  const time = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: style === 'clock-seconds' ? '2-digit' : undefined });
-  if (style === 'time' || sameDay(t, ref)) return time;
-  return `${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
+  const time = t.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: style === "clock-seconds" ? "2-digit" : undefined,
+  });
+  if (style === "time" || sameDay(t, ref)) return time;
+  return `${t.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /**
@@ -37,16 +43,33 @@ export function formatTime(ts: string, clock: Clock, style: TimeStyle): string {
 export function dayLabel(ts: string, clock: Clock): string {
   const t = new Date(ts);
   const ref = new Date(clock.now);
-  if (sameDay(t, ref)) return 'Today';
-  if (sameDay(t, new Date(clock.now - 86_400_000))) return 'Yesterday';
-  return t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (sameDay(t, ref)) return "Today";
+  if (sameDay(t, new Date(clock.now - 86_400_000))) return "Yesterday";
+  return t.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 /**
  * A moment, as the owner reads it here; the full date and time is its tooltip.
  */
-export function Time({ ts, format = 'relative' }: { ts: string; format?: TimeStyle }) {
+export function Time({
+  ts,
+  format = "relative",
+}: {
+  ts: string;
+  format?: TimeStyle;
+}) {
   const clock = useContext(ClockContext);
-  const full = new Date(ts).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
-  return <time class="time" dateTime={ts} title={full}>{formatTime(ts, clock, format)}</time>;
+  const full = new Date(ts).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
+  return (
+    <time class="time" dateTime={ts} title={full}>
+      {formatTime(ts, clock, format)}
+    </time>
+  );
 }

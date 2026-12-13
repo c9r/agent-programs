@@ -1,4 +1,4 @@
-import type { Agent, AgentId, AgentState } from '@ap/shared';
+import type { Agent, AgentId, AgentState } from "@ap/shared";
 
 export interface SessionSpec {
   agent: Agent;

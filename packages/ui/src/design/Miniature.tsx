@@ -5,8 +5,14 @@
  * gives. `system` is the light one with the dark one over it, cut on a
  * diagonal: the device decides.
  */
-export function Miniature({ scheme }: { scheme: 'light' | 'dark' | 'system' }) {
-  if (scheme === 'system') return <span class="mini-split"><Miniature scheme="light" /><Miniature scheme="dark" /></span>;
+export function Miniature({ scheme }: { scheme: "light" | "dark" | "system" }) {
+  if (scheme === "system")
+    return (
+      <span class="mini-split">
+        <Miniature scheme="light" />
+        <Miniature scheme="dark" />
+      </span>
+    );
   return (
     <span class={`mini mini--${scheme}`}>
       <span class="mini__side">

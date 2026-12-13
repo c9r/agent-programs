@@ -16,7 +16,7 @@
 type Api = any;
 
 interface Item {
-  kind: 'message' | 'goal';
+  kind: "message" | "goal";
   id: string;
   from: string;
   text?: string;
@@ -25,10 +25,12 @@ interface Item {
 }
 
 const POLL_MS = 3000;
-const SERVER = 'program';
+const SERVER = "program";
 /** How often items the session dropped are offered again while no turn ends. */
 const RETRY_MS = 15_000;
-const HIDDEN = ['inbox', 'ack', 'guide', 'meter'].map((t) => `mcp__${SERVER}__${t}`);
+const HIDDEN = ["inbox", "ack", "guide", "meter"].map(
+  (t) => `mcp__${SERVER}__${t}`,
+);
 
 let polling = false;
 /** The inbox read in flight, which every caller meanwhile shares. */
@@ -46,15 +48,22 @@ let goal: string | null = null;
 
 function decode(result: any): any {
   const text = result?.content?.[0]?.text;
-  return typeof text === 'string' ? JSON.parse(text) : null;
+  return typeof text === "string" ? JSON.parse(text) : null;
 }
 
-async function call($: Api, tool: string, args: Record<string, unknown> = {}): Promise<any> {
+async function call(
+  $: Api,
+  tool: string,
+  args: Record<string, unknown> = {},
+): Promise<any> {
   return decode(await $.mcp.call(SERVER, tool, args));
 }
 
 function framed(item: Item): string {
-  const text = item.kind === 'goal' ? `Your goal is now: ${item.condition ?? ''}` : item.text ?? '';
+  const text =
+    item.kind === "goal"
+      ? `Your goal is now: ${item.condition ?? ""}`
+      : (item.text ?? "");
   return `Message from ${item.from}:\n\n${text}`;
 }
 
@@ -67,7 +76,9 @@ function framed(item: Item): string {
 async function deliver($: Api, item: Item): Promise<void> {
   // The owner's words read bare, as typed; anything else is framed as a
   // message from its sender.
-  const args = item.asUser ? { text: item.text ?? '', asUser: true, wait: false } : { text: framed(item), wait: false };
+  const args = item.asUser
+    ? { text: item.text ?? "", asUser: true, wait: false }
+    : { text: framed(item), wait: false };
   let dropped = false;
   try {
     dropped = Boolean((await $.prompt.submit(args))?.drop);
@@ -79,7 +90,7 @@ async function deliver($: Api, item: Item): Promise<void> {
     return;
   }
   try {
-    await call($, 'ack', { items: [item.id] });
+    await call($, "ack", { items: [item.id] });
   } catch {
     // Unacknowledged, the item comes back to the next session, not to this one.
   }
@@ -88,12 +99,12 @@ async function deliver($: Api, item: Item): Promise<void> {
 function poll($: Api): Promise<void> {
   reading ??= (async () => {
     try {
-      const reply = await call($, 'inbox');
+      const reply = await call($, "inbox");
       if (!reply) return;
       exhausted = Boolean(reply.exhausted);
       goal = reply.goal ?? null;
       for (const item of reply.items as Item[]) {
-        if (item.kind === 'goal' && !begun) pending.push(item);
+        if (item.kind === "goal" && !begun) pending.push(item);
         else void deliver($, item);
       }
       if (pending.length && Date.now() - lastRetry > RETRY_MS) flush($);
@@ -114,7 +125,7 @@ function flush($: Api): void {
 
 async function meter($: Api, report: Record<string, unknown>): Promise<void> {
   try {
-    await call($, 'meter', report);
+    await call($, "meter", report);
   } catch {
     // Metering is best effort; the plan's usage windows still bound the
     // session.
@@ -130,16 +141,16 @@ async function meter($: Api, report: Record<string, unknown>): Promise<void> {
  */
 async function loadGuide($: Api): Promise<void> {
   try {
-    const result = await $.mcp.call(SERVER, 'guide', {});
+    const result = await $.mcp.call(SERVER, "guide", {});
     const text = result?.content?.[0]?.text;
-    if (typeof text === 'string' && !result.isError) guide = text;
+    if (typeof text === "string" && !result.isError) guide = text;
   } catch {
     // Not connected yet; prompt.compose asks again.
   }
 }
 
 export function register(on: any): void {
-  on('session.start', async ($: Api, e: any, next: any) => {
+  on("session.start", async ($: Api, e: any, next: any) => {
     if (!polling) {
       polling = true;
       $.clock.every(POLL_MS, () => poll($));
@@ -155,27 +166,34 @@ export function register(on: any): void {
     return next(e);
   });
 
-  on('turn.start', async ($: Api, e: any, next: any) => {
+  on("turn.start", async ($: Api, e: any, next: any) => {
     if (e.agentId === undefined) {
       begun = true;
-      void meter($, { state: 'working' });
+      void meter($, { state: "working" });
     }
     return next(e);
   });
 
-  on('turn.complete', async ($: Api, e: any, next: any) => {
+  on("turn.complete", async ($: Api, e: any, next: any) => {
     if (e.agentId === undefined) {
-      void meter($, { state: 'idle' });
+      void meter($, { state: "idle" });
       flush($);
     }
     return next(e);
   });
 
-  on('turn.step', async function* ($: Api, e: any, next: any) {
+  on("turn.step", async function* ($: Api, e: any, next: any) {
     if (exhausted) {
       // Answer in the model's place: the budget is spent, and the platform
       // stops the session.
-      return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null };
+      return {
+        turnId: e.turnId,
+        index: e.index,
+        answer: "",
+        toolUses: [],
+        stopReason: "end_turn",
+        usage: null,
+      };
     }
     const result = yield* next(e);
     if (result?.usage) {
@@ -187,8 +205,12 @@ export function register(on: any): void {
           output_tokens: u.output_tokens ?? 0,
           cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
           cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
-          ...(u.ephemeral_5m_input_tokens !== undefined ? { ephemeral_5m_input_tokens: u.ephemeral_5m_input_tokens } : {}),
-          ...(u.ephemeral_1h_input_tokens !== undefined ? { ephemeral_1h_input_tokens: u.ephemeral_1h_input_tokens } : {}),
+          ...(u.ephemeral_5m_input_tokens !== undefined
+            ? { ephemeral_5m_input_tokens: u.ephemeral_5m_input_tokens }
+            : {}),
+          ...(u.ephemeral_1h_input_tokens !== undefined
+            ? { ephemeral_1h_input_tokens: u.ephemeral_1h_input_tokens }
+            : {}),
         },
       });
     }
@@ -196,21 +218,35 @@ export function register(on: any): void {
   });
 
   // The mod's own tools are for the mod, not for Claude.
-  on('tool.offer', { tool: HIDDEN }, async () => ({ isOffered: false }));
+  on("tool.offer", { tool: HIDDEN }, async () => ({ isOffered: false }));
 
   // The goal stands in the context a conversation opens with, and again after
   // each compaction, so the agent never loses it; a change arrives as a message.
-  on('prompt.context', async ($: Api, e: any, next: any) => {
+  on("prompt.context", async ($: Api, e: any, next: any) => {
     const context = await next(e);
     if (goal === null) await poll($);
     if (!goal) return context;
-    return { ...context, blocks: [...context.blocks, { name: 'program-mod:goal', text: `Your goal in the program, as it stands: ${goal}` }] };
+    return {
+      ...context,
+      blocks: [
+        ...context.blocks,
+        {
+          name: "program-mod:goal",
+          text: `Your goal in the program, as it stands: ${goal}`,
+        },
+      ],
+    };
   });
 
-  on('prompt.compose', async ($: Api, e: any, next: any) => {
+  on("prompt.compose", async ($: Api, e: any, next: any) => {
     const composed = await next(e);
     await loadGuide($);
     if (!guide) return composed;
-    return { sections: [...composed.sections, { id: 'program-mod:role-guide', text: guide, scope: 'session' }] };
+    return {
+      sections: [
+        ...composed.sections,
+        { id: "program-mod:role-guide", text: guide, scope: "session" },
+      ],
+    };
   });
 }

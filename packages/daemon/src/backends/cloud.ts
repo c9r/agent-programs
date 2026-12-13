@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import type { Agent } from '@ap/shared';
-import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import type { Workspace } from '../workspace.ts';
-import { ensureTrusted, scrubbed } from './lead.ts';
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import type { Agent } from "@ap/shared";
+import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import type { Workspace } from "../workspace.ts";
+import { ensureTrusted, scrubbed } from "./lead.ts";
 
 const run = promisify(execFile);
 
@@ -53,14 +53,28 @@ export class CloudBackend implements SessionBackend {
       }
       expect -timeout 10 eof
     `;
-    const out = await run('expect', ['-c', script], { env: { ...env, AP_BRIEF: agent.brief }, maxBuffer: 4 << 20 })
-      .then((r) => r.stdout, (err) => String(err.stdout ?? err.message));
+    const out = await run("expect", ["-c", script], {
+      env: { ...env, AP_BRIEF: agent.brief },
+      maxBuffer: 4 << 20,
+    }).then(
+      (r) => r.stdout,
+      (err) => String(err.stdout ?? err.message),
+    );
     const sessionId = out.match(/AP_SESSION=(session_[A-Za-z0-9]+)/)?.[1];
     if (!sessionId) {
-      const why = out.match(/AP_ERROR=(.*)/)?.[1]?.replace(/\x1b\[[0-9;?<>=]*[a-zA-Z]/g, '').trim();
-      throw new Error(`claude --cloud did not create a session${why ? `: ${why}` : ''}`);
+      const why = out
+        .match(/AP_ERROR=(.*)/)?.[1]
+        ?.replace(/\x1b\[[0-9;?<>=]*[a-zA-Z]/g, "")
+        .trim();
+      throw new Error(
+        `claude --cloud did not create a session${why ? `: ${why}` : ""}`,
+      );
     }
-    this.reporter.session(agent.id, sessionId, `https://claude.ai/code/${sessionId}`);
+    this.reporter.session(
+      agent.id,
+      sessionId,
+      `https://claude.ai/code/${sessionId}`,
+    );
   }
 
   async stop(_agent: Agent): Promise<void> {

@@ -1,15 +1,28 @@
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import type { Agent } from '@ap/shared';
-import { connectorRule, connectorServer, type ConnectorConfig } from './connectors.ts';
-import type { Heads } from './reclaim.ts';
-import { ROLE_NAME, frontMatter } from './roles.ts';
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { Agent } from "@ap/shared";
+import {
+  connectorRule,
+  connectorServer,
+  type ConnectorConfig,
+} from "./connectors.ts";
+import type { Heads } from "./reclaim.ts";
+import { ROLE_NAME, frontMatter } from "./roles.ts";
 
 /** The program-mod's plugin directory, which local sessions load directly. */
-export const MOD_DIR = new URL('../../mcp/program-mod', import.meta.url).pathname;
+export const MOD_DIR = new URL("../../mcp/program-mod", import.meta.url)
+  .pathname;
 
 export interface AgentDirs {
   /** Everything the agent may touch: its clones and its session files. */
@@ -44,15 +57,26 @@ export interface AgentDirs {
  */
 export function toolLockDirs(): string[] {
   const uid = process.getuid!();
-  return [`/private/tmp/pnpm-store-operation-locks-${uid}`, `/private/tmp/pnpm-dir-locks-${uid}`];
+  return [
+    `/private/tmp/pnpm-store-operation-locks-${uid}`,
+    `/private/tmp/pnpm-dir-locks-${uid}`,
+  ];
 }
 
 export const COMMON_DOMAINS = [
-  'registry.npmjs.org',
-  'pypi.org', 'files.pythonhosted.org',
-  'crates.io', 'index.crates.io', 'static.crates.io',
-  'proxy.golang.org', 'sum.golang.org',
-  'github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'raw.githubusercontent.com', 'release-assets.githubusercontent.com',
+  "registry.npmjs.org",
+  "pypi.org",
+  "files.pythonhosted.org",
+  "crates.io",
+  "index.crates.io",
+  "static.crates.io",
+  "proxy.golang.org",
+  "sum.golang.org",
+  "github.com",
+  "codeload.github.com",
+  "objects.githubusercontent.com",
+  "raw.githubusercontent.com",
+  "release-assets.githubusercontent.com",
 ];
 
 /** What a program's agents may reach beyond their own folders: toolchains, data, hosts. */
@@ -103,16 +127,17 @@ export class Workspace {
   constructor(root: string, reach: Reach = {}) {
     this.root = root;
     this.reach = reach;
-    this.repos = join(root, 'repos');
-    this.agents = join(root, 'agents');
+    this.repos = join(root, "repos");
+    this.agents = join(root, "agents");
     mkdirSync(this.repos, { recursive: true });
-    for (const d of toolLockDirs()) mkdirSync(d, { recursive: true, mode: 0o700 });
+    for (const d of toolLockDirs())
+      mkdirSync(d, { recursive: true, mode: 0o700 });
     mkdirSync(this.agents, { recursive: true });
   }
 
   /** Where the repositories' hooks report pushes, for the daemon to read. */
   get pushLog(): string {
-    return join(this.repos, '.pushes.log');
+    return join(this.repos, ".pushes.log");
   }
 
   /**
@@ -158,15 +183,16 @@ while read old new ref; do
 done
 `;
     for (const f of readdirSync(this.repos)) {
-      if (!f.endsWith('.git')) continue;
+      if (!f.endsWith(".git")) continue;
       const bare = join(this.repos, f);
-      writeFileSync(join(bare, 'hooks', 'post-receive'), receive, { mode: 0o755 });
-      writeFileSync(join(bare, 'hooks', 'pre-receive'), guard, { mode: 0o755 });
+      writeFileSync(join(bare, "hooks", "post-receive"), receive, {
+        mode: 0o755,
+      });
+      writeFileSync(join(bare, "hooks", "pre-receive"), guard, { mode: 0o755 });
       // A reflog for every ref, so nothing that lands is lost.
-      git(bare, 'config', 'core.logAllRefUpdates', 'always');
+      git(bare, "config", "core.logAllRefUpdates", "always");
     }
   }
-
 
   /**
    * Points the program repository's cloud agents at the daemon: its `.mcp.json`
@@ -175,31 +201,60 @@ done
    * touch them. Committed to `main` by the platform when it changes.
    */
   connectCloud(base: string): void {
-    const mcp = JSON.stringify({
-      mcpServers: { program: { type: 'http', url: `${base}/mcp`, headers: { 'X-Agent-Session': '${CLAUDE_CODE_REMOTE_SESSION_ID}' } } },
-    }, null, 2) + '\n';
-    const bare = join(this.repos, 'program.git');
-    const onMain = (path: string) => git(bare, 'ls-tree', '--name-only', 'main', path) !== '' ? git(bare, 'show', `main:${path}`) : '';
-    const current = onMain('.mcp.json');
+    const mcp =
+      JSON.stringify(
+        {
+          mcpServers: {
+            program: {
+              type: "http",
+              url: `${base}/mcp`,
+              headers: {
+                "X-Agent-Session": "${CLAUDE_CODE_REMOTE_SESSION_ID}",
+              },
+            },
+          },
+        },
+        null,
+        2,
+      ) + "\n";
+    const bare = join(this.repos, "program.git");
+    const onMain = (path: string) =>
+      git(bare, "ls-tree", "--name-only", "main", path) !== ""
+        ? git(bare, "show", `main:${path}`)
+        : "";
+    const current = onMain(".mcp.json");
     // A cloud session gets every connector on the owner's account, the
     // owner's own connector to this program among them, so the settings it
     // loads from the repository deny that connector's tools.
-    const settingsNow = onMain('.claude/settings.json');
-    const settings = this.ownerConnector ? denying(settingsNow, connectorRule(this.ownerConnector)) : null;
+    const settingsNow = onMain(".claude/settings.json");
+    const settings = this.ownerConnector
+      ? denying(settingsNow, connectorRule(this.ownerConnector))
+      : null;
     const changes: Array<[string, string]> = [];
-    if (current.trim() !== mcp.trim()) changes.push(['.mcp.json', mcp]);
-    if (settings !== null && settings.trim() !== settingsNow.trim()) changes.push(['.claude/settings.json', settings]);
+    if (current.trim() !== mcp.trim()) changes.push([".mcp.json", mcp]);
+    if (settings !== null && settings.trim() !== settingsNow.trim())
+      changes.push([".claude/settings.json", settings]);
     if (!changes.length) return;
-    const work = mkdtempSync(join(tmpdir(), 'ap-connect-'));
+    const work = mkdtempSync(join(tmpdir(), "ap-connect-"));
     try {
-      git(work, 'clone', '--quiet', bare, '.');
+      git(work, "clone", "--quiet", bare, ".");
       for (const [path, text] of changes) {
         mkdirSync(dirname(join(work, path)), { recursive: true });
         writeFileSync(join(work, path), text);
-        git(work, 'add', path);
+        git(work, "add", path);
       }
-      git(work, '-c', 'user.name=platform', '-c', 'user.email=platform@agents.invalid', 'commit', '--quiet', '-m', 'platform: connect cloud agents to the program');
-      git(work, 'push', '--quiet', 'origin', 'main');
+      git(
+        work,
+        "-c",
+        "user.name=platform",
+        "-c",
+        "user.email=platform@agents.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "platform: connect cloud agents to the program",
+      );
+      git(work, "push", "--quiet", "origin", "main");
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
@@ -208,7 +263,17 @@ done
   /** The commit the program repository's `main` stands at, or null. */
   main(): string | null {
     try {
-      return execFileSync('git', ['rev-parse', '--verify', '--quiet', 'main^{commit}'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+      return (
+        execFileSync(
+          "git",
+          ["rev-parse", "--verify", "--quiet", "main^{commit}"],
+          {
+            cwd: join(this.repos, "program.git"),
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+          },
+        ).trim() || null
+      );
     } catch {
       return null;
     }
@@ -219,13 +284,16 @@ done
    * `@path` imports expanded from the same commit, as Claude Code expands them.
    * Null when there is none.
    */
-  programContext(at = 'main'): string | null {
-    const top = this.onMain('CLAUDE.md', at);
+  programContext(at = "main"): string | null {
+    const top = this.onMain("CLAUDE.md", at);
     if (top === null) return null;
-    return top.split('\n').map((line) => {
-      const m = /^@(\S+)\s*$/.exec(line);
-      return m ? (this.onMain(m[1]!, at) ?? line) : line;
-    }).join('\n');
+    return top
+      .split("\n")
+      .map((line) => {
+        const m = /^@(\S+)\s*$/.exec(line);
+        return m ? (this.onMain(m[1]!, at) ?? line) : line;
+      })
+      .join("\n");
   }
 
   /**
@@ -234,27 +302,44 @@ done
    * front matter. Null when `main` has no `roles/`: a program founded before
    * programs defined their roles.
    */
-  roles(at = 'main'): Array<{ name: string; description: string | null }> | null {
+  roles(
+    at = "main",
+  ): Array<{ name: string; description: string | null }> | null {
     let listing: string;
     try {
-      listing = execFileSync('git', ['ls-tree', '--name-only', at, 'roles/'], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      listing = execFileSync("git", ["ls-tree", "--name-only", at, "roles/"], {
+        cwd: join(this.repos, "program.git"),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
     } catch {
       return null;
     }
-    const names = listing.split('\n').map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1]).filter((n): n is string => !!n);
+    const names = listing
+      .split("\n")
+      .map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1])
+      .filter((n): n is string => !!n);
     if (!names.length && !listing.trim()) return null;
-    return names.map((name) => ({ name, description: frontMatter(this.role(name, at) ?? '').fields.description ?? null }));
+    return names.map((name) => ({
+      name,
+      description:
+        frontMatter(this.role(name, at) ?? "").fields.description ?? null,
+    }));
   }
 
   /** The text of `roles/<name>.md` on the program repository's `main`, or at commit `at`, or null. */
-  role(name: string, at = 'main'): string | null {
+  role(name: string, at = "main"): string | null {
     return ROLE_NAME.test(name) ? this.onMain(`roles/${name}.md`, at) : null;
   }
 
   /** A file as it stands on the program repository's `main`, or at commit `at`, or null. */
-  private onMain(path: string, at = 'main'): string | null {
+  private onMain(path: string, at = "main"): string | null {
     try {
-      return execFileSync('git', ['show', `${at}:${path}`], { cwd: join(this.repos, 'program.git'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      return execFileSync("git", ["show", `${at}:${path}`], {
+        cwd: join(this.repos, "program.git"),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
     } catch {
       return null;
     }
@@ -262,7 +347,9 @@ done
 
   /** The deliverable repositories, every bare repository but the program's. */
   deliverables(): string[] {
-    return readdirSync(this.repos).filter((f) => f.endsWith('.git') && f !== 'program.git').map((f) => f.slice(0, -4));
+    return readdirSync(this.repos)
+      .filter((f) => f.endsWith(".git") && f !== "program.git")
+      .map((f) => f.slice(0, -4));
   }
 
   /**
@@ -279,46 +366,67 @@ done
    * Done on every start, since the port can change across restarts.
    */
   prepare(agent: Agent, token: string): AgentDirs {
-    if (!this.gitBase) throw new Error('the daemon is not listening for git yet');
+    if (!this.gitBase)
+      throw new Error("the daemon is not listening for git yet");
     const root = join(this.agents, agent.name);
-    mkdirSync(join(root, '.session'), { recursive: true });
-    mkdirSync(join(root, 'tmp'), { recursive: true });
+    mkdirSync(join(root, ".session"), { recursive: true });
+    mkdirSync(join(root, "tmp"), { recursive: true });
     // Claude Code's sandbox gives every command the machine's shared temporary
     // folder, whatever the environment says, and zsh a TMPPREFIX for its
     // heredocs inside it, which is closed to agents; the file it sources before
     // each command is how the agent's own reaches its commands.
-    writeFileSync(join(root, '.session', 'env.sh'), [
-      `export TMPDIR=${JSON.stringify(join(root, 'tmp'))}`,
-      `export TMPPREFIX=${JSON.stringify(join(root, 'tmp', 'zsh'))}`,
-      '',
-    ].join('\n'));
+    writeFileSync(
+      join(root, ".session", "env.sh"),
+      [
+        `export TMPDIR=${JSON.stringify(join(root, "tmp"))}`,
+        `export TMPPREFIX=${JSON.stringify(join(root, "tmp", "zsh"))}`,
+        "",
+      ].join("\n"),
+    );
     // The agent's own git config: its identity for every repository it
     // commits in, its own clones and worktrees included, and its credential
     // for the daemon's git server.
     // No upstream tracking: Claude Code's sandbox won't let an agent write a
     // clone's .git/config, so a checkout that records an upstream fails after
     // writing the index and leaves HEAD and the index on different branches.
-    writeFileSync(join(root, '.session', 'gitconfig'), [
-      '[user]', `\tname = ${agent.name}`, `\temail = ${agent.name}@agents.invalid`,
-      '[branch]', '\tautoSetupMerge = false',
-      `[http "${this.gitBase}/"]`, `\textraHeader = Authorization: Bearer ${token}`, '',
-    ].join('\n'), { mode: 0o600 });
+    writeFileSync(
+      join(root, ".session", "gitconfig"),
+      [
+        "[user]",
+        `\tname = ${agent.name}`,
+        `\temail = ${agent.name}@agents.invalid`,
+        "[branch]",
+        "\tautoSetupMerge = false",
+        `[http "${this.gitBase}/"]`,
+        `\textraHeader = Authorization: Bearer ${token}`,
+        "",
+      ].join("\n"),
+      { mode: 0o600 },
+    );
     const clone = (repo: string): string => {
       const dir = join(root, repo);
       if (!existsSync(dir)) {
-        git(root, 'clone', '--quiet', join(this.repos, `${repo}.git`), dir);
-        restoreHeads(dir, join(root, '.session', 'reclaimed', `${repo}.json`));
+        git(root, "clone", "--quiet", join(this.repos, `${repo}.git`), dir);
+        restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
       }
-      git(dir, 'remote', 'set-url', 'origin', `${this.gitBase}/${repo}.git`);
+      git(dir, "remote", "set-url", "origin", `${this.gitBase}/${repo}.git`);
       return dir;
     };
     return {
-      root, cwd: clone('program'), extra: this.deliverables().map(clone),
+      root,
+      cwd: clone("program"),
+      extra: this.deliverables().map(clone),
       ...(this.browser ? { browser: `${this.browser}/${token}` } : {}),
-      ...(this.webkit ? { webkit: { endpoint: `${this.webkit.base}/${token}`, version: this.webkit.version } } : {}),
+      ...(this.webkit
+        ? {
+            webkit: {
+              endpoint: `${this.webkit.base}/${token}`,
+              version: this.webkit.version,
+            },
+          }
+        : {}),
     };
   }
-
 
   /**
    * The environment an agent's session gets: an allowlist, never the daemon's
@@ -333,10 +441,23 @@ done
    * session's MCP config is strict: the platform's, and the connectors its
    * program names (E34).
    */
-  mcpServers(mcpUrl: string, token: string): Record<string, Record<string, unknown>> {
+  mcpServers(
+    mcpUrl: string,
+    token: string,
+  ): Record<string, Record<string, unknown>> {
     return {
-      program: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` }, timeout: 15 * 60 * 1000 },
-      ...Object.fromEntries(Object.entries(this.connectors).map(([name, c]) => [connectorServer(name), { ...c }])),
+      program: {
+        type: "http",
+        url: mcpUrl,
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 15 * 60 * 1000,
+      },
+      ...Object.fromEntries(
+        Object.entries(this.connectors).map(([name, c]) => [
+          connectorServer(name),
+          { ...c },
+        ]),
+      ),
     };
   }
 
@@ -350,18 +471,23 @@ done
    * commands the agent's TMPDIR, which the sandbox would otherwise replace.
    */
   sessionEnv(dirs: AgentDirs): Record<string, string> {
-    const gitconfig = join(dirs.root, '.session', 'gitconfig');
-    const tmp = join(dirs.root, 'tmp');
+    const gitconfig = join(dirs.root, ".session", "gitconfig");
+    const tmp = join(dirs.root, "tmp");
     return {
       ...this.reach.env,
       TMPDIR: tmp,
       CLAUDE_CODE_TMPDIR: tmp,
-      CLAUDE_ENV_FILE: join(dirs.root, '.session', 'env.sh'),
+      CLAUDE_ENV_FILE: join(dirs.root, ".session", "env.sh"),
       GIT_CONFIG_GLOBAL: gitconfig,
-      GIT_CONFIG_NOSYSTEM: '1',
-      XDG_CONFIG_HOME: join(dirs.root, '.session', 'config'),
+      GIT_CONFIG_NOSYSTEM: "1",
+      XDG_CONFIG_HOME: join(dirs.root, ".session", "config"),
       ...(dirs.browser ? { PROGRAM_BROWSER: dirs.browser } : {}),
-      ...(dirs.webkit ? { PROGRAM_WEBKIT: dirs.webkit.endpoint, PROGRAM_WEBKIT_PLAYWRIGHT: dirs.webkit.version } : {}),
+      ...(dirs.webkit
+        ? {
+            PROGRAM_WEBKIT: dirs.webkit.endpoint,
+            PROGRAM_WEBKIT_PLAYWRIGHT: dirs.webkit.version,
+          }
+        : {}),
     };
   }
 
@@ -377,32 +503,59 @@ done
     // The session's own controls, which the platform writes and the agent
     // only reads: Claude Code reloads a settings file it watches, so an agent
     // able to write one could add hooks that run outside the sandbox.
-    const controls = ['settings.json', 'mcp.json', 'gitconfig', 'env.sh', 'program-plugin'].map((f) => join(dirs.root, '.session', f));
+    const controls = [
+      "settings.json",
+      "mcp.json",
+      "gitconfig",
+      "env.sh",
+      "program-plugin",
+    ].map((f) => join(dirs.root, ".session", f));
     return {
       // Also here, not only in the process environment: a background session
       // (the program lead's) runs in Claude Code's service, whose environment
       // is its own (E18).
       env: this.sessionEnv(dirs),
       permissions: {
-        defaultMode: 'dontAsk',
+        defaultMode: "dontAsk",
         allow: [
           // Read rules govern Grep and Glob too, where Claude Code has them
           // (2.1.341 searches through Bash, in the sandbox); a bare Grep or
           // Glob would search every file on the machine.
-          `Read(${own})`, `Edit(${own})`, `Write(${own})`, 'Bash',
+          `Read(${own})`,
+          `Edit(${own})`,
+          `Write(${own})`,
+          "Bash",
           ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
-          'mcp__program', ...(this.reach.connectors ?? []).map(connectorRule), 'ToolSearch', 'Task', 'Agent', 'TodoWrite', 'Skill',
-          'CronCreate', 'CronDelete', 'CronList', 'Monitor',
-          ...((this.reach.web ?? true) ? ['WebFetch', 'WebSearch'] : []),
+          "mcp__program",
+          ...(this.reach.connectors ?? []).map(connectorRule),
+          "ToolSearch",
+          "Task",
+          "Agent",
+          "TodoWrite",
+          "Skill",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "Monitor",
+          ...((this.reach.web ?? true) ? ["WebFetch", "WebSearch"] : []),
         ],
         deny: [
-          'SendMessage', 'ListAgents', 'RemoteTrigger', 'PushNotification', ...((this.reach.web ?? true) ? [] : ['WebFetch', 'WebSearch']),
+          "SendMessage",
+          "ListAgents",
+          "RemoteTrigger",
+          "PushNotification",
+          ...((this.reach.web ?? true) ? [] : ["WebFetch", "WebSearch"]),
           // The owner's connector to this program, which acts as the owner.
           ...(this.ownerConnector ? [connectorRule(this.ownerConnector)] : []),
           // The owner's own Chrome, through the Claude in Chrome extension,
           // which the owner's config can turn on for every session (E29).
-          'mcp__claude-in-chrome',
-          ...controls.flatMap((c) => [`Edit(/${c})`, `Write(/${c})`, `Edit(/${c}/**)`, `Write(/${c}/**)`]),
+          "mcp__claude-in-chrome",
+          ...controls.flatMap((c) => [
+            `Edit(/${c})`,
+            `Write(/${c})`,
+            `Edit(/${c}/**)`,
+            `Write(/${c}/**)`,
+          ]),
         ],
       },
       // Inline shell in skills and commands runs as they load; the program
@@ -413,7 +566,7 @@ done
       // checkout. An agent's clones are its own, so the guard only sends the
       // program lead into a worktree its clone never sees, on a branch it then
       // pushes by mistake.
-      worktree: { bgIsolation: 'none' },
+      worktree: { bgIsolation: "none" },
       // Claude Code's auto-memory keeps an agent's notes in the owner's
       // ~/.claude/projects, outside its folder and its sandbox, where no other
       // agent can read them, and loads them into any later session at the same
@@ -431,16 +584,31 @@ done
           // which holds the owner's own sessions' outputs. Writing there stays
           // open, since the sandbox's shell records its working directory there
           // after every command.
-          denyRead: [homedir(), this.root, `/private/tmp/claude-${process.getuid!()}`],
-          allowRead: [dirs.root, ...(this.reach.readable ?? []), ...(this.reach.writable ?? [])],
-          allowWrite: [dirs.root, ...(this.reach.writable ?? []), ...toolLockDirs()],
+          denyRead: [
+            homedir(),
+            this.root,
+            `/private/tmp/claude-${process.getuid!()}`,
+          ],
+          allowRead: [
+            dirs.root,
+            ...(this.reach.readable ?? []),
+            ...(this.reach.writable ?? []),
+          ],
+          allowWrite: [
+            dirs.root,
+            ...(this.reach.writable ?? []),
+            ...toolLockDirs(),
+          ],
           // And no writing into the shared Claude Code folder's subfolders,
           // which hold the owner's sessions' scratchpads and task outputs, some
           // of them scripts those sessions run. Its top level stays writable:
           // the sandbox's shell writes its working directory there. (The
           // sandbox's `/**` also matches nothing, so `*/**` would close the
           // top level too.)
-          denyWrite: [...controls, `/private/tmp/claude-${process.getuid!()}/*/*/**`],
+          denyWrite: [
+            ...controls,
+            `/private/tmp/claude-${process.getuid!()}/*/*/**`,
+          ],
         },
         // Loopback, which every agent needs: its clones fetch and push over
         // HTTP to the daemon's git server, which the sandbox reaches only with
@@ -448,14 +616,25 @@ done
         // there. The daemon's ports each ask for their own credential.
         // Beyond loopback, the common registries and GitHub, and whatever the
         // program adds.
-        network: { allowedDomains: [...new Set(['127.0.0.1', ...((this.reach.common ?? true) ? COMMON_DOMAINS : []), ...(this.reach.domains ?? [])])], allowLocalBinding: true },
+        network: {
+          allowedDomains: [
+            ...new Set([
+              "127.0.0.1",
+              ...((this.reach.common ?? true) ? COMMON_DOMAINS : []),
+              ...(this.reach.domains ?? []),
+            ]),
+          ],
+          allowLocalBinding: true,
+        },
         // macOS's trust service, for commands that check TLS with it rather
         // than with roots of their own: pnpm 12 fails every registry fetch
         // without it ("invalid peer certificate: OSStatus -26276"). It fetches
         // whatever a certificate names, so it reaches past the domains above,
         // which a program that reaches the web already does through WebFetch.
         // Without the web, installs come from the program's store only.
-        ...((this.reach.web ?? true) ? { enableWeakerNetworkIsolation: true } : {}),
+        ...((this.reach.web ?? true)
+          ? { enableWeakerNetworkIsolation: true }
+          : {}),
       },
     };
   }
@@ -471,26 +650,35 @@ done
 function restoreHeads(dir: string, record: string): void {
   if (!existsSync(record)) return;
   try {
-    const { head, commit, branches } = JSON.parse(readFileSync(record, 'utf8')) as Heads;
+    const { head, commit, branches } = JSON.parse(
+      readFileSync(record, "utf8"),
+    ) as Heads;
     const has = (sha: string): boolean => {
       try {
-        git(dir, 'cat-file', '-e', `${sha}^{commit}`);
+        git(dir, "cat-file", "-e", `${sha}^{commit}`);
         return true;
       } catch {
         return false;
       }
     };
     // The branch checked out, which `git branch --force` can't move.
-    let on: string | null = git(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD');
+    let on: string | null = git(
+      dir,
+      "symbolic-ref",
+      "--quiet",
+      "--short",
+      "HEAD",
+    );
     if (head && branches[head] && has(branches[head])) {
-      git(dir, 'checkout', '--quiet', '--no-track', '-B', head, branches[head]);
+      git(dir, "checkout", "--quiet", "--no-track", "-B", head, branches[head]);
       on = head;
     } else if (!head && commit && has(commit)) {
-      git(dir, 'checkout', '--quiet', '--detach', commit);
+      git(dir, "checkout", "--quiet", "--detach", commit);
       on = null;
     }
     for (const [name, sha] of Object.entries(branches)) {
-      if (name !== on && has(sha)) git(dir, 'branch', '--quiet', '--force', '--no-track', name, sha);
+      if (name !== on && has(sha))
+        git(dir, "branch", "--quiet", "--force", "--no-track", name, sha);
     }
   } catch (err) {
     console.error(`restoring the branches of ${dir} failed`, err);
@@ -501,28 +689,57 @@ function restoreHeads(dir: string, record: string): void {
 
 /** The part of the daemon's environment a session it starts keeps: an allowlist, which leaves out whatever would make it believe it is nested in a session. */
 export function ownerEnv(): Record<string, string> {
-  const keep = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR'];
+  const keep = [
+    "PATH",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "LANG",
+    "LC_ALL",
+    "TERM",
+    "TMPDIR",
+  ];
   const env: Record<string, string> = {};
   for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
   return env;
 }
 
 /** Runs git in `cwd`; a trailing `{ env }` replaces the environment, as an agent's own. */
-export function git(cwd: string, ...args: Array<string | { env: Record<string, string> }>): string {
+export function git(
+  cwd: string,
+  ...args: Array<string | { env: Record<string, string> }>
+): string {
   const last = args[args.length - 1];
-  const env = typeof last === 'object' ? last.env : { ...process.env, GIT_CONFIG_NOSYSTEM: '1' };
-  const argv = args.filter((a): a is string => typeof a === 'string');
-  return execFileSync('git', argv, { cwd, encoding: 'utf8', env }).trim();
+  const env =
+    typeof last === "object"
+      ? last.env
+      : { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+  const argv = args.filter((a): a is string => typeof a === "string");
+  return execFileSync("git", argv, { cwd, encoding: "utf8", env }).trim();
 }
 
 const execFileAsync = promisify(execFile);
 
 /** `git`, without blocking the process: for anything that may call back into the daemon. */
-export async function gitAsync(cwd: string, ...args: Array<string | { env: Record<string, string> }>): Promise<string> {
+export async function gitAsync(
+  cwd: string,
+  ...args: Array<string | { env: Record<string, string> }>
+): Promise<string> {
   const last = args[args.length - 1];
-  const env = typeof last === 'object' ? last.env : { ...process.env, GIT_CONFIG_NOSYSTEM: '1' };
-  const argv = args.filter((a): a is string => typeof a === 'string');
-  return (await execFileAsync('git', argv, { cwd, encoding: 'utf8', env, maxBuffer: 64 << 20 })).stdout.trim();
+  const env =
+    typeof last === "object"
+      ? last.env
+      : { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+  const argv = args.filter((a): a is string => typeof a === "string");
+  return (
+    await execFileAsync("git", argv, {
+      cwd,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 << 20,
+    })
+  ).stdout.trim();
 }
 
 /**
@@ -537,10 +754,16 @@ export function denying(text: string, rule: string): string | null {
   } catch {
     return null;
   }
-  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
-  const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : (settings.permissions = {});
-  const deny: unknown[] = Array.isArray(permissions.deny) ? permissions.deny : (permissions.deny = []);
+  if (!settings || typeof settings !== "object" || Array.isArray(settings))
+    return null;
+  const permissions =
+    settings.permissions && typeof settings.permissions === "object"
+      ? settings.permissions
+      : (settings.permissions = {});
+  const deny: unknown[] = Array.isArray(permissions.deny)
+    ? permissions.deny
+    : (permissions.deny = []);
   if (deny.includes(rule)) return text;
   deny.push(rule);
-  return JSON.stringify(settings, null, 2) + '\n';
+  return JSON.stringify(settings, null, 2) + "\n";
 }

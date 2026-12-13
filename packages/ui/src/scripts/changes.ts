@@ -20,11 +20,11 @@ export function followChanges(on: Changes): { stop(): void } {
   let stopped = false;
   const open = () => {
     if (stopped) return;
-    const s = new EventSource('/live');
+    const s = new EventSource("/live");
     source = s;
-    s.addEventListener('open', () => on.up());
-    s.addEventListener('message', (e) => on.changed(Number(e.data)));
-    s.addEventListener('error', () => {
+    s.addEventListener("open", () => on.up());
+    s.addEventListener("message", (e) => on.changed(Number(e.data)));
+    s.addEventListener("error", () => {
       on.down();
       // An EventSource gives up only on a refusal; reconnect after it once
       // the page has looked at itself again.
@@ -36,5 +36,10 @@ export function followChanges(on: Changes): { stop(): void } {
     });
   };
   open();
-  return { stop: () => { stopped = true; source?.close(); } };
+  return {
+    stop: () => {
+      stopped = true;
+      source?.close();
+    },
+  };
 }

@@ -1,8 +1,14 @@
-import type { ComponentChildren } from 'preact';
-import { cx } from './cx.ts';
-import { hueStyle, type Hue } from './hue.ts';
+import type { ComponentChildren } from "preact";
+import { cx } from "./cx.ts";
+import { hueStyle, type Hue } from "./hue.ts";
 
-export type Density = 'tight' | 'dense' | 'compact' | 'normal' | 'loose' | 'roomy';
+export type Density =
+  | "tight"
+  | "dense"
+  | "compact"
+  | "normal"
+  | "loose"
+  | "roomy";
 
 /**
  * Rows divided by hairlines. `density` is the room each row has: tight,
@@ -11,7 +17,15 @@ export type Density = 'tight' | 'dense' | 'compact' | 'normal' | 'loose' | 'room
  * `found` is what a search looked for: the page marks it in place wherever it
  * occurs in the list, without rewriting the text.
  */
-export function List({ density = 'normal', inset, ordered, found, label, class: c, children }: {
+export function List({
+  density = "normal",
+  inset,
+  ordered,
+  found,
+  label,
+  class: c,
+  children,
+}: {
   density?: Density;
   inset?: boolean;
   ordered?: boolean;
@@ -20,10 +34,21 @@ export function List({ density = 'normal', inset, ordered, found, label, class: 
   class?: string;
   children: ComponentChildren;
 }) {
-  const cls = cx('list', density !== 'normal' && `list--${density}`, inset && 'list--inset', c);
-  return ordered
-    ? <ol class={cls} aria-label={label} role="list" data-q={found}>{children}</ol>
-    : <ul class={cls} aria-label={label} role="list" data-q={found}>{children}</ul>;
+  const cls = cx(
+    "list",
+    density !== "normal" && `list--${density}`,
+    inset && "list--inset",
+    c,
+  );
+  return ordered ? (
+    <ol class={cls} aria-label={label} role="list" data-q={found}>
+      {children}
+    </ol>
+  ) : (
+    <ul class={cls} aria-label={label} role="list" data-q={found}>
+      {children}
+    </ul>
+  );
 }
 
 /**
@@ -31,7 +56,14 @@ export function List({ density = 'normal', inset, ordered, found, label, class: 
  * clay rule at its edge; `arrives` lets a row new to a live list settle in;
  * `hue` sets its project's hue inside it.
  */
-export function ListRow({ owner, arrives, hue, id, class: c, children }: {
+export function ListRow({
+  owner,
+  arrives,
+  hue,
+  id,
+  class: c,
+  children,
+}: {
   owner?: boolean;
   arrives?: boolean;
   hue?: Hue;
@@ -40,7 +72,17 @@ export function ListRow({ owner, arrives, hue, id, class: c, children }: {
   children: ComponentChildren;
 }) {
   return (
-    <li id={id} class={cx('list__row', owner && 'list__row--owner', arrives && 'arrives', hue && 'hued', c)} style={hue ? hueStyle(hue) : undefined}>
+    <li
+      id={id}
+      class={cx(
+        "list__row",
+        owner && "list__row--owner",
+        arrives && "arrives",
+        hue && "hued",
+        c,
+      )}
+      style={hue ? hueStyle(hue) : undefined}
+    >
       {children}
     </li>
   );
@@ -61,9 +103,19 @@ export function ListFoot({ children }: { children: ComponentChildren }) {
  * log's times line up, and the head beside it; a body, if any, under the
  * head. A head that is a whole sentence (a decision) is set close.
  */
-export function Entry({ time, sentence, body, children }: { time: ComponentChildren; sentence?: boolean; body?: ComponentChildren; children: ComponentChildren }) {
+export function Entry({
+  time,
+  sentence,
+  body,
+  children,
+}: {
+  time: ComponentChildren;
+  sentence?: boolean;
+  body?: ComponentChildren;
+  children: ComponentChildren;
+}) {
   return (
-    <div class={sentence ? 'entry entry--sentence' : 'entry'}>
+    <div class={sentence ? "entry entry--sentence" : "entry"}>
       <div class="entry__head">
         <span class="t-meta">{time}</span>
         <div class="entry__text">{children}</div>
@@ -77,9 +129,19 @@ export function Entry({ time, sentence, body, children }: { time: ComponentChild
  * The head of a part within a section: its name, and what it is (its source,
  * its time) at the end, or `below` it.
  */
-export function PartHead({ id, title, aside, below }: { id?: string; title: ComponentChildren; aside?: ComponentChildren; below?: boolean }) {
+export function PartHead({
+  id,
+  title,
+  aside,
+  below,
+}: {
+  id?: string;
+  title: ComponentChildren;
+  aside?: ComponentChildren;
+  below?: boolean;
+}) {
   return (
-    <h3 id={id} class={below ? 'part-head part-head--below' : 'part-head'}>
+    <h3 id={id} class={below ? "part-head part-head--below" : "part-head"}>
       <span>{title}</span>
       {aside && <span class="part-head__aside">{aside}</span>}
     </h3>

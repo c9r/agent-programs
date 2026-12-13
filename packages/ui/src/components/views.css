@@ -1,10 +1,10 @@
 /* What is each view's alone: the arrangements no other view shares, beside
    the view they belong to. Everything else a view shows is the design
    system's (design/system.css). */
-@import './Home.css';
-@import './Pulse.css';
-@import './Org.css';
-@import './Repo.css';
-@import './Messages.css';
-@import './Chat.css';
-@import '../design/Library.css';
+@import "./Home.css";
+@import "./Pulse.css";
+@import "./Org.css";
+@import "./Repo.css";
+@import "./Messages.css";
+@import "./Chat.css";
+@import "../design/Library.css";

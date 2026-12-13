@@ -1,11 +1,27 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren } from "preact";
 
 /** One labeled setting: its name and what it means, beside its control. */
-export function Setting({ name, hint, children, id }: { name: string; hint?: ComponentChildren; children: ComponentChildren; id?: string }) {
+export function Setting({
+  name,
+  hint,
+  children,
+  id,
+}: {
+  name: string;
+  hint?: ComponentChildren;
+  children: ComponentChildren;
+  id?: string;
+}) {
   return (
     <div class="setting">
       <div class="setting__label">
-        {id ? <label class="setting__name" for={id}>{name}</label> : <span class="setting__name">{name}</span>}
+        {id ? (
+          <label class="setting__name" for={id}>
+            {name}
+          </label>
+        ) : (
+          <span class="setting__name">{name}</span>
+        )}
         {hint && <span class="setting__hint">{hint}</span>}
       </div>
       <div class="setting__control">{children}</div>
@@ -19,6 +35,21 @@ export function Setting({ name, hint, children, id }: { name: string; hint?: Com
  * `dirty` tells the page's live refresh to leave the group be while a change
  * in it is unsaved.
  */
-export function SettingsGroup({ apart, dirty, children }: { apart?: boolean; dirty?: boolean; children: ComponentChildren }) {
-  return <div class={apart ? 'settings-group settings-group--apart' : 'settings-group'} data-ui-dirty={dirty ? '' : undefined}>{children}</div>;
+export function SettingsGroup({
+  apart,
+  dirty,
+  children,
+}: {
+  apart?: boolean;
+  dirty?: boolean;
+  children: ComponentChildren;
+}) {
+  return (
+    <div
+      class={apart ? "settings-group settings-group--apart" : "settings-group"}
+      data-ui-dirty={dirty ? "" : undefined}
+    >
+      {children}
+    </div>
+  );
 }

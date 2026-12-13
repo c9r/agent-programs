@@ -6,11 +6,11 @@
 // ~/.agent-programs but its own folders, and the engine writes nothing at all.
 // Metadata stays readable: cargo resolves paths through the folders above
 // its own.
-import { spawn } from 'node:child_process';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { spawn } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
-const PROGRAMS = join(homedir(), '.agent-programs');
+const PROGRAMS = join(homedir(), ".agent-programs");
 
 /** The policy for the build: writes to the engine's folder, its cargo home and temp folders; reads of the program folders only to those two. */
 export function buildProfile(dir: string, cargoHome: string): string {
@@ -27,15 +27,43 @@ export function runProfile(dir: string): string {
  * the process, which may be serving the arms' daemons. Gives the command that
  * runs it sealed, or the build's error.
  */
-export function buildEngine(dir: string, cargoHome: string, timeoutMs = 15 * 60_000): Promise<{ cmd: string } | { error: string }> {
+export function buildEngine(
+  dir: string,
+  cargoHome: string,
+  timeoutMs = 15 * 60_000,
+): Promise<{ cmd: string } | { error: string }> {
   return new Promise((resolve) => {
-    const p = spawn('sandbox-exec', ['-p', buildProfile(dir, cargoHome), 'cargo', 'build', '--release', '--offline', '-q'], { cwd: dir, env: { ...process.env, CARGO_HOME: cargoHome }, stdio: ['ignore', 'ignore', 'pipe'] });
-    let err = '';
-    p.stderr.on('data', (b) => { err = (err + b).slice(-4000); });
-    const timer = setTimeout(() => p.kill('SIGKILL'), timeoutMs);
-    p.on('close', (code) => {
+    const p = spawn(
+      "sandbox-exec",
+      [
+        "-p",
+        buildProfile(dir, cargoHome),
+        "cargo",
+        "build",
+        "--release",
+        "--offline",
+        "-q",
+      ],
+      {
+        cwd: dir,
+        env: { ...process.env, CARGO_HOME: cargoHome },
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+    let err = "";
+    p.stderr.on("data", (b) => {
+      err = (err + b).slice(-4000);
+    });
+    const timer = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
+    p.on("close", (code) => {
       clearTimeout(timer);
-      resolve(code === 0 ? { cmd: `sandbox-exec -p '${runProfile(dir)}' '${join(dir, 'target', 'release', 'engine')}'` } : { error: err.slice(-400) || `cargo exited ${code}` });
+      resolve(
+        code === 0
+          ? {
+              cmd: `sandbox-exec -p '${runProfile(dir)}' '${join(dir, "target", "release", "engine")}'`,
+            }
+          : { error: err.slice(-400) || `cargo exited ${code}` },
+      );
     });
   });
 }

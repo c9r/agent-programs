@@ -1,6 +1,6 @@
-import { execFile, execFileSync } from 'node:child_process';
-import { basename, sep } from 'node:path';
-import { promisify } from 'node:util';
+import { execFile, execFileSync } from "node:child_process";
+import { basename, sep } from "node:path";
+import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
@@ -54,7 +54,11 @@ export interface Processes {
  * and not the daemon: anything else unmarked at the top, such as the terminal
  * the daemon runs in, is someone else's.
  */
-export function strays(snap: Snapshot, agent: string, minAgeMs: number): Proc[] {
+export function strays(
+  snap: Snapshot,
+  agent: string,
+  minAgeMs: number,
+): Proc[] {
   const children = childrenOf(snap);
   const marked = new Set(snap.byAgent.get(agent) ?? []);
   const tops = new Set<number>();
@@ -68,15 +72,21 @@ export function strays(snap: Snapshot, agent: string, minAgeMs: number): Proc[] 
       cur = snap.all.get(cur.ppid);
     }
   }
-  const tree = (pid: number): number[] => [pid, ...(children.get(pid) ?? []).flatMap(tree)];
+  const tree = (pid: number): number[] => [
+    pid,
+    ...(children.get(pid) ?? []).flatMap(tree),
+  ];
   const out = new Map<number, Proc>();
   for (const top of tops) {
     const p = snap.all.get(top)!;
     if (p.ageMs < minAgeMs) continue;
     const pids = tree(top);
-    const foreign = pids.some((q) => q === process.pid || isClaude(snap.all.get(q)?.command ?? ''));
+    const foreign = pids.some(
+      (q) => q === process.pid || isClaude(snap.all.get(q)?.command ?? ""),
+    );
     if (!marked.has(top) && (foreign || !isSystem(p.command))) continue;
-    for (const q of pids) if (!out.has(q) && snap.all.has(q)) out.set(q, snap.all.get(q)!);
+    for (const q of pids)
+      if (!out.has(q) && snap.all.has(q)) out.set(q, snap.all.get(q)!);
   }
   return [...out.values()];
 }
@@ -120,15 +130,15 @@ function childrenOf(snap: Snapshot): Map<number, number[]> {
  * `…/claude/versions/<version>`, which is what a background session runs.
  */
 function isClaude(command: string): boolean {
-  const exe = command.split(' ', 1)[0]!;
-  return basename(exe) === 'claude' || /\/claude\/versions\/[^/]+$/.test(exe);
+  const exe = command.split(" ", 1)[0]!;
+  return basename(exe) === "claude" || /\/claude\/versions\/[^/]+$/.test(exe);
 }
 
 /** A process using a folder, and how. */
 export interface User {
   pid: number;
   command: string;
-  how: 'open file' | 'working directory' | 'command line';
+  how: "open file" | "working directory" | "command line";
 }
 
 /**
@@ -145,24 +155,39 @@ export interface User {
  * it, since nothing says otherwise.
  */
 export function usersOf(snap: Snapshot, dir: string[], home: string[]): User[] {
-  const within = (path: string, roots: string[]) => roots.some((r) => path === r || path.startsWith(r.endsWith(sep) ? r : r + sep));
-  const named = dir.map((d) => new RegExp(`${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`));
+  const within = (path: string, roots: string[]) =>
+    roots.some(
+      (r) => path === r || path.startsWith(r.endsWith(sep) ? r : r + sep),
+    );
+  const named = dir.map(
+    (d) => new RegExp(`${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`),
+  );
   const out = new Map<number, User>();
-  const add = (pid: number, how: User['how']) => {
-    if (!out.has(pid) && pid !== process.pid) out.set(pid, { pid, command: snap.all.get(pid)?.command ?? '(ended or started since)', how });
+  const add = (pid: number, how: User["how"]) => {
+    if (!out.has(pid) && pid !== process.pid)
+      out.set(pid, {
+        pid,
+        command: snap.all.get(pid)?.command ?? "(ended or started since)",
+        how,
+      });
   };
-  if (!snap.open) for (const p of snap.all.values()) add(p.pid, 'open file');
+  if (!snap.open) for (const p of snap.all.values()) add(p.pid, "open file");
   // Each process is given by the most direct of its uses.
-  for (const f of snap.open ?? []) if (!f.cwd && within(f.path, dir)) add(f.pid, 'open file');
-  for (const p of snap.all.values()) if (named.some((r) => r.test(p.command))) add(p.pid, 'command line');
-  for (const f of snap.open ?? []) if (f.cwd && within(f.path, home)) add(f.pid, 'working directory');
+  for (const f of snap.open ?? [])
+    if (!f.cwd && within(f.path, dir)) add(f.pid, "open file");
+  for (const p of snap.all.values())
+    if (named.some((r) => r.test(p.command))) add(p.pid, "command line");
+  for (const f of snap.open ?? [])
+    if (f.cwd && within(f.path, home)) add(f.pid, "working directory");
   return [...out.values()];
 }
 
 /** `[[dd-]hh:]mm:ss`, as ps prints a process's elapsed time. */
 export function parseElapsed(etime: string): number {
-  const [days, rest] = etime.includes('-') ? etime.split('-') as [string, string] : ['0', etime];
-  const parts = rest.split(':').map(Number);
+  const [days, rest] = etime.includes("-")
+    ? (etime.split("-") as [string, string])
+    : ["0", etime];
+  const parts = rest.split(":").map(Number);
   while (parts.length < 3) parts.unshift(0);
   const [h, m, s] = parts as [number, number, number];
   return (((Number(days) * 24 + h) * 60 + m) * 60 + s) * 1000;
@@ -182,20 +207,34 @@ export class MachineProcesses implements Processes {
   private readonly marker: RegExp;
 
   constructor(agentsDir: string) {
-    const dir = agentsDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    this.marker = new RegExp(`(?:^|\\s)(?:CLAUDE_CODE_)?TMPDIR=${dir}/([^/\\s]+)/tmp(?=[/\\s]|$)`);
+    const dir = agentsDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    this.marker = new RegExp(
+      `(?:^|\\s)(?:CLAUDE_CODE_)?TMPDIR=${dir}/([^/\\s]+)/tmp(?=[/\\s]|$)`,
+    );
   }
 
   list(): Snapshot {
     const uid = String(process.getuid!());
-    const ps = (args: string[]): string => execFileSync('ps', [...args, '-U', uid], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    const ps = (args: string[]): string =>
+      execFileSync("ps", [...args, "-U", uid], {
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
     const all = new Map<number, Proc>();
-    for (const line of ps(['-ww', '-o', 'pid=,ppid=,etime=,command=']).split('\n')) {
+    for (const line of ps(["-ww", "-o", "pid=,ppid=,etime=,command="]).split(
+      "\n",
+    )) {
       const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s(.*)$/.exec(line);
-      if (m) all.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), ageMs: parseElapsed(m[3]!), command: m[4]! });
+      if (m)
+        all.set(Number(m[1]), {
+          pid: Number(m[1]),
+          ppid: Number(m[2]),
+          ageMs: parseElapsed(m[3]!),
+          command: m[4]!,
+        });
     }
     const byAgent = new Map<string, number[]>();
-    for (const line of ps(['-E', '-ww', '-o', 'pid=,command=']).split('\n')) {
+    for (const line of ps(["-E", "-ww", "-o", "pid=,command="]).split("\n")) {
       const m = /^\s*(\d+)\s(.*)$/.exec(line);
       if (!m) continue;
       const p = all.get(Number(m[1]));
@@ -219,19 +258,24 @@ export class MachineProcesses implements Processes {
     const snap = this.list();
     let stdout: string;
     try {
-      ({ stdout } = await execFileAsync('lsof', ['-n', '-P', '-w', '-u', String(process.getuid!()), '-F', 'pfn'], { encoding: 'utf8', maxBuffer: 512 << 20 }));
+      ({ stdout } = await execFileAsync(
+        "lsof",
+        ["-n", "-P", "-w", "-u", String(process.getuid!()), "-F", "pfn"],
+        { encoding: "utf8", maxBuffer: 512 << 20 },
+      ));
     } catch (err) {
-      stdout = (err as { stdout?: string }).stdout ?? '';
+      stdout = (err as { stdout?: string }).stdout ?? "";
       if (!stdout) throw err;
     }
-    const open: NonNullable<Snapshot['open']> = [];
+    const open: NonNullable<Snapshot["open"]> = [];
     let pid = 0;
-    let fd = '';
-    for (const line of stdout.split('\n')) {
+    let fd = "";
+    for (const line of stdout.split("\n")) {
       const v = line.slice(1);
-      if (line[0] === 'p') pid = Number(v);
-      else if (line[0] === 'f') fd = v;
-      else if (line[0] === 'n' && v.startsWith('/')) open.push({ pid, path: v, cwd: fd === 'cwd' });
+      if (line[0] === "p") pid = Number(v);
+      else if (line[0] === "f") fd = v;
+      else if (line[0] === "n" && v.startsWith("/"))
+        open.push({ pid, path: v, cwd: fd === "cwd" });
     }
     snap.open = open;
     return snap;
@@ -246,8 +290,8 @@ export class MachineProcesses implements Processes {
         return false;
       }
     };
-    for (const pid of pids) signal(pid, 'SIGTERM');
+    for (const pid of pids) signal(pid, "SIGTERM");
     await new Promise((r) => setTimeout(r, 5000));
-    for (const pid of pids) if (signal(pid, 0)) signal(pid, 'SIGKILL');
+    for (const pid of pids) if (signal(pid, 0)) signal(pid, "SIGKILL");
   }
 }

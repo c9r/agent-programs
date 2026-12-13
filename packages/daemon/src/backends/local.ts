@@ -1,10 +1,15 @@
-import { appendFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { query, type Options, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { Agent } from '@ap/shared';
-import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import { programPlugins } from '../program-plugin.ts';
-import { MOD_DIR, type Workspace } from '../workspace.ts';
+import { appendFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  query,
+  type Options,
+  type Query,
+  type SDKUserMessage,
+} from "@anthropic-ai/claude-agent-sdk";
+import type { Agent } from "@ap/shared";
+import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import { programPlugins } from "../program-plugin.ts";
+import { MOD_DIR, type Workspace } from "../workspace.ts";
 
 interface Running {
   query: Query;
@@ -25,7 +30,12 @@ export class LocalBackend implements SessionBackend {
   private readonly reporter: Reporter;
   private readonly claude: string;
 
-  constructor(ws: Workspace, mcpUrl: string, reporter: Reporter, claudePath: string) {
+  constructor(
+    ws: Workspace,
+    mcpUrl: string,
+    reporter: Reporter,
+    claudePath: string,
+  ) {
     this.ws = ws;
     this.mcpUrl = mcpUrl;
     this.reporter = reporter;
@@ -37,14 +47,22 @@ export class LocalBackend implements SessionBackend {
     const dirs = this.ws.prepare(agent, spec.token);
     const settings = this.ws.settings(dirs);
     const program = programPlugins(dirs);
-    const log = join(dirs.root, '.session', 'sdk.log');
-    writeFileSync(join(dirs.root, '.session', 'settings.json'), JSON.stringify(settings, null, 2));
+    const log = join(dirs.root, ".session", "sdk.log");
+    writeFileSync(
+      join(dirs.root, ".session", "settings.json"),
+      JSON.stringify(settings, null, 2),
+    );
 
     let closeInput!: () => void;
     const closed = new Promise<void>((r) => (closeInput = r));
     async function* input(): AsyncGenerator<SDKUserMessage> {
       if (!spec.resume) {
-        yield { type: 'user', message: { role: 'user', content: agent.brief }, parent_tool_use_id: null, session_id: '' } as SDKUserMessage;
+        yield {
+          type: "user",
+          message: { role: "user", content: agent.brief },
+          parent_tool_use_id: null,
+          session_id: "",
+        } as SDKUserMessage;
       }
       await closed;
     }
@@ -61,12 +79,18 @@ export class LocalBackend implements SessionBackend {
         // outside the sandbox. The program's CLAUDE.md arrives with the guide,
         // and its skills, subagents and commands as a plugin without them.
         settingSources: [],
-        systemPrompt: { type: 'preset', preset: 'claude_code' },
+        systemPrompt: { type: "preset", preset: "claude_code" },
         settings: settings as any,
         sandbox: settings.sandbox as any,
-        permissionMode: 'dontAsk',
-        plugins: [{ type: 'local', path: MOD_DIR }, ...program.map((path) => ({ type: 'local' as const, path }))],
-        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token) as Options['mcpServers'],
+        permissionMode: "dontAsk",
+        plugins: [
+          { type: "local", path: MOD_DIR },
+          ...program.map((path) => ({ type: "local" as const, path })),
+        ],
+        mcpServers: this.ws.mcpServers(
+          this.mcpUrl,
+          spec.token,
+        ) as Options["mcpServers"],
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
         stderr: (d: string) => appendFileSync(log, d),
@@ -78,25 +102,33 @@ export class LocalBackend implements SessionBackend {
     // The session id arrives with the first message; spawn returns once it has.
     let started!: () => void;
     let failed!: (e: unknown) => void;
-    const ready = new Promise<void>((res, rej) => { started = res; failed = rej; });
+    const ready = new Promise<void>((res, rej) => {
+      started = res;
+      failed = rej;
+    });
     void (async () => {
       try {
         for await (const m of q) {
-          if (m.type === 'system' && m.subtype === 'init') {
+          if (m.type === "system" && m.subtype === "init") {
             this.reporter.session(agent.id, m.session_id, null);
             started();
-          } else if (m.type === 'result') {
+          } else if (m.type === "result") {
             // The SDK's own cost, which the live smoke checks the mod's metering against.
-            appendFileSync(log, `[result] ${m.subtype} sdk_cost=${m.total_cost_usd}\n`);
+            appendFileSync(
+              log,
+              `[result] ${m.subtype} sdk_cost=${m.total_cost_usd}\n`,
+            );
           }
         }
         // A session that ends before it starts fails the start, not hangs it
         // (a no-op once it started).
-        failed(new Error('the session ended before it started'));
-        if (this.running.get(agent.id) === run) this.reporter.ended(agent.id, 'its session ended');
+        failed(new Error("the session ended before it started"));
+        if (this.running.get(agent.id) === run)
+          this.reporter.ended(agent.id, "its session ended");
       } catch (err) {
         failed(err);
-        if (this.running.get(agent.id) === run) this.reporter.ended(agent.id, `its session failed: ${String(err)}`);
+        if (this.running.get(agent.id) === run)
+          this.reporter.ended(agent.id, `its session failed: ${String(err)}`);
       } finally {
         if (this.running.get(agent.id) === run) this.running.delete(agent.id);
       }

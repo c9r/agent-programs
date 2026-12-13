@@ -1,18 +1,35 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline';
-import { pathToFileURL } from 'node:url';
-import { WebSocket, type RawData } from 'ws';
-import { ancestors } from './browser.ts';
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
+import { WebSocket, type RawData } from "ws";
+import { ancestors } from "./browser.ts";
 
 /** The platform's own playwright-core, which runs every agent's WebKit. */
-const PACKAGE = dirname(realpathSync(createRequire(import.meta.url).resolve('playwright-core/package.json')));
+const PACKAGE = dirname(
+  realpathSync(
+    createRequire(import.meta.url).resolve("playwright-core/package.json"),
+  ),
+);
 
 /** Its version. A client must match it to the minor version: Playwright's protocol changes between them. */
-export const PLAYWRIGHT_VERSION: string = (JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8')) as { version: string }).version;
+export const PLAYWRIGHT_VERSION: string = (
+  JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
 
 /**
  * The server each connection runs: Playwright's WebKit server, on loopback at
@@ -70,7 +87,7 @@ export class ProgramWebKit {
 
   constructor(root: string) {
     this.root = root;
-    this.dir = join(root, 'webkit');
+    this.dir = join(root, "webkit");
     // Servers left from an earlier daemon of this program, one that didn't
     // close, and their folders.
     if (existsSync(this.dir)) {
@@ -78,16 +95,24 @@ export class ProgramWebKit {
       rmSync(this.dir, { recursive: true, force: true, maxRetries: 5 });
     }
     mkdirSync(this.dir, { recursive: true });
-    this.executable = execFileSync(process.execPath, ['-e', `process.stdout.write(require(${JSON.stringify(PACKAGE)}).webkit.executablePath())`], {
-      encoding: 'utf8', env: serverEnv(tmpdir()),
-    });
+    this.executable = execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `process.stdout.write(require(${JSON.stringify(PACKAGE)}).webkit.executablePath())`,
+      ],
+      {
+        encoding: "utf8",
+        env: serverEnv(tmpdir()),
+      },
+    );
     this.ready = existsSync(this.executable) ? Promise.resolve() : install();
     this.ready.catch(() => {});
   }
 
   /** Whether this machine can run it: the profile is macOS's. */
   static available(): boolean {
-    return process.platform === 'darwin';
+    return process.platform === "darwin";
   }
 
   /**
@@ -95,8 +120,8 @@ export class ProgramWebKit {
    * `agent`, and relays Playwright's messages between them until either ends.
    */
   connect(agent: string, socket: WebSocket): void {
-    const dir = mkdtempSync(join(this.dir, 'w-'));
-    const tmp = join(dir, 'tmp');
+    const dir = mkdtempSync(join(this.dir, "w-"));
+    const tmp = join(dir, "tmp");
     mkdirSync(tmp);
     // What the agent sends before the server is up waits for it.
     const queued: Array<[RawData, boolean]> = [];
@@ -110,60 +135,88 @@ export class ProgramWebKit {
       if (proc) proc.kill();
       else rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
       // A close reason fits in 123 bytes.
-      if (reason) socket.close(1011, reason.replace(/[^\x20-\x7e]/g, '?').slice(0, 123));
+      if (reason)
+        socket.close(1011, reason.replace(/[^\x20-\x7e]/g, "?").slice(0, 123));
       else socket.close();
     };
-    socket.on('message', (data, binary) => {
-      if (upstream?.readyState === WebSocket.OPEN) upstream.send(data, { binary });
+    socket.on("message", (data, binary) => {
+      if (upstream?.readyState === WebSocket.OPEN)
+        upstream.send(data, { binary });
       else queued.push([data, binary]);
     });
-    socket.on('close', () => end());
-    socket.on('error', () => end());
+    socket.on("close", () => end());
+    socket.on("error", () => end());
 
     const start = () => {
       if (ended) return;
-      const policy = join(dir, 'sandbox.sb');
+      const policy = join(dir, "sandbox.sb");
       writeFileSync(policy, this.policy(dir, agent));
       // The folder rides along as an argument, so a later daemon can find a
       // server this one left.
-      const p = spawn('sandbox-exec', ['-f', policy, process.execPath, '--input-type=module', '-e', SERVER, pathToFileURL(join(PACKAGE, 'index.mjs')).href, dir], {
-        cwd: dir, env: serverEnv(tmp), stdio: ['pipe', 'pipe', 'pipe'],
-      });
+      const p = spawn(
+        "sandbox-exec",
+        [
+          "-f",
+          policy,
+          process.execPath,
+          "--input-type=module",
+          "-e",
+          SERVER,
+          pathToFileURL(join(PACKAGE, "index.mjs")).href,
+          dir,
+        ],
+        {
+          cwd: dir,
+          env: serverEnv(tmp),
+          stdio: ["pipe", "pipe", "pipe"],
+        },
+      );
       proc = p;
       this.running.add(p);
-      let errors = '';
-      p.stderr!.on('data', (chunk: Buffer) => { errors = (errors + chunk.toString()).slice(-2000); });
-      createInterface({ input: p.stdout! }).once('line', (endpoint) => {
+      let errors = "";
+      p.stderr!.on("data", (chunk: Buffer) => {
+        errors = (errors + chunk.toString()).slice(-2000);
+      });
+      createInterface({ input: p.stdout! }).once("line", (endpoint) => {
         if (ended) return;
         const up = new WebSocket(endpoint, { maxPayload: 256 * 1024 * 1024 });
         upstream = up;
-        up.on('open', () => {
-          for (const [data, binary] of queued.splice(0)) up.send(data, { binary });
+        up.on("open", () => {
+          for (const [data, binary] of queued.splice(0))
+            up.send(data, { binary });
         });
-        up.on('message', (data, binary) => socket.send(data, { binary }));
-        up.on('close', () => end());
-        up.on('error', () => end());
+        up.on("message", (data, binary) => socket.send(data, { binary }));
+        up.on("close", () => end());
+        up.on("error", () => end());
       });
       const exited = (why?: string) => {
         this.running.delete(p);
-        const last = why ?? errors.trim().split('\n').filter(Boolean).pop();
-        end(upstream ? undefined : `WebKit didn't start${last ? `: ${last}` : ''}`);
+        const last = why ?? errors.trim().split("\n").filter(Boolean).pop();
+        end(
+          upstream
+            ? undefined
+            : `WebKit didn't start${last ? `: ${last}` : ""}`,
+        );
         rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
       };
-      p.on('exit', () => exited());
+      p.on("exit", () => exited());
       // sandbox-exec itself missing: no exit follows.
-      p.on('error', (err) => exited(err.message));
+      p.on("error", (err) => exited(err.message));
     };
-    this.ready.then(start, () => end('WebKit is not installed on this machine, and installing it failed'));
+    this.ready.then(start, () =>
+      end("WebKit is not installed on this machine, and installing it failed"),
+    );
   }
 
   /** Ends every server and its WebKit, and resolves once they have exited. */
   async close(): Promise<void> {
-    await Promise.all([...this.running].map((proc) => {
-      const exited = new Promise((r) => proc.once('exit', r));
-      proc.kill();
-      return Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
-    }));
+    await Promise.all(
+      [...this.running].map((proc) => {
+        const exited = new Promise((r) => proc.once("exit", r));
+        proc.kill();
+        return Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+      }),
+    );
   }
 
   private policy(dir: string, agent: string): string {
@@ -171,10 +224,10 @@ export class ProgramWebKit {
     const webkit = dirname(this.executable);
     const node = dirname(dirname(realpathSync(process.execPath)));
     return [
-      '(version 1)',
-      '(allow default)',
+      "(version 1)",
+      "(allow default)",
       // It writes only to its own folder and to devices.
-      '(deny file-write*)',
+      "(deny file-write*)",
       '(allow file-write* (regex #"^/dev/"))',
       // Nothing of the owner's, of the program's own records, of other agents',
       // or of other sessions' temporary files. Its home's own entry only
@@ -191,16 +244,18 @@ export class ProgramWebKit {
       `(allow file-read* (subpath ${q(node)}) (subpath ${q(PACKAGE)}) (subpath ${q(webkit)}))`,
       // The folders on the way to those: a path is resolved through them. Their
       // metadata only, never what is in them.
-      ...ancestors([dir, agent, node, PACKAGE, webkit]).map((d) => `(allow file-read-metadata (literal ${q(d)}))`),
+      ...ancestors([dir, agent, node, PACKAGE, webkit]).map(
+        (d) => `(allow file-read-metadata (literal ${q(d)}))`,
+      ),
       // WebKit's pages read a file only with an extension its own process
       // issues them, the whole disk's for a file URL unless that is refused:
       // so only for what it may read itself.
-      '(deny file-issue-extension)',
+      "(deny file-issue-extension)",
       `(allow file-issue-extension (subpath ${q(dir)}) (subpath ${q(agent)}))`,
       // Never an agent's session files, which hold its token.
       '(deny file-read* file-write* file-issue-extension (regex #"/\\.session(/|$)"))',
-      '',
-    ].join('\n');
+      "",
+    ].join("\n");
   }
 }
 
@@ -211,16 +266,25 @@ export class ProgramWebKit {
  */
 function serverEnv(tmp: string): Record<string, string> {
   const env: Record<string, string> = { TMPDIR: tmp };
-  for (const k of ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG']) if (process.env[k]) env[k] = process.env[k]!;
+  for (const k of ["PATH", "HOME", "USER", "LOGNAME", "LANG"])
+    if (process.env[k]) env[k] = process.env[k]!;
   return env;
 }
 
 /** Installs WebKit for the platform's playwright-core, as the daemon, outside any sandbox. */
 function install(): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [join(PACKAGE, 'cli.js'), 'install', 'webkit'], { env: serverEnv(tmpdir()), stdio: 'ignore' });
-    p.on('error', reject);
-    p.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`playwright-core install webkit exited ${code}`))));
+    const p = spawn(
+      process.execPath,
+      [join(PACKAGE, "cli.js"), "install", "webkit"],
+      { env: serverEnv(tmpdir()), stdio: "ignore" },
+    );
+    p.on("error", reject);
+    p.on("exit", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`playwright-core install webkit exited ${code}`)),
+    );
   });
 }
 
@@ -229,7 +293,7 @@ function install(): Promise<void> {
  * Playwright's client sends, or null when it can.
  */
 export function versionRefusal(userAgent: string | undefined): string | null {
-  const minor = (v: string) => v.split('.').slice(0, 2).join('.');
+  const minor = (v: string) => v.split(".").slice(0, 2).join(".");
   const theirs = userAgent?.match(/^Playwright\/(\d+\.\d+\.\d+)/)?.[1];
   if (!theirs || minor(theirs) === minor(PLAYWRIGHT_VERSION)) return null;
   return `This WebKit runs playwright-core ${PLAYWRIGHT_VERSION}, and your client is ${theirs}. Playwright's protocol changes between minor versions, so connect with playwright-core@${PLAYWRIGHT_VERSION}.`;
@@ -238,8 +302,16 @@ export function versionRefusal(userAgent: string | undefined): string | null {
 /** Stops the server serving from a folder, which takes its WebKit with it. */
 function stopUsing(dir: string): void {
   try {
-    for (const pid of execFileSync('pgrep', ['-f', '--', dir], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
-      try { process.kill(Number(pid)); } catch { /* gone already */ }
+    for (const pid of execFileSync("pgrep", ["-f", "--", dir], {
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter(Boolean)) {
+      try {
+        process.kill(Number(pid));
+      } catch {
+        /* gone already */
+      }
     }
   } catch {
     // pgrep exits 1 when nothing matches.

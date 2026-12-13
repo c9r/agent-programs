@@ -19,7 +19,10 @@
     scrollbar-color: var(--color-border-strong) transparent;
   }
   @media (width < 900px) {
-    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .shell {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
   }
 }
 
@@ -29,38 +32,90 @@
   /* ---- The sidebar: the chrome, a quieter layer beside the page ---- */
   .sidebar {
     background: var(--color-bg-chrome);
-    display: flex; flex-direction: column; gap: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
     padding: var(--space-5) var(--space-3) var(--space-2);
     overflow-y: auto;
     scrollbar-width: none;
   }
-  .sidebar__brand { display: flex; flex-direction: column; gap: var(--space-1-5); padding-inline: var(--space-2-5); }
-  .sidebar__name { color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sidebar__status {
-    display: flex; align-items: baseline; gap: var(--space-1-5);
-    min-block-size: var(--size-badge);
-    font-size: var(--text-sm); color: var(--color-text-tertiary);
+  .sidebar__brand {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    padding-inline: var(--space-2-5);
   }
-  .sidebar__note { padding-inline: var(--space-2-5); font-size: var(--text-sm); color: var(--color-text-tertiary); }
-  a.sidebar__note:hover { color: var(--color-text); }
-  .sidebar__section { display: flex; flex-direction: column; gap: var(--space-1-5); }
-  .sidebar__section > h2 { padding-inline: var(--space-2-5); margin-block-end: var(--space-0-5); }
-  .sidebar__foot { margin-block-start: auto; display: flex; flex-direction: column; gap: var(--space-3); }
-  .sidebar__foot > .meter { padding-inline: var(--space-2-5); }
-  .sidebar__account { padding-block-start: var(--space-1); }
+  .sidebar__name {
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar__status {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+    min-block-size: var(--size-badge);
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  .sidebar__note {
+    padding-inline: var(--space-2-5);
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  a.sidebar__note:hover {
+    color: var(--color-text);
+  }
+  .sidebar__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+  }
+  .sidebar__section > h2 {
+    padding-inline: var(--space-2-5);
+    margin-block-end: var(--space-0-5);
+  }
+  .sidebar__foot {
+    margin-block-start: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .sidebar__foot > .meter {
+    padding-inline: var(--space-2-5);
+  }
+  .sidebar__account {
+    padding-block-start: var(--space-1);
+  }
 
   /* While the live stream is down, the status line says so. */
-  .sidebar__reconnecting { display: none; }
-  :root[data-ui-reconnecting] .sidebar__reconnecting { display: inline; }
-  :root[data-ui-reconnecting] .sidebar__state { display: none; }
-  .sidebar__state { display: contents; }
+  .sidebar__reconnecting {
+    display: none;
+  }
+  :root[data-ui-reconnecting] .sidebar__reconnecting {
+    display: inline;
+  }
+  :root[data-ui-reconnecting] .sidebar__state {
+    display: none;
+  }
+  .sidebar__state {
+    display: contents;
+  }
 
   /* On a desk the sidebar is one column: the bar's brand and the panel's
      parts are its own items, and the menu button and the panel's head don't
      show. The panel is a popover only where it is a drawer. */
   @media (width >= 900px) {
-    .sidebar__bar, .sidebar__panel { display: contents; }
-    .sidebar__menu, .sidebar__panel-head { display: none; }
+    .sidebar__bar,
+    .sidebar__panel {
+      display: contents;
+    }
+    .sidebar__menu,
+    .sidebar__panel-head {
+      display: none;
+    }
   }
 
   /* Narrower than a desk, the sidebar is a bar over the page: the program's
@@ -68,32 +123,88 @@
      drawer from the left, over a scrim. A dot on the button says something
      is ready for the owner. */
   @media (width < 900px) {
-    .sidebar { flex-direction: row; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); overflow: visible; }
-    .sidebar__bar { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-inline-size: 0; }
-    .sidebar__brand { flex-direction: row; align-items: baseline; gap: var(--space-3); padding-inline: 0; min-inline-size: 0; }
-    .sidebar__name { font-size: var(--text-lg); flex: none; max-inline-size: 50vw; }
-    .sidebar__status { min-inline-size: 0; }
-    .sidebar__menu { position: relative; flex: none; inline-size: var(--size-touch); block-size: var(--size-touch); }
+    .sidebar {
+      flex-direction: row;
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+      overflow: visible;
+    }
+    .sidebar__bar {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-inline-size: 0;
+    }
+    .sidebar__brand {
+      flex-direction: row;
+      align-items: baseline;
+      gap: var(--space-3);
+      padding-inline: 0;
+      min-inline-size: 0;
+    }
+    .sidebar__name {
+      font-size: var(--text-lg);
+      flex: none;
+      max-inline-size: 50vw;
+    }
+    .sidebar__status {
+      min-inline-size: 0;
+    }
+    .sidebar__menu {
+      position: relative;
+      flex: none;
+      inline-size: var(--size-touch);
+      block-size: var(--size-touch);
+    }
     .sidebar__menu-dot {
-      position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2);
-      inline-size: var(--size-mark); block-size: var(--size-mark); border-radius: var(--radius-full);
+      position: absolute;
+      inset-block-start: var(--space-2);
+      inset-inline-end: var(--space-2);
+      inline-size: var(--size-mark);
+      block-size: var(--size-mark);
+      border-radius: var(--radius-full);
       background: var(--color-accent);
     }
     .sidebar__panel:popover-open {
-      display: flex; flex-direction: column; gap: var(--space-6);
-      position: fixed; inset: 0 auto 0 0; margin: 0;
-      inline-size: min(var(--size-drawer), 88vw); block-size: 100dvh; max-block-size: none;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      position: fixed;
+      inset: 0 auto 0 0;
+      margin: 0;
+      inline-size: min(var(--size-drawer), 88vw);
+      block-size: 100dvh;
+      max-block-size: none;
       padding: var(--space-3) var(--space-3) var(--space-2);
       border: 0;
-      background: var(--color-bg-chrome); color: var(--color-text);
+      background: var(--color-bg-chrome);
+      color: var(--color-text);
       box-shadow: var(--shadow-dialog);
       overflow-y: auto;
     }
-    .sidebar__panel::backdrop { background: var(--color-scrim); }
-    .sidebar__panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-inline-start: var(--space-2-5); }
-    .sidebar__panel-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sidebar__panel .btn--icon { inline-size: var(--size-touch); block-size: var(--size-touch); }
+    .sidebar__panel::backdrop {
+      background: var(--color-scrim);
+    }
+    .sidebar__panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-inline-start: var(--space-2-5);
+    }
+    .sidebar__panel-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sidebar__panel .btn--icon {
+      inline-size: var(--size-touch);
+      block-size: var(--size-touch);
+    }
     /* Places a thumb taps: rows of a touch target's height. */
-    .sidebar__panel .nav-list__link { min-block-size: var(--size-touch); }
+    .sidebar__panel .nav-list__link {
+      min-block-size: var(--size-touch);
+    }
   }
 }

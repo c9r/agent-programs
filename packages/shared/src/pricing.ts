@@ -1,11 +1,15 @@
-import type { Usage } from './types.ts';
+import type { Usage } from "./types.ts";
 
 /**
  * Notional USD per million tokens, from Anthropic's published API prices.
  * Budgets are priced as if the usage were billed, though it runs on the owner's
  * subscription and nothing is charged.
  */
-interface Price { input: number; output: number; cacheRead: number }
+interface Price {
+  input: number;
+  output: number;
+  cacheRead: number;
+}
 
 // Earlier models first, each matched by its own id, then the current ones by
 // family. An id that names a version ends there or goes on with a date.
@@ -39,8 +43,12 @@ export function priceOf(model: string): Price {
 
 /** The notional cost of one model request. Cache writes are 1.25× input for five minutes, 2× for an hour. */
 export function costOf(u: Usage): number {
-  const prompt = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
-  const p = /haiku-5/.test(u.model) && prompt > HAIKU_LONG_AFTER ? HAIKU_LONG : priceOf(u.model);
+  const prompt =
+    u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
+  const p =
+    /haiku-5/.test(u.model) && prompt > HAIKU_LONG_AFTER
+      ? HAIKU_LONG
+      : priceOf(u.model);
   const write1h = u.ephemeral_1h_input_tokens ?? 0;
   const write5m = u.cache_creation_input_tokens - write1h;
   const micro =

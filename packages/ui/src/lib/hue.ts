@@ -1,7 +1,7 @@
-import type { Agent, ProgramState } from '@ap/shared';
-import { INK, type Hue } from '../design/hue.ts';
+import type { Agent, ProgramState } from "@ap/shared";
+import { INK, type Hue } from "../design/hue.ts";
 
-export { hueStyle, type Hue } from '../design/hue.ts';
+export { hueStyle, type Hue } from "../design/hue.ts";
 
 /**
  * Each project's hue, an OKLCH angle, so the owner can tell its agents, lanes,
@@ -15,16 +15,25 @@ export { hueStyle, type Hue } from '../design/hue.ts';
 const HUES = [245, 150, 315, 210, 350, 280, 180, 230, 300, 165, 265, 335];
 
 export function projectHues(s: ProgramState): Map<string, Hue> {
-  const order = Object.values(s.projects).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return new Map(order.map((p, i) => [p.name, { hue: HUES[i % HUES.length]!, chroma: 1 }]));
+  const order = Object.values(s.projects).sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
+  return new Map(
+    order.map((p, i) => [p.name, { hue: HUES[i % HUES.length]!, chroma: 1 }]),
+  );
 }
 
-let cache: { seq: number; projects: number; hues: Map<string, Hue> } | null = null;
+let cache: { seq: number; projects: number; hues: Map<string, Hue> } | null =
+  null;
 
 /** The hue a project draws in; ink for no project. */
-export function hueOf(s: ProgramState, project: string | null | undefined): Hue {
+export function hueOf(
+  s: ProgramState,
+  project: string | null | undefined,
+): Hue {
   const n = Object.keys(s.projects).length;
-  if (!cache || cache.projects !== n) cache = { seq: s.seq, projects: n, hues: projectHues(s) };
+  if (!cache || cache.projects !== n)
+    cache = { seq: s.seq, projects: n, hues: projectHues(s) };
   return (project && cache.hues.get(project)) || INK;
 }
 

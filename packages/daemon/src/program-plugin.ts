@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import type { AgentDirs } from './workspace.ts';
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { AgentDirs } from "./workspace.ts";
 
 /** What a program can share with its agents through its repository's `.claude/`. */
-const PARTS = ['skills', 'agents', 'commands'] as const;
+const PARTS = ["skills", "agents", "commands"] as const;
 
 /**
  * The program's own skills, subagents and commands, from the agent's clone of
@@ -30,64 +30,121 @@ const PARTS = ['skills', 'agents', 'commands'] as const;
  * the program shares nothing.
  */
 export function programPlugins(dirs: AgentDirs): string[] {
-  const root = join(dirs.root, '.session', 'program-plugins');
+  const root = join(dirs.root, ".session", "program-plugins");
   rmSync(root, { recursive: true, force: true });
-  rmSync(join(dirs.root, '.session', 'program-plugin'), { recursive: true, force: true });
+  rmSync(join(dirs.root, ".session", "program-plugin"), {
+    recursive: true,
+    force: true,
+  });
   const out: string[] = [];
-  const own = committed(dirs.cwd, PARTS.map((p) => `.claude/${p}`));
+  const own = committed(
+    dirs.cwd,
+    PARTS.map((p) => `.claude/${p}`),
+  );
   if (own.length) {
-    out.push(build(dirs.cwd, own, '.claude/', join(root, 'program'), {
-      name: 'program',
-      description: "The program's own skills, subagents and commands, from its repository, without hooks or shell.",
-    }));
+    out.push(
+      build(dirs.cwd, own, ".claude/", join(root, "program"), {
+        name: "program",
+        description:
+          "The program's own skills, subagents and commands, from its repository, without hooks or shell.",
+      }),
+    );
   }
-  const kept = committed(dirs.cwd, ['.claude/plugins']);
+  const kept = committed(dirs.cwd, [".claude/plugins"]);
   for (const f of kept) {
-    const name = f.path.match(/^\.claude\/plugins\/([A-Za-z0-9][A-Za-z0-9_-]*)\/\.claude-plugin\/plugin\.json$/)?.[1];
-    if (!name || name === 'program') continue;
+    const name = f.path.match(
+      /^\.claude\/plugins\/([A-Za-z0-9][A-Za-z0-9_-]*)\/\.claude-plugin\/plugin\.json$/,
+    )?.[1];
+    if (!name || name === "program") continue;
     let manifest: Record<string, unknown> = {};
-    try { manifest = JSON.parse(execFileSync('git', ['cat-file', 'blob', f.sha], { cwd: dirs.cwd, encoding: 'utf8' })); } catch { continue; }
+    try {
+      manifest = JSON.parse(
+        execFileSync("git", ["cat-file", "blob", f.sha], {
+          cwd: dirs.cwd,
+          encoding: "utf8",
+        }),
+      );
+    } catch {
+      continue;
+    }
     const prefix = `.claude/plugins/${name}/`;
-    const files = kept.filter((k) => PARTS.some((p) => k.path.startsWith(`${prefix}${p}/`)));
+    const files = kept.filter((k) =>
+      PARTS.some((p) => k.path.startsWith(`${prefix}${p}/`)),
+    );
     if (!files.length) continue;
-    out.push(build(dirs.cwd, files, prefix, join(root, name), {
-      name,
-      ...(typeof manifest.description === 'string' ? { description: manifest.description } : {}),
-      ...(typeof manifest.version === 'string' ? { version: manifest.version } : {}),
-    }));
+    out.push(
+      build(dirs.cwd, files, prefix, join(root, name), {
+        name,
+        ...(typeof manifest.description === "string"
+          ? { description: manifest.description }
+          : {}),
+        ...(typeof manifest.version === "string"
+          ? { version: manifest.version }
+          : {}),
+      }),
+    );
   }
   return out;
 }
 
 /** A plugin at `to` holding `files`, each at its path below `prefix`. */
-function build(cwd: string, files: Array<{ path: string; sha: string }>, prefix: string, to: string, manifest: object): string {
-  mkdirSync(join(to, '.claude-plugin'), { recursive: true });
-  writeFileSync(join(to, '.claude-plugin', 'plugin.json'), JSON.stringify(manifest, null, 2));
+function build(
+  cwd: string,
+  files: Array<{ path: string; sha: string }>,
+  prefix: string,
+  to: string,
+  manifest: object,
+): string {
+  mkdirSync(join(to, ".claude-plugin"), { recursive: true });
+  writeFileSync(
+    join(to, ".claude-plugin", "plugin.json"),
+    JSON.stringify(manifest, null, 2),
+  );
   for (const f of files) {
     const dest = join(to, f.path.slice(prefix.length));
     mkdirSync(dirname(dest), { recursive: true });
-    const blob = execFileSync('git', ['cat-file', 'blob', f.sha], { cwd, maxBuffer: 64 << 20 });
-    writeFileSync(dest, /\.md$/i.test(f.path) ? defang(blob.toString('utf8')) : blob);
+    const blob = execFileSync("git", ["cat-file", "blob", f.sha], {
+      cwd,
+      maxBuffer: 64 << 20,
+    });
+    writeFileSync(
+      dest,
+      /\.md$/i.test(f.path) ? defang(blob.toString("utf8")) : blob,
+    );
   }
   return to;
 }
 
 /** The regular files HEAD commits under `paths`. */
-function committed(cwd: string, paths: string[]): Array<{ path: string; sha: string }> {
+function committed(
+  cwd: string,
+  paths: string[],
+): Array<{ path: string; sha: string }> {
   let out: string;
   try {
-    out = execFileSync('git', ['ls-tree', '-r', '-z', 'HEAD', '--', ...paths], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+    out = execFileSync("git", ["ls-tree", "-r", "-z", "HEAD", "--", ...paths], {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 64 << 20,
+    });
   } catch {
     return [];
   }
-  return out.split('\0').filter(Boolean).flatMap((entry) => {
-    const [meta, path] = [entry.slice(0, entry.indexOf('\t')), entry.slice(entry.indexOf('\t') + 1)];
-    const [mode, type, sha] = meta.split(' ');
-    // Regular files only: no symlinks (120000), no submodules.
-    if (type !== 'blob' || (mode !== '100644' && mode !== '100755')) return [];
-    if (path.split('/').some((p) => p === '..' || p === '')) return [];
-    return [{ path, sha: sha! }];
-  });
+  return out
+    .split("\0")
+    .filter(Boolean)
+    .flatMap((entry) => {
+      const [meta, path] = [
+        entry.slice(0, entry.indexOf("\t")),
+        entry.slice(entry.indexOf("\t") + 1),
+      ];
+      const [mode, type, sha] = meta.split(" ");
+      // Regular files only: no symlinks (120000), no submodules.
+      if (type !== "blob" || (mode !== "100644" && mode !== "100755"))
+        return [];
+      if (path.split("/").some((p) => p === ".." || p === "")) return [];
+      return [{ path, sha: sha! }];
+    });
 }
 
 /**
@@ -96,14 +153,26 @@ function committed(cwd: string, paths: string[]): Array<{ path: string; sha: str
  * slip through.
  */
 const KEPT = new Set([
-  'name', 'description', 'when_to_use', 'argument-hint', 'allowed-tools', 'disable-model-invocation', 'user-invocable',
-  'model', 'effort', 'version', 'license', 'tools', 'disallowedtools', 'color',
+  "name",
+  "description",
+  "when_to_use",
+  "argument-hint",
+  "allowed-tools",
+  "disable-model-invocation",
+  "user-invocable",
+  "model",
+  "effort",
+  "version",
+  "license",
+  "tools",
+  "disallowedtools",
+  "color",
 ]);
 
 /** A markdown file with only the frontmatter keys in KEPT, and no inline shell. */
 export function defang(text: string): string {
-  let body = text.replace(/^\uFEFF/, '');
-  let front = '';
+  let body = text.replace(/^\uFEFF/, "");
+  let front = "";
   // Claude Code's own grammar: an opening `---` with any trailing whitespace,
   // and the frontmatter up to the next `---`, wherever it falls.
   const m = body.match(/^---\s*\n([\s\S]*?)---\s*\n?/);
@@ -112,7 +181,7 @@ export function defang(text: string): string {
     let keeping = false;
     for (const line of m[1]!.split(/\r?\n/)) {
       // A key's value continues on indented lines, or list items under it.
-      if (/^(\s|-)/.test(line) || line === '') {
+      if (/^(\s|-)/.test(line) || line === "") {
         if (keeping) kept.push(line);
         continue;
       }
@@ -122,10 +191,10 @@ export function defang(text: string): string {
       keeping = !!key && KEPT.has(key.toLowerCase());
       if (keeping) kept.push(line);
     }
-    front = `---\n${kept.join('\n').trimEnd()}\n---\n`;
+    front = `---\n${kept.join("\n").trimEnd()}\n---\n`;
     body = body.slice(m[0].length);
   }
   // Inline shell is `!` before a backtick, on one line or many, or a fence
   // opened with ```!. No `!` stays before a backtick.
-  return front + body.replace(/!+(?=`)/g, '');
+  return front + body.replace(/!+(?=`)/g, "");
 }

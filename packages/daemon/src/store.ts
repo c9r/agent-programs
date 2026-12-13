@@ -1,7 +1,16 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { DatabaseSync } from 'node:sqlite';
-import { randomBytes } from 'node:crypto';
-import { apply, emptyState, type AgentId, type EventBody, type OwnerSource, type Principal, type ProgramEvent, type ProgramState } from '@ap/shared';
+import { AsyncLocalStorage } from "node:async_hooks";
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes } from "node:crypto";
+import {
+  apply,
+  emptyState,
+  type AgentId,
+  type EventBody,
+  type OwnerSource,
+  type Principal,
+  type ProgramEvent,
+  type ProgramState,
+} from "@ap/shared";
 
 type Listener = (e: ProgramEvent) => void;
 
@@ -15,7 +24,7 @@ export const ownerChannel = new AsyncLocalStorage<OwnerSource>();
 
 /** How the owner's act in progress reached the platform. */
 export function currentOwnerSource(): OwnerSource {
-  return ownerChannel.getStore() ?? { channel: 'script' };
+  return ownerChannel.getStore() ?? { channel: "script" };
 }
 
 /**
@@ -41,13 +50,22 @@ export class Store {
     `);
     // How each of the owner's acts reached the platform, recorded since
     // December 11; older logs have no column for it.
-    if (!this.db.prepare('PRAGMA table_info(events)').all().some((c) => c.name === 'source')) {
-      this.db.exec('ALTER TABLE events ADD COLUMN source TEXT');
+    if (
+      !this.db
+        .prepare("PRAGMA table_info(events)")
+        .all()
+        .some((c) => c.name === "source")
+    ) {
+      this.db.exec("ALTER TABLE events ADD COLUMN source TEXT");
     }
-    for (const row of this.db.prepare(`SELECT ${COLUMNS} FROM events ORDER BY seq`).all()) {
+    for (const row of this.db
+      .prepare(`SELECT ${COLUMNS} FROM events ORDER BY seq`)
+      .all()) {
       apply(this.state, toEvent(row));
     }
-    for (const row of this.db.prepare('SELECT token, agent FROM tokens ORDER BY rowid').all()) {
+    for (const row of this.db
+      .prepare("SELECT token, agent FROM tokens ORDER BY rowid")
+      .all()) {
       this.tokens.set(String(row.token), String(row.agent));
       this.current.set(String(row.agent), String(row.token));
     }
@@ -58,20 +76,47 @@ export class Store {
    * platform: `source` when the caller knows better, such as a message typed
    * into a session, and otherwise the channel of the act in progress.
    */
-  append(actor: Principal, body: EventBody, source?: OwnerSource): ProgramEvent {
-    const by = actor === 'owner' ? source ?? currentOwnerSource() : undefined;
-    const e = { seq: this.state.seq + 1, ts: new Date().toISOString(), actor, ...body, ...(by ? { source: by } : {}) } as ProgramEvent;
-    this.db.prepare('INSERT INTO events (seq, ts, type, actor, data, source) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(e.seq, e.ts, e.type, e.actor, JSON.stringify(e.data), by ? JSON.stringify(by) : null);
+  append(
+    actor: Principal,
+    body: EventBody,
+    source?: OwnerSource,
+  ): ProgramEvent {
+    const by = actor === "owner" ? (source ?? currentOwnerSource()) : undefined;
+    const e = {
+      seq: this.state.seq + 1,
+      ts: new Date().toISOString(),
+      actor,
+      ...body,
+      ...(by ? { source: by } : {}),
+    } as ProgramEvent;
+    this.db
+      .prepare(
+        "INSERT INTO events (seq, ts, type, actor, data, source) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        e.seq,
+        e.ts,
+        e.type,
+        e.actor,
+        JSON.stringify(e.data),
+        by ? JSON.stringify(by) : null,
+      );
     apply(this.state, e);
     for (const l of this.listeners) {
-      try { l(e); } catch (err) { console.error('event listener failed', err); }
+      try {
+        l(e);
+      } catch (err) {
+        console.error("event listener failed", err);
+      }
     }
     return e;
   }
 
   events(after = 0): ProgramEvent[] {
-    return this.db.prepare(`SELECT ${COLUMNS} FROM events WHERE seq > ? ORDER BY seq`).all(after).map(toEvent);
+    return this.db
+      .prepare(`SELECT ${COLUMNS} FROM events WHERE seq > ? ORDER BY seq`)
+      .all(after)
+      .map(toEvent);
   }
 
   subscribe(l: Listener): () => void {
@@ -85,17 +130,23 @@ export class Store {
    * no longer current.
    */
   mintToken(agent: AgentId): string {
-    const token = 'apt_' + randomBytes(24).toString('base64url');
-    this.db.prepare('INSERT INTO tokens (token, agent) VALUES (?, ?)').run(token, agent);
+    const token = "apt_" + randomBytes(24).toString("base64url");
+    this.db
+      .prepare("INSERT INTO tokens (token, agent) VALUES (?, ?)")
+      .run(token, agent);
     this.tokens.set(token, agent);
     this.current.set(agent, token);
     return token;
   }
 
   /** The agent a token belongs to, and whether it is the one its current session holds. */
-  agentForToken(token: string): { agent: AgentId; current: boolean } | undefined {
+  agentForToken(
+    token: string,
+  ): { agent: AgentId; current: boolean } | undefined {
     const agent = this.tokens.get(token);
-    return agent === undefined ? undefined : { agent, current: this.current.get(agent) === token };
+    return agent === undefined
+      ? undefined
+      : { agent, current: this.current.get(agent) === token };
   }
 
   /** The token the agent's current session holds. */
@@ -108,10 +159,16 @@ export class Store {
   }
 }
 
-const COLUMNS = 'seq, ts, type, actor, data, source';
+const COLUMNS = "seq, ts, type, actor, data, source";
 
 function toEvent(row: Record<string, unknown>): ProgramEvent {
-  const e = { seq: Number(row.seq), ts: String(row.ts), type: row.type, actor: String(row.actor), data: JSON.parse(String(row.data)) } as ProgramEvent;
-  if (typeof row.source === 'string') e.source = JSON.parse(row.source);
+  const e = {
+    seq: Number(row.seq),
+    ts: String(row.ts),
+    type: row.type,
+    actor: String(row.actor),
+    data: JSON.parse(String(row.data)),
+  } as ProgramEvent;
+  if (typeof row.source === "string") e.source = JSON.parse(row.source);
   return e;
 }

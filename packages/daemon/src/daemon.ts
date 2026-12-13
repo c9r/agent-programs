@@ -1,22 +1,66 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
 import {
-  LIVE, agentByName, apply, costOf, headroom, paused, programLead, projectRemainder, reportsOf,
-  type Agent, type AgentId, type Backend, type BudgetState, type BudgetsAfter, type EventBody, type OwnerSource, type Principal,
-  type ProgramEvent, type ProgramState, type Settings, type TranscriptRef, type Usage,
-} from '@ap/shared';
-import { Refusal, type InboxReply, type Platform, type SpawnArgs, type WhoAmI } from '@ap/mcp';
-import type { Reporter, SessionBackend } from './backend.ts';
-import { allOf, strays, usersOf, type Processes, type Snapshot, type User } from './processes.ts';
+  LIVE,
+  agentByName,
+  apply,
+  costOf,
+  headroom,
+  paused,
+  programLead,
+  projectRemainder,
+  reportsOf,
+  type Agent,
+  type AgentId,
+  type Backend,
+  type BudgetState,
+  type BudgetsAfter,
+  type EventBody,
+  type OwnerSource,
+  type Principal,
+  type ProgramEvent,
+  type ProgramState,
+  type Settings,
+  type TranscriptRef,
+  type Usage,
+} from "@ap/shared";
 import {
-  GRACE_MS, IDLE_PASS_MS, PRESSED_GRACE_MS, PRESSURE_BYTES, RELIEF_BYTES, RETIRED_GRACE_MS,
-  freeBytes, keepWork, reclaim, regenerable, remove, type AgentFolders, type KeptWork, type Regenerable,
-} from './reclaim.ts';
-import { frontMatter } from './roles.ts';
-import { currentOwnerSource, type Store } from './store.ts';
+  Refusal,
+  type InboxReply,
+  type Platform,
+  type SpawnArgs,
+  type WhoAmI,
+} from "@ap/mcp";
+import type { Reporter, SessionBackend } from "./backend.ts";
+import {
+  allOf,
+  strays,
+  usersOf,
+  type Processes,
+  type Snapshot,
+  type User,
+} from "./processes.ts";
+import {
+  GRACE_MS,
+  IDLE_PASS_MS,
+  PRESSED_GRACE_MS,
+  PRESSURE_BYTES,
+  RELIEF_BYTES,
+  RETIRED_GRACE_MS,
+  freeBytes,
+  keepWork,
+  reclaim,
+  regenerable,
+  remove,
+  type AgentFolders,
+  type KeptWork,
+  type Regenerable,
+} from "./reclaim.ts";
+import { frontMatter } from "./roles.ts";
+import { currentOwnerSource, type Store } from "./store.ts";
 
 /**
  * The platform's part of every session's prompt, `platform.md`: how the
@@ -24,7 +68,7 @@ import { currentOwnerSource, type Store } from './store.ts';
  * it. And the guides programs founded before they defined their own roles
  * still work under, in `without-roles/`.
  */
-const GUIDES = new URL('../guides/', import.meta.url);
+const GUIDES = new URL("../guides/", import.meta.url);
 
 let platformCommit: string | null | undefined;
 
@@ -36,9 +80,15 @@ let platformCommit: string | null | undefined;
 function platformVersion(): string | null {
   if (platformCommit !== undefined) return platformCommit;
   try {
-    const opts = { cwd: GUIDES.pathname, encoding: 'utf8' as const, stdio: ['ignore', 'pipe', 'ignore'] as Array<'ignore' | 'pipe'> };
-    const head = execFileSync('git', ['rev-parse', 'HEAD'], opts).trim();
-    const modified = execFileSync('git', ['status', '--porcelain', '--', '.'], opts).trim() !== '';
+    const opts = {
+      cwd: GUIDES.pathname,
+      encoding: "utf8" as const,
+      stdio: ["ignore", "pipe", "ignore"] as Array<"ignore" | "pipe">,
+    };
+    const head = execFileSync("git", ["rev-parse", "HEAD"], opts).trim();
+    const modified =
+      execFileSync("git", ["status", "--porcelain", "--", "."], opts).trim() !==
+      "";
     platformCommit = modified ? `${head}+modified` : head;
   } catch {
     platformCommit = null;
@@ -47,7 +97,11 @@ function platformVersion(): string | null {
 }
 
 /** The roles the platform starts its agents in when no other is named. */
-const DEFAULT_ROLE: Record<Agent['role'], string> = { 'program-lead': 'program-lead', 'project-lead': 'project-lead', worker: 'worker' };
+const DEFAULT_ROLE: Record<Agent["role"], string> = {
+  "program-lead": "program-lead",
+  "project-lead": "project-lead",
+  worker: "worker",
+};
 
 /** The role an agent works in. */
 export function roleOf(a: Agent): string {
@@ -61,7 +115,9 @@ export interface ProgramRepository {
   /** `CLAUDE.md` with its imports expanded, at commit `at` (by default `main`), or null. */
   programContext(at?: string): string | null;
   /** The roles in `roles/` at commit `at`, with their descriptions; null when the program has no `roles/`. */
-  roles(at?: string): Array<{ name: string; description: string | null }> | null;
+  roles(
+    at?: string,
+  ): Array<{ name: string; description: string | null }> | null;
   /** The text of `roles/<name>.md` at commit `at`, or null. */
   role(name: string, at?: string): string | null;
 }
@@ -74,7 +130,7 @@ export interface LeadArgs {
 }
 
 function id(prefix: string): string {
-  return prefix + randomBytes(6).toString('hex');
+  return prefix + randomBytes(6).toString("hex");
 }
 
 function money(n: number): number {
@@ -89,7 +145,13 @@ function money(n: number): number {
 export const QUIET_MS = 120_000;
 
 /** What a message the owner didn't type is labeled, when what sent it gave no name. */
-const DEFAULT_VIA: Record<OwnerSource['channel'], string | undefined> = { ui: undefined, session: undefined, api: 'owner API', connector: 'Claude chat', script: 'script' };
+const DEFAULT_VIA: Record<OwnerSource["channel"], string | undefined> = {
+  ui: undefined,
+  session: undefined,
+  api: "owner API",
+  connector: "Claude chat",
+  script: "script",
+};
 
 /**
  * The platform stand-in. It enforces the hard limits (depth, concurrency,
@@ -117,17 +179,23 @@ export class Daemon implements Platform {
   /** Every session runs on this backend, whatever it asks for: how scripted runs stand in for models. */
   private readonly forceBackend: Backend | undefined;
 
-  constructor(store: Store, backends: Partial<Record<Backend, SessionBackend>>, forceBackend?: Backend) {
+  constructor(
+    store: Store,
+    backends: Partial<Record<Backend, SessionBackend>>,
+    forceBackend?: Backend,
+  ) {
     this.store = store;
     this.backends = backends;
     this.forceBackend = forceBackend;
   }
 
-  get state() { return this.store.state; }
+  get state() {
+    return this.store.state;
+  }
 
   private settings(): Settings {
     const s = this.state.settings;
-    if (!s) throw new Refusal('The program has not been created.');
+    if (!s) throw new Refusal("The program has not been created.");
     return s;
   }
 
@@ -141,14 +209,36 @@ export class Daemon implements Platform {
   private report(caller: Agent, name: string, request: string): Agent {
     const a = agentByName(this.state, name);
     if (!a || a.supervisor !== caller.id) {
-      this.store.append(caller.id, { type: 'gate.refused', data: { request, limit: 'authority', detail: `${name} is not a direct report of ${caller.name}` } });
+      this.store.append(caller.id, {
+        type: "gate.refused",
+        data: {
+          request,
+          limit: "authority",
+          detail: `${name} is not a direct report of ${caller.name}`,
+        },
+      });
       throw new Refusal(`${name} is not one of your direct reports.`);
     }
     return a;
   }
 
-  private refuse(caller: AgentId | 'owner', request: string, limit: 'depth' | 'concurrency' | 'budget' | 'project' | 'authority' | 'name' | 'role', detail: string): never {
-    this.store.append(caller, { type: 'gate.refused', data: { request, limit, detail } });
+  private refuse(
+    caller: AgentId | "owner",
+    request: string,
+    limit:
+      | "depth"
+      | "concurrency"
+      | "budget"
+      | "project"
+      | "authority"
+      | "name"
+      | "role",
+    detail: string,
+  ): never {
+    this.store.append(caller, {
+      type: "gate.refused",
+      data: { request, limit, detail },
+    });
     throw new Refusal(`Refused (${limit}): ${detail}`);
   }
 
@@ -160,9 +250,14 @@ export class Daemon implements Platform {
    * the model.
    */
   agentForCloudSession(remoteId: string): AgentId | undefined {
-    const key = remoteId.slice(remoteId.indexOf('_') + 1);
+    const key = remoteId.slice(remoteId.indexOf("_") + 1);
     if (key.length < 16) return undefined;
-    const a = Object.values(this.state.agents).find((x) => x.backend === 'cloud' && x.sessionId && x.sessionId.slice(x.sessionId.indexOf('_') + 1) === key);
+    const a = Object.values(this.state.agents).find(
+      (x) =>
+        x.backend === "cloud" &&
+        x.sessionId &&
+        x.sessionId.slice(x.sessionId.indexOf("_") + 1) === key,
+    );
     return a?.id;
   }
 
@@ -181,10 +276,16 @@ export class Daemon implements Platform {
    */
   async reviveQuiet(quietMs: number, since: number): Promise<void> {
     for (const a of Object.values(this.state.agents)) {
-      if (!LIVE.has(a.state) || a.state === 'starting' || this.reviving.has(a.id)) continue;
+      if (
+        !LIVE.has(a.state) ||
+        a.state === "starting" ||
+        this.reviving.has(a.id)
+      )
+        continue;
       const backend = this.backends[this.forceBackend ?? a.backend];
       if (!backend?.revive) continue;
-      if (performance.now() - (this.contact.get(a.id) ?? since) < quietMs) continue;
+      if (performance.now() - (this.contact.get(a.id) ?? since) < quietMs)
+        continue;
       this.reviving.add(a.id);
       try {
         // A new token, so the session being replaced can't take the agent's
@@ -195,11 +296,21 @@ export class Daemon implements Platform {
         this.touch(a.id);
         await backend.revive({ agent: a, token, resume: true });
         if (!(await this.settle(a.id))) continue;
-        this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.' } });
+        this.store.append("daemon", {
+          type: "message.sent",
+          data: {
+            id: id("m_"),
+            to: [a.name],
+            text: "Your session had lost its connection to the platform, so the platform restarted it with its memory. Messages sent to you meanwhile follow. Carry on toward your goal.",
+          },
+        });
       } catch (err) {
         // Retrying on every check would only repeat it. Failed, the agent can
         // be resumed, and its supervisor hears so.
-        this.ended(a.id, `its session lost its connection, and restarting it failed: ${err instanceof Error ? err.message : String(err)}`);
+        this.ended(
+          a.id,
+          `its session lost its connection, and restarting it failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       } finally {
         this.reviving.delete(a.id);
       }
@@ -222,7 +333,7 @@ export class Daemon implements Platform {
     const snap = this.processes.list();
     for (const name of snap.byAgent.keys()) {
       const a = agentByName(this.state, name);
-      if (!a || a.backend === 'cloud') continue;
+      if (!a || a.backend === "cloud") continue;
       const live = LIVE.has(a.state);
       const doomed = live ? strays(snap, name, minAgeMs) : allOf(snap, name);
       if (!doomed.length) continue;
@@ -230,13 +341,19 @@ export class Daemon implements Platform {
       if (!live && LIVE.has(this.agent(a.id).state)) continue;
       await this.processes.kill(doomed.map((p) => p.pid));
       if (!live) continue;
-      const shown = doomed.filter((p) => !doomed.some((q) => q.pid === p.ppid)).slice(0, 5)
-        .map((p) => `pid ${p.pid}, ${Math.round(p.ageMs / 60_000)} min: ${p.command.length > 100 ? p.command.slice(0, 100) + '…' : p.command}`);
-      this.store.append('daemon', {
-        type: 'message.sent',
+      const shown = doomed
+        .filter((p) => !doomed.some((q) => q.pid === p.ppid))
+        .slice(0, 5)
+        .map(
+          (p) =>
+            `pid ${p.pid}, ${Math.round(p.ageMs / 60_000)} min: ${p.command.length > 100 ? p.command.slice(0, 100) + "…" : p.command}`,
+        );
+      this.store.append("daemon", {
+        type: "message.sent",
         data: {
-          id: id('m_'), to: [a.name],
-          text: `The platform stopped ${doomed.length} process${doomed.length === 1 ? '' : 'es'} your commands left running after they ended, which no command of yours could see or stop:\n${shown.map((s) => `- ${s}`).join('\n')}\nA process that outlives its command holds the machine until the platform finds it. Run a server or long job inside the command that waits for it and stops it, or in a background command, which stays yours to stop.`,
+          id: id("m_"),
+          to: [a.name],
+          text: `The platform stopped ${doomed.length} process${doomed.length === 1 ? "" : "es"} your commands left running after they ended, which no command of yours could see or stop:\n${shown.map((s) => `- ${s}`).join("\n")}\nA process that outlives its command holds the machine until the platform finds it. Run a server or long job inside the command that waits for it and stops it, or in a background command, which stays yours to stop.`,
         },
       });
     }
@@ -260,7 +377,11 @@ export class Daemon implements Platform {
    * When each ended agent ended, by the log, and the ended agents whose folders
    * were reclaimed since: read from the log once, then from where it was left.
    */
-  private ends: { seq: number; at: Map<AgentId, number>; done: Set<AgentId> } | null = null;
+  private ends: {
+    seq: number;
+    at: Map<AgentId, number>;
+    done: Set<AgentId>;
+  } | null = null;
 
   /**
    * Reclaims the disk an ended agent's folder holds that can be rebuilt or
@@ -276,28 +397,38 @@ export class Daemon implements Platform {
     const ends = (this.ends ??= { seq: 0, at: new Map(), done: new Set() });
     for (const e of this.store.events(ends.seq)) {
       ends.seq = e.seq;
-      const ended = e.type === 'agent.stopped' || e.type === 'agent.retired' || (e.type === 'agent.state' && e.data.state === 'failed');
+      const ended =
+        e.type === "agent.stopped" ||
+        e.type === "agent.retired" ||
+        (e.type === "agent.state" && e.data.state === "failed");
       if (ended) {
         ends.at.set(e.data.id, Date.parse(e.ts));
         ends.done.delete(e.data.id);
-      } else if (e.type === 'agent.resumed') {
+      } else if (e.type === "agent.resumed") {
         ends.at.delete(e.data.id);
         ends.done.delete(e.data.id);
-      } else if (e.type === 'disk.reclaimed' && !e.data.idle) {
+      } else if (e.type === "disk.reclaimed" && !e.data.idle) {
         ends.done.add(e.data.id);
       }
     }
     const pressed = (await this.freeSpace(this.folders.agents)) < this.pressure;
     for (const a of Object.values(this.state.agents)) {
-      if (LIVE.has(a.state) || a.backend === 'cloud' || ends.done.has(a.id)) continue;
+      if (LIVE.has(a.state) || a.backend === "cloud" || ends.done.has(a.id))
+        continue;
       const ended = ends.at.get(a.id);
-      const grace = pressed ? PRESSED_GRACE_MS : a.state === 'retired' ? RETIRED_GRACE_MS : GRACE_MS;
+      const grace = pressed
+        ? PRESSED_GRACE_MS
+        : a.state === "retired"
+          ? RETIRED_GRACE_MS
+          : GRACE_MS;
       if (ended === undefined || now - ended < grace) continue;
       if (allOf(snap, a.name).length) continue;
       // Once per end, even when it fails: retrying every minute would only
       // repeat the failure, which the daemon's own log keeps.
       ends.done.add(a.id);
-      const pass = this.reclaimFolder(a).catch((err) => console.error(`reclaiming ${a.name}'s folder failed`, err));
+      const pass = this.reclaimFolder(a).catch((err) =>
+        console.error(`reclaiming ${a.name}'s folder failed`, err),
+      );
       this.reclaiming.set(a.id, pass);
       try {
         await pass;
@@ -327,43 +458,84 @@ export class Daemon implements Platform {
     if ((await this.freeSpace(folders.agents)) >= this.pressure) return;
     this.idleNext = now + IDLE_PASS_MS;
     const goal = this.pressure + this.relief;
-    const idle = (a: Agent) => this.agent(a.id).state === 'idle';
+    const idle = (a: Agent) => this.agent(a.id).state === "idle";
     const found: Array<Regenerable & { agent: Agent; root: string }> = [];
     for (const a of Object.values(this.state.agents)) {
-      if (a.state !== 'idle' || a.backend === 'cloud' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)) continue;
+      if (
+        a.state !== "idle" ||
+        a.backend === "cloud" ||
+        !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)
+      )
+        continue;
       const root = join(folders.agents, a.name);
       if (!existsSync(root)) continue;
-      for (const r of await regenerable(root)) found.push({ ...r, agent: a, root });
+      for (const r of await regenerable(root))
+        found.push({ ...r, agent: a, root });
     }
     found.sort((x, y) => y.bytes - x.bytes);
-    const passes = new Map<AgentId, { agent: Agent; before: number; removed: Array<{ path: string; kind: 'build'; bytes: number }>; inUse: Array<{ path: string; by: string }> }>();
+    const passes = new Map<
+      AgentId,
+      {
+        agent: Agent;
+        before: number;
+        removed: Array<{ path: string; kind: "build"; bytes: number }>;
+        inUse: Array<{ path: string; by: string }>;
+      }
+    >();
     for (const f of found) {
       const free = await this.freeSpace(folders.agents);
       if (free >= goal) break;
       if (!idle(f.agent)) continue;
       let pass = passes.get(f.agent.id);
-      if (!pass) passes.set(f.agent.id, (pass = { agent: f.agent, before: free, removed: [], inUse: [] }));
+      if (!pass)
+        passes.set(
+          f.agent.id,
+          (pass = { agent: f.agent, before: free, removed: [], inUse: [] }),
+        );
       const path = relative(f.root, f.path);
-      const users = usersOf(await processes.withFiles(), await aliases(f.path), await aliases(f.home));
+      const users = usersOf(
+        await processes.withFiles(),
+        await aliases(f.path),
+        await aliases(f.home),
+      );
       if (users.length) {
         pass.inUse.push({ path, by: describeUsers(users) });
         continue;
       }
       if (!idle(f.agent)) continue;
       const bytes = await remove(f.root, f.path);
-      if (bytes !== null) pass.removed.push({ path, kind: 'build', bytes });
+      if (bytes !== null) pass.removed.push({ path, kind: "build", bytes });
     }
     for (const [agentId, { agent: a, before, removed, inUse }] of passes) {
       if (!removed.length) {
-        if (inUse.length) console.error(`disk pressure: left ${a.name}'s ${inUse.map((u) => `${u.path} (${u.by})`).join(', ')}, in use`);
+        if (inUse.length)
+          console.error(
+            `disk pressure: left ${a.name}'s ${inUse.map((u) => `${u.path} (${u.by})`).join(", ")}, in use`,
+          );
         continue;
       }
       const after = await this.freeSpace(folders.agents);
-      this.store.append('daemon', { type: 'disk.reclaimed', data: { id: agentId, removed, kept: [], free: { before, after }, idle: true, ...(inUse.length ? { inUse } : {}) } });
-      const list = removed.map((r) => `${r.path} (${size(r.bytes)})`).join(', ');
-      this.store.append('daemon', {
-        type: 'message.sent',
-        data: { id: id('m_'), to: [a.name], text: `The disk was nearly full, so the platform removed build output nothing was using from your folder: ${list}. Your next build there starts cold.` },
+      this.store.append("daemon", {
+        type: "disk.reclaimed",
+        data: {
+          id: agentId,
+          removed,
+          kept: [],
+          free: { before, after },
+          idle: true,
+          ...(inUse.length ? { inUse } : {}),
+        },
+      });
+      const list = removed
+        .map((r) => `${r.path} (${size(r.bytes)})`)
+        .join(", ");
+      this.store.append("daemon", {
+        type: "message.sent",
+        data: {
+          id: id("m_"),
+          to: [a.name],
+          text: `The disk was nearly full, so the platform removed build output nothing was using from your folder: ${list}. Your next build there starts cold.`,
+        },
       });
     }
   }
@@ -374,49 +546,94 @@ export class Daemon implements Platform {
     const root = join(folders.agents, a.name);
     if (!existsSync(root)) return;
     const before = await this.freeSpace(root);
-    const { removed, kept } = await reclaim(root, ['program', ...folders.deliverables()], (repo) => join(folders.repos, `${repo}.git`), () => !LIVE.has(this.agent(a.id).state));
+    const { removed, kept } = await reclaim(
+      root,
+      ["program", ...folders.deliverables()],
+      (repo) => join(folders.repos, `${repo}.git`),
+      () => !LIVE.has(this.agent(a.id).state),
+    );
     if (!removed.length && !kept.length) return;
     const after = await this.freeSpace(root);
-    this.store.append('daemon', { type: 'disk.reclaimed', data: { id: a.id, removed, kept, free: { before, after } } });
+    this.store.append("daemon", {
+      type: "disk.reclaimed",
+      data: { id: a.id, removed, kept, free: { before, after } },
+    });
   }
 
   private backendFor(kind: Backend): SessionBackend {
     const b = this.backends[this.forceBackend ?? kind];
-    if (!b) throw new Refusal(`The ${kind} backend isn't available in this daemon.`);
+    if (!b)
+      throw new Refusal(`The ${kind} backend isn't available in this daemon.`);
     return b;
   }
 
   private liveCount(cloud: boolean): number {
-    return Object.values(this.state.agents).filter((a) => LIVE.has(a.state) && (a.backend === 'cloud') === cloud).length;
+    return Object.values(this.state.agents).filter(
+      (a) => LIVE.has(a.state) && (a.backend === "cloud") === cloud,
+    ).length;
   }
 
   // ---- The owner's operations, reached only through the owner API. ----
 
   createProgram(settings: Settings): void {
-    if (this.state.settings) throw new Refusal('The program already exists.');
-    this.store.append('owner', { type: 'program.created', data: { settings } });
+    if (this.state.settings) throw new Refusal("The program already exists.");
+    this.store.append("owner", { type: "program.created", data: { settings } });
   }
 
   changeSettings(patch: Partial<Settings>): void {
     const lead = programLead(this.state);
     const was = lead ? paused(lead) : false;
-    this.store.append('owner', { type: 'settings.changed', data: { settings: { ...this.settings(), ...patch } } });
-    if (lead) this.afterBudget(lead.id, was, 'The owner');
+    this.store.append("owner", {
+      type: "settings.changed",
+      data: { settings: { ...this.settings(), ...patch } },
+    });
+    if (lead) this.afterBudget(lead.id, was, "The owner");
   }
 
   /** Starts the program lead, the one agent the owner starts. */
   async startLead(args: LeadArgs): Promise<Agent> {
     const settings = this.settings();
-    if (programLead(this.state) && LIVE.has(programLead(this.state)!.state)) throw new Refusal('The program lead is already running.');
-    if (agentByName(this.state, args.name)) this.refuse('owner', `start lead ${args.name}`, 'name', `the name ${args.name} is taken`);
-    if (this.liveCount(false) >= settings.maxLocal) this.refuse('owner', `start lead ${args.name}`, 'concurrency', `${settings.maxLocal} local sessions are live`);
+    if (programLead(this.state) && LIVE.has(programLead(this.state)!.state))
+      throw new Refusal("The program lead is already running.");
+    if (agentByName(this.state, args.name))
+      this.refuse(
+        "owner",
+        `start lead ${args.name}`,
+        "name",
+        `the name ${args.name} is taken`,
+      );
+    if (this.liveCount(false) >= settings.maxLocal)
+      this.refuse(
+        "owner",
+        `start lead ${args.name}`,
+        "concurrency",
+        `${settings.maxLocal} local sessions are live`,
+      );
     const agent: Agent = {
-      id: id('ag_'), name: args.name, role: 'program-lead', roleName: 'program-lead', project: null, supervisor: 'owner', depth: 0,
-      backend: 'lead', sessionId: null, url: null, model: args.model ?? settings.defaultModel, brief: args.brief, goal: null,
-      state: 'starting', budget: settings.budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
+      id: id("ag_"),
+      name: args.name,
+      role: "program-lead",
+      roleName: "program-lead",
+      project: null,
+      supervisor: "owner",
+      depth: 0,
+      backend: "lead",
+      sessionId: null,
+      url: null,
+      model: args.model ?? settings.defaultModel,
+      brief: args.brief,
+      goal: null,
+      state: "starting",
+      budget: settings.budget,
+      spent: 0,
+      delegated: 0,
+      createdAt: new Date().toISOString(),
     };
-    this.store.append('owner', { type: 'agent.spawned', data: { agent } });
-    this.store.append('owner', { type: 'goal.set', data: { id: agent.id, condition: args.goal, item: id('g_') } });
+    this.store.append("owner", { type: "agent.spawned", data: { agent } });
+    this.store.append("owner", {
+      type: "goal.set",
+      data: { id: agent.id, condition: args.goal, item: id("g_") },
+    });
     await this.launch(agent, false);
     return this.agent(agent.id);
   }
@@ -430,12 +647,31 @@ export class Daemon implements Platform {
    */
   say(text: string, via?: string): string {
     const lead = programLead(this.state);
-    if (!lead || !LIVE.has(lead.state)) throw new Refusal('The program lead is not running.');
-    const source: OwnerSource = { ...currentOwnerSource(), ...(via ? { name: via } : {}) };
-    const typed = source.channel === 'ui' || source.channel === 'session';
-    const label = typed ? undefined : source.name ?? DEFAULT_VIA[source.channel];
-    const m = id('m_');
-    this.store.append('owner', { type: 'message.sent', data: { id: m, to: [lead.name], text, asUser: true, ...(label ? { via: label } : {}) } }, source);
+    if (!lead || !LIVE.has(lead.state))
+      throw new Refusal("The program lead is not running.");
+    const source: OwnerSource = {
+      ...currentOwnerSource(),
+      ...(via ? { name: via } : {}),
+    };
+    const typed = source.channel === "ui" || source.channel === "session";
+    const label = typed
+      ? undefined
+      : (source.name ?? DEFAULT_VIA[source.channel]);
+    const m = id("m_");
+    this.store.append(
+      "owner",
+      {
+        type: "message.sent",
+        data: {
+          id: m,
+          to: [lead.name],
+          text,
+          asUser: true,
+          ...(label ? { via: label } : {}),
+        },
+      },
+      source,
+    );
     return m;
   }
 
@@ -445,7 +681,11 @@ export class Daemon implements Platform {
    * items each agent's session took in that its model hasn't yet been seen to
    * respond to, with the text each carries.
    */
-  private fromSessions: { messages: Map<string, string>; unseen: Map<AgentId, Array<{ id: string; text: string }>>; seen: Set<string> } | null = null;
+  private fromSessions: {
+    messages: Map<string, string>;
+    unseen: Map<AgentId, Array<{ id: string; text: string }>>;
+    seen: Set<string>;
+  } | null = null;
 
   private sessions() {
     if (this.fromSessions) return this.fromSessions;
@@ -454,19 +694,24 @@ export class Daemon implements Platform {
     const seen = new Set<string>();
     const texts = new Map<string, string>();
     for (const e of this.store.events()) {
-      if (e.type === 'message.sent') {
+      if (e.type === "message.sent") {
         if (e.data.inSession) messages.set(e.data.inSession.uuid, e.data.id);
         else texts.set(e.data.id, e.data.text);
-      } else if (e.type === 'goal.set') {
+      } else if (e.type === "goal.set") {
         texts.set(e.data.item, goalText(e.data.condition));
-      } else if (e.type === 'inbox.delivered') {
+      } else if (e.type === "inbox.delivered") {
         const list = unseen.get(e.data.to) ?? [];
-        for (const i of e.data.items) if (texts.has(i)) list.push({ id: i, text: texts.get(i)! });
+        for (const i of e.data.items)
+          if (texts.has(i)) list.push({ id: i, text: texts.get(i)! });
         unseen.set(e.data.to, list);
-      } else if (e.type === 'inbox.seen') {
+      } else if (e.type === "inbox.seen") {
         for (const i of e.data.items) seen.add(i);
         const list = unseen.get(e.data.to);
-        if (list) unseen.set(e.data.to, list.filter((i) => !seen.has(i.id)));
+        if (list)
+          unseen.set(
+            e.data.to,
+            list.filter((i) => !seen.has(i.id)),
+          );
       }
     }
     return (this.fromSessions = { messages, unseen, seen });
@@ -483,12 +728,17 @@ export class Daemon implements Platform {
     if (!this.state.agents[agentId]) return;
     if (!this.kept) {
       this.kept = new Set();
-      for (const e of this.store.events()) if (e.type === 'transcript.kept') this.kept.add(`${e.data.id} ${e.data.sessionId}`);
+      for (const e of this.store.events())
+        if (e.type === "transcript.kept")
+          this.kept.add(`${e.data.id} ${e.data.sessionId}`);
     }
     const key = `${agentId} ${sessionId}`;
     if (this.kept.has(key)) return;
     this.kept.add(key);
-    this.store.append('daemon', { type: 'transcript.kept', data: { id: agentId, sessionId, path } });
+    this.store.append("daemon", {
+      type: "transcript.kept",
+      data: { id: agentId, sessionId, path },
+    });
   }
 
   /**
@@ -498,13 +748,25 @@ export class Daemon implements Platform {
    * one a resumed session's transcript repeats, is recorded once. `sentAt` is
    * when the owner sent it, by the session's clock.
    */
-  typedInSession(agentId: AgentId, text: string, at: TranscriptRef, sentAt: string = at.ts): boolean {
+  typedInSession(
+    agentId: AgentId,
+    text: string,
+    at: TranscriptRef,
+    sentAt: string = at.ts,
+  ): boolean {
     const a = this.state.agents[agentId];
     const { messages } = this.sessions();
     if (!a || messages.has(at.uuid)) return false;
-    const m = id('m_');
+    const m = id("m_");
     messages.set(at.uuid, m);
-    this.store.append('owner', { type: 'message.sent', data: { id: m, to: [a.name], text, inSession: at, sentAt } }, { channel: 'session' });
+    this.store.append(
+      "owner",
+      {
+        type: "message.sent",
+        data: { id: m, to: [a.name], text, inSession: at, sentAt },
+      },
+      { channel: "session" },
+    );
     return true;
   }
 
@@ -518,9 +780,12 @@ export class Daemon implements Platform {
     const a = this.state.agents[agentId];
     const { messages } = this.sessions();
     if (!a || messages.has(at.uuid)) return false;
-    const m = id('m_');
+    const m = id("m_");
     messages.set(at.uuid, m);
-    this.store.append(a.id, { type: 'message.sent', data: { id: m, to: ['owner'], text, inSession: at, sentAt: at.ts } });
+    this.store.append(a.id, {
+      type: "message.sent",
+      data: { id: m, to: ["owner"], text, inSession: at, sentAt: at.ts },
+    });
     return true;
   }
 
@@ -536,13 +801,17 @@ export class Daemon implements Platform {
    * that never matches, such as one taken in before the platform recorded
    * deliveries, is left out.
    */
-  seenInSession(agentId: AgentId, prompts: Array<{ by: 'owner' | 'platform'; text: string; uuid: string }>, reply: TranscriptRef): string[] {
+  seenInSession(
+    agentId: AgentId,
+    prompts: Array<{ by: "owner" | "platform"; text: string; uuid: string }>,
+    reply: TranscriptRef,
+  ): string[] {
     if (!this.state.agents[agentId]) return [];
     const { messages, unseen, seen } = this.sessions();
     const items: string[] = [];
     const waiting = unseen.get(agentId) ?? [];
     for (const p of prompts) {
-      if (p.by === 'owner') {
+      if (p.by === "owner") {
         const m = messages.get(p.uuid);
         if (m && !seen.has(m)) items.push(m);
         continue;
@@ -556,18 +825,29 @@ export class Daemon implements Platform {
       }
     }
     for (const i of items) seen.add(i);
-    if (items.length) this.store.append('daemon', { type: 'inbox.seen', data: { to: agentId, items, inSession: reply } });
+    if (items.length)
+      this.store.append("daemon", {
+        type: "inbox.seen",
+        data: { to: agentId, items, inSession: reply },
+      });
     return items;
   }
 
   /** Each agent's last prompts from the program-mod that a response followed before their delivery was recorded. */
-  private readonly early = new Map<AgentId, Array<{ text: string; reply: TranscriptRef }>>();
+  private readonly early = new Map<
+    AgentId,
+    Array<{ text: string; reply: TranscriptRef }>
+  >();
 
   /** The owner steers: a new goal for the program lead. */
   steer(condition: string): void {
     const lead = programLead(this.state);
-    if (!lead || !LIVE.has(lead.state)) throw new Refusal('The program lead is not running.');
-    this.store.append('owner', { type: 'goal.set', data: { id: lead.id, condition, item: id('g_') } });
+    if (!lead || !LIVE.has(lead.state))
+      throw new Refusal("The program lead is not running.");
+    this.store.append("owner", {
+      type: "goal.set",
+      data: { id: lead.id, condition, item: id("g_") },
+    });
   }
 
   approveProject(name: string, budget?: number): void {
@@ -576,56 +856,87 @@ export class Daemon implements Platform {
     if (p.approvedAt) throw new Refusal(`${name} is already approved.`);
     const lead = programLead(this.state);
     const was = lead ? paused(lead) : false;
-    this.store.append('owner', { type: 'project.approved', data: { name, budget: budget ?? p.budget } });
-    if (lead) this.afterBudget(lead.id, was, 'The owner');
+    this.store.append("owner", {
+      type: "project.approved",
+      data: { name, budget: budget ?? p.budget },
+    });
+    if (lead) this.afterBudget(lead.id, was, "The owner");
   }
 
   /** Stops every live session, leaves to roots last. */
   async stopAll(reason: string): Promise<void> {
-    const live = Object.values(this.state.agents).filter((a) => LIVE.has(a.state)).sort((a, b) => b.depth - a.depth);
-    for (const a of live) await this.end(a, 'daemon', reason);
+    const live = Object.values(this.state.agents)
+      .filter((a) => LIVE.has(a.state))
+      .sort((a, b) => b.depth - a.depth);
+    for (const a of live) await this.end(a, "daemon", reason);
   }
 
   /** Resumes the sessions that were live when the daemon last stopped. */
   async resumeAll(): Promise<void> {
-    const live = Object.values(this.state.agents).filter((a) => LIVE.has(a.state)).sort((a, b) => a.depth - b.depth);
+    const live = Object.values(this.state.agents)
+      .filter((a) => LIVE.has(a.state))
+      .sort((a, b) => a.depth - b.depth);
     for (const a of live) {
       const resumed = a.sessionId !== null;
       // Whatever it was doing ended with the old daemon. Its new session's
       // program-mod reports its turns from here.
-      if (resumed) this.setState(a.id, 'idle');
+      if (resumed) this.setState(a.id, "idle");
       try {
         await this.launch(a, resumed);
         // A resumed session sits idle until its mod delivers something. So the
         // platform says what happened, and the agent carries on toward its
         // goal.
         if (resumed) {
-          this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: 'The platform restarted. Your session resumed with its memory, but a tool call in flight may have failed. Carry on toward your goal.' } });
+          this.store.append("daemon", {
+            type: "message.sent",
+            data: {
+              id: id("m_"),
+              to: [a.name],
+              text: "The platform restarted. Your session resumed with its memory, but a tool call in flight may have failed. Carry on toward your goal.",
+            },
+          });
         }
       } catch (err) {
         // `launch` marked it failed. Nothing else would tell its supervisor,
         // which would wait on it for good.
-        this.tellSupervisor(this.agent(a.id), `${a.name} failed to resume when the platform restarted: ${err instanceof Error ? err.message : String(err)}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`);
+        this.tellSupervisor(
+          this.agent(a.id),
+          `${a.name} failed to resume when the platform restarted: ${err instanceof Error ? err.message : String(err)}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`,
+        );
       }
     }
   }
 
   // ---- What backends tell the daemon. ----
 
-  private session(agentId: AgentId, sessionId: string, url: string | null): void {
+  private session(
+    agentId: AgentId,
+    sessionId: string,
+    url: string | null,
+  ): void {
     const a = this.state.agents[agentId];
     // A link found late, for a session since replaced, says nothing about the
     // current one.
     if (url !== null && a?.sessionId !== sessionId) return;
     if (a && (a.sessionId !== sessionId || a.url !== url)) {
-      this.store.append('daemon', { type: 'agent.session', data: { id: agentId, sessionId, url } });
+      this.store.append("daemon", {
+        type: "agent.session",
+        data: { id: agentId, sessionId, url },
+      });
     }
   }
 
-  setState(agentId: AgentId, state: 'working' | 'idle' | 'failed', reason?: string): void {
+  setState(
+    agentId: AgentId,
+    state: "working" | "idle" | "failed",
+    reason?: string,
+  ): void {
     const a = this.state.agents[agentId];
     if (!a || !LIVE.has(a.state) || a.state === state) return;
-    this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state, ...(reason ? { reason } : {}) } });
+    this.store.append("daemon", {
+      type: "agent.state",
+      data: { id: agentId, state, ...(reason ? { reason } : {}) },
+    });
   }
 
   /**
@@ -633,19 +944,60 @@ export class Daemon implements Platform {
    * applying it to a copy of the state, so what's recorded is what the log
    * then folds to.
    */
-  private withBudgets<T extends Extract<EventBody, { type: 'budget.funded' | 'budget.exhausted' | 'agent.stopped' | 'agent.retired' | 'agent.resumed' }>>(actor: Principal, body: T): T {
+  private withBudgets<
+    T extends Extract<
+      EventBody,
+      {
+        type:
+          | "budget.funded"
+          | "budget.exhausted"
+          | "agent.stopped"
+          | "agent.retired"
+          | "agent.resumed";
+      }
+    >,
+  >(actor: Principal, body: T): T {
     const s = this.state;
-    const after: ProgramState = { ...s, agents: structuredClone(s.agents), projects: structuredClone(s.projects), inbox: {}, messages: [], totals: structuredClone(s.totals) };
-    apply(after, { ...body, seq: s.seq + 1, ts: new Date().toISOString(), actor } as ProgramEvent);
+    const after: ProgramState = {
+      ...s,
+      agents: structuredClone(s.agents),
+      projects: structuredClone(s.projects),
+      inbox: {},
+      messages: [],
+      totals: structuredClone(s.totals),
+    };
+    apply(after, {
+      ...body,
+      seq: s.seq + 1,
+      ts: new Date().toISOString(),
+      actor,
+    } as ProgramEvent);
     const a = after.agents[body.data.id];
     if (!a) return body;
-    const of = (x: Agent): BudgetState => ({ budget: money(x.budget), spent: money(x.spent), delegated: money(x.delegated), headroom: money(headroom(x)) });
-    const sup = a.supervisor === 'owner' ? undefined : after.agents[a.supervisor];
-    const project = a.role === 'project-lead' && a.project ? after.projects[a.project] : undefined;
+    const of = (x: Agent): BudgetState => ({
+      budget: money(x.budget),
+      spent: money(x.spent),
+      delegated: money(x.delegated),
+      headroom: money(headroom(x)),
+    });
+    const sup =
+      a.supervisor === "owner" ? undefined : after.agents[a.supervisor];
+    const project =
+      a.role === "project-lead" && a.project
+        ? after.projects[a.project]
+        : undefined;
     const budgets: BudgetsAfter = {
       agent: of(a),
       ...(sup ? { supervisor: { name: sup.name, ...of(sup) } } : {}),
-      ...(project ? { project: { name: project.name, budget: money(project.budget), unallocated: money(projectRemainder(after, project.name)) } } : {}),
+      ...(project
+        ? {
+            project: {
+              name: project.name,
+              budget: money(project.budget),
+              unallocated: money(projectRemainder(after, project.name)),
+            },
+          }
+        : {}),
     };
     return { ...body, data: { ...body.data, budgets } };
   }
@@ -661,10 +1013,26 @@ export class Daemon implements Platform {
     if (!a || !LIVE.has(a.state)) return;
     const now = paused(a);
     if (now && !was) {
-      this.store.append('daemon', this.withBudgets('daemon', { type: 'budget.exhausted', data: { id: a.id } }));
-      this.tellSupervisor(a, `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: the platform holds it back from the model until you fund it, and then it carries on with its memory.`);
+      this.store.append(
+        "daemon",
+        this.withBudgets("daemon", {
+          type: "budget.exhausted",
+          data: { id: a.id },
+        }),
+      );
+      this.tellSupervisor(
+        a,
+        `${a.name} has spent its budget ($${money(a.spent)} of $${money(a.budget)}) and is paused: the platform holds it back from the model until you fund it, and then it carries on with its memory.`,
+      );
     } else if (was && !now) {
-      this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `${by} funded you: you have $${money(headroom(a))} of headroom. Carry on toward your goal.` } });
+      this.store.append("daemon", {
+        type: "message.sent",
+        data: {
+          id: id("m_"),
+          to: [a.name],
+          text: `${by} funded you: you have $${money(headroom(a))} of headroom. Carry on toward your goal.`,
+        },
+      });
     }
   }
 
@@ -673,16 +1041,33 @@ export class Daemon implements Platform {
    * of it away is the agent's call: the platform then pauses it, as it does any
    * agent whose budget is spent, and its supervisor hears.
    */
-  private grant(caller: AgentId, self: Agent, amount: number, request: string): void {
+  private grant(
+    caller: AgentId,
+    self: Agent,
+    amount: number,
+    request: string,
+  ): void {
     const room = headroom(self);
-    if (amount > room) this.refuse(caller, request, 'budget', `${money(amount)} is more than your headroom of ${money(room)}`);
+    if (amount > room)
+      this.refuse(
+        caller,
+        request,
+        "budget",
+        `${money(amount)} is more than your headroom of ${money(room)}`,
+      );
   }
 
   private ended(agentId: AgentId, reason: string): void {
     const a = this.state.agents[agentId];
     if (a && LIVE.has(a.state)) {
-      this.store.append('daemon', { type: 'agent.state', data: { id: agentId, state: 'failed', reason } });
-      this.tellSupervisor(a, `${a.name} failed: ${reason}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`);
+      this.store.append("daemon", {
+        type: "agent.state",
+        data: { id: agentId, state: "failed", reason },
+      });
+      this.tellSupervisor(
+        a,
+        `${a.name} failed: ${reason}. Resume it with \`resume\` to carry on with its memory, or stop it to return its budget.`,
+      );
     }
   }
 
@@ -692,15 +1077,22 @@ export class Daemon implements Platform {
    * result would otherwise wait for good.
    */
   private tellSupervisor(a: Agent, text: string): void {
-    const sup = a.supervisor === 'owner' ? null : this.state.agents[a.supervisor];
-    const to = sup && LIVE.has(sup.state) ? sup.name : 'owner';
-    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [to], text } });
+    const sup =
+      a.supervisor === "owner" ? null : this.state.agents[a.supervisor];
+    const to = sup && LIVE.has(sup.state) ? sup.name : "owner";
+    this.store.append("daemon", {
+      type: "message.sent",
+      data: { id: id("m_"), to: [to], text },
+    });
   }
 
   /** What backends report through. (Reporter's `state` would collide with the `state` getter.) */
   readonly reporter: Reporter = {
     session: (i, s, u) => this.session(i, s, u),
-    state: (i, s, r) => { if (s === 'working' || s === 'idle' || s === 'failed') this.setState(i, s, r); },
+    state: (i, s, r) => {
+      if (s === "working" || s === "idle" || s === "failed")
+        this.setState(i, s, r);
+    },
     ended: (i, r) => this.ended(i, r),
   };
 
@@ -713,23 +1105,44 @@ export class Daemon implements Platform {
    */
   private live(caller: AgentId): Agent {
     const a = this.agent(caller);
-    if (!LIVE.has(a.state)) throw new Refusal(`You are ${a.state}: the platform no longer acts for you.`);
+    if (!LIVE.has(a.state))
+      throw new Refusal(
+        `You are ${a.state}: the platform no longer acts for you.`,
+      );
     return a;
   }
 
   whoami(caller: AgentId): WhoAmI {
     const answer = this.describe(this.agent(caller));
-    this.store.append(caller, { type: 'whoami', data: { id: caller, answer } });
+    this.store.append(caller, { type: "whoami", data: { id: caller, answer } });
     return answer;
   }
 
   /** An agent's place in the program, as `whoami` answers it. */
   private describe(a: Agent): WhoAmI {
-    const sup = a.supervisor === 'owner' ? 'owner' : this.state.agents[a.supervisor]?.name ?? a.supervisor;
+    const sup =
+      a.supervisor === "owner"
+        ? "owner"
+        : (this.state.agents[a.supervisor]?.name ?? a.supervisor);
     return {
-      name: a.name, role: roleOf(a), project: a.project, supervisor: sup, goal: a.goal, model: a.model,
-      budget: { total: money(a.budget), spent: money(a.spent), delegated: money(a.delegated), headroom: money(headroom(a)) },
-      reports: reportsOf(this.state, a.id).map((r) => ({ name: r.name, role: roleOf(r), state: r.state, project: r.project })),
+      name: a.name,
+      role: roleOf(a),
+      project: a.project,
+      supervisor: sup,
+      goal: a.goal,
+      model: a.model,
+      budget: {
+        total: money(a.budget),
+        spent: money(a.spent),
+        delegated: money(a.delegated),
+        headroom: money(headroom(a)),
+      },
+      reports: reportsOf(this.state, a.id).map((r) => ({
+        name: r.name,
+        role: roleOf(r),
+        state: r.state,
+        project: r.project,
+      })),
     };
   }
 
@@ -740,7 +1153,7 @@ export class Daemon implements Platform {
    */
   overview(): { lead: WhoAmI; status: unknown } {
     const lead = programLead(this.state);
-    if (!lead) throw new Refusal('The program has no lead yet.');
+    if (!lead) throw new Refusal("The program has no lead yet.");
     return { lead: this.describe(lead), status: this.statusOf(lead) };
   }
 
@@ -749,32 +1162,82 @@ export class Daemon implements Platform {
     const parent = this.agent(caller);
     const settings = this.settings();
     const request = `spawn ${args.name}`;
-    if (agentByName(this.state, args.name) || args.name === 'owner') this.refuse(caller, request, 'name', `the name ${args.name} is taken`);
+    if (agentByName(this.state, args.name) || args.name === "owner")
+      this.refuse(caller, request, "name", `the name ${args.name} is taken`);
     const depth = parent.depth + 1;
-    if (depth > settings.maxDepth) this.refuse(caller, request, 'depth', `${args.name} would sit at depth ${depth}; the program's limit is ${settings.maxDepth}`);
+    if (depth > settings.maxDepth)
+      this.refuse(
+        caller,
+        request,
+        "depth",
+        `${args.name} would sit at depth ${depth}; the program's limit is ${settings.maxDepth}`,
+      );
 
-    const backend: Backend = args.backend ?? 'local';
-    if (backend !== 'local' && backend !== 'cloud') throw new Refusal(`Unknown backend ${backend}.`);
-    const cloud = backend === 'cloud';
+    const backend: Backend = args.backend ?? "local";
+    if (backend !== "local" && backend !== "cloud")
+      throw new Refusal(`Unknown backend ${backend}.`);
+    const cloud = backend === "cloud";
     const limit = cloud ? settings.maxCloud : settings.maxLocal;
-    if (this.liveCount(cloud) >= limit) this.refuse(caller, request, 'concurrency', `${limit} ${backend} sessions are live, the program's limit`);
+    if (this.liveCount(cloud) >= limit)
+      this.refuse(
+        caller,
+        request,
+        "concurrency",
+        `${limit} ${backend} sessions are live, the program's limit`,
+      );
 
-    let role: Agent['role'] = 'worker';
+    let role: Agent["role"] = "worker";
     let project = parent.project;
     let budget: number;
     if (args.project !== undefined) {
-      if (parent.role !== 'program-lead') this.refuse(caller, request, 'authority', 'only the program lead starts project leads');
+      if (parent.role !== "program-lead")
+        this.refuse(
+          caller,
+          request,
+          "authority",
+          "only the program lead starts project leads",
+        );
       const p = this.state.projects[args.project];
-      if (!p) this.refuse(caller, request, 'project', `there is no project named ${args.project}; propose it with the project tool`);
-      if (!p.approvedAt) this.refuse(caller, request, 'project', `the owner hasn't approved ${args.project} yet`);
-      const running = Object.values(this.state.agents).find((a) => a.role === 'project-lead' && a.project === p.name && LIVE.has(a.state));
-      if (running) this.refuse(caller, request, 'project', `${p.name} already has a live lead, ${running.name}`);
-      role = 'project-lead';
+      if (!p)
+        this.refuse(
+          caller,
+          request,
+          "project",
+          `there is no project named ${args.project}; propose it with the project tool`,
+        );
+      if (!p.approvedAt)
+        this.refuse(
+          caller,
+          request,
+          "project",
+          `the owner hasn't approved ${args.project} yet`,
+        );
+      const running = Object.values(this.state.agents).find(
+        (a) =>
+          a.role === "project-lead" &&
+          a.project === p.name &&
+          LIVE.has(a.state),
+      );
+      if (running)
+        this.refuse(
+          caller,
+          request,
+          "project",
+          `${p.name} already has a live lead, ${running.name}`,
+        );
+      role = "project-lead";
       project = p.name;
       budget = projectRemainder(this.state, p.name);
-      if (budget <= 0) this.refuse(caller, request, 'budget', `${p.name} has no budget left; fund it first`);
+      if (budget <= 0)
+        this.refuse(
+          caller,
+          request,
+          "budget",
+          `${p.name} has no budget left; fund it first`,
+        );
     } else {
-      if (args.budget === undefined) throw new Refusal('Give the new agent a budget from your headroom.');
+      if (args.budget === undefined)
+        throw new Refusal("Give the new agent a budget from your headroom.");
       budget = args.budget;
       this.grant(caller, parent, budget, request);
     }
@@ -782,14 +1245,32 @@ export class Daemon implements Platform {
     this.checkRole(caller, request, roleName);
 
     const agent: Agent = {
-      id: id('ag_'), name: args.name, role, roleName, project, supervisor: parent.id, depth, backend,
-      sessionId: null, url: null, model: args.model ?? parent.model, brief: args.brief, goal: null,
-      state: 'starting', budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
+      id: id("ag_"),
+      name: args.name,
+      role,
+      roleName,
+      project,
+      supervisor: parent.id,
+      depth,
+      backend,
+      sessionId: null,
+      url: null,
+      model: args.model ?? parent.model,
+      brief: args.brief,
+      goal: null,
+      state: "starting",
+      budget,
+      spent: 0,
+      delegated: 0,
+      createdAt: new Date().toISOString(),
     };
-    this.store.append(caller, { type: 'agent.spawned', data: { agent } });
-    this.store.append(caller, { type: 'goal.set', data: { id: agent.id, condition: args.goal, item: id('g_') } });
+    this.store.append(caller, { type: "agent.spawned", data: { agent } });
+    this.store.append(caller, {
+      type: "goal.set",
+      data: { id: agent.id, condition: args.goal, item: id("g_") },
+    });
     await this.launch(agent, false);
-    return `Started ${args.name} (${roleName}${role === 'project-lead' ? `, leading ${project}` : ''}, ${agent.model}, budget ${money(budget)}). It will message you; you can message it with send.`;
+    return `Started ${args.name} (${roleName}${role === "project-lead" ? `, leading ${project}` : ""}, ${agent.model}, budget ${money(budget)}). It will message you; you can message it with send.`;
   }
 
   /**
@@ -803,13 +1284,25 @@ export class Daemon implements Platform {
     const roles = this.repository?.roles() ?? null;
     if (roles === null) {
       if (!Object.values(DEFAULT_ROLE).includes(name)) {
-        this.refuse(caller, request, 'role', `this program has no roles/ on main of its repository, so its agents work as ${Object.values(DEFAULT_ROLE).join(', ')}`);
+        this.refuse(
+          caller,
+          request,
+          "role",
+          `this program has no roles/ on main of its repository, so its agents work as ${Object.values(DEFAULT_ROLE).join(", ")}`,
+        );
       }
       return;
     }
     if (roles.some((r) => r.name === name)) return;
-    const list = roles.map((r) => (r.description ? `${r.name} (${r.description})` : r.name)).join('; ');
-    this.refuse(caller, request, 'role', `there is no roles/${name}.md on main of the program repository. ${roles.length ? `Its roles: ${list}.` : 'It has no role files.'} Name one of those, or add roles/${name}.md to main first.`);
+    const list = roles
+      .map((r) => (r.description ? `${r.name} (${r.description})` : r.name))
+      .join("; ");
+    this.refuse(
+      caller,
+      request,
+      "role",
+      `there is no roles/${name}.md on main of the program repository. ${roles.length ? `Its roles: ${list}.` : "It has no role files."} Name one of those, or add roles/${name}.md to main first.`,
+    );
   }
 
   private async launch(agent: Agent, resume: boolean): Promise<void> {
@@ -820,18 +1313,36 @@ export class Daemon implements Platform {
     // Every new session gets a token of its own, so one it replaces can't take
     // the agent's messages or act for it. A resumed cloud session is the same
     // session, still holding its token.
-    const token = kind === 'cloud' && resume ? this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id) : this.store.mintToken(agent.id);
+    const token =
+      kind === "cloud" && resume
+        ? (this.store.tokenFor(agent.id) ?? this.store.mintToken(agent.id))
+        : this.store.mintToken(agent.id);
     this.handed.delete(agent.id);
     // A new session records what it is given, even what its last one had.
     this.served.delete(agent.id);
     // A session starting now hasn't had the chance to reach the platform.
     this.touch(agent.id);
     try {
-      await this.backendFor(agent.backend).start({ agent: this.agent(agent.id), token, resume });
+      await this.backendFor(agent.backend).start({
+        agent: this.agent(agent.id),
+        token,
+        resume,
+      });
       await this.settle(agent.id);
     } catch (err) {
-      this.store.append('daemon', { type: 'agent.state', data: { id: agent.id, state: 'failed', reason: `start failed: ${err instanceof Error ? err.message : String(err)}` } });
-      throw err instanceof Refusal ? err : new Refusal(`${agent.name} failed to start: ${err instanceof Error ? err.message : String(err)}`);
+      this.store.append("daemon", {
+        type: "agent.state",
+        data: {
+          id: agent.id,
+          state: "failed",
+          reason: `start failed: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      });
+      throw err instanceof Refusal
+        ? err
+        : new Refusal(
+            `${agent.name} failed to start: ${err instanceof Error ? err.message : String(err)}`,
+          );
     }
   }
 
@@ -854,10 +1365,19 @@ export class Daemon implements Platform {
   goal(caller: AgentId, name: string | undefined, condition: string): string {
     this.live(caller);
     const self = this.agent(caller);
-    const target = name === undefined || name === self.name ? self : this.report(self, name, `goal ${name}`);
-    if (!LIVE.has(target.state)) throw new Refusal(`${target.name} is ${target.state}.`);
-    this.store.append(caller, { type: 'goal.set', data: { id: target.id, condition, item: id('g_') } });
-    return target === self ? 'Your goal is set.' : `${target.name}'s goal is set; its session takes it up next.`;
+    const target =
+      name === undefined || name === self.name
+        ? self
+        : this.report(self, name, `goal ${name}`);
+    if (!LIVE.has(target.state))
+      throw new Refusal(`${target.name} is ${target.state}.`);
+    this.store.append(caller, {
+      type: "goal.set",
+      data: { id: target.id, condition, item: id("g_") },
+    });
+    return target === self
+      ? "Your goal is set."
+      : `${target.name}'s goal is set; its session takes it up next.`;
   }
 
   status(caller: AgentId, name?: string): unknown {
@@ -867,17 +1387,35 @@ export class Daemon implements Platform {
 
   private statusOf(self: Agent, name?: string): unknown {
     const view = (a: Agent) => ({
-      name: a.name, role: roleOf(a), project: a.project, state: a.state, model: a.model, goal: a.goal,
-      budget: money(a.budget), spent: money(a.spent), delegated: money(a.delegated),
+      name: a.name,
+      role: roleOf(a),
+      project: a.project,
+      state: a.state,
+      model: a.model,
+      goal: a.goal,
+      budget: money(a.budget),
+      spent: money(a.spent),
+      delegated: money(a.delegated),
       lastActed: a.lastActed ?? null,
       reports: reportsOf(this.state, a.id).map((r) => r.name),
     });
-    if (name !== undefined) return view(this.report(self, name, `status ${name}`));
-    const out: Record<string, unknown> = { reports: reportsOf(this.state, self.id).map(view) };
-    if (self.role === 'program-lead') {
-      out.program = { budget: money(self.budget), spent: money(self.spent), delegated: money(self.delegated), headroom: money(headroom(self)) };
+    if (name !== undefined)
+      return view(this.report(self, name, `status ${name}`));
+    const out: Record<string, unknown> = {
+      reports: reportsOf(this.state, self.id).map(view),
+    };
+    if (self.role === "program-lead") {
+      out.program = {
+        budget: money(self.budget),
+        spent: money(self.spent),
+        delegated: money(self.delegated),
+        headroom: money(headroom(self)),
+      };
       out.projects = Object.values(this.state.projects).map((p) => ({
-        name: p.name, budget: money(p.budget), approved: p.approvedAt !== null, purpose: p.purpose,
+        name: p.name,
+        budget: money(p.budget),
+        approved: p.approvedAt !== null,
+        purpose: p.purpose,
         unallocated: money(projectRemainder(this.state, p.name)),
       }));
     }
@@ -889,18 +1427,29 @@ export class Daemon implements Platform {
     const self = this.agent(caller);
     const a = this.report(self, name, `stop ${name}`);
     // A failed agent can be stopped too, which returns its unspent budget.
-    if (a.state === 'stopped' || a.state === 'retired') return `${name} is already ${a.state}.`;
+    if (a.state === "stopped" || a.state === "retired")
+      return `${name} is already ${a.state}.`;
     const kept = await this.end(a, caller, `stopped by ${self.name}`);
     return `Stopped ${name}.${keptLine(kept)}`;
   }
 
-  async retire(caller: AgentId, name: string, successor?: string): Promise<string> {
+  async retire(
+    caller: AgentId,
+    name: string,
+    successor?: string,
+  ): Promise<string> {
     this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `retire ${name}`);
-    const to = successor === undefined ? self : this.report(self, successor, `retire ${name} to ${successor}`);
-    if (to.id === a.id) throw new Refusal('An agent cannot succeed itself.');
-    if (!LIVE.has(to.state)) throw new Refusal(`${to.name} is ${to.state}: a successor must be live to take ${name}'s reports.`);
+    const to =
+      successor === undefined
+        ? self
+        : this.report(self, successor, `retire ${name} to ${successor}`);
+    if (to.id === a.id) throw new Refusal("An agent cannot succeed itself.");
+    if (!LIVE.has(to.state))
+      throw new Refusal(
+        `${to.name} is ${to.state}: a successor must be live to take ${name}'s reports.`,
+      );
     const kept = await this.end(a, caller, `retired by ${self.name}`, to);
     return `Retired ${name}; its reports now report to ${to.name}.${keptLine(kept)}`;
   }
@@ -910,7 +1459,12 @@ export class Daemon implements Platform {
    * default. What its clones held that it hadn't pushed is kept in the
    * repositories (`keepWork`), and returned.
    */
-  private async end(a: Agent, actor: AgentId | 'daemon' | 'owner', reason: string, to?: Agent): Promise<KeptWork[]> {
+  private async end(
+    a: Agent,
+    actor: AgentId | "daemon" | "owner",
+    reason: string,
+    to?: Agent,
+  ): Promise<KeptWork[]> {
     if (LIVE.has(a.state)) {
       try {
         await this.backends[this.forceBackend ?? a.backend]?.stop(a);
@@ -918,25 +1472,59 @@ export class Daemon implements Platform {
         console.error(`stopping ${a.name} failed`, err);
       }
     }
-    if (to) this.store.append(actor, this.withBudgets(actor, { type: 'agent.retired', data: { id: a.id, successor: to.id } }));
-    else this.store.append(actor, this.withBudgets(actor, { type: 'agent.stopped', data: { id: a.id, reason } }));
-    const heir: AgentId | 'owner' = to?.id ?? a.supervisor;
+    if (to)
+      this.store.append(
+        actor,
+        this.withBudgets(actor, {
+          type: "agent.retired",
+          data: { id: a.id, successor: to.id },
+        }),
+      );
+    else
+      this.store.append(
+        actor,
+        this.withBudgets(actor, {
+          type: "agent.stopped",
+          data: { id: a.id, reason },
+        }),
+      );
+    const heir: AgentId | "owner" = to?.id ?? a.supervisor;
     for (const r of reportsOf(this.state, a.id)) {
       if (!LIVE.has(r.state)) continue;
-      this.store.append(actor, { type: 'agent.reassigned', data: { id: r.id, from: a.id, to: heir } });
+      this.store.append(actor, {
+        type: "agent.reassigned",
+        data: { id: r.id, from: a.id, to: heir },
+      });
     }
     const kept = await this.keepWorkOf(a);
-    if (kept.length) this.store.append('daemon', { type: 'work.kept', data: { id: a.id, kept } });
+    if (kept.length)
+      this.store.append("daemon", {
+        type: "work.kept",
+        data: { id: a.id, kept },
+      });
     return kept;
   }
 
   private async keepWorkOf(a: Agent): Promise<KeptWork[]> {
     const folders = this.folders;
-    if (!folders || a.backend === 'cloud' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)) return [];
+    if (
+      !folders ||
+      a.backend === "cloud" ||
+      !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)
+    )
+      return [];
     const root = join(folders.agents, a.name);
     if (!existsSync(root)) return [];
-    return keepWork(a.name, root, ['program', ...folders.deliverables()], (repo) => join(folders.repos, `${repo}.git`), new Date())
-      .catch((err) => { console.error(`keeping ${a.name}'s work failed`, err); return []; });
+    return keepWork(
+      a.name,
+      root,
+      ["program", ...folders.deliverables()],
+      (repo) => join(folders.repos, `${repo}.git`),
+      new Date(),
+    ).catch((err) => {
+      console.error(`keeping ${a.name}'s work failed`, err);
+      return [];
+    });
   }
 
   /**
@@ -954,59 +1542,141 @@ export class Daemon implements Platform {
   /** The owner resumes the program lead, with the program's budget restored to it. */
   async resumeLead(): Promise<string> {
     const lead = programLead(this.state);
-    if (!lead) throw new Refusal('The program has no lead to resume.');
-    return this.revive(lead, 'owner', 'the owner', Math.max(0, this.settings().budget - lead.budget));
+    if (!lead) throw new Refusal("The program has no lead to resume.");
+    return this.revive(
+      lead,
+      "owner",
+      "the owner",
+      Math.max(0, this.settings().budget - lead.budget),
+    );
   }
 
-  private async revive(a: Agent, by: AgentId | 'owner', byName: string, amount: number): Promise<string> {
+  private async revive(
+    a: Agent,
+    by: AgentId | "owner",
+    byName: string,
+    amount: number,
+  ): Promise<string> {
     if (LIVE.has(a.state)) return `${a.name} is ${a.state} already.`;
-    if (!a.sessionId) throw new Refusal(`${a.name} never had a session to resume; start another agent for its work.`);
-    const cloud = a.backend === 'cloud';
+    if (!a.sessionId)
+      throw new Refusal(
+        `${a.name} never had a session to resume; start another agent for its work.`,
+      );
+    const cloud = a.backend === "cloud";
     const settings = this.settings();
     const limit = cloud ? settings.maxCloud : settings.maxLocal;
-    if (this.liveCount(cloud) >= limit) this.refuse(by, `resume ${a.name}`, 'concurrency', `${limit} ${cloud ? 'cloud' : 'local'} sessions are live, the program's limit`);
-    if (by !== 'owner' && amount > 0) this.grant(by, this.agent(by), amount, `resume ${a.name} ${amount}`);
-    if (cloud && performance.now() - (this.contact.get(a.id) ?? -Infinity) > QUIET_MS) {
+    if (this.liveCount(cloud) >= limit)
+      this.refuse(
+        by,
+        `resume ${a.name}`,
+        "concurrency",
+        `${limit} ${cloud ? "cloud" : "local"} sessions are live, the program's limit`,
+      );
+    if (by !== "owner" && amount > 0)
+      this.grant(by, this.agent(by), amount, `resume ${a.name} ${amount}`);
+    if (
+      cloud &&
+      performance.now() - (this.contact.get(a.id) ?? -Infinity) > QUIET_MS
+    ) {
       // A cloud session can't be started again from here, and resuming one
       // that no longer reaches the platform would leave an agent nobody runs.
-      throw new Refusal(`${a.name}'s cloud session no longer reaches the platform; start another agent for its work.`);
+      throw new Refusal(
+        `${a.name}'s cloud session no longer reaches the platform; start another agent for its work.`,
+      );
     }
-    const lead = a.role === 'project-lead' && a.project ? a.project : null;
+    const lead = a.role === "project-lead" && a.project ? a.project : null;
     if (lead) {
-      const running = Object.values(this.state.agents).find((x) => x.id !== a.id && x.role === 'project-lead' && x.project === lead && LIVE.has(x.state));
-      if (running) this.refuse(by, `resume ${a.name}`, 'project', `${lead} already has a live lead, ${running.name}`);
+      const running = Object.values(this.state.agents).find(
+        (x) =>
+          x.id !== a.id &&
+          x.role === "project-lead" &&
+          x.project === lead &&
+          LIVE.has(x.state),
+      );
+      if (running)
+        this.refuse(
+          by,
+          `resume ${a.name}`,
+          "project",
+          `${lead} already has a live lead, ${running.name}`,
+        );
     }
     const was = a.state;
-    this.store.append(by, this.withBudgets(by, { type: 'agent.resumed', data: { id: a.id, by } }));
+    this.store.append(
+      by,
+      this.withBudgets(by, { type: "agent.resumed", data: { id: a.id, by } }),
+    );
     // Its old turn is over; its new session's program-mod reports from here.
-    this.setState(a.id, 'idle');
+    this.setState(a.id, "idle");
     // A project lead takes up what its project hasn't committed, as a new lead
     // would, before anything from the caller's own headroom.
     const rest = lead ? projectRemainder(this.state, lead) : 0;
-    if (rest > 0) this.store.append(by, this.withBudgets(by, { type: 'budget.funded', data: { id: a.id, amount: rest, fromProject: true } }));
-    if (amount > 0) this.store.append(by, this.withBudgets(by, { type: 'budget.funded', data: { id: a.id, amount } }));
+    if (rest > 0)
+      this.store.append(
+        by,
+        this.withBudgets(by, {
+          type: "budget.funded",
+          data: { id: a.id, amount: rest, fromProject: true },
+        }),
+      );
+    if (amount > 0)
+      this.store.append(
+        by,
+        this.withBudgets(by, {
+          type: "budget.funded",
+          data: { id: a.id, amount },
+        }),
+      );
     await this.launch(this.agent(a.id), true);
-    if (!LIVE.has(this.agent(a.id).state)) return `${a.name} was stopped while it resumed.`;
+    if (!LIVE.has(this.agent(a.id).state))
+      return `${a.name} was stopped while it resumed.`;
     // Reports it had when it stopped went to its supervisor or a successor,
     // and stay there; its memory still has them as its own.
     const moved = new Set<AgentId>();
-    for (const e of this.store.events()) if (e.type === 'agent.reassigned' && e.data.from === a.id) moved.add(e.data.id);
-    const where = [...moved].map((r) => this.state.agents[r]).filter((r): r is Agent => !!r && LIVE.has(r.state) && r.supervisor !== a.id)
-      .map((r) => `${r.name} reports to ${r.supervisor === 'owner' ? 'the owner' : this.state.agents[r.supervisor]?.name ?? r.supervisor}`);
-    const reports = where.length ? ` Reports you had went elsewhere when you stopped: ${where.join(', ')}. \`whoami\` lists yours now.` : '';
-    this.store.append('daemon', { type: 'message.sent', data: { id: id('m_'), to: [a.name], text: `You were ${was}, and ${byName} resumed your session with its memory. Carry on toward your goal.${reports}` } });
+    for (const e of this.store.events())
+      if (e.type === "agent.reassigned" && e.data.from === a.id)
+        moved.add(e.data.id);
+    const where = [...moved]
+      .map((r) => this.state.agents[r])
+      .filter(
+        (r): r is Agent => !!r && LIVE.has(r.state) && r.supervisor !== a.id,
+      )
+      .map(
+        (r) =>
+          `${r.name} reports to ${r.supervisor === "owner" ? "the owner" : (this.state.agents[r.supervisor]?.name ?? r.supervisor)}`,
+      );
+    const reports = where.length
+      ? ` Reports you had went elsewhere when you stopped: ${where.join(", ")}. \`whoami\` lists yours now.`
+      : "";
+    this.store.append("daemon", {
+      type: "message.sent",
+      data: {
+        id: id("m_"),
+        to: [a.name],
+        text: `You were ${was}, and ${byName} resumed your session with its memory. Carry on toward your goal.${reports}`,
+      },
+    });
     const now = this.agent(a.id);
-    return `Resumed ${a.name}, with $${money(headroom(now))} of headroom${paused(now) || Math.round(headroom(now) * 100) <= 0 ? '; fund it before it can do anything' : ''}.`;
+    return `Resumed ${a.name}, with $${money(headroom(now))} of headroom${paused(now) || Math.round(headroom(now) * 100) <= 0 ? "; fund it before it can do anything" : ""}.`;
   }
 
   fund(caller: AgentId, name: string, amount: number): string {
     this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `fund ${name}`);
-    if (!LIVE.has(a.state)) throw new Refusal(`${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`);
+    if (!LIVE.has(a.state))
+      throw new Refusal(
+        `${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`,
+      );
     this.grant(caller, self, amount, `fund ${name} ${amount}`);
     const was = paused(a);
-    this.store.append(caller, this.withBudgets(caller, { type: 'budget.funded', data: { id: a.id, amount } }));
+    this.store.append(
+      caller,
+      this.withBudgets(caller, {
+        type: "budget.funded",
+        data: { id: a.id, amount },
+      }),
+    );
     this.afterBudget(a.id, was, self.name);
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
@@ -1014,33 +1684,78 @@ export class Daemon implements Platform {
   send(caller: AgentId, to: string[], text: string): string {
     this.live(caller);
     const self = this.agent(caller);
-    const unknown = to.filter((n) => n !== 'owner' && !agentByName(this.state, n));
-    if (unknown.length) throw new Refusal(`No agent named ${unknown.join(', ')}.`);
+    const unknown = to.filter(
+      (n) => n !== "owner" && !agentByName(this.state, n),
+    );
+    if (unknown.length)
+      throw new Refusal(`No agent named ${unknown.join(", ")}.`);
     const state = (n: string) => agentByName(this.state, n)!.state;
-    const gone = to.filter((n) => n !== 'owner' && !LIVE.has(state(n)) && state(n) !== 'failed');
-    const failed = to.filter((n) => n !== 'owner' && state(n) === 'failed');
-    this.store.append(self.id, { type: 'message.sent', data: { id: id('m_'), to, text } });
+    const gone = to.filter(
+      (n) => n !== "owner" && !LIVE.has(state(n)) && state(n) !== "failed",
+    );
+    const failed = to.filter((n) => n !== "owner" && state(n) === "failed");
+    this.store.append(self.id, {
+      type: "message.sent",
+      data: { id: id("m_"), to, text },
+    });
     const notes = [
-      ...(gone.length ? [`${gone.join(', ')} ${gone.length > 1 ? 'are' : 'is'} not running and won't receive it`] : []),
-      ...(failed.length ? [`${failed.join(', ')} failed, and ${failed.length > 1 ? 'get' : 'gets'} it if resumed`] : []),
+      ...(gone.length
+        ? [
+            `${gone.join(", ")} ${gone.length > 1 ? "are" : "is"} not running and won't receive it`,
+          ]
+        : []),
+      ...(failed.length
+        ? [
+            `${failed.join(", ")} failed, and ${failed.length > 1 ? "get" : "gets"} it if resumed`,
+          ]
+        : []),
     ];
-    return notes.length ? `Sent, but ${notes.join('; ')}.` : 'Sent.';
+    return notes.length ? `Sent, but ${notes.join("; ")}.` : "Sent.";
   }
 
-  project(caller: AgentId, name: string, budget: number, purpose: string): string {
+  project(
+    caller: AgentId,
+    name: string,
+    budget: number,
+    purpose: string,
+  ): string {
     this.live(caller);
     const self = this.agent(caller);
-    if (self.role !== 'program-lead') this.refuse(caller, `project ${name}`, 'authority', 'only the program lead proposes projects');
-    if (this.state.projects[name]) this.refuse(caller, `project ${name}`, 'name', `a project named ${name} exists`);
+    if (self.role !== "program-lead")
+      this.refuse(
+        caller,
+        `project ${name}`,
+        "authority",
+        "only the program lead proposes projects",
+      );
+    if (this.state.projects[name])
+      this.refuse(
+        caller,
+        `project ${name}`,
+        "name",
+        `a project named ${name} exists`,
+      );
     this.grant(caller, self, budget, `project ${name}`);
     this.store.append(caller, {
-      type: 'project.created',
-      data: { project: { name, budget, purpose, createdBy: caller, createdAt: new Date().toISOString(), approvedAt: null } },
+      type: "project.created",
+      data: {
+        project: {
+          name,
+          budget,
+          purpose,
+          createdBy: caller,
+          createdAt: new Date().toISOString(),
+          approvedAt: null,
+        },
+      },
     });
     // The owner may have granted the lead the authority to start projects; a
     // project the owner asked for, or the lead judged right, then starts at once.
     if (this.settings().leadStartsProjects) {
-      this.store.append(caller, { type: 'project.approved', data: { name, budget } });
+      this.store.append(caller, {
+        type: "project.approved",
+        data: { name, budget },
+      });
       return `Started ${name}, under the authority the owner granted you to start projects. Spawn its lead.`;
     }
     return `Proposed ${name}. The owner approves it out of band; spawn its lead once status shows it approved.`;
@@ -1055,7 +1770,9 @@ export class Daemon implements Platform {
     const a = this.agent(caller);
     let handed = this.handed.get(caller);
     if (!handed) this.handed.set(caller, (handed = new Set()));
-    const items = (this.state.inbox[caller] ?? []).filter((i) => !handed.has(i.id));
+    const items = (this.state.inbox[caller] ?? []).filter(
+      (i) => !handed.has(i.id),
+    );
     for (const i of items) handed.add(i.id);
     // A session the platform has stopped answers without the model: a cloud
     // session can't be ended from here.
@@ -1075,16 +1792,22 @@ export class Daemon implements Platform {
     const answered = new Map<string, TranscriptRef>();
     for (const i of taken) {
       const item = box.get(i)!;
-      const text = item.kind === 'goal' ? goalText(item.condition) : item.text;
+      const text = item.kind === "goal" ? goalText(item.condition) : item.text;
       const at = early.findIndex((p) => submitted(p.text, text));
       if (at >= 0) answered.set(i, early.splice(at, 1)[0]!.reply);
       else list.push({ id: i, text });
     }
     unseen.set(caller, list);
-    this.store.append('daemon', { type: 'inbox.delivered', data: { to: caller, items: taken } });
+    this.store.append("daemon", {
+      type: "inbox.delivered",
+      data: { to: caller, items: taken },
+    });
     for (const [i, reply] of answered) {
       seen.add(i);
-      this.store.append('daemon', { type: 'inbox.seen', data: { to: caller, items: [i], inSession: reply } });
+      this.store.append("daemon", {
+        type: "inbox.seen",
+        data: { to: caller, items: [i], inSession: reply },
+      });
     }
   }
 
@@ -1107,10 +1830,19 @@ export class Daemon implements Platform {
     const a = this.agent(caller);
     const main = this.repository?.main() ?? null;
     const text = this.composeGuide(a, main ?? undefined);
-    const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
+    const digest = createHash("sha256").update(text).digest("hex").slice(0, 16);
     if (this.served.get(caller) !== digest) {
       this.served.set(caller, digest);
-      this.store.append(caller, { type: 'prompt.composed', data: { id: caller, role: roleOf(a), commit: main, platform: platformVersion(), digest } });
+      this.store.append(caller, {
+        type: "prompt.composed",
+        data: {
+          id: caller,
+          role: roleOf(a),
+          commit: main,
+          platform: platformVersion(),
+          digest,
+        },
+      });
     }
     return text;
   }
@@ -1129,38 +1861,71 @@ export class Daemon implements Platform {
     // A cloud session reads the program's CLAUDE.md from its clone; any other
     // loads no settings from its clone, where agents could put hooks, so it
     // gets the program's instructions here, as they stand on main.
-    const program = a.backend === 'cloud' ? null : this.repository?.programContext(at) ?? null;
-    const withProgram = (text: string) => (program ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}` : text);
+    const program =
+      a.backend === "cloud"
+        ? null
+        : (this.repository?.programContext(at) ?? null);
+    const withProgram = (text: string) =>
+      program
+        ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}`
+        : text;
     const roles = this.repository?.roles(at) ?? null;
-    if (roles === null) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
+    if (roles === null)
+      return withProgram(
+        readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), "utf8"),
+      );
 
     const file = this.repository!.role(name, at);
     // A program that has begun defining roles may not have written all three of
     // the platform's own yet: an agent in one of those keeps the platform's
     // guide rather than being left with only its brief.
-    if (file === null && name === DEFAULT_ROLE[a.role]) return withProgram(readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), 'utf8'));
-    const platform = readFileSync(new URL('platform.md', GUIDES), 'utf8').trimEnd();
-    const where = file === null
-      ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of the program repository, so your brief is your guide.`
-      : `**Your role** is \`${name}\`. The guidance before this part is \`roles/${name}.md\` on \`main\` of the program repository, loaded when your session starts and after each compaction, so a change to it there reaches every session in the role.`;
+    if (file === null && name === DEFAULT_ROLE[a.role])
+      return withProgram(
+        readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), "utf8"),
+      );
+    const platform = readFileSync(
+      new URL("platform.md", GUIDES),
+      "utf8",
+    ).trimEnd();
+    const where =
+      file === null
+        ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of the program repository, so your brief is your guide.`
+        : `**Your role** is \`${name}\`. The guidance before this part is \`roles/${name}.md\` on \`main\` of the program repository, loaded when your session starts and after each compaction, so a change to it there reaches every session in the role.`;
     // The owner starts the one program lead; any other role can be a report's.
-    const open = roles.filter((r) => r.name !== DEFAULT_ROLE['program-lead']);
-    const choices = a.depth < (this.state.settings?.maxDepth ?? 0) && open.length
-      ? ` The roles a report can be started in:\n${open.map((r) => `- \`${r.name}\`${r.description ? `: ${r.description}` : ''}`).join('\n')}`
-      : '';
-    const role = file === null ? '' : `${frontMatter(file).body.trimEnd()}\n\n`;
+    const open = roles.filter((r) => r.name !== DEFAULT_ROLE["program-lead"]);
+    const choices =
+      a.depth < (this.state.settings?.maxDepth ?? 0) && open.length
+        ? ` The roles a report can be started in:\n${open.map((r) => `- \`${r.name}\`${r.description ? `: ${r.description}` : ""}`).join("\n")}`
+        : "";
+    const role = file === null ? "" : `${frontMatter(file).body.trimEnd()}\n\n`;
     return withProgram(`${role}${platform}\n\n${where}${choices}`);
   }
 
-  meter(caller: AgentId, report: { usage?: Usage; state?: 'working' | 'idle' }): void {
+  meter(
+    caller: AgentId,
+    report: { usage?: Usage; state?: "working" | "idle" },
+  ): void {
     const a = this.agent(caller);
     if (report.usage) {
-      const counts = [report.usage.input_tokens, report.usage.output_tokens, report.usage.cache_read_input_tokens, report.usage.cache_creation_input_tokens, report.usage.ephemeral_5m_input_tokens ?? 0, report.usage.ephemeral_1h_input_tokens ?? 0];
-      if (!counts.every((n) => Number.isInteger(n) && n >= 0)) throw new Refusal('Usage counts are whole numbers of tokens, never negative.');
+      const counts = [
+        report.usage.input_tokens,
+        report.usage.output_tokens,
+        report.usage.cache_read_input_tokens,
+        report.usage.cache_creation_input_tokens,
+        report.usage.ephemeral_5m_input_tokens ?? 0,
+        report.usage.ephemeral_1h_input_tokens ?? 0,
+      ];
+      if (!counts.every((n) => Number.isInteger(n) && n >= 0))
+        throw new Refusal(
+          "Usage counts are whole numbers of tokens, never negative.",
+        );
       const cost = costOf(report.usage);
       const was = paused(a);
-      this.store.append(caller, { type: 'usage.metered', data: { id: caller, usage: report.usage, cost } });
-      this.afterBudget(caller, was, 'The platform');
+      this.store.append(caller, {
+        type: "usage.metered",
+        data: { id: caller, usage: report.usage, cost },
+      });
+      this.afterBudget(caller, was, "The platform");
     }
     if (report.state) this.setState(a.id, report.state);
   }
@@ -1192,8 +1957,15 @@ async function aliases(path: string): Promise<string[]> {
 
 /** Who uses a folder, in a few words for the record. */
 function describeUsers(users: User[]): string {
-  const shown = users.slice(0, 2).map((u) => `pid ${u.pid} ${u.command.length > 80 ? u.command.slice(0, 80) + '…' : u.command} (${u.how})`);
-  return shown.join('; ') + (users.length > 2 ? `; ${users.length - 2} more` : '');
+  const shown = users
+    .slice(0, 2)
+    .map(
+      (u) =>
+        `pid ${u.pid} ${u.command.length > 80 ? u.command.slice(0, 80) + "…" : u.command} (${u.how})`,
+    );
+  return (
+    shown.join("; ") + (users.length > 2 ? `; ${users.length - 2} more` : "")
+  );
 }
 
 /** A size on disk, as du counts it. */
@@ -1205,6 +1977,6 @@ function size(bytes: number): string {
 
 /** What an ended agent left unpushed and the platform kept, for the supervisor that ended it. */
 function keptLine(kept: KeptWork[]): string {
-  if (!kept.length) return '';
-  return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.ref}\` (${k.what})`).join('; ')}. Fetch a ref by name to read it.`;
+  if (!kept.length) return "";
+  return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.ref}\` (${k.what})`).join("; ")}. Fetch a ref by name to read it.`;
 }

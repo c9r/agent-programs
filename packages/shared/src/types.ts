@@ -2,7 +2,7 @@
 export type AgentId = string;
 
 /** Who acts on the platform: an agent, the program owner, or the daemon itself. */
-export type Principal = AgentId | 'owner' | 'daemon';
+export type Principal = AgentId | "owner" | "daemon";
 
 /**
  * What an agent is to the platform: the program lead, a project's lead, or any
@@ -10,13 +10,19 @@ export type Principal = AgentId | 'owner' | 'daemon';
  * hierarchy and projects depend on them. The role an agent works in, as
  * guidance, is `Agent.roleName`.
  */
-export type Role = 'program-lead' | 'project-lead' | 'worker';
+export type Role = "program-lead" | "project-lead" | "worker";
 
 /** `idle` is a session between turns: live, and spending nothing until a message starts its next turn. */
-export type AgentState = 'starting' | 'working' | 'idle' | 'stopped' | 'retired' | 'failed';
+export type AgentState =
+  | "starting"
+  | "working"
+  | "idle"
+  | "stopped"
+  | "retired"
+  | "failed";
 
 /** Where an agent's session runs. */
-export type Backend = 'local' | 'lead' | 'cloud' | 'scripted';
+export type Backend = "local" | "lead" | "cloud" | "scripted";
 
 export interface Agent {
   id: AgentId;
@@ -31,7 +37,7 @@ export interface Agent {
   roleName?: string;
   project: string | null;
   /** The program lead's supervisor is the owner. */
-  supervisor: AgentId | 'owner';
+  supervisor: AgentId | "owner";
   /** The program lead is at depth 0. */
   depth: number;
   backend: Backend;
@@ -107,7 +113,7 @@ export interface Settings {
  *   script playing the owner, such as a battery.
  */
 export interface OwnerSource {
-  channel: 'ui' | 'session' | 'api' | 'connector' | 'script';
+  channel: "ui" | "session" | "api" | "connector" | "script";
   /** What a tool or script calls itself, such as `battery`, when it gives a name. */
   name?: string;
 }
@@ -122,15 +128,21 @@ export interface Message {
   /** What sent an owner's message on the owner's behalf, such as the owner's battery; absent when the owner typed it. */
   via?: string;
   /** For an owner's message, how it reached the platform. Absent from logs older than the record of it. */
-  channel?: OwnerSource['channel'];
+  channel?: OwnerSource["channel"];
   /** Which way it went in the org chart as it stood when it was sent, to its first recipient: up to a supervisor, down to a report, or across. */
-  direction: 'up' | 'down' | 'across';
+  direction: "up" | "down" | "across";
 }
 
 /** What the program-mod pulls from `inbox` and puts into its session. */
 export type InboxItem =
-  | { kind: 'message'; id: string; from: string; text: string; asUser?: boolean }
-  | { kind: 'goal'; id: string; from: string; condition: string };
+  | {
+      kind: "message";
+      id: string;
+      from: string;
+      text: string;
+      asUser?: boolean;
+    }
+  | { kind: "goal"; id: string; from: string; condition: string };
 
 /** A model request's token usage, as the program-mod reads it from `turn.step`. */
 export interface Usage {

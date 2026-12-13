@@ -5,18 +5,38 @@
 // of its own. A restart of the daemon must keep the owner's link whenever
 // Claude Code still has the session and its options haven't changed, and
 // otherwise resume the conversation in a copy without ever running it twice.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index.ts';
-import { agentByName } from '../../packages/shared/src/index.ts';
-import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  startDaemon,
+  type RunningDaemon,
+} from "../../packages/daemon/src/index.ts";
+import { agentByName } from "../../packages/shared/src/index.ts";
+import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
-interface Job { sessionId: string; options: string[]; bridge: string; running: boolean }
-interface FakeState { n: number; jobs: Record<string, Job>; calls: string[][] }
+interface Job {
+  sessionId: string;
+  options: string[];
+  bridge: string;
+  running: boolean;
+}
+interface FakeState {
+  n: number;
+  jobs: Record<string, Job>;
+  calls: string[][];
+}
 
 /** A `claude` that keeps background sessions in a JSON file: only what the lead backend calls. */
 const FAKE = `
@@ -58,54 +78,75 @@ if (verb === '--bg') {
 
 async function until(fn: () => boolean, ms = 20_000): Promise<boolean> {
   const end = Date.now() + ms;
-  while (Date.now() < end && !fn()) await new Promise((r) => setTimeout(r, 100));
+  while (Date.now() < end && !fn())
+    await new Promise((r) => setTimeout(r, 100));
   return fn();
 }
 
 function setup(t: { after: (fn: () => void) => void }) {
-  const dir = mkdtempSync(join(tmpdir(), 'ap-lead-link-'));
-  const root = join(dir, 'program');
-  const home = join(dir, 'home');
+  const dir = mkdtempSync(join(tmpdir(), "ap-lead-link-"));
+  const root = join(dir, "program");
+  const home = join(dir, "home");
   mkdirSync(home);
   createFixture(root);
   // The daemon accepts Claude Code's trust prompt only for a folder not yet
   // trusted, which it reads from the home folder's config.
-  const projects = Object.fromEntries(['program', 'pkg'].map((r) => [join(root, 'agents', 'lead', r), { hasTrustDialogAccepted: true }]));
-  writeFileSync(join(home, '.claude.json'), JSON.stringify({ projects }));
+  const projects = Object.fromEntries(
+    ["program", "pkg"].map((r) => [
+      join(root, "agents", "lead", r),
+      { hasTrustDialogAccepted: true },
+    ]),
+  );
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ projects }));
   const was = process.env.HOME;
   process.env.HOME = home;
-  const claude = join(dir, 'claude');
+  const claude = join(dir, "claude");
   writeFileSync(claude, `#!${process.execPath}\n${FAKE}`);
   chmodSync(claude, 0o755);
-  const stateFile = join(dir, 'state.json');
+  const stateFile = join(dir, "state.json");
   t.after(() => {
     process.env.HOME = was;
     rmSync(dir, { recursive: true, force: true });
   });
-  const fake = (): FakeState => JSON.parse(readFileSync(stateFile, 'utf8'));
+  const fake = (): FakeState => JSON.parse(readFileSync(stateFile, "utf8"));
   /** As after `claude rm`: Claude Code no longer has the session. */
   const forget = (sessionId: string) => {
     const s = fake();
     delete s.jobs[sessionId.slice(0, 8)];
     writeFileSync(stateFile, JSON.stringify(s));
   };
-  const start = (remoteControl = true) => startDaemon({ root, claude, remoteControl, reach: { browser: false }, transcripts: join(dir, 'transcripts') });
+  const start = (remoteControl = true) =>
+    startDaemon({
+      root,
+      claude,
+      remoteControl,
+      reach: { browser: false },
+      transcripts: join(dir, "transcripts"),
+    });
   return { root, fake, forget, start };
 }
 
 async function startLead(d: RunningDaemon) {
   d.daemon.createProgram(FIXTURE_SETTINGS);
-  await d.daemon.startLead({ name: 'lead', model: 'haiku', brief: 'b', goal: 'g' });
-  const lead = () => agentByName(d.daemon.state, 'lead')!;
-  assert.ok(await until(() => lead().url !== null), 'the first link is found');
+  await d.daemon.startLead({
+    name: "lead",
+    model: "haiku",
+    brief: "b",
+    goal: "g",
+  });
+  const lead = () => agentByName(d.daemon.state, "lead")!;
+  assert.ok(await until(() => lead().url !== null), "the first link is found");
   return lead();
 }
 
 function linkEvents(d: RunningDaemon): Array<string | null> {
-  return d.daemon.store.events().filter((e) => e.type === 'agent.session').map((e) => (e.data as { url: string | null }).url);
+  return d.daemon.store
+    .events()
+    .filter((e) => e.type === "agent.session")
+    .map((e) => (e.data as { url: string | null }).url);
 }
 
-test('a restart keeps the lead\'s session and its link, even when the program shares a new plugin meanwhile', async (t) => {
+test("a restart keeps the lead's session and its link, even when the program shares a new plugin meanwhile", async (t) => {
   const { root, fake, start } = setup(t);
   let d = await start();
   const first = await startLead(d);
@@ -113,27 +154,66 @@ test('a restart keeps the lead\'s session and its link, even when the program sh
 
   // The program commits a command of its own while the daemon is down: its
   // plugins change, the session's options don't.
-  const clone = join(root, 'agents', 'lead', 'program');
-  mkdirSync(join(clone, '.claude', 'commands'), { recursive: true });
-  writeFileSync(join(clone, '.claude', 'commands', 'hello.md'), 'Say hello.\n');
-  execFileSync('git', ['-C', clone, 'add', '.'], { stdio: 'ignore' });
-  execFileSync('git', ['-C', clone, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'a command'], { stdio: 'ignore' });
+  const clone = join(root, "agents", "lead", "program");
+  mkdirSync(join(clone, ".claude", "commands"), { recursive: true });
+  writeFileSync(join(clone, ".claude", "commands", "hello.md"), "Say hello.\n");
+  execFileSync("git", ["-C", clone, "add", "."], { stdio: "ignore" });
+  execFileSync(
+    "git",
+    [
+      "-C",
+      clone,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "commit",
+      "-qm",
+      "a command",
+    ],
+    { stdio: "ignore" },
+  );
 
   d = await start();
-  const lead = agentByName(d.daemon.state, 'lead')!;
+  const lead = agentByName(d.daemon.state, "lead")!;
   // Long enough for the backend to look for the link again, and find it unchanged.
   await new Promise((r) => setTimeout(r, 3500));
   const calls = fake().calls;
-  assert.equal(calls.filter((c) => c[0] === '--bg').length, 1, 'no second session');
-  assert.deepEqual(calls.find((c) => c[0] === 'respawn'), ['respawn', first.sessionId!.slice(0, 8)]);
+  assert.equal(
+    calls.filter((c) => c[0] === "--bg").length,
+    1,
+    "no second session",
+  );
+  assert.deepEqual(
+    calls.find((c) => c[0] === "respawn"),
+    ["respawn", first.sessionId!.slice(0, 8)],
+  );
   assert.equal(lead.sessionId, first.sessionId);
   assert.equal(lead.url, first.url);
-  assert.deepEqual(linkEvents(d), [null, first.url], 'the record never shows the link changing');
-  assert.ok(existsSync(join(root, 'agents', 'lead', '.session', 'program-plugins', 'program', 'commands', 'hello.md')), 'the new command is in the folder the session loads');
+  assert.deepEqual(
+    linkEvents(d),
+    [null, first.url],
+    "the record never shows the link changing",
+  );
+  assert.ok(
+    existsSync(
+      join(
+        root,
+        "agents",
+        "lead",
+        ".session",
+        "program-plugins",
+        "program",
+        "commands",
+        "hello.md",
+      ),
+    ),
+    "the new command is in the folder the session loads",
+  );
   await d.close();
 });
 
-test('when Claude Code no longer has the session, the conversation resumes in a copy with a new link', async (t) => {
+test("when Claude Code no longer has the session, the conversation resumes in a copy with a new link", async (t) => {
   const { fake, forget, start } = setup(t);
   let d = await start();
   const first = await startLead(d);
@@ -141,16 +221,23 @@ test('when Claude Code no longer has the session, the conversation resumes in a 
   forget(first.sessionId!);
 
   d = await start();
-  const lead = () => agentByName(d.daemon.state, 'lead')!;
-  assert.ok(await until(() => lead().url !== null && lead().url !== first.url), 'the copy\'s link is found');
-  const bg = fake().calls.filter((c) => c[0] === '--bg');
+  const lead = () => agentByName(d.daemon.state, "lead")!;
+  assert.ok(
+    await until(() => lead().url !== null && lead().url !== first.url),
+    "the copy's link is found",
+  );
+  const bg = fake().calls.filter((c) => c[0] === "--bg");
   assert.equal(bg.length, 2);
-  assert.deepEqual(bg[1]!.slice(-2), ['--resume', first.sessionId], 'the copy resumes the conversation');
+  assert.deepEqual(
+    bg[1]!.slice(-2),
+    ["--resume", first.sessionId],
+    "the copy resumes the conversation",
+  );
   assert.notEqual(lead().sessionId, first.sessionId);
   await d.close();
 });
 
-test('when the session\'s options changed, the old session stops before its copy starts', async (t) => {
+test("when the session's options changed, the old session stops before its copy starts", async (t) => {
   const { fake, start } = setup(t);
   let d = await start();
   const first = await startLead(d);
@@ -158,14 +245,19 @@ test('when the session\'s options changed, the old session stops before its copy
 
   // Remote Control off is a different option list.
   d = await start(false);
-  const lead = agentByName(d.daemon.state, 'lead')!;
+  const lead = agentByName(d.daemon.state, "lead")!;
   const calls = fake().calls;
-  const stop = calls.findIndex((c) => c[0] === 'stop' && c[1] === first.sessionId!.slice(0, 8));
-  const copy = calls.findLastIndex((c) => c[0] === '--bg');
-  assert.ok(stop >= 0 && stop < copy, 'stopped, then copied');
-  assert.ok(!calls.some((c) => c[0] === 'respawn'));
+  const stop = calls.findIndex(
+    (c) => c[0] === "stop" && c[1] === first.sessionId!.slice(0, 8),
+  );
+  const copy = calls.findLastIndex((c) => c[0] === "--bg");
+  assert.ok(stop >= 0 && stop < copy, "stopped, then copied");
+  assert.ok(!calls.some((c) => c[0] === "respawn"));
   assert.notEqual(lead.sessionId, first.sessionId);
-  assert.equal(Object.values(fake().jobs).filter((j) => j.running).length, 1, 'one session runs the conversation');
+  assert.equal(
+    Object.values(fake().jobs).filter((j) => j.running).length,
+    1,
+    "one session runs the conversation",
+  );
   await d.close();
 });
-

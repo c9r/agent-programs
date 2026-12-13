@@ -1,5 +1,14 @@
-import type { ProgramEvent } from './events.ts';
-import type { Agent, AgentId, AgentState, InboxItem, Message, Project, Role, Settings } from './types.ts';
+import type { ProgramEvent } from "./events.ts";
+import type {
+  Agent,
+  AgentId,
+  AgentState,
+  InboxItem,
+  Message,
+  Project,
+  Role,
+  Settings,
+} from "./types.ts";
 
 /**
  * The program as the event log leaves it. The daemon and the UI both build it
@@ -38,10 +47,25 @@ export interface ModelTotals {
   cost: number;
 }
 
-export const LIVE: ReadonlySet<AgentState> = new Set(['starting', 'working', 'idle']);
+export const LIVE: ReadonlySet<AgentState> = new Set([
+  "starting",
+  "working",
+  "idle",
+]);
 
 export function emptyState(): ProgramState {
-  return { seq: 0, settings: null, agents: {}, projects: {}, inbox: {}, messages: [], totals: { started: { 'program-lead': 0, 'project-lead': 0, worker: 0 }, models: {} } };
+  return {
+    seq: 0,
+    settings: null,
+    agents: {},
+    projects: {},
+    inbox: {},
+    messages: [],
+    totals: {
+      started: { "program-lead": 0, "project-lead": 0, worker: 0 },
+      models: {},
+    },
+  };
 }
 
 export function agentByName(s: ProgramState, name: string): Agent | undefined {
@@ -51,20 +75,29 @@ export function agentByName(s: ProgramState, name: string): Agent | undefined {
 
 /** The program lead: the live one, or else the latest, which the owner can resume. */
 /** Which way a message from one principal to another goes in the org chart as it stands. */
-function directionOf(s: ProgramState, from: string, to: string): Message['direction'] {
-  if (to === 'owner') return 'up';
-  if (from === 'owner' || from === 'platform') return 'down';
+function directionOf(
+  s: ProgramState,
+  from: string,
+  to: string,
+): Message["direction"] {
+  if (to === "owner") return "up";
+  if (from === "owner" || from === "platform") return "down";
   const a = agentByName(s, from);
   const b = agentByName(s, to);
-  if (!a || !b) return 'across';
-  if (a.supervisor === b.id) return 'up';
-  if (b.supervisor === a.id) return 'down';
-  return 'across';
+  if (!a || !b) return "across";
+  if (a.supervisor === b.id) return "up";
+  if (b.supervisor === a.id) return "down";
+  return "across";
 }
 
 export function programLead(s: ProgramState): Agent | undefined {
-  const leads = Object.values(s.agents).filter((a) => a.role === 'program-lead');
-  return leads.find((a) => LIVE.has(a.state)) ?? leads.filter((a) => a.state !== 'retired').at(-1);
+  const leads = Object.values(s.agents).filter(
+    (a) => a.role === "program-lead",
+  );
+  return (
+    leads.find((a) => LIVE.has(a.state)) ??
+    leads.filter((a) => a.state !== "retired").at(-1)
+  );
 }
 
 export function reportsOf(s: ProgramState, id: AgentId): Agent[] {
@@ -90,13 +123,13 @@ export function projectRemainder(s: ProgramState, project: string): number {
   const p = s.projects[project];
   if (!p) return 0;
   const used = Object.values(s.agents)
-    .filter((a) => a.role === 'project-lead' && a.project === project)
+    .filter((a) => a.role === "project-lead" && a.project === project)
     .reduce((sum, a) => sum + a.budget, 0);
   return p.budget - used;
 }
 
 function parentOf(s: ProgramState, a: Agent): Agent | undefined {
-  return a.supervisor === 'owner' ? undefined : s.agents[a.supervisor];
+  return a.supervisor === "owner" ? undefined : s.agents[a.supervisor];
 }
 
 /**
@@ -105,12 +138,17 @@ function parentOf(s: ProgramState, a: Agent): Agent | undefined {
  * `delegated` in step. A project lead's budget is carved from its project,
  * which grows with it; the program lead's `delegated` covers the project.
  */
-function shift(s: ProgramState, node: Agent, b: number, stop: Agent | undefined): void {
+function shift(
+  s: ProgramState,
+  node: Agent,
+  b: number,
+  stop: Agent | undefined,
+): void {
   node.delegated += b;
   let x: Agent | undefined = node;
   while (x && x !== stop) {
     x.budget += b;
-    if (x.role === 'project-lead' && x.project) {
+    if (x.role === "project-lead" && x.project) {
       const p = s.projects[x.project];
       if (p) p.budget += b;
     }
@@ -121,10 +159,15 @@ function shift(s: ProgramState, node: Agent, b: number, stop: Agent | undefined)
 }
 
 /** The nearest agent that is both `a` or above it and `b` or above it. */
-function commonAncestor(s: ProgramState, a: Agent, b: Agent): Agent | undefined {
+function commonAncestor(
+  s: ProgramState,
+  a: Agent,
+  b: Agent,
+): Agent | undefined {
   const above = new Set<AgentId>();
   for (let x: Agent | undefined = b; x; x = parentOf(s, x)) above.add(x.id);
-  for (let x: Agent | undefined = a; x; x = parentOf(s, x)) if (above.has(x.id)) return x;
+  for (let x: Agent | undefined = a; x; x = parentOf(s, x))
+    if (above.has(x.id)) return x;
   return undefined;
 }
 
@@ -134,72 +177,80 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
   // Every event an agent is the actor of is something it did.
   const actor = s.agents[e.actor];
   if (actor) {
-    const at = e.type === 'message.sent' ? e.data.sentAt ?? e.ts : e.ts;
+    const at = e.type === "message.sent" ? (e.data.sentAt ?? e.ts) : e.ts;
     if (!actor.lastActed || at > actor.lastActed) actor.lastActed = at;
   }
   switch (e.type) {
-    case 'program.created':
-    case 'settings.changed': {
+    case "program.created":
+    case "settings.changed": {
       s.settings = e.data.settings;
       const lead = programLead(s);
       if (lead) lead.budget = e.data.settings.budget;
       break;
     }
-    case 'agent.spawned': {
+    case "agent.spawned": {
       const a: Agent = { ...e.data.agent };
       s.agents[a.id] = a;
       s.inbox[a.id] = [];
       s.totals.started[a.role] += 1;
-      if (a.role !== 'program-lead' && !(a.role === 'project-lead' && a.project)) {
+      if (
+        a.role !== "program-lead" &&
+        !(a.role === "project-lead" && a.project)
+      ) {
         const parent = parentOf(s, a);
         if (parent) parent.delegated += a.budget;
       }
       break;
     }
-    case 'agent.session': {
+    case "agent.session": {
       const a = s.agents[e.data.id];
-      if (a) { a.sessionId = e.data.sessionId; a.url = e.data.url; }
+      if (a) {
+        a.sessionId = e.data.sessionId;
+        a.url = e.data.url;
+      }
       break;
     }
-    case 'agent.state': {
+    case "agent.state": {
       const a = s.agents[e.data.id];
       // Logs from before agents ended their turns to wait record a `waiting`
       // state, a turn held open in a tool: idle, as far as anyone can tell.
-      if (a && LIVE.has(a.state)) a.state = (e.data.state as string) === 'waiting' ? 'idle' : e.data.state;
+      if (a && LIVE.has(a.state))
+        a.state =
+          (e.data.state as string) === "waiting" ? "idle" : e.data.state;
       break;
     }
-    case 'agent.resumed': {
+    case "agent.resumed": {
       const a = s.agents[e.data.id];
-      if (a && !LIVE.has(a.state)) a.state = 'starting';
+      if (a && !LIVE.has(a.state)) a.state = "starting";
       break;
     }
-    case 'agent.stopped':
-    case 'agent.retired': {
+    case "agent.stopped":
+    case "agent.retired": {
       const a = s.agents[e.data.id];
       if (!a) break;
-      a.state = e.type === 'agent.stopped' ? 'stopped' : 'retired';
+      a.state = e.type === "agent.stopped" ? "stopped" : "retired";
       // Its unspent allowance goes back up; it keeps what it used and what its
       // reports hold. A project lead's goes back to its project, for the
       // project's next lead.
       const unspent = Math.max(0, a.budget - a.spent - a.delegated);
       a.budget -= unspent;
-      if (!(a.role === 'project-lead' && a.project)) {
+      if (!(a.role === "project-lead" && a.project)) {
         const parent = parentOf(s, a);
         if (parent) parent.delegated -= unspent;
       }
       s.inbox[a.id] = [];
       break;
     }
-    case 'agent.reassigned': {
+    case "agent.reassigned": {
       const a = s.agents[e.data.id];
       if (!a) break;
-      const from = e.data.from === 'owner' ? undefined : s.agents[e.data.from];
-      const to = e.data.to === 'owner' ? undefined : s.agents[e.data.to];
+      const from = e.data.from === "owner" ? undefined : s.agents[e.data.from];
+      const to = e.data.to === "owner" ? undefined : s.agents[e.data.to];
       // The report's reservation moves from its old supervisor's chain to its
       // new one's, up to where the two chains meet, so nothing above that point
       // changes. A project lead's reservation is its project's, which doesn't
       // move.
-      if (from && to && !(a.role === 'project-lead' && a.project)) {
+      if (from && to && !(a.role === "project-lead" && a.project)) {
         const meet = commonAncestor(s, from, to);
         shift(s, from, -a.budget, meet);
         shift(s, to, a.budget, meet);
@@ -207,15 +258,25 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       a.supervisor = e.data.to;
       break;
     }
-    case 'goal.set': {
+    case "goal.set": {
       const a = s.agents[e.data.id];
       if (!a) break;
       a.goal = e.data.condition;
-      const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
-      s.inbox[a.id]?.push({ kind: 'goal', id: e.data.item, from, condition: e.data.condition });
+      const from =
+        e.actor === "owner"
+          ? "owner"
+          : e.actor === "daemon"
+            ? "platform"
+            : (s.agents[e.actor]?.name ?? e.actor);
+      s.inbox[a.id]?.push({
+        kind: "goal",
+        id: e.data.item,
+        from,
+        condition: e.data.condition,
+      });
       break;
     }
-    case 'budget.funded': {
+    case "budget.funded": {
       // The funder's headroom becomes the report's: the report and its project
       // grow, and the funder's reservation grows with them.
       const a = s.agents[e.data.id];
@@ -224,7 +285,7 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       // A project lead funded from what its project hasn't committed: the
       // project's budget, reserved already, doesn't grow.
       if (e.data.fromProject) break;
-      if (a.role === 'project-lead' && a.project) {
+      if (a.role === "project-lead" && a.project) {
         const p = s.projects[a.project];
         if (p) p.budget += e.data.amount;
       }
@@ -232,11 +293,18 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       if (parent) parent.delegated += e.data.amount;
       break;
     }
-    case 'usage.metered': {
+    case "usage.metered": {
       const a = s.agents[e.data.id];
       if (a) a.spent += e.data.cost;
       const u = e.data.usage;
-      const m = (s.totals.models[u.model] ??= { requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, cost: 0 });
+      const m = (s.totals.models[u.model] ??= {
+        requests: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        cost: 0,
+      });
       m.requests += 1;
       m.inputTokens += u.input_tokens;
       m.outputTokens += u.output_tokens;
@@ -245,13 +313,13 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       m.cost += e.data.cost;
       break;
     }
-    case 'project.created': {
+    case "project.created": {
       s.projects[e.data.project.name] = { ...e.data.project };
       const lead = s.agents[e.data.project.createdBy];
       if (lead) lead.delegated += e.data.project.budget;
       break;
     }
-    case 'project.approved': {
+    case "project.approved": {
       const p = s.projects[e.data.name];
       if (!p) break;
       const lead = programLead(s);
@@ -260,13 +328,23 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       p.approvedAt = e.ts;
       break;
     }
-    case 'message.sent': {
-      const from = e.actor === 'owner' ? 'owner' : e.actor === 'daemon' ? 'platform' : s.agents[e.actor]?.name ?? e.actor;
+    case "message.sent": {
+      const from =
+        e.actor === "owner"
+          ? "owner"
+          : e.actor === "daemon"
+            ? "platform"
+            : (s.agents[e.actor]?.name ?? e.actor);
       const typed = e.data.inSession;
       const m: Message = {
-        id: e.data.id, from, to: e.data.to, text: e.data.text, ts: e.data.sentAt ?? typed?.ts ?? e.ts,
-        ...(e.data.via ? { via: e.data.via } : {}), ...(e.source ? { channel: e.source.channel } : {}),
-        direction: directionOf(s, from, e.data.to[0] ?? ''),
+        id: e.data.id,
+        from,
+        to: e.data.to,
+        text: e.data.text,
+        ts: e.data.sentAt ?? typed?.ts ?? e.ts,
+        ...(e.data.via ? { via: e.data.via } : {}),
+        ...(e.source ? { channel: e.source.channel } : {}),
+        direction: directionOf(s, from, e.data.to[0] ?? ""),
       };
       // One read from a session's transcript reaches the log after it was
       // sent, and takes its place in time. It is in the session already, so
@@ -282,29 +360,34 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
         const r = agentByName(s, name);
         // A failed agent is resumed with its inbox: what arrived while it was
         // down is what it needs to carry on.
-        if (r && (LIVE.has(r.state) || r.state === 'failed')) {
-          const item: InboxItem = { kind: 'message', id: e.data.id, from, text: e.data.text };
+        if (r && (LIVE.has(r.state) || r.state === "failed")) {
+          const item: InboxItem = {
+            kind: "message",
+            id: e.data.id,
+            from,
+            text: e.data.text,
+          };
           if (e.data.asUser) item.asUser = true;
           s.inbox[r.id]?.push(item);
         }
       }
       break;
     }
-    case 'inbox.delivered': {
+    case "inbox.delivered": {
       const taken = new Set(e.data.items);
       const box = s.inbox[e.data.to];
       if (box) s.inbox[e.data.to] = box.filter((i) => !taken.has(i.id));
       break;
     }
-    case 'budget.exhausted':
-    case 'inbox.seen':
-    case 'gate.refused':
-    case 'whoami':
-    case 'repo.updated':
-    case 'prompt.composed':
-    case 'transcript.kept':
-    case 'disk.reclaimed':
-    case 'work.kept':
+    case "budget.exhausted":
+    case "inbox.seen":
+    case "gate.refused":
+    case "whoami":
+    case "repo.updated":
+    case "prompt.composed":
+    case "transcript.kept":
+    case "disk.reclaimed":
+    case "work.kept":
       break;
   }
   return s;

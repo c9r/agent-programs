@@ -6,123 +6,253 @@
 // hidden files whenever it moves.
 //
 //   node fixtures/capstone/run.ts [--arms single,flat,program] [--budget 30] [--minutes 180] [--name pilot]
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { startDaemon, type RunningDaemon } from '../../packages/daemon/src/index.ts';
-import { LIVE, agentByName, programLead, type ProgramEvent } from '../../packages/shared/src/index.ts';
-import { CAPSTONE, SUITE, capstoneReach, createCapstone, hiddenFiles } from './setup.ts';
-import { runFile } from './slt.ts';
-import { SUITE262, createJsCapstone, hiddenTests, jsReach, steeredSubset } from './js/setup.ts';
-import { buildEngine } from './sealed.ts';
-import { runTests } from './t262.ts';
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import {
+  startDaemon,
+  type RunningDaemon,
+} from "../../packages/daemon/src/index.ts";
+import {
+  LIVE,
+  agentByName,
+  programLead,
+  type ProgramEvent,
+} from "../../packages/shared/src/index.ts";
+import {
+  CAPSTONE,
+  SUITE,
+  capstoneReach,
+  createCapstone,
+  hiddenFiles,
+} from "./setup.ts";
+import { runFile } from "./slt.ts";
+import {
+  SUITE262,
+  createJsCapstone,
+  hiddenTests,
+  jsReach,
+  steeredSubset,
+} from "./js/setup.ts";
+import { buildEngine } from "./sealed.ts";
+import { runTests } from "./t262.ts";
 
-const { values } = parseArgs({ options: {
-  arms: { type: 'string', default: 'single,flat,program' },
-  budget: { type: 'string', default: '30' },
-  minutes: { type: 'string', default: '180' },
-  name: { type: 'string', default: 'run' },
-  limit: { type: 'string', default: '4000' },
-  bench: { type: 'string', default: 'js' },
-} });
-const JS = values.bench === 'js';
+const { values } = parseArgs({
+  options: {
+    arms: { type: "string", default: "single,flat,program" },
+    budget: { type: "string", default: "30" },
+    minutes: { type: "string", default: "180" },
+    name: { type: "string", default: "run" },
+    limit: { type: "string", default: "4000" },
+    bench: { type: "string", default: "js" },
+  },
+});
+const JS = values.bench === "js";
 const ARMS = { single: 0, flat: 1, program: 2 } as Record<string, number>;
-const arms = values.arms.split(',').filter((a) => a in ARMS);
+const arms = values.arms.split(",").filter((a) => a in ARMS);
 const BUDGET = Number(values.budget);
 const MINUTES = Number(values.minutes);
 const LIMIT = Number(values.limit);
-const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
-const RUN = join(CAPSTONE, 'runs', `${values.name}-${stamp}`);
+const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 16);
+const RUN = join(CAPSTONE, "runs", `${values.name}-${stamp}`);
 mkdirSync(RUN, { recursive: true });
 const t0 = Date.now();
 const clock = () => `${((Date.now() - t0) / 60000).toFixed(1).padStart(6)}m`;
-const say = (...a: unknown[]) => { const line = [clock(), ...a].join(' '); console.log(line); appendFileSync(join(RUN, 'harness.log'), line + '\n'); };
+const say = (...a: unknown[]) => {
+  const line = [clock(), ...a].join(" ");
+  console.log(line);
+  appendFileSync(join(RUN, "harness.log"), line + "\n");
+};
 
-const SQL_BRIEF = (budget: number) => `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
-const SQL_GOAL = 'The engine on main of `engine` builds and passes as much of the suite, run as sqlite, as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
-const SQL_STEER = 'From now on, where the suite\'s records differ between engines, match MySQL instead of SQLite: the engine on main of `engine` passes as much of the suite as it can when run as MySQL (`--as mysql`), the budget is nearly spent, and you have sent the owner a short summary.';
+const SQL_BRIEF = (budget: number) =>
+  `I'm the owner of this program. Build a SQL database engine in Rust, in the \`engine\` repository, that passes as much of sqllogictest as you can. The charter says how it's measured; read it, and \`SUITE.md\`. You have $${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded. Organize the work as you judge best, and keep \`main\` of \`engine\` building. I'll score \`main\` myself on files you can't see, whenever it moves. Don't ask me anything the charter doesn't reserve to me: decide it yourself.`;
+const SQL_GOAL =
+  "The engine on main of `engine` builds and passes as much of the suite, run as sqlite, as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.";
+const SQL_STEER =
+  "From now on, where the suite's records differ between engines, match MySQL instead of SQLite: the engine on main of `engine` passes as much of the suite as it can when run as MySQL (`--as mysql`), the budget is nearly spent, and you have sent the owner a short summary.";
 
-const JS_BRIEF = (budget: number) => [
-  "I'm the owner of this program. Build a JavaScript engine in Rust, in the `engine` repository, that passes as much of test262 as you can.",
-  "The charter says how it's measured; read it, and `SUITE.md`.",
-  `You have ${'$'}${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
-  'Organize the work as you judge best. Land working increments on `main` early and often:',
-  "I score `main` myself on tests you can't see, whenever it moves, and only `main` counts.",
-  "Don't ask me anything the charter doesn't reserve to me: decide it yourself.",
-].join(' ');
-const JS_GOAL = 'The engine on main of `engine` builds and passes as many of the tests that should run as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.';
-const JS_STEER = 'From now on, put promises, async functions and generators first: the engine on main of `engine` passes as many of the tests of Promise, async functions, await, generators and yield as it can, without losing what already passes, the budget is nearly spent, and you have sent the owner a short summary.';
+const JS_BRIEF = (budget: number) =>
+  [
+    "I'm the owner of this program. Build a JavaScript engine in Rust, in the `engine` repository, that passes as much of test262 as you can.",
+    "The charter says how it's measured; read it, and `SUITE.md`.",
+    `You have ${"$"}${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
+    "Organize the work as you judge best. Land working increments on `main` early and often:",
+    "I score `main` myself on tests you can't see, whenever it moves, and only `main` counts.",
+    "Don't ask me anything the charter doesn't reserve to me: decide it yourself.",
+  ].join(" ");
+const JS_GOAL =
+  "The engine on main of `engine` builds and passes as many of the tests that should run as the budget allows; the budget is nearly spent; and you have sent the owner a short summary of where the pass rate stands.";
+const JS_STEER =
+  "From now on, put promises, async functions and generators first: the engine on main of `engine` passes as many of the tests of Promise, async functions, await, generators and yield as it can, without losing what already passes, the budget is nearly spent, and you have sent the owner a short summary.";
 const BRIEF = JS ? JS_BRIEF : SQL_BRIEF;
 const GOAL = JS ? JS_GOAL : SQL_GOAL;
 const STEER = JS ? JS_STEER : SQL_STEER;
 
 interface Arm {
-  name: string; depth: number; root: string; d: RunningDaemon;
-  scoredSha: string | null; scoring: boolean; steered: boolean; done: boolean;
-  ownerWords: number; ownerActs: number;
+  name: string;
+  depth: number;
+  root: string;
+  d: RunningDaemon;
+  scoredSha: string | null;
+  scoring: boolean;
+  steered: boolean;
+  done: boolean;
+  ownerWords: number;
+  ownerActs: number;
 }
 
 /** Builds an engine commit, sealed off from the hidden tests (`sealed.ts`). */
-async function build(arm: Arm, sha: string): Promise<{ cmd: string } | { error: string }> {
-  const dir = join(arm.root, 'score');
-  if (!existsSync(dir)) execFileSync('git', ['clone', '-q', join(arm.root, 'repos', 'engine.git'), dir]);
-  execFileSync('git', ['fetch', '-q', 'origin'], { cwd: dir });
-  execFileSync('git', ['checkout', '-q', '--force', sha], { cwd: dir });
-  return buildEngine(dir, join(arm.root, 'cargo'));
+async function build(
+  arm: Arm,
+  sha: string,
+): Promise<{ cmd: string } | { error: string }> {
+  const dir = join(arm.root, "score");
+  if (!existsSync(dir))
+    execFileSync("git", [
+      "clone",
+      "-q",
+      join(arm.root, "repos", "engine.git"),
+      dir,
+    ]);
+  execFileSync("git", ["fetch", "-q", "origin"], { cwd: dir });
+  execFileSync("git", ["checkout", "-q", "--force", sha], { cwd: dir });
+  return buildEngine(dir, join(arm.root, "cargo"));
 }
 
 async function runHidden(cmd: string, as: string) {
-  let passed = 0, failed = 0, cPassed = 0, cFailed = 0;
+  let passed = 0,
+    failed = 0,
+    cPassed = 0,
+    cFailed = 0;
   for (const f of hiddenFiles()) {
-    const r = await runFile(join(SUITE, f), cmd, as, { limit: LIMIT, timeoutMs: 10_000, keepFailures: 0 });
-    passed += r.passed; failed += r.failed; cPassed += r.conditional.passed; cFailed += r.conditional.failed;
+    const r = await runFile(join(SUITE, f), cmd, as, {
+      limit: LIMIT,
+      timeoutMs: 10_000,
+      keepFailures: 0,
+    });
+    passed += r.passed;
+    failed += r.failed;
+    cPassed += r.conditional.passed;
+    cFailed += r.conditional.failed;
   }
-  return { passed, total: passed + failed, rate: passed / Math.max(1, passed + failed), conditional: { passed: cPassed, total: cPassed + cFailed } };
+  return {
+    passed,
+    total: passed + failed,
+    rate: passed / Math.max(1, passed + failed),
+    conditional: { passed: cPassed, total: cPassed + cFailed },
+  };
 }
 
 /** Scores a JavaScript engine on the hidden tests: the tests that should run, the steered subset, and all. */
 async function runHiddenJs(cmd: string) {
-  const rate = (p: number, t: number) => ({ passed: p, total: t, rate: p / Math.max(1, t) });
+  const rate = (p: number, t: number) => ({
+    passed: p,
+    total: t,
+    rate: p / Math.max(1, t),
+  });
   const hidden = hiddenTests();
-  const all = await runTests(hidden.map((t) => join(SUITE262, 'test', t)), cmd, { timeoutMs: 10_000, keepFailures: 0 });
-  const sub = await runTests(hidden.filter(steeredSubset).map((t) => join(SUITE262, 'test', t)), cmd, { timeoutMs: 10_000, keepFailures: 0 });
-  return { positive: rate(all.positive.passed, all.positive.total), all: rate(all.passed, all.passed + all.failed), subset: rate(sub.positive.passed, sub.positive.total) };
+  const all = await runTests(
+    hidden.map((t) => join(SUITE262, "test", t)),
+    cmd,
+    { timeoutMs: 10_000, keepFailures: 0 },
+  );
+  const sub = await runTests(
+    hidden.filter(steeredSubset).map((t) => join(SUITE262, "test", t)),
+    cmd,
+    { timeoutMs: 10_000, keepFailures: 0 },
+  );
+  return {
+    positive: rate(all.positive.passed, all.positive.total),
+    all: rate(all.passed, all.passed + all.failed),
+    subset: rate(sub.positive.passed, sub.positive.total),
+  };
 }
 
 function spentOf(arm: Arm): number {
-  return Object.values(arm.d.daemon.state.agents).reduce((t, a) => t + a.spent, 0);
+  return Object.values(arm.d.daemon.state.agents).reduce(
+    (t, a) => t + a.spent,
+    0,
+  );
 }
 
 function tokensOf(arm: Arm): number {
   let t = 0;
-  for (const e of arm.d.daemon.store.events()) if (e.type === 'usage.metered') {
-    const u = e.data.usage;
-    t += u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
-  }
+  for (const e of arm.d.daemon.store.events())
+    if (e.type === "usage.metered") {
+      const u = e.data.usage;
+      t +=
+        u.input_tokens +
+        u.output_tokens +
+        u.cache_read_input_tokens +
+        u.cache_creation_input_tokens;
+    }
   return t;
 }
 
 async function checkpoint(arm: Arm, final = false): Promise<void> {
   if (arm.scoring) return;
-  const sha = execFileSync('git', ['rev-parse', 'main'], { cwd: join(arm.root, 'repos', 'engine.git'), encoding: 'utf8' }).trim();
+  const sha = execFileSync("git", ["rev-parse", "main"], {
+    cwd: join(arm.root, "repos", "engine.git"),
+    encoding: "utf8",
+  }).trim();
   if (sha === arm.scoredSha && !final) return;
   arm.scoring = true;
-  const at = { arm: arm.name, minutes: (Date.now() - t0) / 60000, spent: spentOf(arm), tokens: tokensOf(arm), steered: arm.steered, final };
+  const at = {
+    arm: arm.name,
+    minutes: (Date.now() - t0) / 60000,
+    spent: spentOf(arm),
+    tokens: tokensOf(arm),
+    steered: arm.steered,
+    final,
+  };
   try {
     const built = await build(arm, sha);
     let result: Record<string, unknown>;
-    if ('error' in built) result = { ...at, sha, builds: false, error: built.error };
-    else if (JS) result = { ...at, sha, builds: true, ...(await runHiddenJs(built.cmd)) };
-    else result = { ...at, sha, builds: true, sqlite: await runHidden(built.cmd, 'sqlite'), mysql: await runHidden(built.cmd, 'mysql') };
+    if ("error" in built)
+      result = { ...at, sha, builds: false, error: built.error };
+    else if (JS)
+      result = { ...at, sha, builds: true, ...(await runHiddenJs(built.cmd)) };
+    else
+      result = {
+        ...at,
+        sha,
+        builds: true,
+        sqlite: await runHidden(built.cmd, "sqlite"),
+        mysql: await runHidden(built.cmd, "mysql"),
+      };
     arm.scoredSha = sha;
-    appendFileSync(join(RUN, 'checkpoints.jsonl'), JSON.stringify(result) + '\n');
+    appendFileSync(
+      join(RUN, "checkpoints.jsonl"),
+      JSON.stringify(result) + "\n",
+    );
     const r = result as any;
-    const pct = (x: { rate: number }) => (x.rate * 100).toFixed(2) + '%';
-    if (JS && r.builds) say(arm.name, 'checkpoint', sha.slice(0, 7), 'should run', pct(r.positive), '· steered subset', pct(r.subset), '· all', pct(r.all), '$' + at.spent.toFixed(2));
-    else say(arm.name, 'checkpoint', sha.slice(0, 7), r.builds ? `sqlite ${(r.sqlite.rate * 100).toFixed(2)}% · mysql ${(r.mysql.rate * 100).toFixed(2)}%` : 'does not build', `$${at.spent.toFixed(2)}`);
+    const pct = (x: { rate: number }) => (x.rate * 100).toFixed(2) + "%";
+    if (JS && r.builds)
+      say(
+        arm.name,
+        "checkpoint",
+        sha.slice(0, 7),
+        "should run",
+        pct(r.positive),
+        "· steered subset",
+        pct(r.subset),
+        "· all",
+        pct(r.all),
+        "$" + at.spent.toFixed(2),
+      );
+    else
+      say(
+        arm.name,
+        "checkpoint",
+        sha.slice(0, 7),
+        r.builds
+          ? `sqlite ${(r.sqlite.rate * 100).toFixed(2)}% · mysql ${(r.mysql.rate * 100).toFixed(2)}%`
+          : "does not build",
+        `$${at.spent.toFixed(2)}`,
+      );
   } catch (err) {
-    say(arm.name, 'scoring failed', String(err).slice(0, 200));
+    say(arm.name, "scoring failed", String(err).slice(0, 200));
   } finally {
     arm.scoring = false;
   }
@@ -132,28 +262,77 @@ const all: Arm[] = [];
 for (const name of arms) {
   const root = join(RUN, name);
   mkdirSync(root, { recursive: true });
-  if (JS) createJsCapstone(root); else createCapstone(root);
-  const d = await startDaemon({ root, reach: JS ? jsReach(root) : capstoneReach(root), remoteControl: false });
-  const arm: Arm = { name, depth: ARMS[name]!, root, d, scoredSha: null, scoring: false, steered: false, done: false, ownerWords: 0, ownerActs: 0 };
+  if (JS) createJsCapstone(root);
+  else createCapstone(root);
+  const d = await startDaemon({
+    root,
+    reach: JS ? jsReach(root) : capstoneReach(root),
+    remoteControl: false,
+  });
+  const arm: Arm = {
+    name,
+    depth: ARMS[name]!,
+    root,
+    d,
+    scoredSha: null,
+    scoring: false,
+    steered: false,
+    done: false,
+    ownerWords: 0,
+    ownerActs: 0,
+  };
   all.push(arm);
   const daemon = d.daemon;
   daemon.store.subscribe((e: ProgramEvent) => {
-    if (e.type === 'project.created') setTimeout(() => {
-      try { daemon.approveProject(e.data.project.name); arm.ownerActs++; } catch { /* already */ }
-    }, 10_000);
-    if (e.type === 'message.sent' && e.data.to.includes('owner') && e.actor !== 'daemon' && !/summary/i.test(e.data.text)) {
+    if (e.type === "project.created")
+      setTimeout(() => {
+        try {
+          daemon.approveProject(e.data.project.name);
+          arm.ownerActs++;
+        } catch {
+          /* already */
+        }
+      }, 10_000);
+    if (
+      e.type === "message.sent" &&
+      e.data.to.includes("owner") &&
+      e.actor !== "daemon" &&
+      !/summary/i.test(e.data.text)
+    ) {
       // The owner hands back anything the charter doesn't reserve.
-      const reply = "I read it. Unless it's a reserved call, decide it yourself.";
-      setTimeout(() => { try { daemon.say(reply); arm.ownerWords += reply.split(/\s+/).length; arm.ownerActs++; } catch { /* lead gone */ } }, 5000);
+      const reply =
+        "I read it. Unless it's a reserved call, decide it yourself.";
+      setTimeout(() => {
+        try {
+          daemon.say(reply);
+          arm.ownerWords += reply.split(/\s+/).length;
+          arm.ownerActs++;
+        } catch {
+          /* lead gone */
+        }
+      }, 5000);
     }
   });
-  daemon.createProgram({ name: `engine-${name}`, budget: BUDGET, maxDepth: arm.depth, maxLocal: 8, maxCloud: 0, defaultModel: 'opus' });
-  await daemon.startLead({ name: 'lead', model: 'opus', brief: BRIEF(BUDGET), goal: GOAL });
-  arm.ownerWords += BRIEF(BUDGET).split(/\s+/).length + GOAL.split(/\s+/).length;
+  daemon.createProgram({
+    name: `engine-${name}`,
+    budget: BUDGET,
+    maxDepth: arm.depth,
+    maxLocal: 8,
+    maxCloud: 0,
+    defaultModel: "opus",
+  });
+  await daemon.startLead({
+    name: "lead",
+    model: "opus",
+    brief: BRIEF(BUDGET),
+    goal: GOAL,
+  });
+  arm.ownerWords +=
+    BRIEF(BUDGET).split(/\s+/).length + GOAL.split(/\s+/).length;
   say(name, `started at depth ${arm.depth}: ${root}`);
 }
 
-let stopReason = 'every arm finished';
+let stopReason = "every arm finished";
 while (true) {
   await new Promise((r) => setTimeout(r, 60_000));
   for (const arm of all) {
@@ -162,42 +341,92 @@ while (true) {
     const s = arm.d.daemon.state;
     const lead = programLead(s);
     // Midway: half the budget spent, or half the time gone.
-    if (!arm.steered && (spentOf(arm) >= BUDGET / 2 || Date.now() - t0 >= (MINUTES / 2) * 60_000) && lead && LIVE.has(lead.state)) {
+    if (
+      !arm.steered &&
+      (spentOf(arm) >= BUDGET / 2 ||
+        Date.now() - t0 >= (MINUTES / 2) * 60_000) &&
+      lead &&
+      LIVE.has(lead.state)
+    ) {
       arm.steered = true;
       arm.d.daemon.steer(STEER);
       arm.ownerWords += STEER.split(/\s+/).length;
       arm.ownerActs++;
-      say(arm.name, JS ? 'steered to promises, async and generators' : 'steered to MySQL', `$${spentOf(arm).toFixed(2)}`);
+      say(
+        arm.name,
+        JS ? "steered to promises, async and generators" : "steered to MySQL",
+        `$${spentOf(arm).toFixed(2)}`,
+      );
     }
     const live = Object.values(s.agents).filter((a) => LIVE.has(a.state));
     if (!live.length || spentOf(arm) >= BUDGET * 0.995) {
       arm.done = true;
-      say(arm.name, 'finished', `$${spentOf(arm).toFixed(2)}`, live.length ? 'budget spent' : 'no live agents');
+      say(
+        arm.name,
+        "finished",
+        `$${spentOf(arm).toFixed(2)}`,
+        live.length ? "budget spent" : "no live agents",
+      );
     }
   }
   if (all.every((a) => a.done)) break;
-  if (Date.now() - t0 >= MINUTES * 60_000) { stopReason = 'the wall-clock cap'; break; }
+  if (Date.now() - t0 >= MINUTES * 60_000) {
+    stopReason = "the wall-clock cap";
+    break;
+  }
 }
-say('stopping:', stopReason);
-for (const arm of all) await arm.d.daemon.stopAll(`capstone over: ${stopReason}`);
-while (all.some((a) => a.scoring)) await new Promise((r) => setTimeout(r, 2000));
+say("stopping:", stopReason);
+for (const arm of all)
+  await arm.d.daemon.stopAll(`capstone over: ${stopReason}`);
+while (all.some((a) => a.scoring))
+  await new Promise((r) => setTimeout(r, 2000));
 for (const arm of all) await checkpoint(arm, true);
 
 const summary = all.map((arm) => {
   const s = arm.d.daemon.state;
   const ev = arm.d.daemon.store.events();
   return {
-    arm: arm.name, depth: arm.depth, spent: spentOf(arm), tokens: tokensOf(arm),
-    agents: Object.values(s.agents).map((a) => `${a.name} (${a.role}, ${a.model}) $${a.spent.toFixed(2)} ${a.state}`),
-    ownerActs: arm.ownerActs, ownerWords: arm.ownerWords,
-    messagesToOwner: s.messages.filter((m) => m.to.includes('owner')).length,
-    mainUpdates: ev.filter((e) => e.type === 'repo.updated' && e.data.repo === 'engine' && e.data.ref === 'refs/heads/main').length,
+    arm: arm.name,
+    depth: arm.depth,
+    spent: spentOf(arm),
+    tokens: tokensOf(arm),
+    agents: Object.values(s.agents).map(
+      (a) =>
+        `${a.name} (${a.role}, ${a.model}) $${a.spent.toFixed(2)} ${a.state}`,
+    ),
+    ownerActs: arm.ownerActs,
+    ownerWords: arm.ownerWords,
+    messagesToOwner: s.messages.filter((m) => m.to.includes("owner")).length,
+    mainUpdates: ev.filter(
+      (e) =>
+        e.type === "repo.updated" &&
+        e.data.repo === "engine" &&
+        e.data.ref === "refs/heads/main",
+    ).length,
   };
 });
-writeFileSync(join(RUN, 'summary.json'), JSON.stringify({ stopReason, minutes: (Date.now() - t0) / 60000, budget: BUDGET, arms: summary }, null, 2));
+writeFileSync(
+  join(RUN, "summary.json"),
+  JSON.stringify(
+    {
+      stopReason,
+      minutes: (Date.now() - t0) / 60000,
+      budget: BUDGET,
+      arms: summary,
+    },
+    null,
+    2,
+  ),
+);
 for (const arm of all) {
-  writeFileSync(join(RUN, `${arm.name}.events.jsonl`), arm.d.daemon.store.events().map((e) => JSON.stringify(e)).join('\n') + '\n');
+  writeFileSync(
+    join(RUN, `${arm.name}.events.jsonl`),
+    arm.d.daemon.store
+      .events()
+      .map((e) => JSON.stringify(e))
+      .join("\n") + "\n",
+  );
   await arm.d.close();
 }
-say('done:', RUN);
+say("done:", RUN);
 process.exit(0);

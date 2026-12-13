@@ -1,27 +1,51 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, type Stats } from 'node:fs';
-import { appendFile, copyFile, link, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, dirname, join, relative } from 'node:path';
-import type { Agent, TranscriptRef } from '@ap/shared';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  type Stats,
+} from "node:fs";
+import {
+  appendFile,
+  copyFile,
+  link,
+  open,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
+import type { Agent, TranscriptRef } from "@ap/shared";
 
 /** Where Claude Code files its sessions' transcripts, by working directory. */
-export const CLAUDE_PROJECTS = join(homedir(), '.claude', 'projects');
+export const CLAUDE_PROJECTS = join(homedir(), ".claude", "projects");
 
 /** Claude Code's folder name for a working directory: every character but a letter or digit becomes a dash. */
 export function projectFolder(cwd: string): string {
-  return cwd.replace(/[^A-Za-z0-9]/g, '-');
+  return cwd.replace(/[^A-Za-z0-9]/g, "-");
 }
 
 /** Where the platform keeps an agent's transcripts, in the program's folder: one file per session, named by its id. */
 export function keptTranscripts(root: string, agent: string): string {
-  return join(root, 'transcripts', agent);
+  return join(root, "transcripts", agent);
 }
 
 /** A message's text, with a mark for each part that isn't text. */
 function textOf(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map((c: any) => (typeof c === 'string' ? c : c?.type === 'text' ? c.text ?? '' : `[${c?.type ?? 'part'}]`)).join('\n');
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((c: any) =>
+      typeof c === "string"
+        ? c
+        : c?.type === "text"
+          ? (c.text ?? "")
+          : `[${c?.type ?? "part"}]`,
+    )
+    .join("\n");
 }
 
 /**
@@ -33,7 +57,7 @@ function textOf(content: unknown): string {
  * when it was queued.
  */
 export interface Prompt {
-  by: 'owner' | 'platform';
+  by: "owner" | "platform";
   text: string;
   uuid: string;
   ts: string;
@@ -51,34 +75,51 @@ export interface Prompt {
  * compaction summaries.
  */
 export function promptOf(d: any, brief: string): Prompt | null {
-  if (!d || d.isSidechain || typeof d.uuid !== 'string') return null;
+  if (!d || d.isSidechain || typeof d.uuid !== "string") return null;
   let origin: any;
   let text: string;
-  if (d.type === 'user') {
-    if (d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly) return null;
+  if (d.type === "user") {
+    if (d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly)
+      return null;
     const content = d.message?.content;
-    if (Array.isArray(content) && content.some((c: any) => c?.type === 'tool_result')) return null;
+    if (
+      Array.isArray(content) &&
+      content.some((c: any) => c?.type === "tool_result")
+    )
+      return null;
     origin = d.origin;
-    text = typeof d.pluginPrompt?.text === 'string' ? d.pluginPrompt.text : textOf(content);
-  } else if (d.type === 'attachment' && d.attachment?.type === 'queued_command') {
+    text =
+      typeof d.pluginPrompt?.text === "string"
+        ? d.pluginPrompt.text
+        : textOf(content);
+  } else if (
+    d.type === "attachment" &&
+    d.attachment?.type === "queued_command"
+  ) {
     origin = d.attachment.origin;
     text = textOf(d.attachment.prompt);
   } else {
     return null;
   }
   const kind = origin?.kind;
-  const by = kind === 'human' || kind === 'bridge' ? 'owner' : kind === 'plugin' && origin.name === 'program-mod' ? 'platform' : null;
+  const by =
+    kind === "human" || kind === "bridge"
+      ? "owner"
+      : kind === "plugin" && origin.name === "program-mod"
+        ? "platform"
+        : null;
   text = text.trim();
-  if (!by || !text || (by === 'owner' && text === brief.trim())) return null;
-  const ts = String(d.timestamp ?? '');
-  const sentAt = typeof d.sentAtMs === 'number' ? new Date(d.sentAtMs).toISOString() : ts;
+  if (!by || !text || (by === "owner" && text === brief.trim())) return null;
+  const ts = String(d.timestamp ?? "");
+  const sentAt =
+    typeof d.sentAtMs === "number" ? new Date(d.sentAtMs).toISOString() : ts;
   return { by, text, uuid: d.uuid, ts, sentAt };
 }
 
 /** What the owner typed, if a transcript entry is something the owner typed straight into the session. */
 export function typedByOwner(d: any, brief: string): string | null {
   const p = promptOf(d, brief);
-  return p?.by === 'owner' ? p.text : null;
+  return p?.by === "owner" ? p.text : null;
 }
 
 /**
@@ -88,11 +129,22 @@ export function typedByOwner(d: any, brief: string): string | null {
  * place (`<synthetic>`), which carries no request id.
  */
 export function responseOf(d: any): string | null {
-  if (d?.type !== 'assistant' || d.isSidechain || d.isApiErrorMessage || typeof d.uuid !== 'string') return null;
-  if (typeof d.requestId !== 'string' || d.message?.model === '<synthetic>') return null;
+  if (
+    d?.type !== "assistant" ||
+    d.isSidechain ||
+    d.isApiErrorMessage ||
+    typeof d.uuid !== "string"
+  )
+    return null;
+  if (typeof d.requestId !== "string" || d.message?.model === "<synthetic>")
+    return null;
   const content = d.message?.content;
-  if (!Array.isArray(content)) return '';
-  return content.filter((c: any) => c?.type === 'text' && typeof c.text === 'string').map((c: any) => c.text).join('\n\n').trim();
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((c: any) => c?.type === "text" && typeof c.text === "string")
+    .map((c: any) => c.text)
+    .join("\n\n")
+    .trim();
 }
 
 /** What the keeper reports, as the runner reports it to the platform. */
@@ -118,7 +170,7 @@ export interface TranscriptReports {
  * reads every kept transcript again, once.
  */
 interface Ledger {
-  mode: 'link' | 'copy';
+  mode: "link" | "copy";
   read: Record<string, number>;
   pending?: Record<string, Prompt[]>;
   version?: number;
@@ -170,14 +222,26 @@ export class Transcripts {
   private running: Promise<void> | null = null;
   private queued: Promise<void> | null = null;
 
-  constructor(root: string, reports: TranscriptReports, opts: { projects?: string; links?: boolean } = {}) {
+  constructor(
+    root: string,
+    reports: TranscriptReports,
+    opts: { projects?: string; links?: boolean } = {},
+  ) {
     this.root = root;
     this.projects = opts.projects ?? CLAUDE_PROJECTS;
     this.reports = reports;
-    this.ledgerFile = join(root, 'transcripts', '.ledger.json');
+    this.ledgerFile = join(root, "transcripts", ".ledger.json");
     let kept: Ledger | null = null;
-    try { kept = JSON.parse(readFileSync(this.ledgerFile, 'utf8')); } catch { /* the first pass */ }
-    this.ledger = kept ?? { mode: opts.links === false ? 'copy' : 'link', read: {}, version: READING };
+    try {
+      kept = JSON.parse(readFileSync(this.ledgerFile, "utf8"));
+    } catch {
+      /* the first pass */
+    }
+    this.ledger = kept ?? {
+      mode: opts.links === false ? "copy" : "link",
+      read: {},
+      version: READING,
+    };
     // Transcripts an earlier reading read are read again from their start,
     // once: the log records each entry once, however often it's read.
     this.reread = (this.ledger.version ?? 1) < READING;
@@ -216,12 +280,24 @@ export class Transcripts {
    * `lead-program`'s.
    */
   private folders(agent: Agent, listing: string[]): string[] {
-    const cwd = join(this.root, 'agents', agent.name, 'program');
+    const cwd = join(this.root, "agents", agent.name, "program");
     const names = new Set([projectFolder(cwd)]);
     // Resolved through the agent's folder, which outlives a clone the platform
     // reclaimed.
-    try { names.add(projectFolder(join(realpathSync(join(this.root, 'agents', agent.name)), 'program'))); } catch { /* no folder yet */ }
-    return listing.filter((d) => [...names].some((n) => d === n || d.startsWith(`${n}--claude-worktrees-`)));
+    try {
+      names.add(
+        projectFolder(
+          join(realpathSync(join(this.root, "agents", agent.name)), "program"),
+        ),
+      );
+    } catch {
+      /* no folder yet */
+    }
+    return listing.filter((d) =>
+      [...names].some(
+        (n) => d === n || d.startsWith(`${n}--claude-worktrees-`),
+      ),
+    );
   }
 
   private async pass(agents: Agent[]): Promise<void> {
@@ -229,29 +305,40 @@ export class Transcripts {
     const listing = await readdir(this.projects);
     for (const agent of agents) {
       // A cloud session's transcript is at claude.ai.
-      if (agent.backend === 'cloud') continue;
+      if (agent.backend === "cloud") continue;
       const into = keptTranscripts(this.root, agent.name);
       const sessions: Array<{ file: string; mtime: number }> = [];
       for (const folder of this.folders(agent, listing)) {
         const dir = join(this.projects, folder);
-        const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
-        const files = new Set(entries.filter((e) => e.isFile() && e.name.endsWith('.jsonl')).map((e) => e.name));
+        const entries = await readdir(dir, { withFileTypes: true }).catch(
+          () => [],
+        );
+        const files = new Set(
+          entries
+            .filter((e) => e.isFile() && e.name.endsWith(".jsonl"))
+            .map((e) => e.name),
+        );
         for (const f of files) {
           const s = await stat(join(dir, f)).catch(() => null);
           if (s) sessions.push({ file: join(dir, f), mtime: s.mtimeMs });
         }
         // A session's own folder: its subagents' transcripts and the like.
-        for (const e of entries) if (e.isDirectory() && files.has(`${e.name}.jsonl`)) await this.keepTree(join(dir, e.name), join(into, e.name));
+        for (const e of entries)
+          if (e.isDirectory() && files.has(`${e.name}.jsonl`))
+            await this.keepTree(join(dir, e.name), join(into, e.name));
       }
       // Oldest first, so an entry a resumed session repeats is found where it
       // was first written.
       sessions.sort((a, b) => a.mtime - b.mtime);
       for (const s of sessions) {
-        const sessionId = basename(s.file, '.jsonl');
+        const sessionId = basename(s.file, ".jsonl");
         const dst = join(into, `${sessionId}.jsonl`);
         const rel = `${agent.name}/${sessionId}.jsonl`;
-        await this.keepFile(s.file, dst, rel, (line) => this.read(agent, sessionId, rel, line));
-        if (existsSync(dst)) this.reports.kept(agent, sessionId, relative(this.root, dst));
+        await this.keepFile(s.file, dst, rel, (line) =>
+          this.read(agent, sessionId, rel, line),
+        );
+        if (existsSync(dst))
+          this.reports.kept(agent, sessionId, relative(this.root, dst));
       }
     }
     this.reread = false;
@@ -266,33 +353,60 @@ export class Transcripts {
    * reads; any other session's only while a prompt waits on one. A line that
    * can be neither isn't parsed.
    */
-  private read(agent: Agent, sessionId: string, rel: string, line: string): void {
+  private read(
+    agent: Agent,
+    sessionId: string,
+    rel: string,
+    line: string,
+  ): void {
     const waiting = this.ledger.pending?.[rel];
-    const prompt = line.includes('"kind":"human"') || line.includes('"kind":"bridge"') || line.includes('"name":"program-mod"');
-    const response = line.includes('"type":"assistant"') && (agent.backend === 'lead' || !!waiting?.length);
+    const prompt =
+      line.includes('"kind":"human"') ||
+      line.includes('"kind":"bridge"') ||
+      line.includes('"name":"program-mod"');
+    const response =
+      line.includes('"type":"assistant"') &&
+      (agent.backend === "lead" || !!waiting?.length);
     if (!prompt && !response) return;
     let d: any;
-    try { d = JSON.parse(line); } catch { return; }
+    try {
+      d = JSON.parse(line);
+    } catch {
+      return;
+    }
     const p = prompt ? promptOf(d, agent.brief) : null;
     if (p) {
-      if (p.by === 'owner') this.reports.typed(agent, p.text, { sessionId, uuid: p.uuid, ts: p.ts }, p.sentAt);
+      if (p.by === "owner")
+        this.reports.typed(
+          agent,
+          p.text,
+          { sessionId, uuid: p.uuid, ts: p.ts },
+          p.sentAt,
+        );
       ((this.ledger.pending ??= {})[rel] ??= []).push(p);
       return;
     }
     const text = responseOf(d);
     if (text === null) return;
-    const at: TranscriptRef = { sessionId, uuid: d.uuid, ts: String(d.timestamp ?? '') };
+    const at: TranscriptRef = {
+      sessionId,
+      uuid: d.uuid,
+      ts: String(d.timestamp ?? ""),
+    };
     if (waiting?.length) {
       this.reports.seen?.(agent, waiting, at);
       delete this.ledger.pending![rel];
     }
-    if (text && agent.backend === 'lead') this.reports.said?.(agent, text, at);
+    if (text && agent.backend === "lead") this.reports.said?.(agent, text, at);
   }
 
   /** Keeps every file under a session's folder. */
   private async keepTree(from: string, into: string): Promise<void> {
-    for (const e of await readdir(from, { withFileTypes: true }).catch(() => [])) {
-      const src = join(from, e.name), dst = join(into, e.name);
+    for (const e of await readdir(from, { withFileTypes: true }).catch(
+      () => [],
+    )) {
+      const src = join(from, e.name),
+        dst = join(into, e.name);
       if (e.isDirectory()) await this.keepTree(src, dst);
       else if (e.isFile()) await this.keepFile(src, dst, null);
     }
@@ -305,8 +419,13 @@ export class Transcripts {
       await link(src, dst);
       return true;
     } catch (err: any) {
-      if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EMLINK'].includes(err?.code)) throw err;
-      this.ledger.mode = 'copy';
+      if (
+        !["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK"].includes(
+          err?.code,
+        )
+      )
+        throw err;
+      this.ledger.mode = "copy";
       return false;
     }
   }
@@ -318,13 +437,18 @@ export class Transcripts {
    * as it last stood. `rel` names a session's transcript, read for `each`
    * line it gains; null for anything else.
    */
-  private async keepFile(src: string, dst: string, rel: string | null, each?: (line: string) => void): Promise<void> {
+  private async keepFile(
+    src: string,
+    dst: string,
+    rel: string | null,
+    each?: (line: string) => void,
+  ): Promise<void> {
     const s = await stat(src).catch(() => null);
     if (!s) return;
     let d = await stat(dst).catch(() => null);
-    const lines = src.endsWith('.jsonl');
+    const lines = src.endsWith(".jsonl");
     let linked = !!d && sameFile(s, d!);
-    if (!linked && this.ledger.mode === 'link') {
+    if (!linked && this.ledger.mode === "link") {
       if (d) {
         if (lines) await rename(dst, aside(dst));
         else await rm(dst, { force: true });
@@ -343,7 +467,8 @@ export class Transcripts {
     // By copy.
     mkdirSync(dirname(dst), { recursive: true });
     if (!lines) {
-      if (!d || d.size !== s.size || d.mtimeMs < s.mtimeMs) await copyFile(src, dst);
+      if (!d || d.size !== s.size || d.mtimeMs < s.mtimeMs)
+        await copyFile(src, dst);
       return;
     }
     let at = d?.size ?? 0;
@@ -359,7 +484,7 @@ export class Transcripts {
 
 /** A name to set a replaced file's kept copy aside under. */
 function aside(path: string): string {
-  return `${path}.${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  return `${path}.${new Date().toISOString().replace(/[:.]/g, "-")}`;
 }
 
 /**
@@ -368,9 +493,16 @@ function aside(path: string): string {
  * `each`. Returns where it stopped: a line still being written waits for the
  * next pass.
  */
-async function readLines(src: string, from: number, size: number, appendTo: string | null, each?: (line: string) => void): Promise<number> {
-  if (from >= size || (!appendTo && !each)) return Math.max(from, appendTo ? from : size);
-  const fh = await open(src, 'r');
+async function readLines(
+  src: string,
+  from: number,
+  size: number,
+  appendTo: string | null,
+  each?: (line: string) => void,
+): Promise<number> {
+  if (from >= size || (!appendTo && !each))
+    return Math.max(from, appendTo ? from : size);
+  const fh = await open(src, "r");
   let at = from;
   try {
     let chunk = 8 << 20;
@@ -389,7 +521,9 @@ async function readLines(src: string, from: number, size: number, appendTo: stri
       const whole = buf.subarray(0, nl + 1);
       if (appendTo) await appendFile(appendTo, whole);
       at += whole.length;
-      if (each) for (const line of whole.toString('utf8').split('\n')) if (line) each(line);
+      if (each)
+        for (const line of whole.toString("utf8").split("\n"))
+          if (line) each(line);
     }
   } finally {
     await fh.close();

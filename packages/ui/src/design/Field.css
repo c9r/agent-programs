@@ -3,9 +3,20 @@
    and turns to the focus color under the keyboard. sm sits in a bar beside
    small controls. A search is the input with its icon inside. */
 @layer components {
-  .field { display: flex; flex-direction: column; gap: var(--space-1-5); }
-  .field__label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-secondary); }
-  .field__hint { font-weight: var(--weight-normal); color: var(--color-text-tertiary); }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+  }
+  .field__label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--color-text-secondary);
+  }
+  .field__hint {
+    font-weight: var(--weight-normal);
+    color: var(--color-text-tertiary);
+  }
   .input {
     inline-size: 100%;
     min-block-size: var(--size-control-md);
@@ -17,16 +28,56 @@
     line-height: var(--leading-normal);
     transition: border-color var(--duration-fast) var(--ease-standard);
   }
-  .input--narrow { inline-size: var(--size-input-number); font-variant-numeric: tabular-nums; }
-  .input--sm { min-block-size: var(--size-control-sm); padding-block: 0; font-size: var(--text-sm); }
-  textarea.input { resize: vertical; padding-block: var(--space-2); }
-  .input::placeholder { color: var(--color-text-tertiary); }
-  .input:is(:hover, [data-demo="hover"]):not(:disabled) { border-color: var(--color-border-hover); }
-  .input:is(:focus-visible, [data-demo="focus"]) { border-color: var(--color-focus); outline: var(--border-width) solid var(--color-focus); outline-offset: 0; }
-  .input:disabled { background: var(--color-surface-sunken); color: var(--color-text-disabled); cursor: not-allowed; }
-  .input[aria-invalid="true"] { border-color: var(--color-danger); }
-  select.input { inline-size: auto; padding-inline-end: var(--space-8); }
-  .search { position: relative; display: flex; align-items: center; }
-  .search > .icon { position: absolute; inset-inline-start: var(--space-2-5); color: var(--color-text-tertiary); pointer-events: none; }
-  .search > .input { padding-inline-start: calc(var(--space-2-5) + var(--size-icon) + var(--space-2)); }
+  .input--narrow {
+    inline-size: var(--size-input-number);
+    font-variant-numeric: tabular-nums;
+  }
+  .input--sm {
+    min-block-size: var(--size-control-sm);
+    padding-block: 0;
+    font-size: var(--text-sm);
+  }
+  textarea.input {
+    resize: vertical;
+    padding-block: var(--space-2);
+  }
+  .input::placeholder {
+    color: var(--color-text-tertiary);
+  }
+  .input:is(:hover, [data-demo="hover"]):not(:disabled) {
+    border-color: var(--color-border-hover);
+  }
+  .input:is(:focus-visible, [data-demo="focus"]) {
+    border-color: var(--color-focus);
+    outline: var(--border-width) solid var(--color-focus);
+    outline-offset: 0;
+  }
+  .input:disabled {
+    background: var(--color-surface-sunken);
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+  select.input {
+    inline-size: auto;
+    padding-inline-end: var(--space-8);
+  }
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search > .icon {
+    position: absolute;
+    inset-inline-start: var(--space-2-5);
+    color: var(--color-text-tertiary);
+    pointer-events: none;
+  }
+  .search > .input {
+    padding-inline-start: calc(
+      var(--space-2-5) + var(--size-icon) + var(--space-2)
+    );
+  }
 }

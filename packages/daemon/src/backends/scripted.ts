@@ -1,18 +1,25 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Agent, InboxItem } from '@ap/shared';
-import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import { gitAsync as git, type Workspace } from '../workspace.ts';
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import type { Agent, InboxItem } from "@ap/shared";
+import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import { gitAsync as git, type Workspace } from "../workspace.ts";
 
 /** What a scripted agent can do: call its tools, and wait for its inbox, as a model would through the mod. */
 export interface ScriptContext {
   agent: Agent;
-  call(tool: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; isError: boolean; json(): any }>;
+  call(
+    tool: string,
+    args?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<{ text: string; isError: boolean; json(): any }>;
   /** Waits until an inbox item matches, and returns it. Everything pulled before it is kept for later waits. */
-  receive(match?: (item: InboxItem) => boolean, timeoutMs?: number): Promise<InboxItem>;
+  receive(
+    match?: (item: InboxItem) => boolean,
+    timeoutMs?: number,
+  ): Promise<InboxItem>;
   /**
    * Runs git in the agent's clone of `repo`, as the agent: its pushes are
    * attributed to it. Asynchronous: scripts run in the daemon's process, and a
@@ -41,7 +48,13 @@ export class ScriptedBackend implements SessionBackend {
   /** The relay, when the daemon has one: scripted cloud agents reach the daemon only through it. */
   private readonly relay: string | null;
 
-  constructor(scripts: (agent: Agent) => Script | undefined, mcpUrl: string, reporter: Reporter, ws: Workspace, relay: string | null = null) {
+  constructor(
+    scripts: (agent: Agent) => Script | undefined,
+    mcpUrl: string,
+    reporter: Reporter,
+    ws: Workspace,
+    relay: string | null = null,
+  ) {
     this.scripts = scripts;
     this.mcpUrl = mcpUrl;
     this.reporter = reporter;
@@ -56,65 +69,135 @@ export class ScriptedBackend implements SessionBackend {
     this.runs.set(spec.agent.id, abort);
     // A scripted cloud agent stands where a container does: it has a session id
     // and the relay's address, no token and no path to the daemon's disk.
-    const cloud = spec.agent.backend === 'cloud' && this.relay !== null;
-    const key = randomBytes(12).toString('hex');
-    const identity: Record<string, string> = cloud ? { 'X-Agent-Session': `cse_${key}` } : { Authorization: `Bearer ${spec.token}` };
-    this.reporter.session(spec.agent.id, cloud ? `session_${key}` : `scripted-${spec.agent.id}`, null);
-    const client = new Client({ name: `scripted-${spec.agent.name}`, version: '0' });
-    await client.connect(new StreamableHTTPClientTransport(new URL(cloud ? `${this.relay}/mcp` : this.mcpUrl), {
-      requestInit: { headers: identity },
-    }));
+    const cloud = spec.agent.backend === "cloud" && this.relay !== null;
+    const key = randomBytes(12).toString("hex");
+    const identity: Record<string, string> = cloud
+      ? { "X-Agent-Session": `cse_${key}` }
+      : { Authorization: `Bearer ${spec.token}` };
+    this.reporter.session(
+      spec.agent.id,
+      cloud ? `session_${key}` : `scripted-${spec.agent.id}`,
+      null,
+    );
+    const client = new Client({
+      name: `scripted-${spec.agent.name}`,
+      version: "0",
+    });
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL(cloud ? `${this.relay}/mcp` : this.mcpUrl),
+        {
+          requestInit: { headers: identity },
+        },
+      ),
+    );
 
     const held: InboxItem[] = [];
-    const call: ScriptContext['call'] = async (tool, args = {}, signal) => {
-      const r: any = await client.callTool({ name: tool, arguments: args }, undefined, signal ? { signal } : undefined);
-      const text = r.content?.[0]?.text ?? '';
-      return { text, isError: Boolean(r.isError), json: () => JSON.parse(text) };
+    const call: ScriptContext["call"] = async (tool, args = {}, signal) => {
+      const r: any = await client.callTool(
+        { name: tool, arguments: args },
+        undefined,
+        signal ? { signal } : undefined,
+      );
+      const text = r.content?.[0]?.text ?? "";
+      return {
+        text,
+        isError: Boolean(r.isError),
+        json: () => JSON.parse(text),
+      };
     };
     // A deadline for a script that is already failing: one that passes is
     // done long before it. Generous, because a loaded machine (a live program
     // building beside the suite) stretches every step.
-    const receive: ScriptContext['receive'] = async (match = () => true, timeoutMs = 60_000) => {
+    const receive: ScriptContext["receive"] = async (
+      match = () => true,
+      timeoutMs = 60_000,
+    ) => {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         const i = held.findIndex(match);
         if (i >= 0) return held.splice(i, 1)[0]!;
-        if (abort.signal.aborted) throw new Error('stopped');
-        if (Date.now() > deadline) throw new Error(`${spec.agent.name}: nothing matching arrived within ${timeoutMs} ms; held ${JSON.stringify(held)}`);
-        const items: InboxItem[] = (await call('inbox')).json().items;
+        if (abort.signal.aborted) throw new Error("stopped");
+        if (Date.now() > deadline)
+          throw new Error(
+            `${spec.agent.name}: nothing matching arrived within ${timeoutMs} ms; held ${JSON.stringify(held)}`,
+          );
+        const items: InboxItem[] = (await call("inbox")).json().items;
         held.push(...items);
-        if (items.length) await call('ack', { items: items.map((i) => i.id) });
+        if (items.length) await call("ack", { items: items.map((i) => i.id) });
         await new Promise((r) => setTimeout(r, 20));
       }
     };
-    let inRepo: ScriptContext['git'];
+    let inRepo: ScriptContext["git"];
     if (cloud) {
       // As the cloud setup script does: clone over HTTP through the relay, the
       // session id as a header.
       const root = join(this.ws.agents, spec.agent.name);
       mkdirSync(root, { recursive: true });
-      const env = { PATH: process.env.PATH ?? '', HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(root, 'gitconfig'), GIT_TERMINAL_PROMPT: '0' };
-      await git(root, 'config', '--global', `http.${this.relay}/.extraHeader`, `X-Agent-Session: cse_${key}`, { env });
-      await git(root, 'config', '--global', 'user.name', spec.agent.name, { env });
-      await git(root, 'config', '--global', 'user.email', `${spec.agent.name}@agents.invalid`, { env });
+      const env = {
+        PATH: process.env.PATH ?? "",
+        HOME: root,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_GLOBAL: join(root, "gitconfig"),
+        GIT_TERMINAL_PROMPT: "0",
+      };
+      await git(
+        root,
+        "config",
+        "--global",
+        `http.${this.relay}/.extraHeader`,
+        `X-Agent-Session: cse_${key}`,
+        { env },
+      );
+      await git(root, "config", "--global", "user.name", spec.agent.name, {
+        env,
+      });
+      await git(
+        root,
+        "config",
+        "--global",
+        "user.email",
+        `${spec.agent.name}@agents.invalid`,
+        { env },
+      );
       inRepo = async (repo, ...args) => {
         const dir = join(root, repo);
-        if (!existsSync(dir)) await git(root, 'clone', '--quiet', `${this.relay}/git/${repo}.git`, dir, { env });
+        if (!existsSync(dir))
+          await git(
+            root,
+            "clone",
+            "--quiet",
+            `${this.relay}/git/${repo}.git`,
+            dir,
+            { env },
+          );
         return git(dir, ...args, { env });
       };
     } else {
       const dirs = this.ws.prepare(spec.agent, spec.token);
       const env = this.ws.env(dirs);
       inRepo = (repo, ...args) =>
-        git(repo === 'program' ? dirs.cwd : dirs.extra.find((d) => d.endsWith(`/${repo}`))!, ...args, { env });
+        git(
+          repo === "program"
+            ? dirs.cwd
+            : dirs.extra.find((d) => d.endsWith(`/${repo}`))!,
+          ...args,
+          { env },
+        );
     }
-    const ctx: ScriptContext = { agent: spec.agent, call, receive, git: inRepo, signal: abort.signal };
+    const ctx: ScriptContext = {
+      agent: spec.agent,
+      call,
+      receive,
+      git: inRepo,
+      signal: abort.signal,
+    };
 
     void (async () => {
-      this.reporter.state(spec.agent.id, 'working');
+      this.reporter.state(spec.agent.id, "working");
       try {
         await script(ctx);
-        if (!abort.signal.aborted) this.reporter.state(spec.agent.id, 'idle');
+        if (!abort.signal.aborted) this.reporter.state(spec.agent.id, "idle");
       } catch (error) {
         if (!abort.signal.aborted) {
           this.errors.push({ agent: spec.agent.name, error });

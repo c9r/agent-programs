@@ -1,12 +1,12 @@
-import { execFile, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { promisify } from 'node:util';
-import type { Agent } from '@ap/shared';
-import type { Reporter, SessionBackend, SessionSpec } from '../backend.ts';
-import { programPlugins } from '../program-plugin.ts';
-import { MOD_DIR, type Workspace } from '../workspace.ts';
+import { execFile, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import type { Agent } from "@ap/shared";
+import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import { programPlugins } from "../program-plugin.ts";
+import { MOD_DIR, type Workspace } from "../workspace.ts";
 
 const run = promisify(execFile);
 
@@ -28,7 +28,14 @@ export class LeadBackend implements SessionBackend {
   private readonly program: () => string;
   private readonly remoteControl: boolean;
 
-  constructor(ws: Workspace, mcpUrl: string, reporter: Reporter, claudePath: string, program: () => string, remoteControl = true) {
+  constructor(
+    ws: Workspace,
+    mcpUrl: string,
+    reporter: Reporter,
+    claudePath: string,
+    program: () => string,
+    remoteControl = true,
+  ) {
     this.ws = ws;
     this.mcpUrl = mcpUrl;
     this.reporter = reporter;
@@ -40,19 +47,29 @@ export class LeadBackend implements SessionBackend {
   async start(spec: SessionSpec): Promise<void> {
     const { agent } = spec;
     const dirs = this.ws.prepare(agent, spec.token);
-    const session = join(dirs.root, '.session');
-    const settingsFile = join(session, 'settings.json');
-    const mcpFile = join(session, 'mcp.json');
-    const launchFile = join(session, 'launch.json');
+    const session = join(dirs.root, ".session");
+    const settingsFile = join(session, "settings.json");
+    const mcpFile = join(session, "mcp.json");
+    const launchFile = join(session, "launch.json");
     // Built afresh, into one folder of plugins whatever the program shares, so
     // the session's options stay the same when that changes.
     programPlugins(dirs);
-    const plugins = join(session, 'program-plugins');
+    const plugins = join(session, "program-plugins");
     mkdirSync(plugins, { recursive: true });
-    writeFileSync(settingsFile, JSON.stringify(this.ws.settings(dirs), null, 2));
-    writeFileSync(mcpFile, JSON.stringify({ mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token) }), { mode: 0o600 });
+    writeFileSync(
+      settingsFile,
+      JSON.stringify(this.ws.settings(dirs), null, 2),
+    );
+    writeFileSync(
+      mcpFile,
+      JSON.stringify({
+        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token),
+      }),
+      { mode: 0o600 },
+    );
     const env = { ...this.ws.env(dirs) };
-    for (const dir of [dirs.cwd, ...dirs.extra]) ensureTrusted(this.claude, dir, env);
+    for (const dir of [dirs.cwd, ...dirs.extra])
+      ensureTrusted(this.claude, dir, env);
 
     const label = `${this.program()}-${agent.name}`;
     // What Claude Code keeps with a background session and starts it with
@@ -61,20 +78,31 @@ export class LeadBackend implements SessionBackend {
     const options = [
       // Remote Control is how the owner reaches the lead; an automated run has
       // no owner to reach, and leaves it off.
-      '-n', label, ...(this.remoteControl ? ['--remote-control', label] : []),
-      '--model', agent.model,
+      "-n",
+      label,
+      ...(this.remoteControl ? ["--remote-control", label] : []),
+      "--model",
+      agent.model,
       // Claude in Chrome drives the owner's own browser, and the owner's
       // config may turn it on for every session (E29). The program's browser
       // is $PROGRAM_BROWSER.
-      '--no-chrome',
-      '--permission-mode', 'dontAsk',
+      "--no-chrome",
+      "--permission-mode",
+      "dontAsk",
       // Nothing from the clone, as for every session on this machine: see
       // LocalBackend.
-      '--setting-sources', '',
-      '--settings', settingsFile,
-      '--mcp-config', mcpFile, '--strict-mcp-config',
-      '--plugin-dir', MOD_DIR, '--plugin-dir', plugins,
-      ...(dirs.extra.length ? ['--add-dir', ...dirs.extra] : []),
+      "--setting-sources",
+      "",
+      "--settings",
+      settingsFile,
+      "--mcp-config",
+      mcpFile,
+      "--strict-mcp-config",
+      "--plugin-dir",
+      MOD_DIR,
+      "--plugin-dir",
+      plugins,
+      ...(dirs.extra.length ? ["--add-dir", ...dirs.extra] : []),
     ];
 
     const resume = spec.resume && agent.sessionId;
@@ -85,8 +113,12 @@ export class LeadBackend implements SessionBackend {
       // with its memory, under the same id and the same Remote Control session,
       // so the owner's link and thread carry on (E36). Starting it with
       // options of any kind makes a copy, with a link of its own.
-      if (sameLaunch(launchFile, agent.sessionId!, options) && await this.respawn(agent.sessionId!, env)) {
-        if (this.remoteControl) void this.findUrl(agent.id, agent.sessionId!, env);
+      if (
+        sameLaunch(launchFile, agent.sessionId!, options) &&
+        (await this.respawn(agent.sessionId!, env))
+      ) {
+        if (this.remoteControl)
+          void this.findUrl(agent.id, agent.sessionId!, env);
         return;
       }
       // Its options changed, or Claude Code no longer has it: resume its
@@ -94,21 +126,32 @@ export class LeadBackend implements SessionBackend {
       await this.halt(agent.sessionId!);
     }
 
-    const args = ['--bg', ...options, ...(resume ? ['--resume', agent.sessionId!] : ['--', agent.brief])];
-    const { stdout, stderr } = await run(this.claude, args, { cwd: dirs.cwd, env });
+    const args = [
+      "--bg",
+      ...options,
+      ...(resume ? ["--resume", agent.sessionId!] : ["--", agent.brief]),
+    ];
+    const { stdout, stderr } = await run(this.claude, args, {
+      cwd: dirs.cwd,
+      env,
+    });
     // A background session takes an id of its own (it ignores --session-id);
     // its short id is the prefix.
     const short = (stdout + stderr).match(/backgrounded · ([0-9a-f]{8})/)?.[1];
-    if (!short) throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
+    if (!short)
+      throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
     let sessionId: string;
     try {
       sessionId = await this.sessionIdOf(short, env);
     } catch (err) {
       // Unrecorded, the session would run on with nobody to stop it.
-      await run(this.claude, ['stop', short], { env }).catch(() => {});
+      await run(this.claude, ["stop", short], { env }).catch(() => {});
       throw err;
     }
-    writeFileSync(launchFile, JSON.stringify({ sessionId, options } satisfies Launch, null, 2));
+    writeFileSync(
+      launchFile,
+      JSON.stringify({ sessionId, options } satisfies Launch, null, 2),
+    );
     this.reporter.session(agent.id, sessionId, null);
     if (this.remoteControl) void this.findUrl(agent.id, sessionId, env);
   }
@@ -118,9 +161,12 @@ export class LeadBackend implements SessionBackend {
    * stopped, and waits until it runs. False when Claude Code has no record of
    * it, or it can't be seen to run, so the caller starts a copy instead.
    */
-  private async respawn(sessionId: string, env: Record<string, string>): Promise<boolean> {
+  private async respawn(
+    sessionId: string,
+    env: Record<string, string>,
+  ): Promise<boolean> {
     try {
-      await run(this.claude, ['respawn', sessionId.slice(0, 8)], { env });
+      await run(this.claude, ["respawn", sessionId.slice(0, 8)], { env });
     } catch {
       return false;
     }
@@ -132,36 +178,61 @@ export class LeadBackend implements SessionBackend {
   }
 
   /** Whether a background session is still running, by `claude agents`; undefined when that can't say. */
-  private async running(sessionId: string, env: Record<string, string>): Promise<boolean | undefined> {
+  private async running(
+    sessionId: string,
+    env: Record<string, string>,
+  ): Promise<boolean | undefined> {
     try {
-      const { stdout } = await run(this.claude, ['agents', '--json'], { env });
-      const found = (JSON.parse(stdout) as Array<{ sessionId: string; status?: string | null }>).find((a) => a.sessionId === sessionId);
+      const { stdout } = await run(this.claude, ["agents", "--json"], { env });
+      const found = (
+        JSON.parse(stdout) as Array<{
+          sessionId: string;
+          status?: string | null;
+        }>
+      ).find((a) => a.sessionId === sessionId);
       return !!found?.status;
     } catch {
       return undefined;
     }
   }
 
-  private async sessionIdOf(short: string, env: Record<string, string>): Promise<string> {
+  private async sessionIdOf(
+    short: string,
+    env: Record<string, string>,
+  ): Promise<string> {
     for (let i = 0; i < 10; i++) {
-      const { stdout } = await run(this.claude, ['agents', '--json'], { env });
-      const found = (JSON.parse(stdout) as Array<{ id?: string; sessionId: string }>).find((a) => a.id === short);
+      const { stdout } = await run(this.claude, ["agents", "--json"], { env });
+      const found = (
+        JSON.parse(stdout) as Array<{ id?: string; sessionId: string }>
+      ).find((a) => a.id === short);
       if (found) return found.sessionId;
       await new Promise((r) => setTimeout(r, 500));
     }
-    throw new Error(`background session ${short} doesn't appear in claude agents`);
+    throw new Error(
+      `background session ${short} doesn't appear in claude agents`,
+    );
   }
 
   /**
    * The Remote Control link appears in the session's terminal output a few
    * seconds after it starts; the last one there is the session's now.
    */
-  private async findUrl(id: string, sessionId: string, env: Record<string, string>): Promise<void> {
+  private async findUrl(
+    id: string,
+    sessionId: string,
+    env: Record<string, string>,
+  ): Promise<void> {
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       try {
-        const { stdout } = await run(this.claude, ['logs', sessionId.slice(0, 8)], { env });
-        const url = stdout.match(/https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g)?.at(-1);
+        const { stdout } = await run(
+          this.claude,
+          ["logs", sessionId.slice(0, 8)],
+          { env },
+        );
+        const url = stdout
+          .match(/https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g)
+          ?.at(-1);
         if (url) {
           this.reporter.session(id, sessionId, url);
           return;
@@ -190,17 +261,23 @@ export class LeadBackend implements SessionBackend {
   private async halt(sessionId: string): Promise<void> {
     const env = scrubbed();
     if ((await this.running(sessionId, env)) === false) return;
-    await run(this.claude, ['stop', sessionId.slice(0, 8)], { env }).catch(() => {});
+    await run(this.claude, ["stop", sessionId.slice(0, 8)], { env }).catch(
+      () => {},
+    );
     for (let i = 0; i < 20; i++) {
       if ((await this.running(sessionId, env)) === false) return;
       await new Promise((r) => setTimeout(r, 500));
     }
-    throw new Error(`session ${sessionId.slice(0, 8)} is still running after claude stop`);
+    throw new Error(
+      `session ${sessionId.slice(0, 8)} is still running after claude stop`,
+    );
   }
 
   async stop(agent: Agent): Promise<void> {
     if (!agent.sessionId) return;
-    await run(this.claude, ['stop', agent.sessionId.slice(0, 8)], { env: scrubbed() }).catch(() => {});
+    await run(this.claude, ["stop", agent.sessionId.slice(0, 8)], {
+      env: scrubbed(),
+    }).catch(() => {});
   }
 }
 
@@ -214,10 +291,17 @@ interface Launch {
  * Whether `sessionId` was last started with exactly `options`, so restarting
  * it as Claude Code kept it is the same as starting it now.
  */
-function sameLaunch(file: string, sessionId: string, options: string[]): boolean {
+function sameLaunch(
+  file: string,
+  sessionId: string,
+  options: string[],
+): boolean {
   try {
-    const last = JSON.parse(readFileSync(file, 'utf8')) as Launch;
-    return last.sessionId === sessionId && JSON.stringify(last.options) === JSON.stringify(options);
+    const last = JSON.parse(readFileSync(file, "utf8")) as Launch;
+    return (
+      last.sessionId === sessionId &&
+      JSON.stringify(last.options) === JSON.stringify(options)
+    );
   } catch {
     return false;
   }
@@ -227,7 +311,13 @@ function sameLaunch(file: string, sessionId: string, options: string[]): boolean
 export function scrubbed(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v === undefined || k === 'CLAUDECODE' || k === 'AI_AGENT' || k.startsWith('CLAUDE_CODE_')) continue;
+    if (
+      v === undefined ||
+      k === "CLAUDECODE" ||
+      k === "AI_AGENT" ||
+      k.startsWith("CLAUDE_CODE_")
+    )
+      continue;
     env[k] = v;
   }
   return env;
@@ -235,7 +325,9 @@ export function scrubbed(): Record<string, string> {
 
 function isTrusted(dir: string): boolean {
   try {
-    const config = JSON.parse(readFileSync(join(homedir(), '.claude.json'), 'utf8'));
+    const config = JSON.parse(
+      readFileSync(join(homedir(), ".claude.json"), "utf8"),
+    );
     return config.projects?.[dir]?.hasTrustDialogAccepted === true;
   } catch {
     return false;
@@ -248,7 +340,11 @@ function isTrusted(dir: string): boolean {
  * from anywhere: `dir` is a clone of what agents commit, and a hook there would
  * run outside the sandbox as the owner.
  */
-export function ensureTrusted(claude: string, dir: string, env: Record<string, string>): void {
+export function ensureTrusted(
+  claude: string,
+  dir: string,
+  env: Record<string, string>,
+): void {
   if (isTrusted(dir)) return;
   const script = `
     set timeout 20
@@ -264,6 +360,7 @@ export function ensureTrusted(claude: string, dir: string, env: Record<string, s
     set timeout 10
     expect eof
   `;
-  spawnSync('expect', ['-c', script], { env, encoding: 'utf8' });
-  if (!isTrusted(dir)) throw new Error(`could not mark ${dir} trusted for a background session`);
+  spawnSync("expect", ["-c", script], { env, encoding: "utf8" });
+  if (!isTrusted(dir))
+    throw new Error(`could not mark ${dir} trusted for a background session`);
 }

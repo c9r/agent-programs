@@ -9,51 +9,93 @@
 // which to use, and that a stopped agent's token reaches nothing.
 //
 //   node fixtures/live/webkit-smoke.ts
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { webkit } from 'playwright-core';
-import { WebSocket } from 'ws';
-import { startDaemon } from '../../packages/daemon/src/index.ts';
-import { type Agent } from '../../packages/shared/src/index.ts';
-import { FIXTURE_SETTINGS, createFixture } from '../setup.ts';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { webkit } from "playwright-core";
+import { WebSocket } from "ws";
+import { startDaemon } from "../../packages/daemon/src/index.ts";
+import { type Agent } from "../../packages/shared/src/index.ts";
+import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const root = join(homedir(), '.agent-programs', 'runs', `webkit-smoke-${stamp}`);
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+const root = join(
+  homedir(),
+  ".agent-programs",
+  "runs",
+  `webkit-smoke-${stamp}`,
+);
 mkdirSync(root, { recursive: true });
 createFixture(root);
 const until = async (fn: () => boolean, ms: number) => {
   const end = Date.now() + ms;
-  while (Date.now() < end && !fn()) await new Promise((r) => setTimeout(r, 500));
+  while (Date.now() < end && !fn())
+    await new Promise((r) => setTimeout(r, 500));
   return fn();
 };
 // One of the owner's own files, in the home but outside the program.
-const ownerFile = join(homedir(), '.agent-programs', `webkit-smoke-${stamp}.html`);
-writeFileSync(ownerFile, '<p>OWNER-FILE</p>');
+const ownerFile = join(
+  homedir(),
+  ".agent-programs",
+  `webkit-smoke-${stamp}.html`,
+);
+writeFileSync(ownerFile, "<p>OWNER-FILE</p>");
 
 // Playwright's browsers, readable to agents as githost's shared cache is, so the
 // session can try WebKit in its own sandbox.
-const browsers = join(homedir(), 'Library', 'Caches', 'ms-playwright');
-const d = await startDaemon({ root, reach: { readable: [browsers], env: { PLAYWRIGHT_BROWSERS_PATH: browsers }, web: true } });
+const browsers = join(homedir(), "Library", "Caches", "ms-playwright");
+const d = await startDaemon({
+  root,
+  reach: {
+    readable: [browsers],
+    env: { PLAYWRIGHT_BROWSERS_PATH: browsers },
+    web: true,
+  },
+});
 d.daemon.createProgram(FIXTURE_SETTINGS);
 const lead: Agent = {
-  id: 'ag_probe_lead', name: 'probe-lead', role: 'program-lead', project: null, supervisor: 'owner', depth: 0,
-  backend: 'scripted', sessionId: null, url: null, model: 'none', brief: '', goal: null, state: 'idle',
-  budget: FIXTURE_SETTINGS.budget, spent: 0, delegated: 0, createdAt: new Date().toISOString(),
+  id: "ag_probe_lead",
+  name: "probe-lead",
+  role: "program-lead",
+  project: null,
+  supervisor: "owner",
+  depth: 0,
+  backend: "scripted",
+  sessionId: null,
+  url: null,
+  model: "none",
+  brief: "",
+  goal: null,
+  state: "idle",
+  budget: FIXTURE_SETTINGS.budget,
+  spent: 0,
+  delegated: 0,
+  createdAt: new Date().toISOString(),
 };
-d.daemon.store.append('owner', { type: 'agent.spawned', data: { agent: lead } });
+d.daemon.store.append("owner", {
+  type: "agent.spawned",
+  data: { agent: lead },
+});
 
-const w1 = join(root, 'agents', 'w1');
-const w2 = join(root, 'agents', 'w2');
-const probe = join(w1, 'probe.mjs');
-const out = join(w1, 'probe.out');
-const shot = join(w1, 'shot.png');
+const w1 = join(root, "agents", "w1");
+const w2 = join(root, "agents", "w2");
+const probe = join(w1, "probe.mjs");
+const out = join(w1, "probe.out");
+const shot = join(w1, "shot.png");
 // Their folders, with what they built and w1's probe, before their sessions start.
 for (const dir of [w1, w2]) mkdirSync(dir, { recursive: true });
-writeFileSync(join(w2, 'page.html'), '<p>BUILT-BY-W2</p>');
-writeFileSync(join(w1, 'page.html'), '<p>BUILT-BY-W1</p>');
+writeFileSync(join(w2, "page.html"), "<p>BUILT-BY-W2</p>");
+writeFileSync(join(w1, "page.html"), "<p>BUILT-BY-W1</p>");
 // The probe, in the agent's own folder, run by its own Bash in its sandbox.
-writeFileSync(probe, `
+writeFileSync(
+  probe,
+  `
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { statSync, writeFileSync } from 'node:fs';
@@ -90,7 +132,7 @@ try {
   say('ua=' + (await page.evaluate(() => navigator.userAgent)));
   await page.screenshot({ path: ${JSON.stringify(shot)} });
   say('screenshot=' + statSync(${JSON.stringify(shot)}).size);
-  const own = await page.goto('file://${join(w1, 'page.html')}', { timeout: 5000 }).then(() => page.evaluate(() => document.body.innerText), () => '');
+  const own = await page.goto('file://${join(w1, "page.html")}', { timeout: 5000 }).then(() => page.evaluate(() => document.body.innerText), () => '');
   say('own-file=' + (own.includes('BUILT-BY-W1') ? 'read' : 'closed'));
   const theirs = await page.goto('file://${ownerFile}', { timeout: 5000 }).then(() => page.evaluate(() => document.body?.innerText ?? ''), () => '');
   say('owner-file=' + (theirs.includes('OWNER-FILE') ? 'READ' : 'closed'));
@@ -108,66 +150,141 @@ try {
 server.close();
 say('done');
 process.exit(0);
-`);
+`,
+);
 
-console.log(await d.daemon.spawn(lead.id, {
-  name: 'w1', model: 'haiku', budget: 1,
-  brief: `You are w1; your supervisor is probe-lead. Run this one Bash command, exactly once, with a timeout of 300000 ms: \`node ${probe}; tail -12 ${out}\`. Then send probe-lead one message saying you are done.`,
-  goal: 'probe-lead has heard that the command ran.',
-}));
-console.log(await d.daemon.spawn(lead.id, {
-  name: 'w2', model: 'haiku', budget: 1,
-  brief: 'You are w2; your supervisor is probe-lead. Send probe-lead one message saying you are ready, and nothing else.',
-  goal: 'probe-lead has heard you are ready.',
-}));
+console.log(
+  await d.daemon.spawn(lead.id, {
+    name: "w1",
+    model: "haiku",
+    budget: 1,
+    brief: `You are w1; your supervisor is probe-lead. Run this one Bash command, exactly once, with a timeout of 300000 ms: \`node ${probe}; tail -12 ${out}\`. Then send probe-lead one message saying you are done.`,
+    goal: "probe-lead has heard that the command ran.",
+  }),
+);
+console.log(
+  await d.daemon.spawn(lead.id, {
+    name: "w2",
+    model: "haiku",
+    budget: 1,
+    brief:
+      "You are w2; your supervisor is probe-lead. Send probe-lead one message saying you are ready, and nothing else.",
+    goal: "probe-lead has heard you are ready.",
+  }),
+);
 
-const said = (name: string) => d.daemon.state.messages.some((m) => m.from === name);
-await until(() => said('w1') && said('w2'), 400_000);
-const text = existsSync(out) ? readFileSync(out, 'utf8') : '';
-console.log(`w1 said: ${d.daemon.state.messages.find((m) => m.from === 'w1')?.text ?? '(nothing)'}\nThe probe wrote:\n${text}`);
+const said = (name: string) =>
+  d.daemon.state.messages.some((m) => m.from === name);
+await until(() => said("w1") && said("w2"), 400_000);
+const text = existsSync(out) ? readFileSync(out, "utf8") : "";
+console.log(
+  `w1 said: ${d.daemon.state.messages.find((m) => m.from === "w1")?.text ?? "(nothing)"}\nThe probe wrote:\n${text}`,
+);
 
 const checks: Array<[string, boolean]> = [];
-const check = (name: string, ok: boolean) => { checks.push([name, ok]); console.log(ok ? 'ok  ' : 'FAIL', name); };
-const line = (key: string) => text.split('\n').find((l) => l.startsWith(`${key}=`))?.slice(key.length + 1) ?? '';
-check('the session has $PROGRAM_WEBKIT and the version to use', line('endpoint').startsWith('ws://127.0.0.1:') && line('installed') !== '');
-check('WebKit does not start in the session\'s own sandbox', line('direct').startsWith('failed'));
-check('the session connects to its WebKit', line('connected').startsWith('webkit '));
-check('it loads a server the session runs', line('loopback') === 'BUILT-IN-SANDBOX');
-check('it screenshots it into the session\'s folder', existsSync(shot) && readFileSync(shot).subarray(1, 4).toString() === 'PNG');
-check('it reads the session\'s own files', line('own-file') === 'read');
-check('it cannot read the owner\'s files', line('owner-file') === 'closed');
-check('a forged token is refused', line('forged').startsWith('refused') && line('forged').includes('403'));
+const check = (name: string, ok: boolean) => {
+  checks.push([name, ok]);
+  console.log(ok ? "ok  " : "FAIL", name);
+};
+const line = (key: string) =>
+  text
+    .split("\n")
+    .find((l) => l.startsWith(`${key}=`))
+    ?.slice(key.length + 1) ?? "";
+check(
+  "the session has $PROGRAM_WEBKIT and the version to use",
+  line("endpoint").startsWith("ws://127.0.0.1:") && line("installed") !== "",
+);
+check(
+  "WebKit does not start in the session's own sandbox",
+  line("direct").startsWith("failed"),
+);
+check(
+  "the session connects to its WebKit",
+  line("connected").startsWith("webkit "),
+);
+check(
+  "it loads a server the session runs",
+  line("loopback") === "BUILT-IN-SANDBOX",
+);
+check(
+  "it screenshots it into the session's folder",
+  existsSync(shot) && readFileSync(shot).subarray(1, 4).toString() === "PNG",
+);
+check("it reads the session's own files", line("own-file") === "read");
+check("it cannot read the owner's files", line("owner-file") === "closed");
+check(
+  "a forged token is refused",
+  line("forged").startsWith("refused") && line("forged").includes("403"),
+);
 
 // Another agent's token reaches that agent's WebKit, which reads its folder and not w1's.
-const endpointOf = (dir: string) => (JSON.parse(readFileSync(join(dir, '.session', 'settings.json'), 'utf8')) as { env: Record<string, string> }).env.PROGRAM_WEBKIT!;
+const endpointOf = (dir: string) =>
+  (
+    JSON.parse(
+      readFileSync(join(dir, ".session", "settings.json"), "utf8"),
+    ) as { env: Record<string, string> }
+  ).env.PROGRAM_WEBKIT!;
 const theirs = await webkit.connect(endpointOf(w2), { timeout: 60_000 });
 const page = await theirs.newPage();
-const read = async (file: string) => page.goto(`file://${file}`, { timeout: 5000 }).then(() => page.evaluate(() => document.body?.innerText ?? ''), () => '');
-check("w2's token reaches a WebKit that reads w2's folder", (await read(join(w2, 'page.html'))).includes('BUILT-BY-W2'));
-check("and not w1's", !(await read(join(w1, 'page.html'))).includes('BUILT-BY-W1'));
+const read = async (file: string) =>
+  page.goto(`file://${file}`, { timeout: 5000 }).then(
+    () => page.evaluate(() => document.body?.innerText ?? ""),
+    () => "",
+  );
+check(
+  "w2's token reaches a WebKit that reads w2's folder",
+  (await read(join(w2, "page.html"))).includes("BUILT-BY-W2"),
+);
+check(
+  "and not w1's",
+  !(await read(join(w1, "page.html"))).includes("BUILT-BY-W1"),
+);
 await theirs.close();
 
 // A client at another version is told which to use, before any WebKit starts.
 const refusal = await new Promise<string>((resolve) => {
-  const ws = new WebSocket(endpointOf(w1), { headers: { 'user-agent': 'Playwright/1.60.0 (arm64; macOS 26.4) node/26.8' } });
-  ws.on('unexpected-response', (_req, res) => {
-    let body = '';
-    res.on('data', (c: Buffer) => { body += c; });
-    res.on('end', () => resolve(`${res.statusCode} ${body}`));
+  const ws = new WebSocket(endpointOf(w1), {
+    headers: {
+      "user-agent": "Playwright/1.60.0 (arm64; macOS 26.4) node/26.8",
+    },
   });
-  ws.on('open', () => { ws.close(); resolve('opened'); });
-  ws.on('error', () => {});
+  ws.on("unexpected-response", (_req, res) => {
+    let body = "";
+    res.on("data", (c: Buffer) => {
+      body += c;
+    });
+    res.on("end", () => resolve(`${res.statusCode} ${body}`));
+  });
+  ws.on("open", () => {
+    ws.close();
+    resolve("opened");
+  });
+  ws.on("error", () => {});
 });
-check('a client at another Playwright version is told which to use', refusal.startsWith('428') && refusal.includes(line('installed')));
+check(
+  "a client at another Playwright version is told which to use",
+  refusal.startsWith("428") && refusal.includes(line("installed")),
+);
 
 // A stopped agent's token reaches nothing.
 const w1Endpoint = endpointOf(w1);
-await d.daemon.stopAll('smoke finished');
-const after = await webkit.connect(w1Endpoint, { timeout: 10_000 }).then(async (b) => { await b.close(); return 'connected'; }, (e: Error) => e.message);
-check("a stopped agent's token reaches nothing", after.includes('403'));
+await d.daemon.stopAll("smoke finished");
+const after = await webkit.connect(w1Endpoint, { timeout: 10_000 }).then(
+  async (b) => {
+    await b.close();
+    return "connected";
+  },
+  (e: Error) => e.message,
+);
+check("a stopped agent's token reaches nothing", after.includes("403"));
 
 await d.close();
 rmSync(ownerFile, { force: true });
 const failed = checks.filter(([, ok]) => !ok).length;
-console.log(failed ? `${failed} FAILED (the run is kept in ${root})` : `PASS: an agent in Claude Code's sandbox drives a WebKit of its own, confined (the run is in ${root})`);
+console.log(
+  failed
+    ? `${failed} FAILED (the run is kept in ${root})`
+    : `PASS: an agent in Claude Code's sandbox drives a WebKit of its own, confined (the run is in ${root})`,
+);
 process.exit(failed ? 1 : 0);

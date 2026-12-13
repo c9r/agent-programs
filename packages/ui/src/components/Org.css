@@ -4,46 +4,85 @@
    conversation are the system's. */
 @layer views {
   /* The panel stays in view as the tree scrolls, held to the window. */
-  .org__panel { position: sticky; inset-block-start: var(--space-6); }
-  .org__panel > .card { max-block-size: calc(100dvh - 2 * var(--space-6)); }
-  .agent-panel__name { min-inline-size: 0; overflow-wrap: anywhere; }
+  .org__panel {
+    position: sticky;
+    inset-block-start: var(--space-6);
+  }
+  .org__panel > .card {
+    max-block-size: calc(100dvh - 2 * var(--space-6));
+  }
+  .agent-panel__name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 
   /* The tree: a row per agent, its lane and its spend in columns that line
      up down the whole tree, whatever its depth. */
-  .org-tree { min-inline-size: 0; }
+  .org-tree {
+    min-inline-size: 0;
+  }
   .org-tree__head {
-    display: grid; grid-template-columns: minmax(0, 1fr) var(--size-lane) var(--size-spend-column); column-gap: var(--space-2-5);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--size-lane) var(
+        --size-spend-column
+      );
+    column-gap: var(--space-2-5);
     align-items: baseline;
     padding: 0 var(--space-2) var(--space-2);
     border-block-end: var(--border-width) solid var(--color-border-strong);
   }
-  .org-tree__axis { display: flex; justify-content: space-between; font-size: var(--text-xs); }
-  .org-tree__spend { text-align: end; }
-  .org-tree__group { list-style: none; }
-  .org-tree__group--root { padding-block-start: var(--space-1); }
+  .org-tree__axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+  }
+  .org-tree__spend {
+    text-align: end;
+  }
+  .org-tree__group {
+    list-style: none;
+  }
+  .org-tree__group--root {
+    padding-block-start: var(--space-1);
+  }
   /* Each agent's reports hang from a spine in its project's hue. */
   .org-tree__group .org-tree__group {
     margin-inline-start: calc(var(--space-2) + var(--size-dot) / 2);
     padding-inline-start: var(--space-2);
-    border-inline-start: var(--border-width-strong) solid color-mix(in oklch, var(--color-hue) 45%, transparent);
+    border-inline-start: var(--border-width-strong) solid
+      color-mix(in oklch, var(--color-hue) 45%, transparent);
   }
 
   /* Narrower, the tree keeps its place beside the panel: its lanes shorten
      and its role words go. */
   @container main (inline-size < 1000px) {
-    .org-tree { --size-lane: var(--size-lane-narrow); }
-    .org-tree .agent-row__role { display: none; }
+    .org-tree {
+      --size-lane: var(--size-lane-narrow);
+    }
+    .org-tree .agent-row__role {
+      display: none;
+    }
   }
   /* Stacked, an agent chosen by its address comes first, over the tree. */
   @container main (inline-size < 760px) {
-    .org--chosen .org__panel { order: -1; }
+    .org--chosen .org__panel {
+      order: -1;
+    }
   }
   /* On a phone the panel isn't held to the window: the page scrolls it, and
      its tabs stay put under the view bar. */
   @container main (inline-size < 600px) {
-    .org__panel { position: static; }
-    .org__panel > .card { max-block-size: none; }
-    .org__panel .card__scroll { overflow: visible; }
-    .org__panel .card__bar { inset-block-start: var(--size-viewbar); }
+    .org__panel {
+      position: static;
+    }
+    .org__panel > .card {
+      max-block-size: none;
+    }
+    .org__panel .card__scroll {
+      overflow: visible;
+    }
+    .org__panel .card__bar {
+      inset-block-start: var(--size-viewbar);
+    }
   }
 }

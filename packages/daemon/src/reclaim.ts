@@ -1,10 +1,23 @@
-import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, rmdir, statfs, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative } from 'node:path';
-import { promisify } from 'node:util';
+import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import {
+  appendFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  statfs,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
+import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
@@ -43,7 +56,11 @@ export interface AgentFolders {
 /** What one pass over an agent's folder took and left, paths relative to the folder. */
 export interface Reclaimed {
   /** Build output, the temporary folder's contents, and clones, with the space each took on disk. */
-  removed: Array<{ path: string; kind: 'build' | 'tmp' | 'clone'; bytes: number }>;
+  removed: Array<{
+    path: string;
+    kind: "build" | "tmp" | "clone";
+    bytes: number;
+  }>;
   /** Clones kept whole, apart from their build output, because they hold work: what work. */
   kept: Array<{ path: string; reason: string }>;
 }
@@ -72,28 +89,37 @@ export async function freeBytes(dir: string): Promise<number> {
  * interrupted pass leaves nothing half-deleted under its own name. `ended` is
  * asked before each removal, and the pass stops once the agent is live again.
  */
-export async function reclaim(root: string, clones: string[], bare: (repo: string) => string, ended: () => boolean): Promise<Reclaimed> {
+export async function reclaim(
+  root: string,
+  clones: string[],
+  bare: (repo: string) => string,
+  ended: () => boolean,
+): Promise<Reclaimed> {
   const out: Reclaimed = { removed: [], kept: [] };
-  const trash = join(root, '.reclaiming');
+  const trash = join(root, ".reclaiming");
   await rm(trash, { recursive: true, force: true });
-  const discard = async (path: string, kind: Reclaimed['removed'][number]['kind']): Promise<void> => {
+  const discard = async (
+    path: string,
+    kind: Reclaimed["removed"][number]["kind"],
+  ): Promise<void> => {
     // Left for the next pass, after this agent's next end, when it fails.
     const bytes = await remove(root, path);
-    if (bytes !== null) out.removed.push({ path: relative(root, path), kind, bytes });
+    if (bytes !== null)
+      out.removed.push({ path: relative(root, path), kind, bytes });
   };
 
   for (const { path: dir } of await findBuildOutput(root, false)) {
     if (!ended()) return out;
-    await discard(dir, 'build');
+    await discard(dir, "build");
   }
-  const tmp = join(root, 'tmp');
+  const tmp = join(root, "tmp");
   for (const name of await readdir(tmp).catch(() => [])) {
     if (!ended()) return out;
-    await discard(join(tmp, name), 'tmp');
+    await discard(join(tmp, name), "tmp");
   }
   for (const repo of clones) {
     const dir = join(root, repo);
-    const st = await lstat(join(dir, '.git')).catch(() => null);
+    const st = await lstat(join(dir, ".git")).catch(() => null);
     if (!st?.isDirectory()) continue;
     const work = await holdsWork(dir, bare(repo));
     if (work) {
@@ -101,9 +127,12 @@ export async function reclaim(root: string, clones: string[], bare: (repo: strin
       continue;
     }
     if (!ended()) return out;
-    await mkdir(join(root, '.session', 'reclaimed'), { recursive: true });
-    await writeFile(join(root, '.session', 'reclaimed', `${repo}.json`), JSON.stringify(await heads(dir)) + '\n');
-    await discard(dir, 'clone');
+    await mkdir(join(root, ".session", "reclaimed"), { recursive: true });
+    await writeFile(
+      join(root, ".session", "reclaimed", `${repo}.json`),
+      JSON.stringify(await heads(dir)) + "\n",
+    );
+    await discard(dir, "clone");
   }
   await rm(trash, { recursive: true, force: true });
   return out;
@@ -115,11 +144,14 @@ export async function reclaim(root: string, clones: string[], bare: (repo: strin
  * when it couldn't. Once renamed it is out of reach of anything that opens it
  * by name, so a build starting then makes a fresh one.
  */
-export async function remove(root: string, path: string): Promise<number | null> {
+export async function remove(
+  root: string,
+  path: string,
+): Promise<number | null> {
   try {
-    const trash = join(root, '.reclaiming');
+    const trash = join(root, ".reclaiming");
     await mkdir(trash, { recursive: true });
-    const to = join(trash, randomBytes(6).toString('hex'));
+    const to = join(trash, randomBytes(6).toString("hex"));
     await rename(path, to);
     const bytes = await sizeOf(to);
     await rm(to, { recursive: true, force: true, maxRetries: 3 });
@@ -151,23 +183,37 @@ export interface Regenerable {
  */
 export async function regenerable(root: string): Promise<Regenerable[]> {
   const out: Regenerable[] = [];
-  for (const f of await findBuildOutput(root, true)) out.push({ ...f, bytes: await sizeOf(f.path) });
+  for (const f of await findBuildOutput(root, true))
+    out.push({ ...f, bytes: await sizeOf(f.path) });
   return out.sort((a, b) => b.bytes - a.bytes);
 }
 
 /** Folders at the top of an agent's folder that are never build output: its session's controls, and what `reclaim` handles itself. */
-const OWN = new Set(['.session', 'tmp', '.reclaiming']);
+const OWN = new Set([".session", "tmp", ".reclaiming"]);
 /** The same for a live agent, whose temporary folder `reclaim` doesn't empty. */
-const LIVE_OWN = new Set(['.session', '.reclaiming']);
+const LIVE_OWN = new Set([".session", ".reclaiming"]);
 /** Rebuilt by a tool, but what a live agent's commands run from: removing them breaks its next build rather than slowing it. */
-const RUN_FROM = new Set(['node_modules', '.tox']);
+const RUN_FROM = new Set(["node_modules", ".tox"]);
 /** Folders that hold only what a tool regenerates: dependencies, compiler output and caches. */
 const REBUILT = new Set([
-  'node_modules', '.next', '.nuxt', '.svelte-kit', '.astro', '.turbo', '.parcel-cache', '.nyc_output', 'coverage',
-  '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.gradle',
+  "node_modules",
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".astro",
+  ".turbo",
+  ".parcel-cache",
+  ".nyc_output",
+  "coverage",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
+  ".gradle",
 ]);
 /** Folders that are output by convention only, taken when the repository says so by ignoring them. */
-const IGNORED_OUTPUT = new Set(['dist', 'build', 'out']);
+const IGNORED_OUTPUT = new Set(["dist", "build", "out"]);
 
 /**
  * The build output in an agent's folder, outermost first: folders git doesn't
@@ -180,24 +226,45 @@ const IGNORED_OUTPUT = new Set(['dist', 'build', 'out']);
  * For a `live` agent, what its commands run from (`RUN_FROM`, a virtual
  * environment) is left whole and not searched, apart from `node_modules/.cache`.
  */
-async function findBuildOutput(root: string, live: boolean): Promise<Array<{ path: string; home: string }>> {
+async function findBuildOutput(
+  root: string,
+  live: boolean,
+): Promise<Array<{ path: string; home: string }>> {
   const found: Array<{ path: string; home: string }> = [];
   const own = live ? LIVE_OWN : OWN;
-  const walk = async (dir: string, repo: string | null, depth: number): Promise<void> => {
+  const walk = async (
+    dir: string,
+    repo: string | null,
+    depth: number,
+  ): Promise<void> => {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     const names = new Set(entries.map((e) => e.name));
-    const here = names.has('.git') ? dir : repo;
+    const here = names.has(".git") ? dir : repo;
     const home = here ?? dir;
     for (const e of entries) {
       // A Dirent for a symlink is never a directory: links aren't followed.
-      if (!e.isDirectory() || e.name === '.git' || (depth === 0 && own.has(e.name))) continue;
+      if (
+        !e.isDirectory() ||
+        e.name === ".git" ||
+        (depth === 0 && own.has(e.name))
+      )
+        continue;
       const path = join(dir, e.name);
-      if (live && (RUN_FROM.has(e.name) || existsSync(join(path, 'pyvenv.cfg')))) {
-        const cache = join(path, '.cache');
-        if (e.name === 'node_modules' && (await lstat(cache).catch(() => null))?.isDirectory() && await isBuildOutput(cache, '.cache', new Set(), here)) found.push({ path: cache, home });
+      if (
+        live &&
+        (RUN_FROM.has(e.name) || existsSync(join(path, "pyvenv.cfg")))
+      ) {
+        const cache = join(path, ".cache");
+        if (
+          e.name === "node_modules" &&
+          (await lstat(cache).catch(() => null))?.isDirectory() &&
+          (await isBuildOutput(cache, ".cache", new Set(), here))
+        )
+          found.push({ path: cache, home });
         continue;
       }
-      if (await isBuildOutput(path, e.name, names, here)) found.push({ path, home });
+      if (await isBuildOutput(path, e.name, names, here))
+        found.push({ path, home });
       else if (depth < 24) await walk(path, here, depth + 1);
     }
   };
@@ -205,19 +272,26 @@ async function findBuildOutput(root: string, live: boolean): Promise<Array<{ pat
   return found;
 }
 
-async function isBuildOutput(path: string, name: string, siblings: Set<string>, repo: string | null): Promise<boolean> {
-  const marked = REBUILT.has(name)
-    || (name === '.cache' && basename(dirname(path)) === 'node_modules')
-    || (name === 'target' && (siblings.has('Cargo.toml') || siblings.has('pom.xml')))
-    || existsSync(join(path, 'CACHEDIR.TAG'))
-    || existsSync(join(path, 'pyvenv.cfg'));
+async function isBuildOutput(
+  path: string,
+  name: string,
+  siblings: Set<string>,
+  repo: string | null,
+): Promise<boolean> {
+  const marked =
+    REBUILT.has(name) ||
+    (name === ".cache" && basename(dirname(path)) === "node_modules") ||
+    (name === "target" &&
+      (siblings.has("Cargo.toml") || siblings.has("pom.xml"))) ||
+    existsSync(join(path, "CACHEDIR.TAG")) ||
+    existsSync(join(path, "pyvenv.cfg"));
   if (!marked && !IGNORED_OUTPUT.has(name)) return false;
   if (!repo) return marked;
   const rel = relative(repo, path);
   try {
-    if (await gitOut(repo, 'ls-files', '-z', '--', rel)) return false;
+    if (await gitOut(repo, "ls-files", "-z", "--", rel)) return false;
     if (marked) return true;
-    await gitOut(repo, 'check-ignore', '-q', '--', rel);
+    await gitOut(repo, "check-ignore", "-q", "--", rel);
     return true;
   } catch {
     // Not ignored, or git can't say: leave it.
@@ -234,34 +308,87 @@ async function isBuildOutput(path: string, name: string, siblings: Set<string>, 
  */
 async function holdsWork(dir: string, bare: string): Promise<string | null> {
   try {
-    for (const f of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply']) {
-      if (existsSync(join(dir, '.git', f))) return 'a merge, rebase or bisect in progress';
+    for (const f of [
+      "MERGE_HEAD",
+      "CHERRY_PICK_HEAD",
+      "REVERT_HEAD",
+      "BISECT_LOG",
+      "rebase-merge",
+      "rebase-apply",
+    ]) {
+      if (existsSync(join(dir, ".git", f)))
+        return "a merge, rebase or bisect in progress";
     }
-    if (await gitOut(dir, 'for-each-ref', '--count=1', 'refs/stash')) return 'stashed changes';
-    const worktrees = (await gitOut(dir, 'worktree', 'list', '--porcelain')).split('\n\n').filter((w) => w.trim() && !/^prunable/m.test(w));
-    if (worktrees.length > 1) return 'linked worktrees';
-    const status = await withBorrowed(dir, async (b) => (await gitOut(b.scratch, { raw: true, env: b.env }, 'status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignored=traditional')).split('\0').filter(Boolean));
-    const changed = status.filter((l) => !l.startsWith('!! '));
-    if (changed.length) return `uncommitted changes (${changed.slice(0, 3).map((l) => l.slice(3)).join(', ')}${changed.length > 3 ? ', …' : ''})`;
+    if (await gitOut(dir, "for-each-ref", "--count=1", "refs/stash"))
+      return "stashed changes";
+    const worktrees = (await gitOut(dir, "worktree", "list", "--porcelain"))
+      .split("\n\n")
+      .filter((w) => w.trim() && !/^prunable/m.test(w));
+    if (worktrees.length > 1) return "linked worktrees";
+    const status = await withBorrowed(dir, async (b) =>
+      (
+        await gitOut(
+          b.scratch,
+          { raw: true, env: b.env },
+          "status",
+          "--porcelain=v1",
+          "-z",
+          "--untracked-files=normal",
+          "--ignored=traditional",
+        )
+      )
+        .split("\0")
+        .filter(Boolean),
+    );
+    const changed = status.filter((l) => !l.startsWith("!! "));
+    if (changed.length)
+      return `uncommitted changes (${changed
+        .slice(0, 3)
+        .map((l) => l.slice(3))
+        .join(", ")}${changed.length > 3 ? ", …" : ""})`;
     const ignored = status.map((l) => l.slice(3));
-    if (ignored.length) return `ignored files git can't restore (${ignored.slice(0, 3).join(', ')}${ignored.length > 3 ? ', …' : ''})`;
-    const refs = (await gitOut(dir, 'for-each-ref', '--format=%(refname:short) %(objectname) %(*objectname)', 'refs/heads', 'refs/tags')).split('\n').filter(Boolean);
+    if (ignored.length)
+      return `ignored files git can't restore (${ignored.slice(0, 3).join(", ")}${ignored.length > 3 ? ", …" : ""})`;
+    const refs = (
+      await gitOut(
+        dir,
+        "for-each-ref",
+        "--format=%(refname:short) %(objectname) %(*objectname)",
+        "refs/heads",
+        "refs/tags",
+      )
+    )
+      .split("\n")
+      .filter(Boolean);
     const tips = new Map<string, string>();
     for (const line of refs) {
-      const [name, obj, peeled] = line.split(' ');
+      const [name, obj, peeled] = line.split(" ");
       tips.set(peeled || obj!, name!);
     }
-    const head = await gitOut(dir, 'rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '');
-    if (head && !tips.has(head)) tips.set(head, 'HEAD');
+    const head = await gitOut(
+      dir,
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "HEAD",
+    ).catch(() => "");
+    if (head && !tips.has(head)) tips.set(head, "HEAD");
     const missing: string[] = [];
     for (const [sha, name] of tips) {
-      const there = await gitOut(bare, 'for-each-ref', '--count=1', '--contains', sha).catch(() => '');
+      const there = await gitOut(
+        bare,
+        "for-each-ref",
+        "--count=1",
+        "--contains",
+        sha,
+      ).catch(() => "");
       if (!there) missing.push(name);
     }
-    if (missing.length) return `commits not on the remote (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''})`;
+    if (missing.length)
+      return `commits not on the remote (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ", …" : ""})`;
     return null;
   } catch (err) {
-    return `a repository git couldn't read (${err instanceof Error ? err.message.split('\n')[0] : String(err)})`;
+    return `a repository git couldn't read (${err instanceof Error ? err.message.split("\n")[0] : String(err)})`;
   }
 }
 
@@ -293,49 +420,133 @@ const KEEP_MAX_FILE = 25 * 2 ** 20;
  * no git config, hook or filter of the clone's choosing runs outside its
  * sandbox; `.gitattributes` can name a filter, but only config defines one.
  */
-export async function keepWork(agent: string, root: string, clones: string[], bare: (repo: string) => string, when: Date): Promise<KeptWork[]> {
+export async function keepWork(
+  agent: string,
+  root: string,
+  clones: string[],
+  bare: (repo: string) => string,
+  when: Date,
+): Promise<KeptWork[]> {
   const kept: KeptWork[] = [];
-  const stamp = when.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const stamp = when
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d+Z$/, "Z");
   const base = `refs/archive/ended/${agent}/${stamp}`;
   for (const repo of clones) {
     const dir = join(root, repo);
-    const st = await lstat(join(dir, '.git')).catch(() => null);
+    const st = await lstat(join(dir, ".git")).catch(() => null);
     if (!st?.isDirectory() || !existsSync(bare(repo))) continue;
     try {
       await withBorrowed(dir, async ({ scratch, t, env: inT, head }) => {
         const take: Array<{ name: string; sha: string; what: string }> = [];
 
-        for (const line of (await gitOut(dir, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads')).split('\n').filter(Boolean)) {
-          const [branch, sha] = line.split(' ') as [string, string];
-          const there = await gitOut(bare(repo), 'for-each-ref', '--count=1', '--contains', sha).catch(() => '');
-          if (!there) take.push({ name: `heads/${branch}`, sha, what: `branch ${branch}, never pushed at this tip` });
+        for (const line of (
+          await gitOut(
+            dir,
+            "for-each-ref",
+            "--format=%(refname:short) %(objectname)",
+            "refs/heads",
+          )
+        )
+          .split("\n")
+          .filter(Boolean)) {
+          const [branch, sha] = line.split(" ") as [string, string];
+          const there = await gitOut(
+            bare(repo),
+            "for-each-ref",
+            "--count=1",
+            "--contains",
+            sha,
+          ).catch(() => "");
+          if (!there)
+            take.push({
+              name: `heads/${branch}`,
+              sha,
+              what: `branch ${branch}, never pushed at this tip`,
+            });
         }
 
-        const status = (await gitOut(scratch, { raw: true, env: inT }, 'status', '--porcelain=v1', '-z', '--untracked-files=all')).split('\0').filter(Boolean);
+        const status = (
+          await gitOut(
+            scratch,
+            { raw: true, env: inT },
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+          )
+        )
+          .split("\0")
+          .filter(Boolean);
         if (status.length) {
           const big: string[] = [];
           for (const l of status) {
-            if (!l.startsWith('?? ')) continue;
+            if (!l.startsWith("?? ")) continue;
             const s = await lstat(join(dir, l.slice(3))).catch(() => null);
-            if (s?.isFile() && s.size > KEEP_MAX_FILE) big.push('/' + l.slice(3));
+            if (s?.isFile() && s.size > KEEP_MAX_FILE)
+              big.push("/" + l.slice(3));
           }
-          if (big.length) await appendFile(join(t, 'info', 'exclude'), big.join('\n') + '\n');
-          await gitOut(scratch, { env: inT }, 'add', '-A');
-          const tree = await gitOut(scratch, { env: inT }, 'write-tree');
-          const headTree = head ? await gitOut(scratch, { env: inT }, 'rev-parse', `${head}^{tree}`) : '';
+          if (big.length)
+            await appendFile(join(t, "info", "exclude"), big.join("\n") + "\n");
+          await gitOut(scratch, { env: inT }, "add", "-A");
+          const tree = await gitOut(scratch, { env: inT }, "write-tree");
+          const headTree = head
+            ? await gitOut(scratch, { env: inT }, "rev-parse", `${head}^{tree}`)
+            : "";
           if (tree !== headTree) {
-            const branch = await gitOut(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD').catch(() => '');
-            const message = `Uncommitted work ${agent} left${branch ? ` on ${branch}` : ''} when it ended, kept by the platform`;
-            const sha = await gitOut(scratch, { env: { ...inT, ...PLATFORM } }, 'commit-tree', tree, ...(head ? ['-p', head] : []), '-m', message);
-            const files = status.filter((l) => !big.includes('/' + l.slice(3))).length;
-            take.push({ name: 'worktree', sha, what: `uncommitted changes to ${files} file${files === 1 ? '' : 's'}${branch ? ` on ${branch}` : ''}, committed onto ${head.slice(0, 7) || 'nothing'}` });
+            const branch = await gitOut(
+              dir,
+              "symbolic-ref",
+              "--quiet",
+              "--short",
+              "HEAD",
+            ).catch(() => "");
+            const message = `Uncommitted work ${agent} left${branch ? ` on ${branch}` : ""} when it ended, kept by the platform`;
+            const sha = await gitOut(
+              scratch,
+              { env: { ...inT, ...PLATFORM } },
+              "commit-tree",
+              tree,
+              ...(head ? ["-p", head] : []),
+              "-m",
+              message,
+            );
+            const files = status.filter(
+              (l) => !big.includes("/" + l.slice(3)),
+            ).length;
+            take.push({
+              name: "worktree",
+              sha,
+              what: `uncommitted changes to ${files} file${files === 1 ? "" : "s"}${branch ? ` on ${branch}` : ""}, committed onto ${head.slice(0, 7) || "nothing"}`,
+            });
           }
         }
 
         if (!take.length) return;
-        for (const k of take) await gitOut(scratch, { env: inT }, 'update-ref', `refs/kept/${k.name}`, k.sha);
-        await gitOut(bare(repo), 'fetch', '--quiet', '--no-tags', t, `refs/kept/*:${base}/*`);
-        for (const k of take) kept.push({ repo, ref: `${base}/${k.name}`, sha: k.sha, what: k.what });
+        for (const k of take)
+          await gitOut(
+            scratch,
+            { env: inT },
+            "update-ref",
+            `refs/kept/${k.name}`,
+            k.sha,
+          );
+        await gitOut(
+          bare(repo),
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          t,
+          `refs/kept/*:${base}/*`,
+        );
+        for (const k of take)
+          kept.push({
+            repo,
+            ref: `${base}/${k.name}`,
+            sha: k.sha,
+            what: k.what,
+          });
       });
     } catch (err) {
       console.error(`keeping ${agent}'s work in ${repo} failed`, err);
@@ -352,20 +563,47 @@ export async function keepWork(agent: string, root: string, clones: string[], ba
  * in the clone, because the clone's config is the agent's to write: a filter
  * it defines would run as the daemon, outside the agent's sandbox.
  */
-async function withBorrowed<T>(dir: string, f: (b: { scratch: string; t: string; env: Record<string, string>; head: string }) => Promise<T>): Promise<T> {
-  const scratch = await mkdtemp(join(tmpdir(), 'ap-borrow-'));
+async function withBorrowed<T>(
+  dir: string,
+  f: (b: {
+    scratch: string;
+    t: string;
+    env: Record<string, string>;
+    head: string;
+  }) => Promise<T>,
+): Promise<T> {
+  const scratch = await mkdtemp(join(tmpdir(), "ap-borrow-"));
   try {
-    const t = join(scratch, 'borrowed.git');
-    await gitOut(scratch, 'init', '--quiet', '--bare', t);
-    const gitDir = await realpath(join(dir, '.git'));
-    await writeFile(join(t, 'objects', 'info', 'alternates'), join(gitDir, 'objects') + '\n');
-    const exclude = await readFile(join(gitDir, 'info', 'exclude'), 'utf8').catch(() => '');
-    await writeFile(join(t, 'info', 'exclude'), exclude.endsWith('\n') || !exclude ? exclude : exclude + '\n');
-    const env = { GIT_DIR: t, GIT_WORK_TREE: dir, GIT_INDEX_FILE: join(t, 'index') };
-    const head = await gitOut(dir, 'rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '');
+    const t = join(scratch, "borrowed.git");
+    await gitOut(scratch, "init", "--quiet", "--bare", t);
+    const gitDir = await realpath(join(dir, ".git"));
+    await writeFile(
+      join(t, "objects", "info", "alternates"),
+      join(gitDir, "objects") + "\n",
+    );
+    const exclude = await readFile(
+      join(gitDir, "info", "exclude"),
+      "utf8",
+    ).catch(() => "");
+    await writeFile(
+      join(t, "info", "exclude"),
+      exclude.endsWith("\n") || !exclude ? exclude : exclude + "\n",
+    );
+    const env = {
+      GIT_DIR: t,
+      GIT_WORK_TREE: dir,
+      GIT_INDEX_FILE: join(t, "index"),
+    };
+    const head = await gitOut(
+      dir,
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "HEAD",
+    ).catch(() => "");
     if (head) {
-      await gitOut(scratch, { env }, 'update-ref', '--no-deref', 'HEAD', head);
-      await gitOut(scratch, { env }, 'read-tree', head);
+      await gitOut(scratch, { env }, "update-ref", "--no-deref", "HEAD", head);
+      await gitOut(scratch, { env }, "read-tree", head);
     }
     return await f({ scratch, t, env, head });
   } finally {
@@ -373,7 +611,12 @@ async function withBorrowed<T>(dir: string, f: (b: { scratch: string; t: string;
   }
 }
 
-const PLATFORM = { GIT_AUTHOR_NAME: 'platform', GIT_AUTHOR_EMAIL: 'platform@agents.invalid', GIT_COMMITTER_NAME: 'platform', GIT_COMMITTER_EMAIL: 'platform@agents.invalid' };
+const PLATFORM = {
+  GIT_AUTHOR_NAME: "platform",
+  GIT_AUTHOR_EMAIL: "platform@agents.invalid",
+  GIT_COMMITTER_NAME: "platform",
+  GIT_COMMITTER_EMAIL: "platform@agents.invalid",
+};
 
 /** What a clone had checked out and its local branches, which a fresh clone restores. */
 export interface Heads {
@@ -383,11 +626,32 @@ export interface Heads {
 }
 
 async function heads(dir: string): Promise<Heads> {
-  const head = await gitOut(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD').catch(() => '');
-  const commit = await gitOut(dir, 'rev-parse', '--verify', '--quiet', 'HEAD').catch(() => '');
+  const head = await gitOut(
+    dir,
+    "symbolic-ref",
+    "--quiet",
+    "--short",
+    "HEAD",
+  ).catch(() => "");
+  const commit = await gitOut(
+    dir,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    "HEAD",
+  ).catch(() => "");
   const branches: Record<string, string> = {};
-  for (const line of (await gitOut(dir, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads')).split('\n').filter(Boolean)) {
-    const [name, sha] = line.split(' ');
+  for (const line of (
+    await gitOut(
+      dir,
+      "for-each-ref",
+      "--format=%(refname:short) %(objectname)",
+      "refs/heads",
+    )
+  )
+    .split("\n")
+    .filter(Boolean)) {
+    const [name, sha] = line.split(" ");
     branches[name!] = sha!;
   }
   return { head: head || null, commit: commit || null, branches };
@@ -396,8 +660,10 @@ async function heads(dir: string): Promise<Heads> {
 /** The space a tree takes on disk, as du counts it. */
 async function sizeOf(path: string): Promise<number> {
   try {
-    const { stdout } = await execFileAsync('du', ['-sk', path], { encoding: 'utf8' });
-    return Number(stdout.split('\t')[0]) * 1024 || 0;
+    const { stdout } = await execFileAsync("du", ["-sk", path], {
+      encoding: "utf8",
+    });
+    return Number(stdout.split("\t")[0]) * 1024 || 0;
   } catch {
     return 0;
   }
@@ -409,11 +675,25 @@ async function sizeOf(path: string): Promise<number> {
  * clone's choosing outside the sandbox, and no optional locks, so `status`
  * leaves the index as it found it.
  */
-async function gitOut(cwd: string, ...argv: Array<string | { raw?: true; env?: Record<string, string> }>): Promise<string> {
-  const opts = typeof argv[0] === 'object' ? argv[0] : {};
+async function gitOut(
+  cwd: string,
+  ...argv: Array<string | { raw?: true; env?: Record<string, string> }>
+): Promise<string> {
+  const opts = typeof argv[0] === "object" ? argv[0] : {};
   const raw = opts.raw === true;
-  const args = argv.filter((a): a is string => typeof a === 'string');
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', ...opts.env };
-  const { stdout } = await execFileAsync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', env, maxBuffer: 256 << 20 });
+  const args = argv.filter((a): a is string => typeof a === "string");
+  const env = {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_OPTIONAL_LOCKS: "0",
+    GIT_TERMINAL_PROMPT: "0",
+    ...opts.env,
+  };
+  const { stdout } = await execFileAsync(
+    "git",
+    ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args],
+    { cwd, encoding: "utf8", env, maxBuffer: 256 << 20 },
+  );
   return raw ? stdout : stdout.trim();
 }

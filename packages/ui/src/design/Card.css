@@ -16,29 +16,65 @@
     /* Clip without becoming a scroll container, so sticky parts inside work. */
     overflow: clip;
   }
-  .card--accent { box-shadow: inset 0 0 0 var(--border-width) var(--color-accent-border), var(--shadow-raised); }
-  .card--chrome { background: var(--color-surface-chrome); }
-  .card--sm { border-radius: var(--radius-md); padding: var(--space-2) var(--space-2-5); }
+  .card--accent {
+    box-shadow:
+      inset 0 0 0 var(--border-width) var(--color-accent-border),
+      var(--shadow-raised);
+  }
+  .card--chrome {
+    background: var(--color-surface-chrome);
+  }
+  .card--sm {
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-2-5);
+  }
   /* A card that links somewhere is something ready for the owner: hovered,
      it takes the clay ring. */
-  a.card { display: block; color: inherit; text-decoration: none; transition: box-shadow var(--duration-fast) var(--ease-standard); }
-  a.card:is(:hover, [data-demo="hover"]) { box-shadow: inset 0 0 0 var(--border-width) var(--color-accent-border), var(--shadow-raised); }
+  a.card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  a.card:is(:hover, [data-demo="hover"]) {
+    box-shadow:
+      inset 0 0 0 var(--border-width) var(--color-accent-border),
+      var(--shadow-raised);
+  }
 
-  .card__body { padding: var(--space-4) var(--space-5); }
-  .card__body + .card__body { border-block-start: var(--border-width) solid var(--color-border); }
+  .card__body {
+    padding: var(--space-4) var(--space-5);
+  }
+  .card__body + .card__body {
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
 
-  .card--panel { container: card / inline-size; display: flex; flex-direction: column; }
-  .card__scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .card--panel {
+    container: card / inline-size;
+    display: flex;
+    flex-direction: column;
+  }
+  .card__scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
   /* A bar that stays put over the card's scrolling body (its tabs), made of
      the card's own surface, opaque. */
   .card__bar {
-    position: sticky; inset-block-start: 0; z-index: var(--z-sticky);
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
     padding-inline: var(--space-5);
     background: var(--color-surface);
   }
   /* A card narrower than its tabs sets them closer. */
   @container card (inline-size < 400px) {
-    .card__bar .tabs { gap: var(--space-3); }
-    .card__bar .tab { font-size: var(--text-sm); }
+    .card__bar .tabs {
+      gap: var(--space-3);
+    }
+    .card__bar .tab {
+      font-size: var(--text-sm);
+    }
   }
 }

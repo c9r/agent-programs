@@ -2,7 +2,7 @@
 // half of `components/OwnerSignIn.astro`.
 
 export async function signOut(): Promise<void> {
-  await (await caches.open('ap-owner')).delete('/owner-token');
-  navigator.serviceWorker?.controller?.postMessage('token');
+  await (await caches.open("ap-owner")).delete("/owner-token");
+  navigator.serviceWorker?.controller?.postMessage("token");
   location.reload();
 }

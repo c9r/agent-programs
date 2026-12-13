@@ -1,24 +1,50 @@
 /* ---- Choice cards: one choice among a few, each shown as what it gives ----
    A preview over each label; the chosen one carries the strong outline. */
 @layer components {
-  .choice-cards { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+  .choice-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
   .choice-card {
-    display: flex; flex-direction: column; gap: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
     inline-size: var(--size-preview);
-    padding: 0; border: 0; background: none;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--color-text-secondary);
     text-align: start;
   }
   .choice-card__frame {
-    display: block; overflow: clip;
+    display: block;
+    overflow: clip;
     border-radius: var(--radius-lg);
     box-shadow: 0 0 0 var(--border-width) var(--color-border-strong);
     transition: box-shadow var(--duration-fast) var(--ease-standard);
   }
-  .choice-card:is(:hover, [data-demo="hover"]) .choice-card__frame { box-shadow: 0 0 0 var(--border-width) var(--color-border-hover); }
-  .choice-card[aria-checked="true"] .choice-card__frame { box-shadow: 0 0 0 var(--border-width-strong) var(--color-text); }
-  .choice-card:focus-visible { outline: none; }
-  .choice-card:is(:focus-visible, [data-demo="focus"]) .choice-card__frame { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
-  .choice-card__label { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-md); }
-  .choice-card[aria-checked="true"] .choice-card__label { color: var(--color-text); font-weight: var(--weight-medium); }
+  .choice-card:is(:hover, [data-demo="hover"]) .choice-card__frame {
+    box-shadow: 0 0 0 var(--border-width) var(--color-border-hover);
+  }
+  .choice-card[aria-checked="true"] .choice-card__frame {
+    box-shadow: 0 0 0 var(--border-width-strong) var(--color-text);
+  }
+  .choice-card:focus-visible {
+    outline: none;
+  }
+  .choice-card:is(:focus-visible, [data-demo="focus"]) .choice-card__frame {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+  .choice-card__label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-md);
+  }
+  .choice-card[aria-checked="true"] .choice-card__label {
+    color: var(--color-text);
+    font-weight: var(--weight-medium);
+  }
 }

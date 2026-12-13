@@ -5,14 +5,19 @@
 // (it advertises `mcp_tool_ui_meta_v1` and `mcp_read_resource_v1`), and
 // Remote Control is one of them. A host that renders none still gets the
 // result as text, so a view never replaces what the model reads.
-import { createHash } from 'node:crypto';
-import type { WhoAmI } from './platform.ts';
+import { createHash } from "node:crypto";
+import type { WhoAmI } from "./platform.ts";
 
 /** MCP Apps' media type for a view. */
-export const VIEW_MIME = 'text/html;profile=mcp-app';
-export const STATUS_VIEW_URI = 'ui://program/status.html';
+export const VIEW_MIME = "text/html;profile=mcp-app";
+export const STATUS_VIEW_URI = "ui://program/status.html";
 
-export interface Money { budget: number; spent: number; delegated: number; headroom?: number }
+export interface Money {
+  budget: number;
+  spent: number;
+  delegated: number;
+  headroom?: number;
+}
 
 /** One agent as the status view shows it: the shape the daemon's `status` returns. */
 export interface StatusAgent {
@@ -40,10 +45,13 @@ export interface StatusProject {
 
 /** What `show_status` returns, as structured content and, the same, as text. */
 export interface StatusView {
-  view: 'status';
+  view: "status";
   /** When it was read, ISO 8601. */
   at: string;
-  agent: Pick<WhoAmI, 'name' | 'role' | 'project' | 'goal' | 'model' | 'budget'>;
+  agent: Pick<
+    WhoAmI,
+    "name" | "role" | "project" | "goal" | "model" | "budget"
+  >;
   /** The program's money, for the program lead. */
   program?: Money;
   projects?: StatusProject[];
@@ -56,13 +64,29 @@ export interface StatusView {
  * Assembles the status view from what the platform already tells the caller:
  * its `whoami` and its `status`. `owner` is the owner UI's address, if known.
  */
-export function statusView(me: WhoAmI, status: unknown, owner: string | null, now = new Date()): StatusView {
-  const s = (status ?? {}) as { reports?: StatusAgent[]; program?: Money; projects?: Array<Omit<StatusProject, 'lead'>> };
+export function statusView(
+  me: WhoAmI,
+  status: unknown,
+  owner: string | null,
+  now = new Date(),
+): StatusView {
+  const s = (status ?? {}) as {
+    reports?: StatusAgent[];
+    program?: Money;
+    projects?: Array<Omit<StatusProject, "lead">>;
+  };
   const reports = s.reports ?? [];
   const view: StatusView = {
-    view: 'status',
+    view: "status",
     at: now.toISOString(),
-    agent: { name: me.name, role: me.role, project: me.project, goal: me.goal, model: me.model, budget: me.budget },
+    agent: {
+      name: me.name,
+      role: me.role,
+      project: me.project,
+      goal: me.goal,
+      model: me.model,
+      budget: me.budget,
+    },
     reports,
     links: {},
   };
@@ -70,17 +94,31 @@ export function statusView(me: WhoAmI, status: unknown, owner: string | null, no
   if (s.projects) {
     view.projects = s.projects.map((p) => ({
       ...p,
-      lead: reports.find((r) => r.project === p.name && r.role === 'project-lead' && r.state !== 'stopped' && r.state !== 'retired')?.name
-        ?? reports.find((r) => r.project === p.name)?.name ?? null,
+      lead:
+        reports.find(
+          (r) =>
+            r.project === p.name &&
+            r.role === "project-lead" &&
+            r.state !== "stopped" &&
+            r.state !== "retired",
+        )?.name ??
+        reports.find((r) => r.project === p.name)?.name ??
+        null,
     }));
   }
   if (owner) {
-    const base = owner.replace(/\/+$/, '');
+    const base = owner.replace(/\/+$/, "");
     const agent = (name: string) => `${base}/org/${encodeURIComponent(name)}`;
     view.links = {
       program: `${base}/`,
       org: `${base}/org`,
-      agents: Object.fromEntries([me.name, ...reports.map((r) => r.name), ...reports.flatMap((r) => r.reports)].map((n) => [n, agent(n)])),
+      agents: Object.fromEntries(
+        [
+          me.name,
+          ...reports.map((r) => r.name),
+          ...reports.flatMap((r) => r.reports),
+        ].map((n) => [n, agent(n)]),
+      ),
     };
   }
   return view;
@@ -92,7 +130,10 @@ export function statusView(me: WhoAmI, status: unknown, owner: string | null, no
  * owner's connector.
  */
 export function statusViewHtml(tool: string): string {
-  return STATUS_PAGE.replace("name: 'show_status'", `name: ${JSON.stringify(tool)}`);
+  return STATUS_PAGE.replace(
+    "name: 'show_status'",
+    `name: ${JSON.stringify(tool)}`,
+  );
 }
 
 /**
@@ -101,7 +142,7 @@ export function statusViewHtml(tool: string): string {
  * claudemcpcontent.com. A view's resource names it as its `ui.domain`.
  */
 export function viewDomain(serverUrl: string): string {
-  return `${createHash('sha256').update(serverUrl).digest('hex').slice(0, 32)}.claudemcpcontent.com`;
+  return `${createHash("sha256").update(serverUrl).digest("hex").slice(0, 32)}.claudemcpcontent.com`;
 }
 
 /**
@@ -370,4 +411,4 @@ footer button:hover { text-decoration: underline; }
 `;
 
 /** The status view's page as the `program` server serves it. */
-export const STATUS_VIEW_HTML = statusViewHtml('show_status');
+export const STATUS_VIEW_HTML = statusViewHtml("show_status");

@@ -1,4 +1,10 @@
-import { LIVE, type Agent, type OwnerAccess, type ProgramEvent, type ProgramState } from '@ap/shared';
+import {
+  LIVE,
+  type Agent,
+  type OwnerAccess,
+  type ProgramEvent,
+  type ProgramState,
+} from "@ap/shared";
 
 /**
  * The program as a page renders it, on the server: the daemon's own state and
@@ -18,8 +24,10 @@ export interface View {
  */
 export function readyForOwner(s: ProgramState) {
   const proposed = Object.values(s.projects).filter((p) => !p.approvedAt);
-  const lastSaid = [...s.messages].reverse().find((m) => m.from === 'owner');
-  const fresh = s.messages.filter((m) => m.to.includes('owner') && (!lastSaid || m.ts > lastSaid.ts));
+  const lastSaid = [...s.messages].reverse().find((m) => m.from === "owner");
+  const fresh = s.messages.filter(
+    (m) => m.to.includes("owner") && (!lastSaid || m.ts > lastSaid.ts),
+  );
   return { proposed, fresh };
 }
 
@@ -30,9 +38,9 @@ export function readyForOwner(s: ProgramState) {
  * cent, "$14.30", so a column of it lines up.
  */
 export function money(n: number): string {
-  if (n === 0) return '$0';
-  if (n < 0.01) return '<$0.01';
-  return `$${n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (n === 0) return "$0";
+  if (n < 0.01) return "<$0.01";
+  return `$${n.toLocaleString("en-US", Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /**
@@ -41,28 +49,50 @@ export function money(n: number): string {
 export function liveSummary(agents: Agent[]): string | null {
   const live = agents.filter((a) => LIVE.has(a.state));
   if (!live.length) return null;
-  const order: Array<Agent['state']> = ['working', 'idle', 'starting'];
-  const parts = order.map((st) => [st, live.filter((a) => a.state === st).length] as const).filter(([, n]) => n > 0);
-  if (parts.length === 1) return live.length === 1 ? `1 live, ${parts[0]![0]}` : `${live.length} live, all ${parts[0]![0]}`;
-  return `${live.length} live: ${parts.map(([st, n]) => `${n} ${st}`).join(', ')}`;
+  const order: Array<Agent["state"]> = ["working", "idle", "starting"];
+  const parts = order
+    .map((st) => [st, live.filter((a) => a.state === st).length] as const)
+    .filter(([, n]) => n > 0);
+  if (parts.length === 1)
+    return live.length === 1
+      ? `1 live, ${parts[0]![0]}`
+      : `${live.length} live, all ${parts[0]![0]}`;
+  return `${live.length} live: ${parts.map(([st, n]) => `${n} ${st}`).join(", ")}`;
 }
 
 /** A model's family, for its badge: opus, sonnet, haiku, fable. */
 export function family(model: string): string {
-  return /fable|mythos/.test(model) ? 'fable' : /haiku/.test(model) ? 'haiku' : /sonnet/.test(model) ? 'sonnet' : /opus/.test(model) ? 'opus' : 'other';
+  return /fable|mythos/.test(model)
+    ? "fable"
+    : /haiku/.test(model)
+      ? "haiku"
+      : /sonnet/.test(model)
+        ? "sonnet"
+        : /opus/.test(model)
+          ? "opus"
+          : "other";
 }
 
-export const ROLE: Record<Agent['role'], string> = { 'program-lead': 'Program lead', 'project-lead': 'Project lead', worker: 'Worker' };
+export const ROLE: Record<Agent["role"], string> = {
+  "program-lead": "Program lead",
+  "project-lead": "Project lead",
+  worker: "Worker",
+};
 
 /** The role an agent works in, as a label: a program's own role by its name, `design-lead` as "Design lead". */
 export function roleLabel(a: Agent): string {
   if (!a.roleName || a.roleName === a.role) return ROLE[a.role];
-  const words = a.roleName.replace(/-/g, ' ');
+  const words = a.roleName.replace(/-/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export const STATE_WORD: Record<Agent['state'], string> = {
-  starting: 'Starting', working: 'Working', idle: 'Idle', stopped: 'Stopped', retired: 'Retired', failed: 'Failed',
+export const STATE_WORD: Record<Agent["state"], string> = {
+  starting: "Starting",
+  working: "Working",
+  idle: "Idle",
+  stopped: "Stopped",
+  retired: "Retired",
+  failed: "Failed",
 };
 
 /**
@@ -72,12 +102,13 @@ export const STATE_WORD: Record<Agent['state'], string> = {
 export function given(v: View, id: string): number {
   let total = 0;
   for (const e of v.events) {
-    if (e.type === 'agent.spawned' && e.data.agent.id === id) total += e.data.agent.budget;
-    if (e.type === 'budget.funded' && e.data.id === id) total += e.data.amount;
+    if (e.type === "agent.spawned" && e.data.agent.id === id)
+      total += e.data.agent.budget;
+    if (e.type === "budget.funded" && e.data.id === id) total += e.data.amount;
   }
   return total;
 }
 
 export function nameOf(s: ProgramState, id: string): string {
-  return id === 'owner' || id === 'daemon' ? id : s.agents[id]?.name ?? id;
+  return id === "owner" || id === "daemon" ? id : (s.agents[id]?.name ?? id);
 }

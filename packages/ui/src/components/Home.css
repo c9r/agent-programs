@@ -4,10 +4,20 @@
    alone, so it lives here. */
 @layer views {
   @container main (inline-size < 1000px) {
-    .home__col { display: contents; }
-    .home__standing { order: 1; }
-    .home__now { order: 2; }
-    .home__landed { order: 3; }
-    .home__decisions { order: 4; }
+    .home__col {
+      display: contents;
+    }
+    .home__standing {
+      order: 1;
+    }
+    .home__now {
+      order: 2;
+    }
+    .home__landed {
+      order: 3;
+    }
+    .home__decisions {
+      order: 4;
+    }
   }
 }

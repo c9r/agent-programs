@@ -1,6 +1,12 @@
-import { emptyState, type Agent, type OwnerAccess, type OwnerActs, type RepoView } from '@ap/shared';
-import type { View } from '../lib/program.ts';
-import type { TranscriptState } from '../lib/doing.ts';
+import {
+  emptyState,
+  type Agent,
+  type OwnerAccess,
+  type OwnerActs,
+  type RepoView,
+} from "@ap/shared";
+import type { View } from "../lib/program.ts";
+import type { TranscriptState } from "../lib/doing.ts";
 
 /**
  * Everything the owner's pages read and do, in one place. Pages, endpoints and
@@ -30,33 +36,63 @@ export interface OwnerProgram {
   act: OwnerActs;
 }
 
-const refused = (): Promise<never> => Promise.reject(new Error('Only the owner can do that.'));
+const refused = (): Promise<never> =>
+  Promise.reject(new Error("Only the owner can do that."));
 
 export function programOf(locals: App.Locals): OwnerProgram {
   const source = locals.program;
-  const owner = locals.access === 'owner';
-  const read = <T>(f: () => Promise<T>, none: T): Promise<T> => (owner ? f() : Promise.resolve(none));
+  const owner = locals.access === "owner";
+  const read = <T>(f: () => Promise<T>, none: T): Promise<T> =>
+    owner ? f() : Promise.resolve(none);
   return {
     access: locals.access,
-    view: () => owner
-      ? { state: source.state, events: source.events(), access: locals.access, now: Date.now() }
-      : { state: emptyState(), events: [], access: locals.access, now: Date.now() },
+    view: () =>
+      owner
+        ? {
+            state: source.state,
+            events: source.events(),
+            access: locals.access,
+            now: Date.now(),
+          }
+        : {
+            state: emptyState(),
+            events: [],
+            access: locals.access,
+            now: Date.now(),
+          },
     repos: () => read(() => source.repos(), []),
     repo: (name) => read(() => source.repo(name), null),
     file: (repo, path) => read(() => source.file(repo, path), null),
-    transcripts: (agents) => read(async () => {
-      const out = new Map<string, TranscriptState>();
-      await Promise.all(agents.map(async (a) => {
-        const local = a.backend !== 'cloud' && a.backend !== 'scripted' && a.sessionId;
-        const entries = local ? await source.transcript(a.name) : null;
-        out.set(a.name, entries ? { status: 'read', entries } : { status: 'absent' });
-      }));
-      return out;
-    }, new Map()),
-    live: (request) => owner ? changes(source, request) : new Response('owner token required', { status: 401 }),
-    act: owner ? source.act : {
-      approve: refused, startLead: refused, say: refused, steer: refused, changeSettings: refused, stopAll: refused,
-    },
+    transcripts: (agents) =>
+      read(async () => {
+        const out = new Map<string, TranscriptState>();
+        await Promise.all(
+          agents.map(async (a) => {
+            const local =
+              a.backend !== "cloud" && a.backend !== "scripted" && a.sessionId;
+            const entries = local ? await source.transcript(a.name) : null;
+            out.set(
+              a.name,
+              entries ? { status: "read", entries } : { status: "absent" },
+            );
+          }),
+        );
+        return out;
+      }, new Map()),
+    live: (request) =>
+      owner
+        ? changes(source, request)
+        : new Response("owner token required", { status: 401 }),
+    act: owner
+      ? source.act
+      : {
+          approve: refused,
+          startLead: refused,
+          say: refused,
+          steer: refused,
+          changeSettings: refused,
+          stopAll: refused,
+        },
   };
 }
 
@@ -65,30 +101,51 @@ export function programOf(locals: App.Locals): OwnerProgram {
  * sequence number, at most about once a second. It carries nothing of the
  * program but that number; the page is what the server renders.
  */
-function changes(source: App.Locals['program'], request: Request): Response {
+function changes(source: App.Locals["program"], request: Request): Response {
   const encoder = new TextEncoder();
   let stop = () => {};
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (text: string) => {
-        try { controller.enqueue(encoder.encode(text)); } catch { stop(); }
+        try {
+          controller.enqueue(encoder.encode(text));
+        } catch {
+          stop();
+        }
       };
       let pending: ReturnType<typeof setTimeout> | null = null;
       const off = source.subscribe(() => {
-        pending ??= setTimeout(() => { pending = null; send(`data: ${source.state.seq}\n\n`); }, 1000);
+        pending ??= setTimeout(() => {
+          pending = null;
+          send(`data: ${source.state.seq}\n\n`);
+        }, 1000);
       });
-      const ping = setInterval(() => send(': ping\n\n'), 15_000);
+      const ping = setInterval(() => send(": ping\n\n"), 15_000);
       stop = () => {
         off();
         clearInterval(ping);
         if (pending) clearTimeout(pending);
         stop = () => {};
       };
-      request.signal.addEventListener('abort', () => { stop(); try { controller.close(); } catch { /* closed */ } });
+      request.signal.addEventListener("abort", () => {
+        stop();
+        try {
+          controller.close();
+        } catch {
+          /* closed */
+        }
+      });
       // Where the program is now, so a page rendered before a gap catches up.
       send(`retry: 2000\ndata: ${source.state.seq}\n\n`);
     },
-    cancel() { stop(); },
+    cancel() {
+      stop();
+    },
   });
-  return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
+  return new Response(body, {
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-store",
+    },
+  });
 }

@@ -1,5 +1,10 @@
-import { branchOf, type Agent, type ProgramEvent, type TranscriptEntry } from '@ap/shared';
-import type { View } from './program.ts';
+import {
+  branchOf,
+  type Agent,
+  type ProgramEvent,
+  type TranscriptEntry,
+} from "@ap/shared";
+import type { View } from "./program.ts";
 
 /**
  * What an agent is doing now, as far as anything here can tell. Two sources
@@ -17,7 +22,7 @@ export interface Doing {
   tool?: string;
   text: string;
   ts: string;
-  source: 'transcript' | 'platform';
+  source: "transcript" | "platform";
   /** A tool call with no result yet: still running. */
   running: boolean;
 }
@@ -25,9 +30,15 @@ export interface Doing {
 type Entry = TranscriptEntry;
 
 /** An agent's transcript as the page has it: read, or not on this machine. */
-export type TranscriptState = { status: 'read'; entries: Entry[] } | { status: 'absent' };
+export type TranscriptState =
+  | { status: "read"; entries: Entry[] }
+  | { status: "absent" };
 
-const firstLine = (s: string) => s.split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+const firstLine = (s: string) =>
+  s
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean) ?? "";
 const sentence = (s: string) => {
   const line = firstLine(s);
   const m = line.match(/^(.{20,}?[.!?])\s/);
@@ -45,29 +56,61 @@ const sentence = (s: string) => {
  */
 function shortPath(s: string): string {
   if (!/^\/[^\s]+$/.test(s)) return s;
-  const parts = s.split('/').filter(Boolean);
-  return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : s;
+  const parts = s.split("/").filter(Boolean);
+  return parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : s;
 }
 
-export function toolCall(name: string, input: string): { tool: string; what: string } {
-  const tool = name.replace(/^mcp__program__/, 'program.').replace(/^mcp__[^_]+__/, '');
+export function toolCall(
+  name: string,
+  input: string,
+): { tool: string; what: string } {
+  const tool = name
+    .replace(/^mcp__program__/, "program.")
+    .replace(/^mcp__[^_]+__/, "");
   let args: Record<string, unknown> = {};
-  try { args = JSON.parse(input) as Record<string, unknown>; } catch { /* a truncated input */ }
-  const pick = (k: string) => (typeof args[k] === 'string' ? (args[k] as string) : null);
-  const what = pick('description') ?? pick('file_path') ?? pick('path') ?? pick('pattern') ?? pick('url')
-    ?? (pick('command') ? firstLine(pick('command')!) : null) ?? pick('to') ?? pick('condition') ?? pick('text');
-  return { tool, what: what ? shortPath(firstLine(what)) : '' };
+  try {
+    args = JSON.parse(input) as Record<string, unknown>;
+  } catch {
+    /* a truncated input */
+  }
+  const pick = (k: string) =>
+    typeof args[k] === "string" ? (args[k] as string) : null;
+  const what =
+    pick("description") ??
+    pick("file_path") ??
+    pick("path") ??
+    pick("pattern") ??
+    pick("url") ??
+    (pick("command") ? firstLine(pick("command")!) : null) ??
+    pick("to") ??
+    pick("condition") ??
+    pick("text");
+  return { tool, what: what ? shortPath(firstLine(what)) : "" };
 }
 
 export function fromTranscript(entries: Entry[]): Doing | null {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!;
-    if (e.kind === 'tool') {
+    if (e.kind === "tool") {
       const running = e.result === null && i === entries.length - 1;
       const call = toolCall(e.name, e.input);
-      return { verb: running ? 'running' : 'ran', tool: call.tool, text: call.what, ts: e.ts, source: 'transcript', running };
+      return {
+        verb: running ? "running" : "ran",
+        tool: call.tool,
+        text: call.what,
+        ts: e.ts,
+        source: "transcript",
+        running,
+      };
     }
-    if (e.kind === 'assistant' && e.text.trim()) return { verb: 'said', text: sentence(e.text), ts: e.ts, source: 'transcript', running: false };
+    if (e.kind === "assistant" && e.text.trim())
+      return {
+        verb: "said",
+        text: sentence(e.text),
+        ts: e.ts,
+        source: "transcript",
+        running: false,
+      };
   }
   return null;
 }
@@ -76,18 +119,57 @@ export function fromTranscript(entries: Entry[]): Doing | null {
 export function fromPlatform(events: ProgramEvent[], a: Agent): Doing | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!;
-    if (e.type === 'message.sent' && e.actor === a.id) return { verb: `told ${e.data.to.join(', ')}`, text: sentence(e.data.text), ts: e.data.sentAt ?? e.ts, source: 'platform', running: false };
-    if (e.type === 'repo.updated' && e.data.pusher === a.name) return { verb: 'pushed', text: `${e.data.repo}:${branchOf(e.data.ref)}${e.data.subject ? ` · ${e.data.subject}` : ''}`, ts: e.ts, source: 'platform', running: false };
-    if (e.type === 'agent.spawned' && e.actor === a.id) return { verb: 'started', text: `${e.data.agent.name}, ${e.data.agent.role === 'worker' ? 'a worker' : 'a project lead'}`, ts: e.ts, source: 'platform', running: false };
-    if (e.type === 'project.created' && e.actor === a.id) return { verb: 'proposed', text: `the project ${e.data.project.name}`, ts: e.ts, source: 'platform', running: false };
-    if (e.type === 'goal.set' && e.actor === a.id) return { verb: 'set a goal', text: sentence(e.data.condition), ts: e.ts, source: 'platform', running: false };
+    if (e.type === "message.sent" && e.actor === a.id)
+      return {
+        verb: `told ${e.data.to.join(", ")}`,
+        text: sentence(e.data.text),
+        ts: e.data.sentAt ?? e.ts,
+        source: "platform",
+        running: false,
+      };
+    if (e.type === "repo.updated" && e.data.pusher === a.name)
+      return {
+        verb: "pushed",
+        text: `${e.data.repo}:${branchOf(e.data.ref)}${e.data.subject ? ` · ${e.data.subject}` : ""}`,
+        ts: e.ts,
+        source: "platform",
+        running: false,
+      };
+    if (e.type === "agent.spawned" && e.actor === a.id)
+      return {
+        verb: "started",
+        text: `${e.data.agent.name}, ${e.data.agent.role === "worker" ? "a worker" : "a project lead"}`,
+        ts: e.ts,
+        source: "platform",
+        running: false,
+      };
+    if (e.type === "project.created" && e.actor === a.id)
+      return {
+        verb: "proposed",
+        text: `the project ${e.data.project.name}`,
+        ts: e.ts,
+        source: "platform",
+        running: false,
+      };
+    if (e.type === "goal.set" && e.actor === a.id)
+      return {
+        verb: "set a goal",
+        text: sentence(e.data.condition),
+        ts: e.ts,
+        source: "platform",
+        running: false,
+      };
   }
   return null;
 }
 
 /** The newer of the transcript's answer and the platform's. */
-export function doingOf(v: View, a: Agent, t: TranscriptState | undefined): Doing | null {
-  const fromT = t?.status === 'read' ? fromTranscript(t.entries) : null;
+export function doingOf(
+  v: View,
+  a: Agent,
+  t: TranscriptState | undefined,
+): Doing | null {
+  const fromT = t?.status === "read" ? fromTranscript(t.entries) : null;
   const fromP = fromPlatform(v.events, a);
   if (!fromT) return fromP;
   if (!fromP) return fromT;

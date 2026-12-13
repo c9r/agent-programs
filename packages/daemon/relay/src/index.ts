@@ -11,7 +11,7 @@
 // Frames are JSON text. A request is `req`, then its body as `data` chunks,
 // then `end`; the answer is `res`, `data` chunks, `end`. Either side may send
 // `abort`. Chunks stay well under a Durable Object's WebSocket message limit.
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject } from "cloudflare:workers";
 
 interface Env {
   RELAY: DurableObjectNamespace<Relay>;
@@ -20,13 +20,19 @@ interface Env {
 }
 
 type Frame =
-  | { t: 'req'; id: string; method: string; path: string; headers: [string, string][] }
-  | { t: 'res'; id: string; status: number; headers: [string, string][] }
-  | { t: 'data'; id: string; b64: string }
-  | { t: 'end'; id: string }
-  | { t: 'abort'; id: string; reason?: string }
-  | { t: 'ping' }
-  | { t: 'pong' };
+  | {
+      t: "req";
+      id: string;
+      method: string;
+      path: string;
+      headers: [string, string][];
+    }
+  | { t: "res"; id: string; status: number; headers: [string, string][] }
+  | { t: "data"; id: string; b64: string }
+  | { t: "end"; id: string }
+  | { t: "abort"; id: string; reason?: string }
+  | { t: "ping" }
+  | { t: "pong" };
 
 const CHUNK = 192 * 1024;
 const CHANNEL = /^[a-z0-9-]{8,64}$/;
@@ -34,8 +40,9 @@ const CHANNEL = /^[a-z0-9-]{8,64}$/;
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    const [, channel] = url.pathname.split('/');
-    if (!channel || !CHANNEL.test(channel)) return new Response('agent-programs relay\n', { status: 404 });
+    const [, channel] = url.pathname.split("/");
+    if (!channel || !CHANNEL.test(channel))
+      return new Response("agent-programs relay\n", { status: 404 });
     return env.RELAY.get(env.RELAY.idFromName(channel)).fetch(req);
   },
 } satisfies ExportedHandler<Env>;
@@ -54,87 +61,120 @@ export class Relay extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const rest = url.pathname.split('/').slice(2).join('/');
-    if (rest === 'connect') return this.accept(req);
+    const rest = url.pathname.split("/").slice(2).join("/");
+    if (rest === "connect") return this.accept(req);
     return this.forward(req, `/${rest}${url.search}`);
   }
 
   private accept(req: Request): Response {
-    if (req.headers.get('upgrade') !== 'websocket') return new Response('expected a WebSocket', { status: 426 });
-    if (!this.env.RELAY_KEY || !same(req.headers.get('authorization') ?? '', `Bearer ${this.env.RELAY_KEY}`)) {
-      return new Response('not the daemon', { status: 401 });
+    if (req.headers.get("upgrade") !== "websocket")
+      return new Response("expected a WebSocket", { status: 426 });
+    if (
+      !this.env.RELAY_KEY ||
+      !same(
+        req.headers.get("authorization") ?? "",
+        `Bearer ${this.env.RELAY_KEY}`,
+      )
+    ) {
+      return new Response("not the daemon", { status: 401 });
     }
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     // A daemon that reconnects replaces the old socket; what was in flight on
     // it is lost.
-    this.drop('the daemon reconnected');
-    this.daemon?.close(1012, 'replaced');
+    this.drop("the daemon reconnected");
+    this.daemon?.close(1012, "replaced");
     this.daemon = server;
-    server.addEventListener('message', (ev) => this.receive(server, ev.data));
+    server.addEventListener("message", (ev) => this.receive(server, ev.data));
     const gone = () => {
       if (this.daemon === server) {
         this.daemon = null;
-        this.drop('the daemon disconnected');
+        this.drop("the daemon disconnected");
       }
     };
     // Answer the daemon's close, or its socket waits on the closing handshake.
-    server.addEventListener('close', (ev) => {
+    server.addEventListener("close", (ev) => {
       gone();
-      try { server.close(ev.code === 1005 ? 1000 : ev.code, 'closing'); } catch { /* already closed */ }
+      try {
+        server.close(ev.code === 1005 ? 1000 : ev.code, "closing");
+      } catch {
+        /* already closed */
+      }
     });
-    server.addEventListener('error', gone);
+    server.addEventListener("error", gone);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   private async forward(req: Request, path: string): Promise<Response> {
     const daemon = this.daemon;
-    if (!daemon) return new Response('the program is not connected\n', { status: 503 });
+    if (!daemon)
+      return new Response("the program is not connected\n", { status: 503 });
     const id = crypto.randomUUID();
-    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const { readable, writable } = new TransformStream<
+      Uint8Array,
+      Uint8Array
+    >();
     const answer = new Promise<Response>((resolve) => {
-      this.pending.set(id, { writer: writable.getWriter(), body: readable, answer: resolve, answered: false });
+      this.pending.set(id, {
+        writer: writable.getWriter(),
+        body: readable,
+        answer: resolve,
+        answered: false,
+      });
     });
     const send = (f: Frame) => daemon.send(JSON.stringify(f));
-    send({ t: 'req', id, method: req.method, path, headers: [...req.headers].filter(([k]) => !k.startsWith('cf-')) });
+    send({
+      t: "req",
+      id,
+      method: req.method,
+      path,
+      headers: [...req.headers].filter(([k]) => !k.startsWith("cf-")),
+    });
     // A caller that gives up cancels its request at the daemon, as a closed
     // connection would.
-    req.signal?.addEventListener('abort', () => {
-      if (this.pending.delete(id)) send({ t: 'abort', id, reason: 'the caller went away' });
+    req.signal?.addEventListener("abort", () => {
+      if (this.pending.delete(id))
+        send({ t: "abort", id, reason: "the caller went away" });
     });
     void (async () => {
       try {
         if (req.body) {
-          for await (const chunk of chunks(req.body)) send({ t: 'data', id, b64: toB64(chunk) });
+          for await (const chunk of chunks(req.body))
+            send({ t: "data", id, b64: toB64(chunk) });
         }
-        send({ t: 'end', id });
+        send({ t: "end", id });
       } catch (err) {
-        send({ t: 'abort', id, reason: String(err) });
+        send({ t: "abort", id, reason: String(err) });
       }
     })();
     return answer;
   }
 
   private receive(ws: WebSocket, raw: string | ArrayBuffer): void {
-    if (typeof raw !== 'string') return;
+    if (typeof raw !== "string") return;
     const f = JSON.parse(raw) as Frame;
-    if (f.t === 'ping') return ws.send(JSON.stringify({ t: 'pong' }));
-    if (f.t === 'pong' || f.t === 'req') return;
+    if (f.t === "ping") return ws.send(JSON.stringify({ t: "pong" }));
+    if (f.t === "pong" || f.t === "req") return;
     const p = this.pending.get(f.id);
     if (!p) return;
-    if (f.t === 'res') {
+    if (f.t === "res") {
       p.answered = true;
       // The daemon's answer passes through; its body follows as data frames.
       const empty = f.status === 204 || f.status === 304;
-      p.answer(new Response(empty ? null : p.body, { status: f.status, headers: f.headers }));
-    } else if (f.t === 'data') {
+      p.answer(
+        new Response(empty ? null : p.body, {
+          status: f.status,
+          headers: f.headers,
+        }),
+      );
+    } else if (f.t === "data") {
       void p.writer.write(fromB64(f.b64));
-    } else if (f.t === 'end') {
+    } else if (f.t === "end") {
       this.pending.delete(f.id);
       void p.writer.close();
-    } else if (f.t === 'abort') {
+    } else if (f.t === "abort") {
       this.pending.delete(f.id);
-      this.fail(p, f.reason ?? 'the daemon aborted the request');
+      this.fail(p, f.reason ?? "the daemon aborted the request");
     }
   }
 
@@ -153,15 +193,19 @@ export class Relay extends DurableObject<Env> {
 }
 
 /** Re-chunks a body into pieces no larger than CHUNK. */
-async function* chunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+async function* chunks(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<Uint8Array> {
   for await (const piece of body) {
-    for (let i = 0; i < piece.byteLength; i += CHUNK) yield piece.subarray(i, i + CHUNK);
+    for (let i = 0; i < piece.byteLength; i += CHUNK)
+      yield piece.subarray(i, i + CHUNK);
   }
 }
 
 function toB64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
 

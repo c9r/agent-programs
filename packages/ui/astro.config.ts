@@ -1,6 +1,6 @@
-import { defineConfig, passthroughImageService } from 'astro/config';
-import preact from '@astrojs/preact';
-import daemon from './adapter/index.ts';
+import { defineConfig, passthroughImageService } from "astro/config";
+import preact from "@astrojs/preact";
+import daemon from "./adapter/index.ts";
 
 // The owner's UI, rendered on the server: the daemon imports the built entry
 // and renders each page from the program state it holds. The server bundle is
@@ -13,18 +13,25 @@ const daemonUrl = process.env.AP_API;
 const token = process.env.AP_TOKEN;
 // Only the build bundles every dependency; the dev server loads them from
 // node_modules as usual.
-const building = process.argv.includes('build');
+const building = process.argv.includes("build");
 
 export default defineConfig({
   devToolbar: { enabled: false },
   integrations: [preact()],
-  output: 'server',
+  output: "server",
   adapter: daemon(),
   image: { service: passthroughImageService() },
   vite: {
     ssr: building ? { noExternal: true } : {},
-    server: daemonUrl ? {
-      proxy: { '/api': { target: daemonUrl, headers: token ? { authorization: `Bearer ${token}` } : {} } },
-    } : {},
+    server: daemonUrl
+      ? {
+          proxy: {
+            "/api": {
+              target: daemonUrl,
+              headers: token ? { authorization: `Bearer ${token}` } : {},
+            },
+          },
+        }
+      : {},
   },
 });

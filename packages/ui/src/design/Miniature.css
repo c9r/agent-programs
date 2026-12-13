@@ -3,33 +3,91 @@
    under a fixed color-scheme, so it shows exactly what the choice gives. */
 @layer components {
   .mini {
-    display: flex; block-size: var(--size-preview-tall); inline-size: 100%;
-    background: var(--color-bg); overflow: clip;
+    display: flex;
+    block-size: var(--size-preview-tall);
+    inline-size: 100%;
+    background: var(--color-bg);
+    overflow: clip;
   }
-  .mini--light { color-scheme: light; }
-  .mini--dark { color-scheme: dark; }
+  .mini--light {
+    color-scheme: light;
+  }
+  .mini--dark {
+    color-scheme: dark;
+  }
   .mini__side {
-    display: flex; flex-direction: column; gap: var(--space-1);
-    inline-size: var(--mini-side); padding: var(--space-2) var(--space-1-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    inline-size: var(--mini-side);
+    padding: var(--space-2) var(--space-1-5);
     background: var(--color-bg-chrome);
   }
-  .mini__brand { block-size: var(--space-1-5); inline-size: var(--mini-brand); margin-block-end: var(--space-1); border-radius: var(--radius-xs); background: var(--color-text); }
-  .mini__nav { block-size: var(--space-2); border-radius: var(--radius-xs); background: var(--color-border-strong); }
-  .mini__nav--on { background: var(--color-text-tertiary); }
+  .mini__brand {
+    block-size: var(--space-1-5);
+    inline-size: var(--mini-brand);
+    margin-block-end: var(--space-1);
+    border-radius: var(--radius-xs);
+    background: var(--color-text);
+  }
+  .mini__nav {
+    block-size: var(--space-2);
+    border-radius: var(--radius-xs);
+    background: var(--color-border-strong);
+  }
+  .mini__nav--on {
+    background: var(--color-text-tertiary);
+  }
   .mini__main {
-    flex: 1; display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-2-5);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    padding: var(--space-2) var(--space-2-5);
     background: var(--color-bg);
   }
-  .mini__title { block-size: var(--space-2); inline-size: var(--mini-title); border-radius: var(--radius-xs); background: var(--color-text); }
+  .mini__title {
+    block-size: var(--space-2);
+    inline-size: var(--mini-title);
+    border-radius: var(--radius-xs);
+    background: var(--color-text);
+  }
   .mini__card {
-    flex: 1; display: flex; flex-direction: column; gap: var(--space-1); padding-block: var(--space-1);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-block: var(--space-1);
     border-block-start: var(--border-width) solid var(--color-border-strong);
   }
-  .mini__line { block-size: var(--space-1); border-radius: var(--radius-xs); background: var(--color-text-tertiary); }
-  .mini__line--short { inline-size: var(--mini-short); }
-  .mini__dot { margin-block-start: auto; inline-size: var(--space-2); block-size: var(--space-2); border-radius: var(--radius-full); background: var(--color-accent); }
+  .mini__line {
+    block-size: var(--space-1);
+    border-radius: var(--radius-xs);
+    background: var(--color-text-tertiary);
+  }
+  .mini__line--short {
+    inline-size: var(--mini-short);
+  }
+  .mini__dot {
+    margin-block-start: auto;
+    inline-size: var(--space-2);
+    block-size: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+  }
   /* System: the light miniature, with the dark one over it, cut on a diagonal. */
-  .mini-split { display: grid; }
-  .mini-split > .mini { grid-area: 1 / 1; }
-  .mini-split > .mini--dark { clip-path: polygon(var(--mini-cut-top) 0, 100% 0, 100% 100%, var(--mini-cut-bottom) 100%); }
+  .mini-split {
+    display: grid;
+  }
+  .mini-split > .mini {
+    grid-area: 1 / 1;
+  }
+  .mini-split > .mini--dark {
+    clip-path: polygon(
+      var(--mini-cut-top) 0,
+      100% 0,
+      100% 100%,
+      var(--mini-cut-bottom) 100%
+    );
+  }
 }

@@ -1,5 +1,5 @@
-import type { ComponentChildren } from 'preact';
-import { cx } from './cx.ts';
+import type { ComponentChildren } from "preact";
+import { cx } from "./cx.ts";
 
 /**
  * The bar at the top of every view: what the view is, at the size of the
@@ -9,10 +9,16 @@ import { cx } from './cx.ts';
  * so the title starts where the content does. `fill` lets the controls take
  * the rest of the bar (a search and its filters).
  */
-export function ViewBar({ title, context, width = 'page', fill, children }: {
+export function ViewBar({
+  title,
+  context,
+  width = "page",
+  fill,
+  children,
+}: {
   title: ComponentChildren;
   context?: ComponentChildren;
-  width?: 'page' | 'wide' | 'chat';
+  width?: "page" | "wide" | "chat";
   fill?: boolean;
   children?: ComponentChildren;
 }) {
@@ -23,7 +29,11 @@ export function ViewBar({ title, context, width = 'page', fill, children }: {
           <h1 class="viewbar__title">{title}</h1>
           {context && <span class="viewbar__context">{context}</span>}
         </div>
-        {children && <div class={cx('viewbar__end', fill && 'viewbar__end--fill')}>{children}</div>}
+        {children && (
+          <div class={cx("viewbar__end", fill && "viewbar__end--fill")}>
+            {children}
+          </div>
+        )}
       </div>
     </header>
   );

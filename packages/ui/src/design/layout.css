@@ -18,70 +18,151 @@
     margin-inline: auto;
     padding: var(--space-6) var(--space-10) var(--space-16);
   }
-  .page--wide { max-inline-size: var(--size-page-wide); }
+  .page--wide {
+    max-inline-size: var(--size-page-wide);
+  }
   @container main (inline-size < 760px) {
-    .page { padding-inline: var(--space-6); }
+    .page {
+      padding-inline: var(--space-6);
+    }
   }
   @container main (inline-size < 480px) {
-    .page { padding-inline: var(--space-4); }
+    .page {
+      padding-inline: var(--space-4);
+    }
   }
 
   /* ---- Section: a part of a page, under a head ----
      The head names it, says what it shows, and holds its controls, over a
      strong hairline that the section's rows continue from. */
   .section-head {
-    display: flex; align-items: baseline; gap: var(--space-2-5);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2-5);
     padding-block-end: var(--space-2-5);
     margin-block-end: var(--space-1);
     border-block-end: var(--border-width) solid var(--color-border-strong);
   }
-  .section-head__aside { font-size: var(--text-sm); color: var(--color-text-tertiary); }
-  .section-head__end { margin-inline-start: auto; display: flex; align-items: baseline; gap: var(--space-3); }
+  .section-head__aside {
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+  }
+  .section-head__end {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
   /* On a phone its aside and controls may take a line of their own. */
   @container (inline-size < 600px) {
-    .section-head { flex-wrap: wrap; row-gap: var(--space-1-5); }
+    .section-head {
+      flex-wrap: wrap;
+      row-gap: var(--space-1-5);
+    }
   }
 
   /* ---- Stack: things one under another, a gap apart ---- */
-  .stack { display: flex; flex-direction: column; min-inline-size: 0; }
-  .stack--start { align-items: flex-start; }
-  .stack--end { align-items: flex-end; }
-  .stack--center { align-items: center; }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+  .stack--start {
+    align-items: flex-start;
+  }
+  .stack--end {
+    align-items: flex-end;
+  }
+  .stack--center {
+    align-items: center;
+  }
 
   /* ---- Cluster: things side by side, a gap apart ----
      Aligned by their baselines unless told otherwise, so text of different
      sizes and the marks beside it line up as type does. */
-  .cluster { display: flex; align-items: baseline; min-inline-size: 0; }
-  .cluster--inline { display: inline-flex; }
-  .cluster--center { align-items: center; }
-  .cluster--start { align-items: flex-start; }
-  .cluster--end { align-items: flex-end; }
-  .cluster--between { justify-content: space-between; }
-  .cluster--justify-end { justify-content: flex-end; }
-  .cluster--wrap { flex-wrap: wrap; }
+  .cluster {
+    display: flex;
+    align-items: baseline;
+    min-inline-size: 0;
+  }
+  .cluster--inline {
+    display: inline-flex;
+  }
+  .cluster--center {
+    align-items: center;
+  }
+  .cluster--start {
+    align-items: flex-start;
+  }
+  .cluster--end {
+    align-items: flex-end;
+  }
+  .cluster--between {
+    justify-content: space-between;
+  }
+  .cluster--justify-end {
+    justify-content: flex-end;
+  }
+  .cluster--wrap {
+    flex-wrap: wrap;
+  }
 
   /* Gaps, from the space scale. A row gap, where it differs, follows. */
-  .gap-0-5 { gap: var(--space-0-5); }
-  .gap-1 { gap: var(--space-1); }
-  .gap-1-5 { gap: var(--space-1-5); }
-  .gap-2 { gap: var(--space-2); }
-  .gap-2-5 { gap: var(--space-2-5); }
-  .gap-3 { gap: var(--space-3); }
-  .gap-4 { gap: var(--space-4); }
-  .gap-5 { gap: var(--space-5); }
-  .gap-6 { gap: var(--space-6); }
-  .gap-8 { gap: var(--space-8); }
-  .gap-10 { gap: var(--space-10); }
-  .row-gap-0 { row-gap: 0; }
-  .row-gap-1 { row-gap: var(--space-1); }
-  .row-gap-2 { row-gap: var(--space-2); }
+  .gap-0-5 {
+    gap: var(--space-0-5);
+  }
+  .gap-1 {
+    gap: var(--space-1);
+  }
+  .gap-1-5 {
+    gap: var(--space-1-5);
+  }
+  .gap-2 {
+    gap: var(--space-2);
+  }
+  .gap-2-5 {
+    gap: var(--space-2-5);
+  }
+  .gap-3 {
+    gap: var(--space-3);
+  }
+  .gap-4 {
+    gap: var(--space-4);
+  }
+  .gap-5 {
+    gap: var(--space-5);
+  }
+  .gap-6 {
+    gap: var(--space-6);
+  }
+  .gap-8 {
+    gap: var(--space-8);
+  }
+  .gap-10 {
+    gap: var(--space-10);
+  }
+  .row-gap-0 {
+    row-gap: 0;
+  }
+  .row-gap-1 {
+    row-gap: var(--space-1);
+  }
+  .row-gap-2 {
+    row-gap: var(--space-2);
+  }
 
   /* ---- Measure: a column held to a readable or a form's width ---- */
-  .measure { max-inline-size: var(--size-measure); }
-  .measure--form { max-inline-size: var(--size-settings-body); }
+  .measure {
+    max-inline-size: var(--size-measure);
+  }
+  .measure--form {
+    max-inline-size: var(--size-settings-body);
+  }
 
   /* ---- Hang: a line set under a row's name, past the row's mark ---- */
-  .hang { padding-inline-start: calc(var(--size-dot) + var(--space-2-5)); }
+  .hang {
+    padding-inline-start: calc(var(--size-dot) + var(--space-2-5));
+  }
 
   /* ---- Columns: two columns side by side, one under the other when the
      page is too narrow for both ----
@@ -91,42 +172,109 @@
              it keeps them side by side longest, so choosing a row always
              shows its detail, and stacks only on a narrow page
      nav     a column of places and the body they open (Settings) */
-  .columns { display: grid; align-items: start; min-inline-size: 0; }
-  .columns > * { min-inline-size: 0; }
-  .columns--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-10); }
-  .columns--main { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-10); }
-  .columns--detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-8); }
-  .columns--nav { grid-template-columns: var(--size-settings-nav) minmax(0, 1fr); gap: var(--space-8); }
+  .columns {
+    display: grid;
+    align-items: start;
+    min-inline-size: 0;
+  }
+  .columns > * {
+    min-inline-size: 0;
+  }
+  .columns--even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+  .columns--main {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+  .columns--detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--space-8);
+  }
+  .columns--nav {
+    grid-template-columns: var(--size-settings-nav) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
   @container main (inline-size < 1000px) {
-    .columns--even, .columns--main { grid-template-columns: minmax(0, 1fr); }
-    .columns--detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); }
+    .columns--even,
+    .columns--main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .columns--detail {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-5);
+    }
   }
   @container main (inline-size < 760px) {
-    .columns--detail { grid-template-columns: minmax(0, 1fr); }
-    .columns--nav { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .columns--detail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .columns--nav {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
   }
 
   /* ---- Actions: a form's acts at its end, its status at the start ---- */
-  .actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-block: var(--space-2); }
-  .actions__status { margin-inline-end: auto; }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+  .actions__status {
+    margin-inline-end: auto;
+  }
 
   /* ---- Split: content and its act at the end, the act under the content
      on a phone ---- */
-  .split { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
-  .split__main { flex: 1; min-inline-size: 0; max-inline-size: var(--size-measure); }
-  .split__end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+  .split {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+  .split__main {
+    flex: 1;
+    min-inline-size: 0;
+    max-inline-size: var(--size-measure);
+  }
+  .split__end {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
   @container (inline-size < 600px) {
-    .split { flex-direction: column; align-items: stretch; gap: var(--space-4); }
-    .split__end { align-items: stretch; }
+    .split {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-4);
+    }
+    .split__end {
+      align-items: stretch;
+    }
   }
 }
 
 @layer utilities {
   /* A child of a cluster that takes the room left, or keeps to its own width. */
-  .u-grow { flex: 1; min-inline-size: 0; }
-  .u-none { flex: none; }
+  .u-grow {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .u-none {
+    flex: none;
+  }
   .u-sr-only {
-    position: absolute; inline-size: var(--border-width); block-size: var(--border-width); overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap;
+    position: absolute;
+    inline-size: var(--border-width);
+    block-size: var(--border-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

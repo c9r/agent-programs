@@ -1,8 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { query, type McpServerStatus, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { ownerEnv } from './workspace.ts';
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  query,
+  type McpServerStatus,
+  type SDKUserMessage,
+} from "@anthropic-ai/claude-agent-sdk";
+import { ownerEnv } from "./workspace.ts";
 
 /**
  * How a session reaches one of the owner's claude.ai connectors: through
@@ -10,7 +14,7 @@ import { ownerEnv } from './workspace.ts';
  * connector and carries no credential (E34).
  */
 export interface ConnectorConfig {
-  type: 'claudeai-proxy';
+  type: "claudeai-proxy";
   url: string;
   id: string;
 }
@@ -22,7 +26,7 @@ export function connectorServer(name: string): string {
 
 /** The permission rule that allows every tool of a connector's server. */
 export function connectorRule(name: string): string {
-  return `mcp__${connectorServer(name).replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  return `mcp__${connectorServer(name).replace(/[^A-Za-z0-9_-]/g, "_")}`;
 }
 
 /**
@@ -52,7 +56,11 @@ export interface PickedConnectors {
  * its URL whatever the owner named it, or by `owner`, the name this program's
  * own is given.
  */
-export function pickConnectors(servers: McpServerStatus[], names: string[], owner?: string): PickedConnectors {
+export function pickConnectors(
+  servers: McpServerStatus[],
+  names: string[],
+  owner?: string,
+): PickedConnectors {
   const found: Record<string, ConnectorConfig> = {};
   const refused: string[] = [];
   for (const name of names) {
@@ -61,11 +69,15 @@ export function pickConnectors(servers: McpServerStatus[], names: string[], owne
       continue;
     }
     const c = servers.find((x) => x.name === connectorServer(name))?.config;
-    if (c?.type !== 'claudeai-proxy') continue;
+    if (c?.type !== "claudeai-proxy") continue;
     if (isOwnerConnector(c.url)) refused.push(name);
-    else found[name] = { type: 'claudeai-proxy', url: c.url, id: c.id };
+    else found[name] = { type: "claudeai-proxy", url: c.url, id: c.id };
   }
-  return { found, missing: names.filter((n) => !found[n] && !refused.includes(n)), refused };
+  return {
+    found,
+    missing: names.filter((n) => !found[n] && !refused.includes(n)),
+    refused,
+  };
 }
 
 /**
@@ -77,9 +89,14 @@ export function pickConnectors(servers: McpServerStatus[], names: string[], owne
  * It is sent no message, so it makes no model request, and it is closed as
  * soon as the list arrives.
  */
-export async function findConnectors(claude: string, names: string[], owner?: string, timeoutMs = 30_000): Promise<PickedConnectors> {
+export async function findConnectors(
+  claude: string,
+  names: string[],
+  owner?: string,
+  timeoutMs = 30_000,
+): Promise<PickedConnectors> {
   if (!names.length) return { found: {}, missing: [], refused: [] };
-  const cwd = mkdtempSync(join(tmpdir(), 'ap-connectors-'));
+  const cwd = mkdtempSync(join(tmpdir(), "ap-connectors-"));
   let release!: () => void;
   const closed = new Promise<void>((r) => (release = r));
   async function* input(): AsyncGenerator<SDKUserMessage> {
@@ -92,7 +109,7 @@ export async function findConnectors(claude: string, names: string[], owner?: st
       cwd,
       env: { ...ownerEnv(), CLAUDE_CODE_TMPDIR: cwd },
       settingSources: [],
-      permissionMode: 'dontAsk',
+      permissionMode: "dontAsk",
       // Nothing but the account's connectors: no plugins, no tools.
       tools: [],
     },
@@ -103,14 +120,14 @@ export async function findConnectors(claude: string, names: string[], owner?: st
     while (Date.now() < end) {
       servers = await q.mcpServerStatus();
       // The account's list arrives whole.
-      if (servers.some((s) => s.config?.type === 'claudeai-proxy')) break;
+      if (servers.some((s) => s.config?.type === "claudeai-proxy")) break;
       await new Promise((r) => setTimeout(r, 500));
     }
     return pickConnectors(servers, names, owner);
   } catch (err) {
     // Not signed in to claude.ai, or Claude Code failed to start: no
     // connectors, which the caller reports.
-    console.error('looking up claude.ai connectors failed', err);
+    console.error("looking up claude.ai connectors failed", err);
     return { found: {}, missing: names, refused: [] };
   } finally {
     release();

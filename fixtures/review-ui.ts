@@ -16,48 +16,74 @@
 // stops. A browser signs in with the token as `Authorization: Bearer <token>`,
 // or with the login link it prints. Nothing here should send to an agent: the
 // scripts read no messages, but the copy's log records whatever is sent.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync, backup } from 'node:sqlite';
-import { parseArgs } from 'node:util';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync, backup } from "node:sqlite";
+import { parseArgs } from "node:util";
 
-const { values } = parseArgs({ options: {
-  from: { type: 'string' },
-  port: { type: 'string', default: '0' },
-} });
-if (!values.from) throw new Error('usage: review-ui.ts --from <program root> [--port N]');
+const { values } = parseArgs({
+  options: {
+    from: { type: "string" },
+    port: { type: "string", default: "0" },
+  },
+});
+if (!values.from)
+  throw new Error("usage: review-ui.ts --from <program root> [--port N]");
 const from = realpathSync(values.from);
-if (!existsSync(join(from, 'daemon.db'))) throw new Error(`${from} holds no daemon.db`);
+if (!existsSync(join(from, "daemon.db")))
+  throw new Error(`${from} holds no daemon.db`);
 
-const into = realpathSync(mkdtempSync(join(tmpdir(), 'ap-review-')));
+const into = realpathSync(mkdtempSync(join(tmpdir(), "ap-review-")));
 const stop = () => rmSync(into, { recursive: true, force: true });
-const mangle = (path: string) => path.replace(/[^A-Za-z0-9]/g, '-');
+const mangle = (path: string) => path.replace(/[^A-Za-z0-9]/g, "-");
 
 // The record, read-only: a backup taken through a read-only connection is a
 // consistent snapshot even while the original's daemon writes.
-const source = new DatabaseSync(join(from, 'daemon.db'), { readOnly: true });
-await backup(source, join(into, 'daemon.db'));
+const source = new DatabaseSync(join(from, "daemon.db"), { readOnly: true });
+await backup(source, join(into, "daemon.db"));
 source.close();
-if (existsSync(join(from, 'repos'))) cpSync(join(from, 'repos'), join(into, 'repos'), { recursive: true });
+if (existsSync(join(from, "repos")))
+  cpSync(join(from, "repos"), join(into, "repos"), { recursive: true });
 
 // The daemon finds an agent's transcript under ~/.claude/projects, by the
 // path of the agent's folder. The copy's folders have other paths, so it gets
 // a home of its own whose projects link to the original transcripts, under
 // each session's id and under the id the agent's idle script will have.
-const { Store, startDaemon } = await import('../packages/daemon/src/index.ts');
-const realProjects = join(homedir(), '.claude', 'projects');
-const home = join(into, 'home');
-const store = new Store(join(into, 'daemon.db'));
+const { Store, startDaemon } = await import("../packages/daemon/src/index.ts");
+const realProjects = join(homedir(), ".claude", "projects");
+const home = join(into, "home");
+const store = new Store(join(into, "daemon.db"));
 for (const a of Object.values(store.state.agents)) {
   if (!a.sessionId) continue;
-  const prefix = mangle(join(from, 'agents', a.name, 'program'));
-  const dir = existsSync(realProjects) ? readdirSync(realProjects).filter((d) => d.startsWith(prefix)).sort((x, y) => x.length - y.length) : [];
-  const file = dir.map((d) => join(realProjects, d, `${a.sessionId}.jsonl`)).find((f) => existsSync(f));
+  const prefix = mangle(join(from, "agents", a.name, "program"));
+  const dir = existsSync(realProjects)
+    ? readdirSync(realProjects)
+        .filter((d) => d.startsWith(prefix))
+        .sort((x, y) => x.length - y.length)
+    : [];
+  const file = dir
+    .map((d) => join(realProjects, d, `${a.sessionId}.jsonl`))
+    .find((f) => existsSync(f));
   if (!file) continue;
-  const linked = join(home, '.claude', 'projects', mangle(join(into, 'agents', a.name, 'program')));
+  const linked = join(
+    home,
+    ".claude",
+    "projects",
+    mangle(join(into, "agents", a.name, "program")),
+  );
   mkdirSync(linked, { recursive: true });
-  for (const id of new Set([a.sessionId, `scripted-${a.id}`])) symlinkSync(file, join(linked, `${id}.jsonl`));
+  for (const id of new Set([a.sessionId, `scripted-${a.id}`]))
+    symlinkSync(file, join(linked, `${id}.jsonl`));
 }
 store.close();
 process.env.HOME = home;
@@ -68,7 +94,7 @@ const d = await startDaemon({
   root: into,
   ownerPort: Number(values.port),
   scripts: () => async () => {},
-  claude: '/usr/bin/false',
+  claude: "/usr/bin/false",
   relay: null,
   remoteControl: false,
   reach: { browser: false, web: false },
@@ -78,8 +104,11 @@ console.log(`owner UI: ${d.ownerUrl}`);
 console.log(`login: ${d.loginUrl()}`);
 console.log(`token: ${d.ownerToken}`);
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    void d.close().finally(() => { stop(); process.exit(0); });
+    void d.close().finally(() => {
+      stop();
+      process.exit(0);
+    });
   });
 }

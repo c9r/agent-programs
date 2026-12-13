@@ -4,16 +4,23 @@
    scroll sideways in it rather than wrap, the mark still on the line. */
 @layer components {
   .tabs {
-    display: flex; gap: var(--space-5);
+    display: flex;
+    gap: var(--space-5);
     box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--color-border);
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
   }
   .tab {
     position: relative;
-    display: inline-flex; align-items: center; gap: var(--space-1-5);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
     block-size: var(--size-tab);
     flex: none;
-    padding: 0; border: 0; background: none;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--color-text-tertiary);
     font-size: var(--text-md);
     font-weight: var(--weight-medium);
@@ -21,23 +28,47 @@
     text-decoration: none;
     transition: color var(--duration-fast) var(--ease-standard);
   }
-  .tab:is(:hover, [data-demo="hover"]) { color: var(--color-text); }
+  .tab:is(:hover, [data-demo="hover"]) {
+    color: var(--color-text);
+  }
   .tab::after {
-    content: ""; position: absolute; inset-inline: 0; inset-block-end: 0;
-    block-size: var(--border-width-strong); background: transparent;
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: var(--border-width-strong);
+    background: transparent;
     transition: background-color var(--duration-fast) var(--ease-standard);
   }
-  .tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--color-text); }
-  .tab[aria-selected="true"]::after, .tab[aria-current="page"]::after { background: var(--color-text); }
-  .tab:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
-  .tab .t-num { color: var(--color-text-tertiary); font-weight: var(--weight-normal); }
+  .tab[aria-selected="true"],
+  .tab[aria-current="page"] {
+    color: var(--color-text);
+  }
+  .tab[aria-selected="true"]::after,
+  .tab[aria-current="page"]::after {
+    background: var(--color-text);
+  }
+  .tab:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+  .tab .t-num {
+    color: var(--color-text-tertiary);
+    font-weight: var(--weight-normal);
+  }
   /* In a view bar the tabs fill its height, and the current one's mark sits
      on the bar's lower edge, as the places of the thing the view shows. */
   .tabs--bar {
-    align-self: stretch; block-size: var(--size-viewbar);
+    align-self: stretch;
+    block-size: var(--size-viewbar);
     margin-block: calc(-1 * var(--space-2-5));
-    gap: var(--space-4); box-shadow: none; overflow: visible;
+    gap: var(--space-4);
+    box-shadow: none;
+    overflow: visible;
   }
-  .tabs--bar .tab::after { inset-block-end: calc(-1 * var(--border-width)); }
-  .tabs--bar .tab { block-size: auto; }
+  .tabs--bar .tab::after {
+    inset-block-end: calc(-1 * var(--border-width));
+  }
+  .tabs--bar .tab {
+    block-size: auto;
+  }
 }

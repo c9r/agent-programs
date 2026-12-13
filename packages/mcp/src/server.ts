@@ -1,22 +1,36 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { z } from 'zod';
-import type { AgentId } from '@ap/shared';
-import { Refusal, type Platform } from './platform.ts';
-import { STATUS_VIEW_HTML, STATUS_VIEW_URI, VIEW_MIME, statusView } from './views.ts';
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import type { AgentId } from "@ap/shared";
+import { Refusal, type Platform } from "./platform.ts";
+import {
+  STATUS_VIEW_HTML,
+  STATUS_VIEW_URI,
+  VIEW_MIME,
+  statusView,
+} from "./views.ts";
 
 /** The tools only the program-mod calls. The mod hides them from Claude. */
-export const MOD_TOOLS = ['inbox', 'ack', 'guide', 'meter'] as const;
+export const MOD_TOOLS = ["inbox", "ack", "guide", "meter"] as const;
 
 function text(value: unknown): CallToolResult {
-  return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] };
+  return {
+    content: [
+      {
+        type: "text",
+        text:
+          typeof value === "string" ? value : JSON.stringify(value, null, 2),
+      },
+    ],
+  };
 }
 
 async function run(fn: () => unknown): Promise<CallToolResult> {
   try {
     return text(await fn());
   } catch (err) {
-    if (err instanceof Refusal) return { isError: true, content: [{ type: 'text', text: err.message }] };
+    if (err instanceof Refusal)
+      return { isError: true, content: [{ type: "text", text: err.message }] };
     throw err;
   }
 }
@@ -40,11 +54,21 @@ const usageSchema = z.object({
  */
 export function replacedSession(platform: Platform): Platform {
   const refuse = (): never => {
-    throw new Refusal('This session was replaced by a newer session of yours, and no longer acts for you.');
+    throw new Refusal(
+      "This session was replaced by a newer session of yours, and no longer acts for you.",
+    );
   };
   return {
     whoami: (caller) => platform.whoami(caller),
-    spawn: refuse, goal: refuse, status: refuse, stop: refuse, fund: refuse, resume: refuse, retire: refuse, send: refuse, project: refuse,
+    spawn: refuse,
+    goal: refuse,
+    status: refuse,
+    stop: refuse,
+    fund: refuse,
+    resume: refuse,
+    retire: refuse,
+    send: refuse,
+    project: refuse,
     inbox: () => ({ items: [], exhausted: true, goal: null }),
     ack: () => {},
     guide: (caller) => platform.guide(caller),
@@ -59,141 +83,300 @@ export interface ServerOptions {
 }
 
 /** Builds the `program` MCP server for one authenticated agent. */
-export function programServer(platform: Platform, caller: AgentId, opts: ServerOptions = {}): McpServer {
-  const s = new McpServer({ name: 'program', version: '0.1.0' });
+export function programServer(
+  platform: Platform,
+  caller: AgentId,
+  opts: ServerOptions = {},
+): McpServer {
+  const s = new McpServer({ name: "program", version: "0.1.0" });
 
-  s.registerTool('whoami', {
-    description: 'Your place in the program: your name, role, project, supervisor, goal, budget, and your direct reports with their states.',
-    inputSchema: {},
-  }, () => run(() => platform.whoami(caller)));
-
-  s.registerTool('spawn', {
-    description:
-      'Start a direct report: a new agent in its own Claude Code session, working toward `goal` until it holds. ' +
-      'It works in `role`, whose guidance its session loads from `roles/<role>.md` on main of the program repository, at its start and after each compaction. ' +
-      'Its brief is its first message, so say who it reports to (you), what to do, and how to report back. ' +
-      'For the program lead, naming an approved `project` starts that project\'s lead, funded from the project. ' +
-      'Anyone else gives the report `budget` (notional USD) from their own headroom. ' +
-      'The platform refuses a spawn past the program\'s depth, concurrency or budget limits, or in a role with no file on main, and says which.',
-    inputSchema: {
-      name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).describe('Unique in the program, lowercase with dashes. Others message it by this name.'),
-      brief: z.string().describe('Its first message.'),
-      goal: z.string().describe('The condition it works toward until it holds; make it checkable.'),
-      role: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe('The role it works in, a file `roles/<role>.md` on main of the program repository, such as `designer` for `roles/designer.md`. Defaults to `project-lead` for a project\'s lead and `worker` for anyone else.'),
-      project: z.string().optional().describe('Program lead only: the approved project whose lead this is.'),
-      model: z.string().optional().describe('Model alias, such as opus, sonnet or haiku. Defaults to your own model.'),
-      budget: z.number().positive().optional().describe('Notional USD from your headroom. Required except for a project lead.'),
-      backend: z.enum(['local', 'cloud']).optional().describe('Where its session runs: `local` (the default), on the owner\'s machine, or `cloud`, in a Claude Code cloud session. The program caps each.'),
+  s.registerTool(
+    "whoami",
+    {
+      description:
+        "Your place in the program: your name, role, project, supervisor, goal, budget, and your direct reports with their states.",
+      inputSchema: {},
     },
-  }, (a) => run(() => platform.spawn(caller, a)));
+    () => run(() => platform.whoami(caller)),
+  );
 
-  s.registerTool('goal', {
-    description:
-      'Set a new goal for a direct report, or for yourself if you leave out `name`. The agent works toward it until it holds. ' +
-      'This is how a lead steers: change the goal, and the report\'s session takes it up.',
-    inputSchema: { name: z.string().optional(), condition: z.string() },
-  }, (a) => run(() => platform.goal(caller, a.name, a.condition)));
+  s.registerTool(
+    "spawn",
+    {
+      description:
+        "Start a direct report: a new agent in its own Claude Code session, working toward `goal` until it holds. " +
+        "It works in `role`, whose guidance its session loads from `roles/<role>.md` on main of the program repository, at its start and after each compaction. " +
+        "Its brief is its first message, so say who it reports to (you), what to do, and how to report back. " +
+        "For the program lead, naming an approved `project` starts that project's lead, funded from the project. " +
+        "Anyone else gives the report `budget` (notional USD) from their own headroom. " +
+        "The platform refuses a spawn past the program's depth, concurrency or budget limits, or in a role with no file on main, and says which.",
+      inputSchema: {
+        name: z
+          .string()
+          .regex(/^[a-z][a-z0-9-]{1,39}$/)
+          .describe(
+            "Unique in the program, lowercase with dashes. Others message it by this name.",
+          ),
+        brief: z.string().describe("Its first message."),
+        goal: z
+          .string()
+          .describe(
+            "The condition it works toward until it holds; make it checkable.",
+          ),
+        role: z
+          .string()
+          .regex(/^[a-z][a-z0-9-]{0,39}$/)
+          .optional()
+          .describe(
+            "The role it works in, a file `roles/<role>.md` on main of the program repository, such as `designer` for `roles/designer.md`. Defaults to `project-lead` for a project's lead and `worker` for anyone else.",
+          ),
+        project: z
+          .string()
+          .optional()
+          .describe(
+            "Program lead only: the approved project whose lead this is.",
+          ),
+        model: z
+          .string()
+          .optional()
+          .describe(
+            "Model alias, such as opus, sonnet or haiku. Defaults to your own model.",
+          ),
+        budget: z
+          .number()
+          .positive()
+          .optional()
+          .describe(
+            "Notional USD from your headroom. Required except for a project lead.",
+          ),
+        backend: z
+          .enum(["local", "cloud"])
+          .optional()
+          .describe(
+            "Where its session runs: `local` (the default), on the owner's machine, or `cloud`, in a Claude Code cloud session. The program caps each.",
+          ),
+      },
+    },
+    (a) => run(() => platform.spawn(caller, a)),
+  );
 
-  s.registerTool('status', {
-    description: 'The state and spend of one direct report, or of all of them, and when each last acted (`lastActed`: its latest model request, tool call on the platform or push). For the program lead, also the projects and whether the owner has approved each.',
-    inputSchema: { name: z.string().optional() },
-  }, (a) => run(() => platform.status(caller, a.name)));
+  s.registerTool(
+    "goal",
+    {
+      description:
+        "Set a new goal for a direct report, or for yourself if you leave out `name`. The agent works toward it until it holds. " +
+        "This is how a lead steers: change the goal, and the report's session takes it up.",
+      inputSchema: { name: z.string().optional(), condition: z.string() },
+    },
+    (a) => run(() => platform.goal(caller, a.name, a.condition)),
+  );
+
+  s.registerTool(
+    "status",
+    {
+      description:
+        "The state and spend of one direct report, or of all of them, and when each last acted (`lastActed`: its latest model request, tool call on the platform or push). For the program lead, also the projects and whether the owner has approved each.",
+      inputSchema: { name: z.string().optional() },
+    },
+    (a) => run(() => platform.status(caller, a.name)),
+  );
 
   // A view: the host of the session (Remote Control, the desktop app) draws it
   // in the conversation; every host still gets the same data as text.
-  s.registerResource('status-view', STATUS_VIEW_URI, {
-    title: 'Program status',
-    description: 'The view show_status draws in the conversation.',
-    mimeType: VIEW_MIME,
-  }, (uri) => ({ contents: [{ uri: uri.href, mimeType: VIEW_MIME, text: STATUS_VIEW_HTML, _meta: { ui: { prefersBorder: true } } }] }));
-
-  s.registerTool('show_status', {
-    description:
-      'Show the program at a glance to the person you are talking with, as an interactive view in your conversation: ' +
-      'the projects, your reports, their states and spend, each linking to the owner UI. ' +
-      'Use it when they ask how things stand, or when a picture says it better than a paragraph. ' +
-      'You get the same data as JSON, so say only what the view doesn\'t: what changed, and what you\'re doing about it.',
-    inputSchema: {},
-    _meta: { ui: { resourceUri: STATUS_VIEW_URI, visibility: ['model', 'app'] }, 'ui/resourceUri': STATUS_VIEW_URI },
-  }, async (): Promise<CallToolResult> => {
-    try {
-      const view = statusView(platform.whoami(caller), platform.status(caller), opts.ownerUrl?.() ?? null);
-      return { content: [{ type: 'text', text: JSON.stringify(view, null, 2) }], structuredContent: view as unknown as Record<string, unknown> };
-    } catch (err) {
-      if (err instanceof Refusal) return { isError: true, content: [{ type: 'text', text: err.message }] };
-      throw err;
-    }
-  });
-
-  s.registerTool('stop', {
-    description: 'Stop a direct report\'s session. Its unspent budget returns to you, and its own reports become yours. What it hadn\'t pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.',
-    inputSchema: { name: z.string() },
-  }, (a) => run(() => platform.stop(caller, a.name)));
-
-  s.registerTool('fund', {
-    description: 'Give a direct report more budget from your own headroom.',
-    inputSchema: { name: z.string(), amount: z.number().positive() },
-  }, (a) => run(() => platform.fund(caller, a.name, a.amount)));
-
-  s.registerTool('resume', {
-    description:
-      'Resume a direct report that was stopped, failed, or retired: a new session continues its conversation, so it carries on with its memory. ' +
-      '`budget` funds it from your headroom at the same time; stopping it returned its unspent budget to you.',
-    inputSchema: { name: z.string(), budget: z.number().nonnegative().optional().describe('Notional USD from your headroom.') },
-  }, (a) => run(() => platform.resume(caller, a.name, a.budget)));
-
-  s.registerTool('retire', {
-    description: 'Retire a direct report and hand its reports to `successor` (another of your reports) or to you. What it hadn\'t pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.',
-    inputSchema: { name: z.string(), successor: z.string().optional() },
-  }, (a) => run(() => platform.retire(caller, a.name, a.successor)));
-
-  s.registerTool('send', {
-    description:
-      'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
-      'Keep it short, and point to files and SHAs instead of pasting them.',
-    // Lenient about shape: a single name, or `message` for `text`. A failed
-    // send would leave its supervisor waiting on a report it never got.
-    inputSchema: {
-      to: z.union([z.string(), z.array(z.string()).min(1)]),
-      text: z.string().min(1).optional(),
-      message: z.string().min(1).optional().describe('Same as text.'),
+  s.registerResource(
+    "status-view",
+    STATUS_VIEW_URI,
+    {
+      title: "Program status",
+      description: "The view show_status draws in the conversation.",
+      mimeType: VIEW_MIME,
     },
-  }, (a) => run(() => {
-    const text = a.text ?? a.message;
-    if (!text) throw new Refusal('Give the message in `text`.');
-    return platform.send(caller, typeof a.to === 'string' ? [a.to] : a.to, text);
-  }));
+    (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: VIEW_MIME,
+          text: STATUS_VIEW_HTML,
+          _meta: { ui: { prefersBorder: true } },
+        },
+      ],
+    }),
+  );
 
-  s.registerTool('project', {
-    description:
-      'Program lead only: propose a new project with a budget from the program\'s headroom. ' +
-      'The owner approves it out of band, and until then `spawn` refuses its lead, unless the owner has granted you the authority to start projects, in which case it starts at once.',
-    inputSchema: {
-      name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
-      budget: z.number().positive(),
-      purpose: z.string().describe('What the project is for and why now: what the owner reads to approve it.'),
+  s.registerTool(
+    "show_status",
+    {
+      description:
+        "Show the program at a glance to the person you are talking with, as an interactive view in your conversation: " +
+        "the projects, your reports, their states and spend, each linking to the owner UI. " +
+        "Use it when they ask how things stand, or when a picture says it better than a paragraph. " +
+        "You get the same data as JSON, so say only what the view doesn't: what changed, and what you're doing about it.",
+      inputSchema: {},
+      _meta: {
+        ui: { resourceUri: STATUS_VIEW_URI, visibility: ["model", "app"] },
+        "ui/resourceUri": STATUS_VIEW_URI,
+      },
     },
-  }, (a) => run(() => platform.project(caller, a.name, a.budget, a.purpose)));
+    async (): Promise<CallToolResult> => {
+      try {
+        const view = statusView(
+          platform.whoami(caller),
+          platform.status(caller),
+          opts.ownerUrl?.() ?? null,
+        );
+        return {
+          content: [{ type: "text", text: JSON.stringify(view, null, 2) }],
+          structuredContent: view as unknown as Record<string, unknown>,
+        };
+      } catch (err) {
+        if (err instanceof Refusal)
+          return {
+            isError: true,
+            content: [{ type: "text", text: err.message }],
+          };
+        throw err;
+      }
+    },
+  );
 
-  s.registerTool('inbox', {
-    description: 'Internal to the program-mod. Do not call it.',
-    inputSchema: {},
-  }, () => run(() => platform.inbox(caller)));
+  s.registerTool(
+    "stop",
+    {
+      description:
+        "Stop a direct report's session. Its unspent budget returns to you, and its own reports become yours. What it hadn't pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.",
+      inputSchema: { name: z.string() },
+    },
+    (a) => run(() => platform.stop(caller, a.name)),
+  );
 
-  s.registerTool('ack', {
-    description: 'Internal to the program-mod. Do not call it.',
-    inputSchema: { items: z.array(z.string()) },
-  }, (a) => run(() => { platform.ack(caller, a.items); return 'ok'; }));
+  s.registerTool(
+    "fund",
+    {
+      description: "Give a direct report more budget from your own headroom.",
+      inputSchema: { name: z.string(), amount: z.number().positive() },
+    },
+    (a) => run(() => platform.fund(caller, a.name, a.amount)),
+  );
 
-  s.registerTool('guide', {
-    description: 'Internal to the program-mod. Do not call it.',
-    inputSchema: {},
-  }, () => run(() => platform.guide(caller)));
+  s.registerTool(
+    "resume",
+    {
+      description:
+        "Resume a direct report that was stopped, failed, or retired: a new session continues its conversation, so it carries on with its memory. " +
+        "`budget` funds it from your headroom at the same time; stopping it returned its unspent budget to you.",
+      inputSchema: {
+        name: z.string(),
+        budget: z
+          .number()
+          .nonnegative()
+          .optional()
+          .describe("Notional USD from your headroom."),
+      },
+    },
+    (a) => run(() => platform.resume(caller, a.name, a.budget)),
+  );
 
-  s.registerTool('meter', {
-    description: 'Internal to the program-mod. Do not call it.',
-    inputSchema: { usage: usageSchema.optional(), state: z.enum(['working', 'idle']).optional() },
-  }, (a) => run(() => { platform.meter(caller, a); return 'ok'; }));
+  s.registerTool(
+    "retire",
+    {
+      description:
+        "Retire a direct report and hand its reports to `successor` (another of your reports) or to you. What it hadn't pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.",
+      inputSchema: { name: z.string(), successor: z.string().optional() },
+    },
+    (a) => run(() => platform.retire(caller, a.name, a.successor)),
+  );
+
+  s.registerTool(
+    "send",
+    {
+      description:
+        'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
+        "Keep it short, and point to files and SHAs instead of pasting them.",
+      // Lenient about shape: a single name, or `message` for `text`. A failed
+      // send would leave its supervisor waiting on a report it never got.
+      inputSchema: {
+        to: z.union([z.string(), z.array(z.string()).min(1)]),
+        text: z.string().min(1).optional(),
+        message: z.string().min(1).optional().describe("Same as text."),
+      },
+    },
+    (a) =>
+      run(() => {
+        const text = a.text ?? a.message;
+        if (!text) throw new Refusal("Give the message in `text`.");
+        return platform.send(
+          caller,
+          typeof a.to === "string" ? [a.to] : a.to,
+          text,
+        );
+      }),
+  );
+
+  s.registerTool(
+    "project",
+    {
+      description:
+        "Program lead only: propose a new project with a budget from the program's headroom. " +
+        "The owner approves it out of band, and until then `spawn` refuses its lead, unless the owner has granted you the authority to start projects, in which case it starts at once.",
+      inputSchema: {
+        name: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+        budget: z.number().positive(),
+        purpose: z
+          .string()
+          .describe(
+            "What the project is for and why now: what the owner reads to approve it.",
+          ),
+      },
+    },
+    (a) => run(() => platform.project(caller, a.name, a.budget, a.purpose)),
+  );
+
+  s.registerTool(
+    "inbox",
+    {
+      description: "Internal to the program-mod. Do not call it.",
+      inputSchema: {},
+    },
+    () => run(() => platform.inbox(caller)),
+  );
+
+  s.registerTool(
+    "ack",
+    {
+      description: "Internal to the program-mod. Do not call it.",
+      inputSchema: { items: z.array(z.string()) },
+    },
+    (a) =>
+      run(() => {
+        platform.ack(caller, a.items);
+        return "ok";
+      }),
+  );
+
+  s.registerTool(
+    "guide",
+    {
+      description: "Internal to the program-mod. Do not call it.",
+      inputSchema: {},
+    },
+    () => run(() => platform.guide(caller)),
+  );
+
+  s.registerTool(
+    "meter",
+    {
+      description: "Internal to the program-mod. Do not call it.",
+      inputSchema: {
+        usage: usageSchema.optional(),
+        state: z.enum(["working", "idle"]).optional(),
+      },
+    },
+    (a) =>
+      run(() => {
+        platform.meter(caller, a);
+        return "ok";
+      }),
+  );
 
   return s;
 }
