@@ -1,6 +1,9 @@
 {
   "name": "agent-programs",
   "private": true,
+  "description": "Claude running a program as a hierarchy of Claude Code sessions",
+  "author": "Chris Sachs",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.4.2",
   "engines": {
@@ -8,16 +11,19 @@
   },
   "scripts": {
     "build": "pnpm --filter @ap/ui build",
-    "connector": "node packages/daemon/src/owner-connector.ts",
-    "daemon": "node packages/daemon/src/main.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "check": "pnpm -r --no-bail check",
+    "lint": "oxlint && oxfmt --check ./packages/ ./fixtures/",
+    "format": "oxfmt ./packages/ ./fixtures/",
     "test": "node --test 'fixtures/scripted/*.test.ts'",
-    "ui": "node packages/daemon/src/owner.ts"
+    "daemon": "node packages/daemon/src/main.ts",
+    "ui": "node packages/daemon/src/owner.ts",
+    "connector": "node packages/daemon/src/owner-connector.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "@types/ws": "^8.18.2",
-    "typescript": "^6.0.0",
-    "ws": "^8.23.1"
+    "@types/node": "^26.6.11",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2"
   }
 }

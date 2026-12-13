@@ -1,0 +1,18 @@
+{
+  "arrowParens": "always",
+  "bracketSpacing": true,
+  "printWidth": 80,
+  "quoteProps": "as-needed",
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "**/dist/",
+    "**/.astro/",
+    "**/.wrangler/",
+    "fixtures/runs/",
+    "packages/mcp/program-mod/.claude-plugin/types/",
+    "fixtures/**/program/",
+    "packages/daemon/install/"
+  ]
+}

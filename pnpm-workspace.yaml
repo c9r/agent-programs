@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - fixtures
+# The only dependencies whose install scripts run: each fetches its
+# platform's binary. Every other package's are refused, so a package
+# that gains one in a later release doesn't run it unasked.
 allowBuilds:
-  esbuild: false
-  workerd: false
+  esbuild: true
+  workerd: true
