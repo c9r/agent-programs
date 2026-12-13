@@ -44,7 +44,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **The lead's Remote Control link survives restarts:** the daemon restarts its session in place with `claude respawn` (E36); confirmed on githost's next restart.
   - **The record's gaps from the eval are closed:** the lead's side of the conversation, owner messages typed mid-turn, true send times (`sentAt`), `lastActed`, `inbox.seen`, and budgets on every fund, stop and resume. Also a crash fix for a resumed session ending before its first message.
   - **A `show_status` MCP App view on the program server** (E37). Claude Code renders no MCP views, so it shows as a tool call in Remote Control. VizMode scenes reach the owner as the story's link, and the guide says so.
-- **Not yet live on githost, for its next restart:** the owner's TypeScript standard (TypeScript 7, oxlint, oxfmt, vizmode's tsconfig), `GITHOST_BIN_CACHE` for every agent, the revised worker and lead roles, and the program-eval role and rubric in the template. The restart waits for a minute with no agent building or testing, so it kills nothing.
+- **Live on githost since December 13, 12:57 UTC:** the owner's TypeScript standard, `GITHOST_BIN_CACHE` for every agent, and the revised roles and program-eval template in agent-programs' template. The restart came in a minute with nothing building, and the lead's Remote Control link held.
 - **Given to githost, December 13:** what agent-programs learned about MCP, MCP Apps and connectors (`notebooks/mcp-lessons.md`), about Claude Code mods (`notebooks/claude-code-mods.md`), and VizMode's lessons from its hosted MCP server, on githost's program repository under `notes/` on `owner-side/convergence`.
 
 ## Built
