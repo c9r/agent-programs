@@ -44,8 +44,8 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **The lead's Remote Control link survives restarts:** the daemon restarts its session in place with `claude respawn` (E36); confirmed on githost's next restart.
   - **The record's gaps from the eval are closed:** the lead's side of the conversation, owner messages typed mid-turn, true send times (`sentAt`), `lastActed`, `inbox.seen`, and budgets on every fund, stop and resume. Also a crash fix for a resumed session ending before its first message.
   - **A `show_status` MCP App view on the program server** (E37). Claude Code renders no MCP views, so it shows as a tool call in Remote Control. VizMode scenes reach the owner as the story's link, and the guide says so.
-- **One agent of the owner's side, in its own worktree:** the live test of the revised worker role (pushing as the work goes).
-- **Waiting on the owner's accounts, put to the owner:** githost's staging deploy, which needs a Cloudflare token scoped to githost's account, and Stripe test keys.
+- **Not yet live on githost, for its next restart:** the owner's TypeScript standard (TypeScript 7, oxlint, oxfmt, vizmode's tsconfig), `GITHOST_BIN_CACHE` for every agent, the revised worker and lead roles, and the program-eval role and rubric in the template. The restart waits for a minute with no agent building or testing, so it kills nothing.
+- **Given to githost, December 13:** what agent-programs learned about MCP, MCP Apps and connectors (`notebooks/mcp-lessons.md`), about Claude Code mods (`notebooks/claude-code-mods.md`), and VizMode's lessons from its hosted MCP server, on githost's program repository under `notes/` on `owner-side/convergence`.
 
 ## Built
 
@@ -53,12 +53,11 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 ## Next
 
-1. **The worker role's live test** (in flight).
-2. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
-3. **The program-eval, run:** the role and rubric are in the template; start one on a program, reading its record, with its review linked into the record (notebooks/evals.md, December 13).
-4. **Watch the next program founded from the template** for what the quill runs left open: handover lines kept current mid-round, checking scripts on the worker's branch, and leads pushing their record.
-5. **A program that isn't software,** once the owner has said what they have in mind.
-6. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
+1. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
+2. **The program-eval, run:** the role and rubric are in the template; start one on a program, reading its record, with its review linked into the record (notebooks/evals.md, December 13).
+3. **Watch the next program founded from the template** for what the quill runs left open: handover lines kept current mid-round, checking scripts on the worker's branch, and leads pushing their record.
+4. **A program that isn't software,** once the owner has said what they have in mind.
+5. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
 
 ## Unverified
 
