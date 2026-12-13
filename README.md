@@ -36,6 +36,8 @@ It needs Node 26, pnpm 12, and Claude Code signed in with a claude.ai subscripti
 ```sh
 pnpm install
 pnpm build    # the owner's UI
+pnpm check    # TypeScript, package by package
+pnpm lint     # oxlint and oxfmt
 pnpm test     # every flow, played by scripts instead of models: no model calls
 ```
 
@@ -68,3 +70,11 @@ All six milestones of the plan have run live on the test program: the hierarchy,
 - `packages/daemon`: the event log, the gate, the owner API, git over HTTP, the relay Worker for cloud agents, and the session backends.
 - `packages/ui`: the owner's UI, an Astro app whose pages the daemon renders from the program's state.
 - `fixtures`: the test program, the capstone programs, and every scripted and live run with its record.
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md). Please don't open a public issue for it.
+
+## License
+
+[MIT](LICENSE)

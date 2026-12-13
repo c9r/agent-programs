@@ -57,7 +57,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 3. **The program-eval as a role:** with the capture complete, run it on githost periodically, read-only, with its review linked into the record (notebooks/evals.md).
 4. **Test the revised worker role live:** workers push as the work goes and keep the handover line on what's in progress (the memory check's fix, not yet run).
 5. **A program that isn't software,** once the owner has said what they have in mind.
-6. **The earlier review's last open items:** the relay's WebSockets without hibernation, backpressure or request timeouts, and the mod outside typecheck.
+6. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
 
 ## Unverified
 

@@ -19,6 +19,20 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 - `notebooks/owner-connector.md`: steering a program from any of the owner's Claude chats through a connector, now through the relay and later through githost: a design note, with its first step built (`program_status`, `ask_lead`, `lead_replies`; `pnpm connector` shows how to add it).
 - `notebooks/lessons.md`: what agents running a live program learned about running one, at each level, and what it asks of the platform.
 
+## Conventions
+
+The workspace follows vizmode's (`notebooks/design.md`, "Toolchain" and "Following vizmode"):
+
+- a pnpm workspace, each package with its own tsconfig extending `tsconfig.base.json` and a `check` script;
+- strict TypeScript 7, with relative `.ts` imports that Node 26 runs directly, and no `any`, no suppression comments, and no cast without a comment saying why the types can't know;
+- `node --test` for the scripted tests;
+- oxlint (type-aware) and oxfmt.
+
+```sh
+pnpm check && pnpm lint && pnpm test
+pnpm format    # oxfmt over packages/ and fixtures/
+```
+
 ## Working rules
 
 - Any `claude` process or Agent SDK session you start must have `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` removed from its environment. Otherwise it believes it is nested in your session.

@@ -15,6 +15,46 @@ The platform enforces the hard limits the owner sets for each managed program: d
 
 Node 26 runs `.ts` directly and has `node:sqlite` built in (E4), so only the UI has a build step. Its build is a module the daemon imports and its static assets (see Owner access).
 
+## Toolchain
+
+The toolchain is the owner's standard, taken from vizmode as it stands there, so that the owner's projects read and check alike. `pnpm check` type checks each package, `pnpm lint` runs oxlint and then oxfmt's check, `pnpm format` formats, and `pnpm test` runs the scripted tests. Each fails on any finding.
+
+- **TypeScript 7,** the native compiler, checks every package against its own tsconfig, which extends `tsconfig.base.json` and adds only its `lib` and `types`: Node's for the daemon, the MCP server and the fixtures, none for `shared`, which the browser also runs, Cloudflare's Workers types for the relay, and a web worker's for the UI's service worker. The UI is checked by `astro check`, which reaches the `.astro` files and runs on TypeScript 6, pinned in the UI's own devDependencies as vizmode's site does, because astro check drives the compiler through its JavaScript API, which TypeScript 7's package doesn't ship.
+- **The compiler settings** keep `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax` and `erasableSyntaxOnly`, and add:
+  - `exactOptionalPropertyTypes`: an absent property and one present as `undefined` differ in JSON, in spreads and to `in`, so the code says which it means. Fields filled from parsed input say `?: T | undefined`; calls into other libraries' options spread a field in only when it has a value.
+  - `noImplicitReturns`, `noImplicitOverride`, `noUnusedLocals`, and `allowUnreachableCode` and `allowUnusedLabels` off, so dead and half-finished code is an error rather than a warning nobody reads.
+  - `rewriteRelativeImportExtensions` with `allowImportingTsExtensions`: imports name the `.ts` file Node runs.
+  - Left off, as vizmode leaves them: `noUnusedParameters`, since a callback's parameters are its signature; `noPropertyAccessFromIndexSignature`, since the records read here are mostly parsed JSON where `x.field` reads better than `x["field"]`, `noUncheckedIndexedAccess` already makes either `T | undefined`, and the linter's `dot-notation` is set to allow it; and `noFallthroughCasesInSwitch`, which nothing here would trip today and which belongs in the shared base if the standard takes it up.
+- **oxlint,** type-aware through `oxlint-tsgolint`, with the typescript and oxc plugins and vizmode's rules. The ones that shape the code most:
+  - `no-explicit-any` and the `no-unsafe-*` family: a value of unknown shape is `unknown` and narrowed by a check, at the boundary where it enters (a tool result, a request body, a line of a transcript), never passed along untyped.
+  - `strict-boolean-expressions`: a condition says what it tests. A string from outside keeps the empty string's meaning (`x !== undefined && x !== ""`); one that can't be empty is compared with `undefined` or `null`; a boolean that may be absent is compared with `true`.
+  - `no-floating-promises` and `no-misused-promises`: a promise is awaited, or let go with `void` where not waiting is the point.
+  - `consistent-type-imports` and `consistent-type-exports`, which `verbatimModuleSyntax` needs, since type-only imports are erased as written; `no-unnecessary-type-assertion`, `only-throw-error`, `prefer-promise-reject-errors` and `return-await` (only where it changes error handling).
+  - `no-unused-vars` is off because the compiler's `noUnusedLocals` reports the same.
+- **No suppressions.** There are no disable comments, no `any`, and no `as unknown as`; a cast that remains has a comment saying why the types can't know.
+- **oxfmt,** with vizmode's settings: 80 columns, double quotes, semicolons, trailing commas. Program content the platform installs (`packages/daemon/install`) and fixture programs' repositories (`fixtures/**/program`) are left as they are, since they are what agents read, not code.
+- **The program-mod** imports nothing, since it is copied into every program and loaded by Claude Code, which generates its full API types at load. It states the shapes it relies on and narrows what the host returns.
+- **The service worker** is TypeScript (`packages/ui/src/service-worker/sw.ts`) and is served as `/sw.js` by a prerendered endpoint that strips its types with Node's `module.stripTypeScriptTypes`, so the daemon serves it from the build like any static asset.
+- **The relay** is checked against `@cloudflare/workers-types`, as vizmode's Workers are, rather than against types wrangler generates, so checking it needs no generation step.
+- **The daemon is checked twice:** by its own program, with Node's globals, and inside the fixtures', which includes the DOM lib because live runs evaluate code in browsers. Where the two disagree (a `WebSocket` that takes headers, a request body handed to `Readable.fromWeb`, `duplex` on a `RequestInit`), the daemon names Node's type, with a comment, so both programs check.
+- **What remains cast,** each with its reason beside it: an event read back from SQLite (`store.ts`), written from a `ProgramEvent` but typed only by its columns; a git child's stdout chunks, Buffers that Node's iterator types as `any` (`githttp.ts`); the two Node globals above; the UI's dev-only mirror of a daemon's JSON (`ui/src/lib/remote.ts`); a polymorphic element in the UI's layout primitives (`Layout.tsx`); the event log read back over HTTP in one scripted test; and a thrown primitive boxed by `Object()` in the JavaScript capstone's reference runner.
+
+## Following vizmode
+
+vizmode is the reference for how the owner's projects are set up. What agent-programs took from it on December 12, what it left, and what is a larger change to make on its own:
+
+- **Adopted:** the toolchain above; a `check` script in each package, which the root's `pnpm -r --no-bail check` runs; `lint` and `format` as vizmode names them; `.editorconfig`; `.gitignore` in commented groups, with secrets and agents' worktrees kept out; `allowBuilds` naming esbuild and workerd, which fetch their platform's binaries, and refusing every other install script; each package's manifest with vizmode's fields in its order (`version` 0.0.0, a one-line `description`, `license`); `astro.config.ts` in TypeScript; `LICENSE` (MIT, as vizmode) and `SECURITY.md`; the README's Security and License sections; a Conventions section in `CLAUDE.md`; and in tests, `void test(...)`, as vizmode writes them for `no-floating-promises`.
+- **Kept, with reasons:**
+  - `engines` (Node 26 or later): Node's own type stripping is what runs every package, and the field says so where pnpm checks it.
+  - The `@ap/` scope: package names already match their folders, as vizmode's do; only the scope's spelling differs.
+  - Preact for the UI's islands, where vizmode's site uses React on Radix: a framework is a design decision, and the UI's own design system (`notebooks/ui.md`) is built on Preact and plain CSS, as vizmode's is on plain CSS.
+  - vizmode's Cloudflare-specific pieces, which have no counterpart here: the excluded `host-cf` package, `wrangler.deploy.jsonc`, `minimumReleaseAgeExclude` for one pinned package, and `.mcp.json` registering vizmode's own server.
+- **Larger changes, each better made and reviewed on its own:**
+  - *Tests beside their package.* vizmode keeps a package's tests in `packages/<package>/test/<module>.test.ts`, with a tsconfig of their own that the package's `check` runs. Here every scripted test is in `fixtures/scripted/`, named by milestone or feature, and reaches into packages by relative path (`../../packages/daemon/src/workspace.ts`). Recommended: move the tests of one module (`processes`, `reclaim`, `roles`, `webkit`, `program-plugin`, `views`) into its package's `test/`, keep the milestone flows (`m1`–`m4`, `lifecycle`, `delivery`), which cross packages, as end-to-end runs in `fixtures`, and import through the packages' exports, with subpaths added where a test needs one.
+  - *A private temporary folder per test run.* vizmode runs its tests under `with-temp.ts`, which gives each run its own `TMPDIR` and removes it however the run ends. Here tests make and remove their own folders. Recommended, with the move above.
+  - *CI.* vizmode's `ci.yml` runs build, check, lint and test on every push, with actions pinned to commits, read-only permissions and no secrets, and Dependabot keeps the actions current. Recommended here in the same form: the scripted tests call no model, so they can run on GitHub's runners as they run on this machine.
+  - *Code style beyond what the tools check:* vizmode marks fields `readonly`, writes type-only imports as their own `import type` line, and opens each file with a `/** */` comment. Recommended for new code, and for existing code as it is next changed, not as a sweep.
+
 ## Types
 
 ```ts
