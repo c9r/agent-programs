@@ -35,10 +35,12 @@ People who delegate substantial work to agents and stay accountable for it: indi
 - **The record is the product.** Plans, decisions, issues and status are plain files in the repository, shown well, not data locked in a service.
 - **Mechanisms, not features.** A few general pieces (places, grants, runs, hooks, the record), exposed through an MCP server, let a program build its own workflows: its evals, its boards, its rules. Evals, for example, need no eval feature.
 - **It solves what others don't.** Anthropic solves live conversation and the agents themselves. githost solves the source of truth for the fleet. It complements Claude and Claude Code, and holds no transcripts and sells no model.
-- **Open source and self-hostable,** on the user's own keys. githost.ai is a deployment of the open-source project.
 - **GitHub parity is table stakes,** not the pitch.
 
 ## How it fits
+
+It's open source and self-hostable, on the user's own keys, and githost.ai is a deployment of the open-source project. That's a fact about it, not a feature to sell.
+
 
 githost sits under any agent harness as the place where the fleet's work lives. Claude Code sessions, Claude chats and other agents use it through git, its API and its MCP server. It isn't an agent framework, an orchestrator, a scorer of agents or a transcript store.
 
