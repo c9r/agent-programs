@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { startDaemon } from "../../packages/daemon/src/index.ts";
 import { createFixture } from "../setup.ts";
 
-test("the owner token survives a restart, and deleting it revokes it", async () => {
+void test("the owner token survives a restart, and deleting it revokes it", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-owner-"));
   try {
     createFixture(root);

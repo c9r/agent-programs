@@ -39,6 +39,7 @@ import {
   type EventOf,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, record } from "./read.ts";
 
 const ENV = {
   ...process.env,
@@ -79,7 +80,7 @@ function bare(
   return dir;
 }
 
-test("reclaim: build output and tmp go, clones holding work stay, nothing outside the folder is touched", async () => {
+void test("reclaim: build output and tmp go, clones holding work stay, nothing outside the folder is touched", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-reclaim-"));
   try {
     const repos: Record<string, string> = {
@@ -182,14 +183,14 @@ test("reclaim: build output and tmp go, clones holding work stay, nothing outsid
 
     // The clone went; what the record of its heads says is kept for the next clone.
     assert.equal(existsSync(program), false);
-    const heads = JSON.parse(
+    const heads: unknown = JSON.parse(
       readFileSync(
         join(agent, ".session", "reclaimed", "program.json"),
         "utf8",
       ),
     );
-    assert.equal(heads.head, "project/x");
-    assert.deepEqual(Object.keys(heads.branches).sort(), [
+    assert.equal(at(heads, "head"), "project/x");
+    assert.deepEqual(Object.keys(record(at(heads, "branches"))).sort(), [
       "main",
       "project/x",
       "side",
@@ -238,7 +239,7 @@ test("reclaim: build output and tmp go, clones holding work stay, nothing outsid
   }
 });
 
-test("reclaim: a pass stops once the agent is live again", async () => {
+void test("reclaim: a pass stops once the agent is live again", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-reclaim-"));
   try {
     const repo = bare(root, "program", { "README.md": "p" });
@@ -267,7 +268,7 @@ test("reclaim: a pass stops once the agent is live again", async () => {
 const idle: Script = (ctx) =>
   new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r()));
 
-test("reclaim: the daemon reclaims an ended agent's folder after its grace period, and a resumed agent gets its clone back", async () => {
+void test("reclaim: the daemon reclaims an ended agent's folder after its grace period, and a resumed agent gets its clone back", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-reclaim-daemon-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: () => idle });
@@ -389,7 +390,7 @@ test("reclaim: the daemon reclaims an ended agent's folder after its grace perio
   }
 });
 
-test("keepWork: an ended agent's unpushed branches and uncommitted changes go into the repository, and nothing of the clone's choosing runs", async () => {
+void test("keepWork: an ended agent's unpushed branches and uncommitted changes go into the repository, and nothing of the clone's choosing runs", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-keep-"));
   try {
     const repo = bare(root, "app", {
@@ -509,7 +510,7 @@ test("keepWork: an ended agent's unpushed branches and uncommitted changes go in
   }
 });
 
-test("keepWork: a retired agent's unpushed work reaches its supervisor's answer, the log, and any agent's fetch", async () => {
+void test("keepWork: a retired agent's unpushed work reaches its supervisor's answer, the log, and any agent's fetch", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-keep-daemon-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: () => idle });
@@ -535,7 +536,7 @@ test("keepWork: a retired agent's unpushed work reaches its supervisor's answer,
       .events()
       .find((x): x is EventOf<"work.kept"> => x.type === "work.kept");
     assert.equal(e?.data.id, agentByName(d.daemon.state, "w1")!.id);
-    const ref = e!.data.kept[0]!.ref;
+    const ref = e.data.kept[0]!.ref;
 
     // A successor fetches it through the platform's git server, as any agent can.
     await d.daemon.spawn(lead.id, {
@@ -565,7 +566,7 @@ test("keepWork: a retired agent's unpushed work reaches its supervisor's answer,
   }
 });
 
-test("reclaim: under disk pressure, idle agents' build output goes, largest first, until enough is free, and none that a process uses", async () => {
+void test("reclaim: under disk pressure, idle agents' build output goes, largest first, until enough is free, and none that a process uses", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-reclaim-idle-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: () => idle });

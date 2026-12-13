@@ -16,7 +16,6 @@ import {
   STATUS_VIEW_URI,
   VIEW_MIME,
   viewDomain,
-  type StatusView,
 } from "../../packages/mcp/src/index.ts";
 import { startDaemon, type Script } from "../../packages/daemon/src/index.ts";
 import {
@@ -40,10 +39,12 @@ import {
   programLead,
   repliesTo,
   type AgentId,
+  type EventBody,
   type EventOf,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, isRecord, list, string, strings, text, tool } from "./read.ts";
 
 /** A lead that does nothing but wait to be stopped: the test plays its session's side. */
 const idle: Script = (ctx) =>
@@ -115,14 +116,14 @@ function answer(
   const ts = new Date().toISOString();
   const ref = { sessionId: "s1", uuid: opts.uuid ?? "r1", ts };
   d.daemon.setState(leadId, "working");
-  if (!opts.late) d.daemon.ack(leadId, [m]);
+  if (opts.late !== true) d.daemon.ack(leadId, [m]);
   d.daemon.seenInSession(leadId, [{ by: "platform", text, uuid: "p1" }], ref);
   d.daemon.saidInSession(leadId, reply, { ...ref, uuid: `${ref.uuid}-text` });
-  if (opts.late) d.daemon.ack(leadId, [m]);
+  if (opts.late === true) d.daemon.ack(leadId, [m]);
   d.daemon.setState(leadId, "idle");
 }
 
-test("nothing is reachable without the connector token", async () => {
+void test("nothing is reachable without the connector token", async () => {
   const p = await program();
   try {
     const call = (
@@ -138,15 +139,16 @@ test("nothing is reachable without the connector token", async () => {
             accept: "application/json, text/event-stream",
             ...headers,
           },
-          body:
-            method === "POST"
-              ? JSON.stringify({
+          ...(method === "POST"
+            ? {
+                body: JSON.stringify({
                   jsonrpc: "2.0",
                   id: 1,
                   method: "tools/list",
                   params: {},
-                })
-              : undefined,
+                }),
+              }
+            : {}),
         }),
       );
     const refusedHeaders: Array<Record<string, string>> = [
@@ -199,7 +201,7 @@ test("nothing is reachable without the connector token", async () => {
   }
 });
 
-test("the relay hands the daemon only /owner paths for the connector, and the token is kept for the owner alone", () => {
+void test("the relay hands the daemon only /owner paths for the connector, and the token is kept for the owner alone", () => {
   assert.ok(forConnector("/owner/mcp"));
   assert.ok(forConnector("/owner"));
   assert.ok(!forConnector("/mcp"));
@@ -217,7 +219,7 @@ test("the relay hands the daemon only /owner paths for the connector, and the to
   }
 });
 
-test("the tools, in order, and the status view with its data as text too", async () => {
+void test("the tools, in order, and the status view with its data as text too", async () => {
   const p = await program();
   try {
     const c = await client(p.fetchApp, p.token);
@@ -227,7 +229,7 @@ test("the tools, in order, and the status view with its data as text too", async
       ["program_status", "ask_lead", "lead_replies"],
     );
     const status = tools[0]!;
-    assert.equal((status._meta as any).ui.resourceUri, STATUS_VIEW_URI);
+    assert.equal(at(status._meta, "ui", "resourceUri"), STATUS_VIEW_URI);
     assert.equal(status.annotations?.readOnlyHint, true);
     assert.equal(tools[1]!.annotations?.readOnlyHint, false);
     assert.equal(tools[2]!.annotations?.readOnlyHint, true);
@@ -238,28 +240,28 @@ test("the tools, in order, and the status view with its data as text too", async
       ),
     );
 
-    const [page] = (await c.readResource({ uri: STATUS_VIEW_URI }))
-      .contents as Array<{ mimeType: string; text: string; _meta?: any }>;
-    assert.equal(page!.mimeType, VIEW_MIME);
+    const [page] = (await c.readResource({ uri: STATUS_VIEW_URI })).contents;
+    assert.ok(page !== undefined && "text" in page, "the view is text");
+    assert.equal(page.mimeType, VIEW_MIME);
     // claude.ai's sandbox origin for this server's views.
-    assert.equal(page!._meta.ui.domain, viewDomain(URL_));
+    assert.equal(at(page._meta, "ui", "domain"), viewDomain(URL_));
     assert.match(
-      page!._meta.ui.domain,
+      string(at(page._meta, "ui", "domain")),
       /^[0-9a-f]{32}\.claudemcpcontent\.com$/,
     );
     // The view refreshes through this server's tool, not the agents'.
-    assert.ok(page!.text.includes(`name: "program_status"`));
-    assert.ok(!page!.text.includes(`'show_status'`));
+    assert.ok(page.text.includes(`name: "program_status"`));
+    assert.ok(!page.text.includes(`'show_status'`));
 
-    const r: any = await c.callTool({ name: "program_status", arguments: {} });
-    assert.ok(!r.isError);
-    const v = r.structuredContent as StatusView;
-    assert.equal(v.view, "status");
-    assert.deepEqual(JSON.parse(r.content[0].text), v);
-    assert.equal(v.agent.name, "lead");
-    assert.equal(v.agent.role, "program-lead");
-    assert.ok(v.program);
-    assert.equal(v.links.program, "http://127.0.0.1:7999/");
+    const r = await tool(c.callTool({ name: "program_status", arguments: {} }));
+    assert.notEqual(r.isError, true);
+    const v = r.structuredContent;
+    assert.equal(at(v, "view"), "status");
+    assert.deepEqual(JSON.parse(text(r)), v);
+    assert.equal(at(v, "agent", "name"), "lead");
+    assert.equal(at(v, "agent", "role"), "program-lead");
+    assert.ok(isRecord(at(v, "program")));
+    assert.equal(at(v, "links", "program"), "http://127.0.0.1:7999/");
     // Reading the status is no act of the lead's.
     assert.ok(!p.d.daemon.store.events().some((e) => e.type === "whoami"));
     await c.close();
@@ -268,7 +270,7 @@ test("the tools, in order, and the status view with its data as text too", async
   }
 });
 
-test("ask_lead sends as the owner through a Claude chat and holds for the reply the record matches", async () => {
+void test("ask_lead sends as the owner through a Claude chat and holds for the reply the record matches", async () => {
   const p = await program({ holdMs: 5000, pollMs: 50 });
   try {
     const c = await client(p.fetchApp, p.token);
@@ -296,31 +298,31 @@ test("ask_lead sends as the owner through a Claude chat and holds for the reply 
         );
       }
     });
-    const r: any = await c.callTool({
-      name: "ask_lead",
-      arguments: { text: "How do things stand?" },
-    });
+    const r = await tool(
+      c.callTool({
+        name: "ask_lead",
+        arguments: { text: "How do things stand?" },
+      }),
+    );
     off();
-    assert.ok(!r.isError, r.content[0].text);
+    assert.notEqual(r.isError, true, text(r));
     const s = r.structuredContent;
-    assert.match(s.message, /^m_/);
-    assert.equal(s.lead, "lead");
-    assert.equal(s.done, true);
-    assert.ok(s.seen);
+    const message = string(at(s, "message"));
+    assert.match(message, /^m_/);
+    assert.equal(at(s, "lead"), "lead");
+    assert.equal(at(s, "done"), true);
+    assert.ok(typeof at(s, "seen") === "string" && at(s, "seen") !== "");
     assert.deepEqual(
-      s.replies.map((x: any) => [x.text, x.how]),
+      list(at(s, "replies")).map((x) => [at(x, "text"), at(x, "how")]),
       [["Two projects are running; nothing waits on you.", "session"]],
     );
-    assert.match(
-      r.content[0].text,
-      /^lead replied:\n\nTwo projects are running/,
-    );
+    assert.match(text(r), /^lead replied:\n\nTwo projects are running/);
 
     // The record: the owner's message, through a Claude chat, and the lead's reply as the lead's.
     const events = p.d.daemon.store.events();
     const sent = events.find(
       (e): e is EventOf<"message.sent"> =>
-        e.type === "message.sent" && e.data.id === s.message,
+        e.type === "message.sent" && e.data.id === message,
     )!;
     assert.equal(sent.actor, "owner");
     assert.deepEqual(sent.source, {
@@ -330,11 +332,11 @@ test("ask_lead sends as the owner through a Claude chat and holds for the reply 
     assert.equal(sent.data.via, "Claude chat");
     assert.equal(sent.data.asUser, true);
     assert.deepEqual(sent.data.to, ["lead"]);
-    const m = p.d.daemon.state.messages.find((x) => x.id === s.message)!;
+    const m = p.d.daemon.state.messages.find((x) => x.id === message)!;
     assert.equal(m.channel, "connector");
     const reply = events.find(
       (e): e is EventOf<"message.sent"> =>
-        e.type === "message.sent" && e.data.id === s.replies[0].id,
+        e.type === "message.sent" && e.data.id === at(s, "replies", 0, "id"),
     )!;
     assert.equal(reply.actor, p.lead().id);
     await c.close();
@@ -343,44 +345,48 @@ test("ask_lead sends as the owner through a Claude chat and holds for the reply 
   }
 });
 
-test("a reply after the hold is fetched by handle, and lead_replies lists what the lead said unasked", async () => {
+void test("a reply after the hold is fetched by handle, and lead_replies lists what the lead said unasked", async () => {
   const p = await program({ holdMs: 400, pollMs: 50 });
   try {
     const c = await client(p.fetchApp, p.token);
-    const r: any = await c.callTool({
-      name: "ask_lead",
-      arguments: { text: "Is the release ready?" },
-    });
-    const s = r.structuredContent;
-    assert.equal(s.seen, null);
-    assert.equal(s.done, false);
-    assert.deepEqual(s.replies, []);
-    assert.match(
-      r.content[0].text,
-      new RegExp(`lead_replies with after: "${s.message}"`),
+    const r = await tool(
+      c.callTool({
+        name: "ask_lead",
+        arguments: { text: "Is the release ready?" },
+      }),
     );
+    const s = r.structuredContent;
+    const message = string(at(s, "message"));
+    assert.equal(at(s, "seen"), null);
+    assert.equal(at(s, "done"), false);
+    assert.deepEqual(at(s, "replies"), []);
+    assert.match(text(r), new RegExp(`lead_replies with after: "${message}"`));
 
     // Not yet: an answer at once says so.
-    const early: any = await c.callTool({
-      name: "lead_replies",
-      arguments: { after: s.message },
-    });
-    assert.equal(early.structuredContent.done, false);
+    const early = await tool(
+      c.callTool({
+        name: "lead_replies",
+        arguments: { after: message },
+      }),
+    );
+    assert.equal(at(early.structuredContent, "done"), false);
 
     answer(
       p.d,
       p.lead().id,
-      s.message,
+      message,
       "Is the release ready?",
       "Yes: tagged and green.",
     );
-    const later: any = await c.callTool({
-      name: "lead_replies",
-      arguments: { after: s.message },
-    });
-    assert.equal(later.structuredContent.done, true);
+    const later = await tool(
+      c.callTool({
+        name: "lead_replies",
+        arguments: { after: message },
+      }),
+    );
+    assert.equal(at(later.structuredContent, "done"), true);
     assert.deepEqual(
-      later.structuredContent.replies.map((x: any) => x.text),
+      list(at(later.structuredContent, "replies")).map((x) => at(x, "text")),
       ["Yes: tagged and green."],
     );
 
@@ -390,70 +396,81 @@ test("a reply after the hold is fetched by handle, and lead_replies lists what t
       ["owner"],
       "A decision for you: the deploy window.",
     );
-    const all: any = await c.callTool({ name: "lead_replies", arguments: {} });
+    const all = await tool(c.callTool({ name: "lead_replies", arguments: {} }));
     assert.deepEqual(
-      all.structuredContent.replies.map((x: any) => [x.text, x.how]),
+      list(at(all.structuredContent, "replies")).map((x) => [
+        at(x, "text"),
+        at(x, "how"),
+      ]),
       [
         ["Yes: tagged and green.", "session"],
         ["A decision for you: the deploy window.", "send"],
       ],
     );
-    const since: any = await c.callTool({
-      name: "lead_replies",
-      arguments: { after: later.structuredContent.replies[0].id },
-    });
+    const since = await tool(
+      c.callTool({
+        name: "lead_replies",
+        arguments: {
+          after: string(at(later.structuredContent, "replies", 0, "id")),
+        },
+      }),
+    );
     assert.deepEqual(
-      since.structuredContent.replies.map((x: any) => x.text),
+      list(at(since.structuredContent, "replies")).map((x) => at(x, "text")),
       ["A decision for you: the deploy window."],
     );
     assert.equal(
-      since.structuredContent.latest,
-      since.structuredContent.replies[0].id,
+      at(since.structuredContent, "latest"),
+      at(since.structuredContent, "replies", 0, "id"),
     );
 
-    const unknown: any = await c.callTool({
-      name: "lead_replies",
-      arguments: { after: "m_nothing" },
-    });
-    assert.ok(unknown.isError);
+    const unknown = await tool(
+      c.callTool({
+        name: "lead_replies",
+        arguments: { after: "m_nothing" },
+      }),
+    );
+    assert.equal(unknown.isError, true);
 
     // A lead that isn't running is refused in words.
     await p.d.daemon.stopAll("the lead is down");
-    const down: any = await c.callTool({
-      name: "ask_lead",
-      arguments: { text: "Anyone there?" },
-    });
-    assert.ok(down.isError);
-    assert.match(down.content[0].text, /not running/);
+    const down = await tool(
+      c.callTool({
+        name: "ask_lead",
+        arguments: { text: "Anyone there?" },
+      }),
+    );
+    assert.equal(down.isError, true);
+    assert.match(text(down), /not running/);
     await c.close();
   } finally {
     await p.close();
   }
 });
 
-test("the reply is what the lead said from the response that took the message in, and the turn ends when it is idle", () => {
+void test("the reply is what the lead said from the response that took the message in, and the turn ends when it is idle", () => {
   const leads = new Set(["ag_lead"]);
   let seq = 0;
   const ev = (
     actor: string,
-    type: string,
-    data: unknown,
+    body: EventBody,
     ts = "2026-12-12T10:00:00.000Z",
-  ) => ({ seq: ++seq, ts, actor, type, data }) as ProgramEvent;
+  ): ProgramEvent => ({ seq: ++seq, ts, actor, ...body });
   const said = (id: string, text: string, at: string) =>
-    ev("ag_lead", "message.sent", {
-      id,
-      to: ["owner"],
-      text,
-      inSession: { sessionId: "s", uuid: id, ts: at },
-      sentAt: at,
+    ev("ag_lead", {
+      type: "message.sent",
+      data: {
+        id,
+        to: ["owner"],
+        text,
+        inSession: { sessionId: "s", uuid: id, ts: at },
+        sentAt: at,
+      },
     });
   const events: ProgramEvent[] = [
-    ev("owner", "message.sent", {
-      id: "m1",
-      to: ["lead"],
-      text: "q",
-      asUser: true,
+    ev("owner", {
+      type: "message.sent",
+      data: { id: "m1", to: ["lead"], text: "q", asUser: true },
     }),
     // Mid-turn: the lead goes on saying things about something else first.
     said("a", "still on the earlier task", "2026-12-12T10:00:01.000Z"),
@@ -467,10 +484,17 @@ test("the reply is what the lead said from the response that took the message in
   events.push(said("b", "the answer", "2026-12-12T10:00:05.000Z"));
   // Recorded after the text it names: matched by time in the session.
   events.push(
-    ev("daemon", "inbox.seen", {
-      to: "ag_lead",
-      items: ["m1"],
-      inSession: { sessionId: "s", uuid: "b", ts: "2026-12-12T10:00:05.000Z" },
+    ev("daemon", {
+      type: "inbox.seen",
+      data: {
+        to: "ag_lead",
+        items: ["m1"],
+        inSession: {
+          sessionId: "s",
+          uuid: "b",
+          ts: "2026-12-12T10:00:05.000Z",
+        },
+      },
     }),
   );
   let r = repliesTo(events, "m1", leads)!;
@@ -482,20 +506,29 @@ test("the reply is what the lead said from the response that took the message in
   events.push(
     ev(
       "ag_lead",
-      "message.sent",
-      { id: "c", to: ["owner", "w1"], text: "sent with the tool" },
+      {
+        type: "message.sent",
+        data: { id: "c", to: ["owner", "w1"], text: "sent with the tool" },
+      },
       "2026-12-12T10:00:07.000Z",
     ),
   );
   events.push(
     ev(
       "ag_w1",
-      "message.sent",
-      { id: "d", to: ["owner"], text: "not the lead" },
+      {
+        type: "message.sent",
+        data: { id: "d", to: ["owner"], text: "not the lead" },
+      },
       "2026-12-12T10:00:08.000Z",
     ),
   );
-  events.push(ev("daemon", "agent.state", { id: "ag_lead", state: "idle" }));
+  events.push(
+    ev("daemon", {
+      type: "agent.state",
+      data: { id: "ag_lead", state: "idle" },
+    }),
+  );
   r = repliesTo(events, "m1", leads)!;
   assert.deepEqual(
     r.replies.map((x) => [x.id, x.how]),
@@ -510,7 +543,7 @@ test("the reply is what the lead said from the response that took the message in
   assert.equal(repliesTo(events, "m9", leads), null);
 });
 
-test("no agent's session may have the owner's connector: refused by URL and by name, and denied in local and cloud settings", () => {
+void test("no agent's session may have the owner's connector: refused by URL and by name, and denied in local and cloud settings", () => {
   assert.ok(
     isOwnerConnector(
       "https://agent-programs-relay.vizmodeai.workers.dev/p-0123456789abcdef01234567/owner/mcp",
@@ -518,7 +551,7 @@ test("no agent's session may have the owner's connector: refused by URL and by n
   );
   assert.ok(!isOwnerConnector("https://mcp.vizmode.ai"));
   assert.ok(!isOwnerConnector("not a url"));
-  const listed = [
+  const listed: McpServerStatus[] = [
     {
       name: "claude.ai VizMode",
       status: "pending",
@@ -546,7 +579,7 @@ test("no agent's session may have the owner's connector: refused by URL and by n
         id: "g",
       },
     },
-  ] as McpServerStatus[];
+  ];
   const picked = pickConnectors(
     listed,
     ["VizMode", "My program", "githost owner"],
@@ -565,8 +598,12 @@ test("no agent's session may have the owner's connector: refused by URL and by n
       root: join(root, "agents", "w1"),
       cwd: join(root, "agents", "w1", "program"),
       extra: [],
-    }) as any;
-    assert.ok(s.permissions.deny.includes("mcp__claude_ai_githost_owner"));
+    });
+    assert.ok(
+      strings(at(s, "permissions", "deny")).includes(
+        "mcp__claude_ai_githost_owner",
+      ),
+    );
     assert.equal(
       connectorRule("githost owner"),
       "mcp__claude_ai_githost_owner",
@@ -585,12 +622,14 @@ test("no agent's session may have the owner's connector: refused by URL and by n
       null,
       2,
     ) + "\n";
-  const out = JSON.parse(denying(base, "mcp__claude_ai_githost_owner")!);
-  assert.deepEqual(out.permissions.deny, [
+  const out: unknown = JSON.parse(
+    denying(base, "mcp__claude_ai_githost_owner")!,
+  );
+  assert.deepEqual(at(out, "permissions", "deny"), [
     "SendMessage",
     "mcp__claude_ai_githost_owner",
   ]);
-  assert.deepEqual(out.enabledPlugins, { x: true });
+  assert.deepEqual(at(out, "enabledPlugins"), { x: true });
   assert.equal(denying(denying(base, "r")!, "r"), denying(base, "r"), "once");
   assert.deepEqual(JSON.parse(denying("", "r")!), {
     permissions: { deny: ["r"] },
@@ -598,7 +637,7 @@ test("no agent's session may have the owner's connector: refused by URL and by n
   assert.equal(denying("{ not json", "r"), null);
 });
 
-test("a program linked to the relay denies its connector in the settings its cloud agents load", () => {
+void test("a program linked to the relay denies its connector in the settings its cloud agents load", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-cloud-settings-"));
   try {
     createFixture(root);
@@ -606,14 +645,19 @@ test("a program linked to the relay denies its connector in the settings its clo
     ws.ownerConnector = "fixture owner";
     ws.connectCloud("https://relay.example/p-abcdefgh");
     const bare = join(root, "repos", "program.git");
-    const settings = JSON.parse(
+    const settings: unknown = JSON.parse(
       git(bare, "show", "main:.claude/settings.json"),
     );
     assert.ok(
-      settings.permissions.deny.includes("mcp__claude_ai_fixture_owner"),
+      strings(at(settings, "permissions", "deny")).includes(
+        "mcp__claude_ai_fixture_owner",
+      ),
     );
     // What the platform installed is kept.
-    assert.equal(settings.enabledPlugins["program-mod@agent-programs"], true);
+    assert.equal(
+      at(settings, "enabledPlugins", "program-mod@agent-programs"),
+      true,
+    );
     assert.match(git(bare, "show", "main:.mcp.json"), /p-abcdefgh\/mcp/);
     // A restart changes nothing.
     const head = git(bare, "rev-parse", "main");

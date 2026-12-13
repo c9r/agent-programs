@@ -14,7 +14,7 @@ import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 const idle: Script = (ctx) =>
   new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r()));
 
-test("delivery: items stay until acknowledged, and survive a restart", async () => {
+void test("delivery: items stay until acknowledged, and survive a restart", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-delivery-"));
   createFixture(root);
   let d = await startDaemon({ root, scripts: () => idle });

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import vm from "node:vm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
@@ -15,12 +16,12 @@ import {
   VIEW_MIME,
   programServer,
   type Platform,
-  type StatusView,
   type WhoAmI,
 } from "../../packages/mcp/src/index.ts";
 import { startDaemon, type Script } from "../../packages/daemon/src/index.ts";
-import type { Agent, AgentId } from "../../packages/shared/src/index.ts";
+import type { Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, list, record, string, strings, text, tool } from "./read.ts";
 
 const ME: WhoAmI = {
   name: "lead",
@@ -106,23 +107,27 @@ async function connect(
   ownerUrl?: () => string | null,
 ): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await programServer(platform, "a_lead" as AgentId, { ownerUrl }).connect(a);
+  await programServer(
+    platform,
+    "a_lead",
+    ownerUrl === undefined ? {} : { ownerUrl },
+  ).connect(a);
   const client = new Client({ name: "host", version: "0" });
   await client.connect(b);
   return client;
 }
 
-test("show_status names its view, and the view is one self-contained page", async () => {
+void test("show_status names its view, and the view is one self-contained page", async () => {
   const client = await connect(fake());
   const tool = (await client.listTools()).tools.find(
     (t) => t.name === "show_status",
   );
   assert.ok(tool, "show_status is listed");
-  const ui = (tool._meta as any)?.ui;
-  assert.equal(ui.resourceUri, STATUS_VIEW_URI);
+  const ui = at(tool._meta, "ui");
+  assert.equal(at(ui, "resourceUri"), STATUS_VIEW_URI);
   // Both audiences: the model calls it, and the view calls it to refresh.
-  assert.deepEqual([...ui.visibility].sort(), ["app", "model"]);
-  assert.equal((tool._meta as any)["ui/resourceUri"], STATUS_VIEW_URI);
+  assert.deepEqual(strings(at(ui, "visibility")).sort(), ["app", "model"]);
+  assert.equal(at(tool._meta, "ui/resourceUri"), STATUS_VIEW_URI);
 
   const listed = (await client.listResources()).resources.find(
     (r) => r.uri === STATUS_VIEW_URI,
@@ -130,17 +135,12 @@ test("show_status names its view, and the view is one self-contained page", asyn
   assert.equal(listed?.mimeType, VIEW_MIME);
   assert.equal(VIEW_MIME, "text/html;profile=mcp-app");
 
-  const [page] = (await client.readResource({ uri: STATUS_VIEW_URI }))
-    .contents as Array<{
-    uri: string;
-    mimeType: string;
-    text: string;
-    _meta?: any;
-  }>;
-  assert.equal(page!.uri, STATUS_VIEW_URI);
-  assert.equal(page!.mimeType, VIEW_MIME);
-  assert.ok(page!._meta?.ui?.prefersBorder);
-  const html = page!.text;
+  const [page] = (await client.readResource({ uri: STATUS_VIEW_URI })).contents;
+  assert.ok(page !== undefined && "text" in page, "the view is text");
+  assert.equal(page.uri, STATUS_VIEW_URI);
+  assert.equal(page.mimeType, VIEW_MIME);
+  assert.equal(at(page._meta, "ui", "prefersBorder"), true);
+  const html = page.text;
   assert.match(html, /^<!doctype html>/i);
   // Nothing loaded from anywhere: no scripts, styles, fonts or images by
   // address, so the host's sandbox needs no CSP domains.
@@ -157,41 +157,45 @@ test("show_status names its view, and the view is one self-contained page", asyn
     assert.ok(html.includes(`'${m}'`), `the view uses ${m}`);
   }
   // Its script parses.
-  const script = html.match(/<script>([\s\S]*)<\/script>/)?.[1];
-  assert.ok(script);
-  assert.doesNotThrow(() => new Function(script));
+  const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1];
+  assert.ok(script !== undefined && script !== "");
+  assert.doesNotThrow(() => new vm.Script(script));
   await client.close();
 });
 
-test("show_status returns the program as structured content and the same as text, with links to the owner UI", async () => {
+void test("show_status returns the program as structured content and the same as text, with links to the owner UI", async () => {
   const client = await connect(fake(), () => "http://127.0.0.1:7999");
-  const r: any = await client.callTool({ name: "show_status", arguments: {} });
-  assert.ok(!r.isError);
-  const v = r.structuredContent as StatusView;
-  assert.equal(v.view, "status");
-  assert.deepEqual(JSON.parse(r.content[0].text), v);
-  assert.ok(!Number.isNaN(Date.parse(v.at)));
-  assert.equal(v.agent.name, "lead");
-  assert.deepEqual(v.program, STATUS.program);
+  const r = await tool(client.callTool({ name: "show_status", arguments: {} }));
+  assert.notEqual(r.isError, true);
+  const v = r.structuredContent;
+  assert.equal(at(v, "view"), "status");
+  assert.deepEqual(JSON.parse(text(r)), v);
+  assert.ok(!Number.isNaN(Date.parse(string(at(v, "at")))));
+  assert.equal(at(v, "agent", "name"), "lead");
+  assert.deepEqual(at(v, "program"), STATUS.program);
   assert.deepEqual(
-    v.projects!.map((p) => [p.name, p.approved, p.lead]),
+    list(at(v, "projects")).map((p) => [
+      at(p, "name"),
+      at(p, "approved"),
+      at(p, "lead"),
+    ]),
     [
       ["core", true, "core-lead"],
       ["docs", false, null],
     ],
   );
   assert.deepEqual(
-    v.reports.map((a) => [a.name, a.state]),
+    list(at(v, "reports")).map((a) => [at(a, "name"), at(a, "state")]),
     [
       ["core-lead", "working"],
       ["scout", "idle"],
     ],
   );
-  assert.equal(v.links.program, "http://127.0.0.1:7999/");
-  assert.equal(v.links.org, "http://127.0.0.1:7999/org");
+  assert.equal(at(v, "links", "program"), "http://127.0.0.1:7999/");
+  assert.equal(at(v, "links", "org"), "http://127.0.0.1:7999/org");
   // Every agent the view names links to its page in the org chart, its
   // reports' reports included.
-  assert.deepEqual(Object.keys(v.links.agents!).sort(), [
+  assert.deepEqual(Object.keys(record(at(v, "links", "agents"))).sort(), [
     "core-lead",
     "lead",
     "scout",
@@ -199,19 +203,19 @@ test("show_status returns the program as structured content and the same as text
     "w2",
   ]);
   assert.equal(
-    v.links.agents!["core-lead"],
+    at(v, "links", "agents", "core-lead"),
     "http://127.0.0.1:7999/org/core-lead",
   );
   await client.close();
 
   // Without the owner UI's address, no links, and the view still draws.
   const bare = await connect(fake());
-  const b: any = await bare.callTool({ name: "show_status", arguments: {} });
-  assert.deepEqual(b.structuredContent.links, {});
+  const b = await tool(bare.callTool({ name: "show_status", arguments: {} }));
+  assert.deepEqual(at(b.structuredContent, "links"), {});
   await bare.close();
 });
 
-test("a refused status is an error the caller reads, not a broken view", async () => {
+void test("a refused status is an error the caller reads, not a broken view", async () => {
   const client = await connect(
     fake({
       status: () => {
@@ -219,27 +223,26 @@ test("a refused status is an error the caller reads, not a broken view", async (
       },
     }),
   );
-  const r: any = await client.callTool({ name: "show_status", arguments: {} });
-  assert.ok(r.isError);
-  assert.match(r.content[0].text, /replaced/);
+  const r = await tool(client.callTool({ name: "show_status", arguments: {} }));
+  assert.equal(r.isError, true);
+  assert.match(text(r), /replaced/);
   assert.equal(r.structuredContent, undefined);
   await client.close();
 });
 
-async function waitFor<T>(fn: () => T | undefined, ms = 15_000): Promise<T> {
+async function waitFor(fn: () => boolean, ms = 15_000): Promise<void> {
   const deadline = Date.now() + ms;
   for (;;) {
-    const v = fn();
-    if (v) return v;
+    if (fn()) return;
     if (Date.now() > deadline) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 20));
   }
 }
 
-test("through the daemon, the program lead's view shows its projects, their leads, and links to the running owner UI", async () => {
+void test("through the daemon, the program lead's view shows its projects, their leads, and links to the running owner UI", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-views-"));
   createFixture(root);
-  let seen: StatusView | null = null;
+  let seen: unknown = null;
   const idle: Script = async (ctx) => {
     await new Promise((r) => ctx.signal.addEventListener("abort", r));
   };
@@ -253,7 +256,7 @@ test("through the daemon, the program lead's view shows its projects, their lead
       goal: "g",
     });
     const r = await ctx.call("show_status");
-    assert.ok(!r.isError, r.text);
+    assert.equal(r.isError, false, r.text);
     seen = r.json();
     await ctx.call("send", { to: ["owner"], text: "done" });
   };
@@ -264,7 +267,7 @@ test("through the daemon, the program lead's view shows its projects, their lead
   try {
     d.daemon.createProgram(FIXTURE_SETTINGS);
     await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
-    await waitFor(() => d.daemon.state.projects.core);
+    await waitFor(() => d.daemon.state.projects.core !== undefined);
     d.daemon.approveProject("core");
     await fetch(`${d.ownerUrl}/api/lead/say`, {
       method: "POST",
@@ -281,18 +284,25 @@ test("through the daemon, the program lead's view shows its projects, their lead
         ) || d.scripted!.errors.length > 0,
     );
     assert.deepEqual(d.scripted!.errors, []);
-    const v = seen as StatusView | null;
-    assert.ok(v);
-    assert.equal(v.agent.role, "program-lead");
+    const v = seen;
+    assert.ok(v !== null);
+    assert.equal(at(v, "agent", "role"), "program-lead");
     assert.deepEqual(
-      v.projects!.map((p) => [p.name, p.approved, p.lead]),
+      list(at(v, "projects")).map((p) => [
+        at(p, "name"),
+        at(p, "approved"),
+        at(p, "lead"),
+      ]),
       [["core", true, "core-lead"]],
     );
     assert.deepEqual(
-      v.reports.map((a) => a.name),
+      list(at(v, "reports")).map((a) => at(a, "name")),
       ["core-lead"],
     );
-    assert.equal(v.links.agents!["core-lead"], `${d.ownerUrl}/org/core-lead`);
+    assert.equal(
+      at(v, "links", "agents", "core-lead"),
+      `${d.ownerUrl}/org/core-lead`,
+    );
   } finally {
     await d.daemon.stopAll("test over");
     await d.close();

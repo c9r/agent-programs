@@ -62,7 +62,7 @@ async function run(leadStartsProjects: boolean): Promise<string[]> {
   }
 }
 
-test("without the grant, a proposed project waits for the owner", async () => {
+void test("without the grant, a proposed project waits for the owner", async () => {
   const [proposed, spawned] = await run(false);
   assert.match(proposed!, /^Proposed brand/);
   assert.match(
@@ -71,7 +71,7 @@ test("without the grant, a proposed project waits for the owner", async () => {
   );
 });
 
-test("with the grant, the lead starts a project and its lead at once", async () => {
+void test("with the grant, the lead starts a project and its lead at once", async () => {
   const [started, spawned] = await run(true);
   assert.match(
     started!,

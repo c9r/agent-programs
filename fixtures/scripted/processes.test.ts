@@ -55,14 +55,14 @@ const snapshot = (
 const pids = (ps: Proc[]): number[] =>
   ps.map((p) => p.pid).sort((a, b) => a - b);
 
-test("processes: elapsed times as ps prints them", () => {
+void test("processes: elapsed times as ps prints them", () => {
   assert.equal(parseElapsed("00:07"), 7_000);
   assert.equal(parseElapsed("12:34"), (12 * 60 + 34) * 1000);
   assert.equal(parseElapsed("01:02:03"), (3600 + 120 + 3) * 1000);
   assert.equal(parseElapsed("2-01:00:00"), 49 * 3600 * 1000);
 });
 
-test("processes: which trees are strays", () => {
+void test("processes: which trees are strays", () => {
   const snap = snapshot(
     [
       // The agent's session, and a command it holds.
@@ -108,7 +108,7 @@ test("processes: which trees are strays", () => {
   );
 });
 
-test("processes: an agent's are told by its TMPDIR, and a stray is found on this machine", async () => {
+void test("processes: an agent's are told by its TMPDIR, and a stray is found on this machine", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-procs-"));
   const agents = join(root, "agents");
   mkdirSync(join(agents, "alpha", "tmp"), { recursive: true });
@@ -154,7 +154,7 @@ test("processes: an agent's are told by its TMPDIR, and a stray is found on this
   }
 });
 
-test("processes: a live agent hears what was stopped; a stopped agent's are all ended", async () => {
+void test("processes: a live agent hears what was stopped; a stopped agent's are all ended", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-sweep-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: () => idle });
@@ -175,7 +175,7 @@ test("processes: a live agent hears what was stopped; a stopped agent's are all 
     const fake: Processes = {
       list: () => snap,
       withFiles: async () => snap,
-      kill: async (ps) => void killed.push([...ps].sort()),
+      kill: async (ps) => void killed.push([...ps].sort((a, b) => a - b)),
     };
     d.daemon.processes = fake;
     await d.daemon.sweepProcesses(30 * min);
@@ -202,7 +202,7 @@ test("processes: a live agent hears what was stopped; a stopped agent's are all 
   }
 });
 
-test("processes: what is using a folder, read from this machine", async () => {
+void test("processes: what is using a folder, read from this machine", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ap-users-")));
   const crate = join(root, "crate");
   const target = join(crate, "target");

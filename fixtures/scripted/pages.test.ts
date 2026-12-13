@@ -14,7 +14,7 @@ const built = existsSync(
   new URL("../../packages/ui/dist/server/entry.mjs", import.meta.url),
 );
 
-test(
+void test(
   "the daemon renders each page for the owner and only for the owner",
   { skip: built ? false : "the UI is not built; run pnpm build" },
   async () => {

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Workspace } from "../../packages/daemon/src/workspace.ts";
 
-test("a rewound or deleted branch leaves its tip under refs/archive", () => {
+void test("a rewound or deleted branch leaves its tip under refs/archive", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-repos-"));
   try {
     const ws = new Workspace(root);

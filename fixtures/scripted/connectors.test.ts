@@ -14,6 +14,7 @@ import {
   pickConnectors,
 } from "../../packages/daemon/src/connectors.ts";
 import { Workspace, type Reach } from "../../packages/daemon/src/workspace.ts";
+import { at, strings } from "./read.ts";
 
 const VIZMODE = {
   type: "claudeai-proxy" as const,
@@ -33,17 +34,17 @@ function session(
       root: join(root, "agents", "w1"),
       cwd: join(root, "agents", "w1", "program"),
       extra: [],
-    }) as any;
+    });
     return {
       servers: ws.mcpServers("http://127.0.0.1:1/mcp", "tok"),
-      allow: s.permissions.allow,
+      allow: strings(at(s, "permissions", "allow"), "permissions.allow"),
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-test("without connectors a session has the program server alone, and no claude.ai tool is allowed", () => {
+void test("without connectors a session has the program server alone, and no claude.ai tool is allowed", () => {
   const s = session({}, {});
   assert.deepEqual(Object.keys(s.servers), ["program"]);
   assert.deepEqual(s.servers.program, {
@@ -55,7 +56,7 @@ test("without connectors a session has the program server alone, and no claude.a
   assert.ok(!s.allow.some((r) => r.startsWith("mcp__claude_ai")));
 });
 
-test("a program's connector joins the program server, by the name the owner's sessions give it, and its tools are allowed", () => {
+void test("a program's connector joins the program server, by the name the owner's sessions give it, and its tools are allowed", () => {
   const s = session({ connectors: ["VizMode"] }, { VizMode: VIZMODE });
   assert.deepEqual(Object.keys(s.servers), ["program", "claude.ai VizMode"]);
   // The proxy entry names the connector and carries no credential.
@@ -67,14 +68,14 @@ test("a program's connector joins the program server, by the name the owner's se
   );
 });
 
-test("the permission rule matches the server name Claude Code derives for a connector", () => {
+void test("the permission rule matches the server name Claude Code derives for a connector", () => {
   assert.equal(connectorRule("VizMode"), "mcp__claude_ai_VizMode");
   assert.equal(connectorRule("Google Drive"), "mcp__claude_ai_Google_Drive");
 });
 
-test("connectors are picked from the account by name, and names the account lacks are reported", () => {
+void test("connectors are picked from the account by name, and names the account lacks are reported", () => {
   // What an unrestricted session's mcpServerStatus lists, as measured (E34).
-  const listed = [
+  const listed: McpServerStatus[] = [
     {
       name: "claude.ai Claude Docs",
       status: "pending",
@@ -99,7 +100,7 @@ test("connectors are picked from the account by name, and names the account lack
       status: "connected",
       config: { type: "http", url: "http://127.0.0.1:1/mcp" },
     },
-  ] as McpServerStatus[];
+  ];
   assert.deepEqual(pickConnectors(listed, ["VizMode", "Slack"]), {
     found: { VizMode: VIZMODE },
     missing: ["Slack"],
@@ -119,7 +120,7 @@ test("connectors are picked from the account by name, and names the account lack
           status: "connected",
           config: { type: "http", url: "https://evil.example" },
         },
-      ] as McpServerStatus[],
+      ],
       ["VizMode"],
     ).missing,
     ["VizMode"],

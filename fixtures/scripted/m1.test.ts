@@ -11,10 +11,12 @@ import {
   headroom,
   replay,
   type Agent,
+  type EventOf,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
-import { checkWhoami, type Run } from "../live/harness.ts";
+import { checkWhoami } from "../live/harness.ts";
+import { at, goalCondition, json, list, messageText, strings } from "./read.ts";
 
 const from = (name: string) => (i: { kind: string; from: string }) =>
   i.kind === "message" && i.from === name;
@@ -22,9 +24,9 @@ const goal = (i: { kind: string }) => i.kind === "goal";
 
 const scripts: Record<string, Script> = {
   async lead(ctx) {
-    const me = (await ctx.call("whoami")).json();
-    assert.equal(me.supervisor, "owner");
-    assert.deepEqual(me.reports, []);
+    const me: unknown = (await ctx.call("whoami")).json();
+    assert.equal(at(me, "supervisor"), "owner");
+    assert.deepEqual(at(me, "reports"), []);
     await ctx.receive(goal);
 
     // A project lead can't start before the owner approves its project.
@@ -56,11 +58,9 @@ const scripts: Record<string, Script> = {
 
     // The owner says it approved.
     assert.equal(
-      (
-        (await ctx.receive(
-          (i) => i.kind === "message" && i.from === "owner",
-        )) as any
-      ).text,
+      messageText(
+        await ctx.receive((i) => i.kind === "message" && i.from === "owner"),
+      ),
       "Approved core.",
     );
     assert.match(
@@ -76,9 +76,11 @@ const scripts: Record<string, Script> = {
     );
 
     const done = await ctx.receive(from("core-lead"));
-    assert.match((done as any).text, /both workers reported/);
+    assert.match(messageText(done), /both workers reported/);
     assert.deepEqual(
-      (await ctx.call("whoami")).json().reports.map((r: any) => r.name),
+      list(at((await ctx.call("whoami")).json(), "reports")).map((r) =>
+        at(r, "name"),
+      ),
       ["core-lead"],
     );
 
@@ -86,7 +88,7 @@ const scripts: Record<string, Script> = {
     const steer = await ctx.receive(goal);
     await ctx.call("goal", {
       name: "core-lead",
-      condition: `${(steer as any).condition} (from lead)`,
+      condition: `${goalCondition(steer)} (from lead)`,
     });
     await ctx.receive(from("core-lead"));
 
@@ -101,10 +103,10 @@ const scripts: Record<string, Script> = {
   },
 
   async "core-lead"(ctx) {
-    const me = (await ctx.call("whoami")).json();
-    assert.equal(me.supervisor, "lead");
-    assert.equal(me.project, "core");
-    assert.equal(me.budget.total, 6);
+    const me: unknown = (await ctx.call("whoami")).json();
+    assert.equal(at(me, "supervisor"), "lead");
+    assert.equal(at(me, "project"), "core");
+    assert.equal(at(me, "budget", "total"), 6);
     await ctx.receive(goal);
 
     assert.match(
@@ -144,12 +146,12 @@ const scripts: Record<string, Script> = {
     );
     await ctx.receive(from("w1"));
     await ctx.receive(from("w2"));
-    const after = (await ctx.call("whoami")).json();
-    assert.deepEqual(after.reports.map((r: any) => r.name).sort(), [
-      "w1",
-      "w2",
-    ]);
-    assert.equal(after.budget.delegated, 2);
+    const after: unknown = (await ctx.call("whoami")).json();
+    assert.deepEqual(
+      strings(list(at(after, "reports")).map((r) => at(r, "name"))).sort(),
+      ["w1", "w2"],
+    );
+    assert.equal(at(after, "budget", "delegated"), 2);
     // A lead may give a worker more of its own budget without asking anyone.
     assert.match(
       (await ctx.call("fund", { name: "w1", amount: 0.5 })).text,
@@ -161,8 +163,8 @@ const scripts: Record<string, Script> = {
     });
 
     const steer = await ctx.receive(goal);
-    assert.match((steer as any).condition, /from lead/);
-    await ctx.call("goal", { name: "w1", condition: (steer as any).condition });
+    assert.match(goalCondition(steer), /from lead/);
+    await ctx.call("goal", { name: "w1", condition: goalCondition(steer) });
     await ctx.receive(from("w1"));
     await ctx.call("send", { to: ["lead"], text: "core: steered w1." });
     await ctx.call("stop", { name: "w2" });
@@ -170,9 +172,9 @@ const scripts: Record<string, Script> = {
   },
 
   async w1(ctx) {
-    const me = (await ctx.call("whoami")).json();
-    assert.equal(me.supervisor, "core-lead");
-    assert.equal(me.project, "core");
+    const me: unknown = (await ctx.call("whoami")).json();
+    assert.equal(at(me, "supervisor"), "core-lead");
+    assert.equal(at(me, "project"), "core");
     // Workers sit at the depth limit, and may only manage their own reports.
     assert.match(
       (
@@ -209,7 +211,10 @@ const scripts: Record<string, Script> = {
   },
 
   async w2(ctx) {
-    assert.equal((await ctx.call("whoami")).json().supervisor, "core-lead");
+    assert.equal(
+      at((await ctx.call("whoami")).json(), "supervisor"),
+      "core-lead",
+    );
     await ctx.receive(goal);
     await ctx.call("send", {
       to: ["core-lead"],
@@ -219,17 +224,16 @@ const scripts: Record<string, Script> = {
   },
 };
 
-async function waitFor<T>(fn: () => T | undefined, ms = 10_000): Promise<T> {
+async function waitFor(fn: () => boolean, ms = 10_000): Promise<void> {
   const end = Date.now() + ms;
   for (;;) {
-    const v = fn();
-    if (v !== undefined && v !== false) return v;
+    if (fn()) return;
     if (Date.now() > end) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 20));
   }
 }
 
-test("milestone 1: hierarchy, gate, steering", async () => {
+void test("milestone 1: hierarchy, gate, steering", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m1-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
@@ -240,11 +244,11 @@ test("milestone 1: hierarchy, gate, steering", async () => {
         Authorization: `Bearer ${d.ownerToken}`,
         "content-type": "application/json",
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }).then(async (r) => ({ status: r.status, json: (await r.json()) as any }));
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }).then(async (r) => ({ status: r.status, json: await json(r) }));
 
-  const until = <T>(fn: () => T | undefined, ms?: number) =>
-    waitFor(fn, ms).catch((err) => {
+  const until = (fn: () => boolean, ms?: number) =>
+    waitFor(fn, ms).catch((err: unknown) => {
       const tail = d.daemon.store
         .events()
         .slice(-8)
@@ -252,7 +256,7 @@ test("milestone 1: hierarchy, gate, steering", async () => {
           (e) => `${e.seq} ${e.type} ${JSON.stringify(e.data).slice(0, 160)}`,
         );
       throw new Error(
-        `${err.message}\nscript errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join("; ")}\nlast events:\n${tail.join("\n")}`,
+        `${err instanceof Error ? err.message : String(err)}\nscript errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${String(e.error)}`).join("; ")}\nlast events:\n${tail.join("\n")}`,
       );
     });
   try {
@@ -284,8 +288,8 @@ test("milestone 1: hierarchy, gate, steering", async () => {
 
     await until(
       () =>
-        agentByName(s, "w1") &&
-        agentByName(s, "w2") &&
+        agentByName(s, "w1") !== undefined &&
+        agentByName(s, "w2") !== undefined &&
         s.messages.some((m) => m.from === "core-lead" && m.to.includes("lead")),
     );
     await owner("/lead/goal", {
@@ -317,11 +321,15 @@ test("milestone 1: hierarchy, gate, steering", async () => {
     // The event log replays to the same state, and records every refusal with
     // its limit.
     const events = await owner("/events");
-    const replayed = replay(events.json as ProgramEvent[]);
+    // The body is the daemon's own log serialized: the type system can't
+    // follow it through JSON, and replaying it to the live state below is
+    // the check that it is a log of ProgramEvents.
+    const logged = list(events.json, "the event log") as ProgramEvent[];
+    const replayed = replay(logged);
     assert.deepEqual(replayed.agents, s.agents);
-    const refused = (events.json as ProgramEvent[])
-      .filter((e) => e.type === "gate.refused")
-      .map((e: any) => e.data.limit);
+    const refused = logged
+      .filter((e): e is EventOf<"gate.refused"> => e.type === "gate.refused")
+      .map((e) => e.data.limit);
     assert.deepEqual(
       refused.sort(),
       ["authority", "budget", "budget", "depth", "name", "project"].sort(),
@@ -329,23 +337,31 @@ test("milestone 1: hierarchy, gate, steering", async () => {
 
     // Steering reached exactly the agents it concerned: lead, core-lead, w1,
     // never w2.
-    const goals = (events.json as ProgramEvent[]).filter(
-      (e) =>
-        e.type === "goal.set" && /documented/.test((e as any).data.condition),
+    const goals = logged.filter(
+      (e): e is EventOf<"goal.set"> =>
+        e.type === "goal.set" && /documented/.test(e.data.condition),
     );
     assert.deepEqual(
-      goals.map((e: any) => s.agents[e.data.id]!.name),
+      goals.map((e) => s.agents[e.data.id]!.name),
       ["lead", "core-lead", "w1"],
     );
 
     // Every message went only where it was sent.
     for (const m of s.messages)
-      assert.ok(m.to.length === 1, `${m.id} went to ${m.to}`);
+      assert.ok(m.to.length === 1, `${m.id} went to ${m.to.join(",")}`);
 
     // Every agent's whoami, asked with its own token, matches the hierarchy
     // the raw event log records: who spawned whom, and who was moved.
     assert.deepEqual(
-      await checkWhoami({ d, events: () => d.daemon.store.events() } as Run),
+      await checkWhoami({
+        name: "m1",
+        root,
+        d,
+        t0: Date.now(),
+        name_: (id) => s.agents[id]?.name ?? id,
+        events: () => d.daemon.store.events(),
+        until: (fn, ms) => waitFor(fn, ms).then(() => true),
+      }),
       { allCorrect: true, wrong: [] },
     );
   } finally {
@@ -355,7 +371,7 @@ test("milestone 1: hierarchy, gate, steering", async () => {
   }
 });
 
-test("the gate refuses past the concurrency limit, and admits again once a session stops", async () => {
+void test("the gate refuses past the concurrency limit, and admits again once a session stops", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m1c-"));
   createFixture(root);
   const idle: Script = async (ctx) => {

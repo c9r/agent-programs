@@ -15,6 +15,7 @@ import {
 } from "../../packages/daemon/src/index.ts";
 import { agentByName, type Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, json, string } from "./read.ts";
 
 const relay = readRelayConfig();
 
@@ -25,14 +26,13 @@ async function waitFor<T>(
   const deadline = Date.now() + ms;
   for (;;) {
     const v = fn();
-    if (v) return v;
+    if (v !== undefined && v !== false) return v;
     if (Date.now() > deadline) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 50));
   }
 }
 
 let cloudHeader = "";
-const afterStop: { inbox?: { exhausted: boolean } } = {};
 
 const scripts: Record<string, Script> = {
   async lead(ctx) {
@@ -47,15 +47,16 @@ const scripts: Record<string, Script> = {
       (i) => i.kind === "message" && i.from === "cw",
       60_000,
     );
-    assert.match((done as any).text, /proposal\/cw\/1/);
+    assert.ok(done.kind === "message");
+    assert.match(done.text, /proposal\/cw\/1/);
     await ctx.call("stop", { name: "cw" });
     await ctx.call("send", { to: ["owner"], text: "cw is done." });
     await new Promise((r) => ctx.signal.addEventListener("abort", r));
   },
   async cw(ctx) {
-    const me = (await ctx.call("whoami")).json();
-    assert.equal(me.name, "cw");
-    assert.equal(me.supervisor, "lead");
+    const me: unknown = (await ctx.call("whoami")).json();
+    assert.equal(at(me, "name"), "cw");
+    assert.equal(at(me, "supervisor"), "lead");
     // The platform's cloud connection is on main for every cloud agent to
     // clone.
     assert.match(
@@ -99,7 +100,7 @@ const scripts: Record<string, Script> = {
   },
 };
 
-test(
+void test(
   "milestone 4: a cloud agent reaches the program through the relay, by its session id alone",
   { skip: relay ? false : "no relay configured" },
   async () => {
@@ -111,7 +112,7 @@ test(
       scripts: (a: Agent) => scripts[a.name],
     });
     try {
-      assert.ok(d.relayUrl);
+      assert.ok(d.relayUrl !== null && d.relayUrl !== "");
       d.daemon.createProgram({ ...FIXTURE_SETTINGS, maxCloud: 1 });
       await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
       const s = d.daemon.state;
@@ -143,7 +144,8 @@ test(
             ),
         10_000,
       );
-      assert.equal((push as any).data.pusher, "cw");
+      assert.ok(push.type === "repo.updated");
+      assert.equal(push.data.pusher, "cw");
 
       // After the stop: the inbox answers, and says not to call the model; git
       // refuses.
@@ -157,16 +159,18 @@ test(
           },
           body: JSON.stringify(body),
         });
-      const inbox = (await mcp({
+      const inbox = await mcp({
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
         params: { name: "inbox", arguments: {} },
-      }).then((r) => r.json())) as any;
-      afterStop.inbox = JSON.parse(inbox.result.content[0].text);
-      assert.equal(afterStop.inbox!.exhausted, true);
+      }).then(json);
+      const reply: unknown = JSON.parse(
+        string(at(inbox, "result", "content", 0, "text")),
+      );
+      assert.equal(at(reply, "exhausted"), true);
       // Nor can it do anything else through the program.
-      const send = (await mcp({
+      const send = await mcp({
         jsonrpc: "2.0",
         id: 3,
         method: "tools/call",
@@ -174,11 +178,11 @@ test(
           name: "send",
           arguments: { to: ["lead"], text: "still here" },
         },
-      }).then((r) => r.json())) as any;
-      assert.equal(send.result?.isError, true);
-      assert.match(send.result.content[0].text, /stopped/);
+      }).then(json);
+      assert.equal(at(send, "result", "isError"), true);
+      assert.match(string(at(send, "result", "content", 0, "text")), /stopped/);
       // Nor by sending its calls as a batch.
-      const batch = (await mcp([
+      const batch = await mcp([
         {
           jsonrpc: "2.0",
           id: 5,
@@ -188,8 +192,8 @@ test(
             arguments: { to: ["lead"], text: "batched" },
           },
         },
-      ]).then((r) => r.json())) as any;
-      assert.equal([batch].flat()[0]?.result?.isError, true);
+      ]).then(json);
+      assert.equal(at([batch].flat()[0], "result", "isError"), true);
       assert.ok(
         !d.daemon.state.messages.some((m) => /still here|batched/.test(m.text)),
         "no message from a stopped agent was carried",

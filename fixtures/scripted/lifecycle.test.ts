@@ -23,6 +23,7 @@ import {
   type ProgramEvent,
   type Settings,
 } from "../../packages/shared/src/index.ts";
+import { at, list } from "./read.ts";
 
 const SETTINGS: Settings = {
   name: "p",
@@ -31,7 +32,7 @@ const SETTINGS: Settings = {
   maxLocal: 10,
   maxCloud: 0,
   defaultModel: "opus",
-} as Settings;
+};
 /** About $0.08 on Opus. */
 const REQUEST = {
   model: "claude-opus-5-5",
@@ -89,7 +90,7 @@ async function program(t: { after: (fn: () => void) => void }) {
 const to = (d: Daemon, name: string) =>
   d.state.messages.filter((m) => m.to.includes(name)).map((m) => m.text);
 
-test("a paused agent: its supervisor hears at once, in the log, and funding wakes it", async (t) => {
+void test("a paused agent: its supervisor hears at once, in the log, and funding wakes it", async (t) => {
   const { d, store, root, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 0.05 });
   const w1 = agentByName(d.state, "w1")!.id;
@@ -121,7 +122,7 @@ test("a paused agent: its supervisor hears at once, in the log, and funding wake
   again.store.close();
 });
 
-test("an agent may hand away all of its headroom, but no more", async (t) => {
+void test("an agent may hand away all of its headroom, but no more", async (t) => {
   const { d, lead } = await program(t);
   d.meter(lead, { usage: REQUEST });
   const room = 20 - d.state.agents[lead]!.spent;
@@ -134,7 +135,7 @@ test("an agent may hand away all of its headroom, but no more", async (t) => {
   assert.equal(w1.budget, room);
 });
 
-test("the owner raising the program budget wakes a paused lead", async (t) => {
+void test("the owner raising the program budget wakes a paused lead", async (t) => {
   const { d, lead } = await program(t);
   d.changeSettings({ budget: 0.05 });
   d.meter(lead, { usage: REQUEST });
@@ -143,7 +144,7 @@ test("the owner raising the program budget wakes a paused lead", async (t) => {
   assert.ok(to(d, "lead").some((m) => /The owner funded you/.test(m)));
 });
 
-test("a resumed session is not taken for a lost one", async (t) => {
+void test("a resumed session is not taken for a lost one", async (t) => {
   const { d, fake, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });
   await d.stop(lead, "w1");
@@ -156,7 +157,7 @@ test("a resumed session is not taken for a lost one", async (t) => {
   );
 });
 
-test("a stop that arrives while a session is revived ends the new session too", async (t) => {
+void test("a stop that arrives while a session is revived ends the new session too", async (t) => {
   const { d, fake, lead } = await program(t);
   d.setState(lead, "idle");
   let release!: () => void;
@@ -175,7 +176,7 @@ test("a stop that arrives while a session is revived ends the new session too", 
   );
 });
 
-test("a replaced session holds no credential to take its agent's messages", async (t) => {
+void test("a replaced session holds no credential to take its agent's messages", async (t) => {
   const { d, store, lead } = await program(t);
   const old = store.tokenFor(lead)!;
   d.setState(lead, "idle");
@@ -197,7 +198,7 @@ test("a replaced session holds no credential to take its agent's messages", asyn
   );
 });
 
-test("a project has one live lead, and a resumed one takes up its remainder", async (t) => {
+void test("a project has one live lead, and a resumed one takes up its remainder", async (t) => {
   const { d, lead } = await program(t);
   d.project(lead, "p1", 5, "x");
   d.approveProject("p1");
@@ -219,7 +220,7 @@ test("a project has one live lead, and a resumed one takes up its remainder", as
   );
 });
 
-test("an agent that fails to resume after a restart: its supervisor hears, and messages wait for it", async (t) => {
+void test("an agent that fails to resume after a restart: its supervisor hears, and messages wait for it", async (t) => {
   const { d, store, root, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });
   store.close();
@@ -271,7 +272,7 @@ function budgetOf(d: Daemon, name: string) {
   };
 }
 
-test("each pause, fund, stop and resume records the budgets it left: the agent's, its supervisor's and its project's", async (t) => {
+void test("each pause, fund, stop and resume records the budgets it left: the agent's, its supervisor's and its project's", async (t) => {
   const { d, store, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 0.05 });
   const w1 = agentByName(d.state, "w1")!.id;
@@ -290,7 +291,7 @@ test("each pause, fund, stop and resume records the budgets it left: the agent's
   assert.deepEqual(funded.agent, budgetOf(d, "w1"));
   assert.deepEqual(funded.supervisor, { name: "lead", ...budgetOf(d, "lead") });
   assert.ok(
-    Math.abs(funded.supervisor!.headroom - (before.headroom - 1)) < 1e-4,
+    Math.abs(funded.supervisor.headroom - (before.headroom - 1)) < 1e-4,
   );
 
   // A stop returns what it hadn't spent to its supervisor.
@@ -313,14 +314,11 @@ test("each pause, fund, stop and resume records the budgets it left: the agent's
     resumed.map((e) => e.type),
     ["agent.resumed", "budget.funded"],
   );
-  assert.equal(
-    (resumed[0] as EventOf<"agent.resumed">).data.budgets!.agent.headroom,
-    0,
-  );
-  assert.equal(
-    (resumed[1] as EventOf<"budget.funded">).data.budgets!.agent.headroom,
-    0.5,
-  );
+  const [back, granted] = resumed;
+  assert.ok(back?.type === "agent.resumed");
+  assert.ok(granted?.type === "budget.funded");
+  assert.equal(back.data.budgets!.agent.headroom, 0);
+  assert.equal(granted.data.budgets!.agent.headroom, 0.5);
 
   // A project lead's remainder goes back to its project when it stops, and a
   // resumed lead takes it up again.
@@ -351,7 +349,7 @@ test("each pause, fund, stop and resume records the budgets it left: the agent's
   assert.deepEqual(leadStopped.data.budgets!.agent, budgetOf(d, "lead"));
 });
 
-test("the state says when each agent last acted, and its supervisor's status shows it", async (t) => {
+void test("the state says when each agent last acted, and its supervisor's status shows it", async (t) => {
   const { d, store, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });
   const w1 = agentByName(d.state, "w1")!.id;
@@ -367,11 +365,12 @@ test("the state says when each agent last acted, and its supervisor's status sho
   d.setState(w1, "idle");
   d.fund(lead, "w1", 0.5);
   assert.equal(d.state.agents[w1]!.lastActed, metered.ts);
-  const status = d.status(lead) as {
-    reports: Array<{ name: string; lastActed: string | null }>;
-  };
+  const status = d.status(lead);
   assert.equal(
-    status.reports.find((r) => r.name === "w1")!.lastActed,
+    at(
+      list(at(status, "reports")).find((r) => at(r, "name") === "w1"),
+      "lastActed",
+    ),
     metered.ts,
   );
   // The log folds to the same, so the UI's state has it too.

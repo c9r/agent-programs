@@ -23,8 +23,9 @@ import {
   startDaemon,
   type RunningDaemon,
 } from "../../packages/daemon/src/index.ts";
-import { agentByName } from "../../packages/shared/src/index.ts";
+import { agentByName, type EventOf } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, list, record, string, strings } from "./read.ts";
 
 interface Job {
   sessionId: string;
@@ -108,7 +109,25 @@ function setup(t: { after: (fn: () => void) => void }) {
     process.env.HOME = was;
     rmSync(dir, { recursive: true, force: true });
   });
-  const fake = (): FakeState => JSON.parse(readFileSync(stateFile, "utf8"));
+  const fake = (): FakeState => {
+    const s = record(JSON.parse(readFileSync(stateFile, "utf8")), "state");
+    const jobs = Object.entries(record(s.jobs, "jobs")).map(
+      ([id, j]): [string, Job] => [
+        id,
+        {
+          sessionId: string(at(j, "sessionId")),
+          options: strings(at(j, "options")),
+          bridge: string(at(j, "bridge")),
+          running: at(j, "running") === true,
+        },
+      ],
+    );
+    return {
+      n: Number(s.n),
+      jobs: Object.fromEntries(jobs),
+      calls: list(s.calls, "calls").map((c) => strings(c, "call")),
+    };
+  };
   /** As after `claude rm`: Claude Code no longer has the session. */
   const forget = (sessionId: string) => {
     const s = fake();
@@ -142,11 +161,11 @@ async function startLead(d: RunningDaemon) {
 function linkEvents(d: RunningDaemon): Array<string | null> {
   return d.daemon.store
     .events()
-    .filter((e) => e.type === "agent.session")
-    .map((e) => (e.data as { url: string | null }).url);
+    .filter((e): e is EventOf<"agent.session"> => e.type === "agent.session")
+    .map((e) => e.data.url);
 }
 
-test("a restart keeps the lead's session and its link, even when the program shares a new plugin meanwhile", async (t) => {
+void test("a restart keeps the lead's session and its link, even when the program shares a new plugin meanwhile", async (t) => {
   const { root, fake, start } = setup(t);
   let d = await start();
   const first = await startLead(d);
@@ -213,7 +232,7 @@ test("a restart keeps the lead's session and its link, even when the program sha
   await d.close();
 });
 
-test("when Claude Code no longer has the session, the conversation resumes in a copy with a new link", async (t) => {
+void test("when Claude Code no longer has the session, the conversation resumes in a copy with a new link", async (t) => {
   const { fake, forget, start } = setup(t);
   let d = await start();
   const first = await startLead(d);
@@ -237,7 +256,7 @@ test("when Claude Code no longer has the session, the conversation resumes in a 
   await d.close();
 });
 
-test("when the session's options changed, the old session stops before its copy starts", async (t) => {
+void test("when the session's options changed, the old session stops before its copy starts", async (t) => {
   const { fake, start } = setup(t);
   let d = await start();
   const first = await startLead(d);

@@ -22,6 +22,7 @@ import {
 } from "../../packages/daemon/src/index.ts";
 import type { Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, list } from "./read.ts";
 
 const GUIDES = new URL("../../packages/daemon/guides/", import.meta.url)
   .pathname;
@@ -63,7 +64,7 @@ async function program(
               () =>
                 no(
                   new Error(
-                    `timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join("; ")}`,
+                    `timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${String(e.error)}`).join("; ")}`,
                   ),
                 ),
               30_000,
@@ -93,7 +94,7 @@ function deferred(): {
   return { promise, resolve, reject };
 }
 
-test("a program is founded from the template, with what the platform installs", () => {
+void test("a program is founded from the template, with what the platform installs", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-found-"));
   try {
     const ws = createFixture(root);
@@ -133,7 +134,7 @@ test("a program is founded from the template, with what the platform installs", 
   }
 });
 
-test("a lead starts an agent in a role the program defines, and its session loads that role from main", async () => {
+void test("a lead starts an agent in a role the program defines, and its session loads that role from main", async () => {
   const done = deferred();
   const designerSaw = deferred();
   let clone = "";
@@ -150,7 +151,10 @@ test("a lead starts an agent in a role the program defines, and its session load
           own,
           /# The program's instructions[\s\S]*# Charter: the pkg program/,
         );
-        assert.equal((await ctx.call("whoami")).json().role, "program-lead");
+        assert.equal(
+          at((await ctx.call("whoami")).json(), "role"),
+          "program-lead",
+        );
 
         // A role the program doesn't define is refused, naming those it does.
         const refused = await ctx.call("spawn", {
@@ -195,9 +199,12 @@ test("a lead starts an agent in a role the program defines, and its session load
           ).text,
           /Started wk \(worker,/,
         );
-        const status = (await ctx.call("status")).json();
+        const status: unknown = (await ctx.call("status")).json();
         assert.deepEqual(
-          status.reports.map((r: any) => [r.name, r.role]),
+          list(at(status, "reports")).map((r) => [
+            at(r, "name"),
+            at(r, "role"),
+          ]),
           [
             ["des", "designer"],
             ["wk", "worker"],
@@ -250,7 +257,7 @@ test("a lead starts an agent in a role the program defines, and its session load
           guide,
           /The roles a report can be started in:\n(- .*\n)*- `designer`: Designs what people see, and judges it whole\./,
         );
-        assert.equal((await ctx.call("whoami")).json().role, "designer");
+        assert.equal(at((await ctx.call("whoami")).json(), "role"), "designer");
         designerSaw.resolve();
         await ctx.receive((i) => i.kind === "message" && i.from === "lead");
         assert.match((await ctx.call("guide")).text, /in both themes/);
@@ -274,7 +281,7 @@ test("a lead starts an agent in a role the program defines, and its session load
   );
 });
 
-test("a program without roles/ keeps the platform's guides", async () => {
+void test("a program without roles/ keeps the platform's guides", async () => {
   const done = deferred();
   const scripts: Record<string, Script> = {
     async lead(ctx) {
@@ -371,7 +378,7 @@ test("a program without roles/ keeps the platform's guides", async () => {
   await p.run(done.promise);
 });
 
-test("a program that has written only some roles keeps the platform's guide for the rest", async () => {
+void test("a program that has written only some roles keeps the platform's guide for the rest", async () => {
   const done = deferred();
   const scripts: Record<string, Script> = {
     async lead(ctx) {

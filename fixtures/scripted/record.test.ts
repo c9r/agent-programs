@@ -39,6 +39,7 @@ import {
   type TranscriptRef,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, record } from "./read.ts";
 
 /** A lead that does nothing but wait to be stopped. */
 const idle: Script = (ctx) =>
@@ -66,7 +67,7 @@ function messages(events: ProgramEvent[]): Array<EventOf<"message.sent">> {
   );
 }
 
-test("every act of the owner's says how it reached the platform, and so who typed it", async () => {
+void test("every act of the owner's says how it reached the platform, and so who typed it", async () => {
   const { root, d } = await program();
   try {
     const post = (
@@ -162,7 +163,9 @@ test("every act of the owner's says how it reached the platform, and so who type
     // The state's messages say the same, so the UI reads only the owner's
     // own words as the owner's.
     const own = d.daemon.state.messages
-      .filter((m) => m.from === "owner" && !m.via)
+      .filter(
+        (m) => m.from === "owner" && (m.via === undefined || m.via === ""),
+      )
       .map((m) => m.text);
     assert.deepEqual(own, ["typed in the UI"]);
     assert.deepEqual(
@@ -190,7 +193,7 @@ test("every act of the owner's says how it reached the platform, and so who type
   }
 });
 
-test("a log from before the record of channels opens, and records them from then on", () => {
+void test("a log from before the record of channels opens, and records them from then on", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-record-old-"));
   try {
     const path = join(root, "daemon.db");
@@ -221,7 +224,7 @@ test("a log from before the record of channels opens, and records them from then
   }
 });
 
-test("each session records the commit of main its role and charter were read at, when what it was given changes", async () => {
+void test("each session records the commit of main its role and charter were read at, when what it was given changes", async () => {
   const { root, d } = await program();
   try {
     const lead = programLead(d.daemon.state)!;
@@ -340,11 +343,11 @@ const user = (
     uuid,
     timestamp: ts,
     message: { role: "user", content: text },
-    ...(origin ? { origin } : {}),
+    ...(origin === undefined ? {} : { origin }),
     ...more,
   });
 
-test("agents' transcripts are kept with the program, and what the owner typed into a session reaches the log", async () => {
+void test("agents' transcripts are kept with the program, and what the owner typed into a session reaches the log", async () => {
   const projects = mkdtempSync(join(tmpdir(), "ap-record-projects-"));
   const { root, d } = await program({ transcripts: projects });
   let open = d;
@@ -647,7 +650,7 @@ const queued = (uuid: string, ts: string, prompt: string, origin: unknown) =>
 
 const MOD = { kind: "plugin", name: "program-mod" };
 
-test("both sides of the owner's conversation with the lead, when each was sent, and whether the model was given each message", async () => {
+void test("both sides of the owner's conversation with the lead, when each was sent, and whether the model was given each message", async () => {
   const projects = mkdtempSync(join(tmpdir(), "ap-record-projects-"));
   const { root, d } = await program({ transcripts: projects });
   let open = d;
@@ -679,8 +682,10 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
     assert.deepEqual(
       d.daemon.store
         .events()
-        .filter((e) => e.type === "inbox.delivered")
-        .flatMap((e) => (e as EventOf<"inbox.delivered">).data.items),
+        .filter(
+          (e): e is EventOf<"inbox.delivered"> => e.type === "inbox.delivered",
+        )
+        .flatMap((e) => e.data.items),
       [said!.id, goal!.id, late.id],
     );
 
@@ -847,7 +852,11 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
       d.daemon.store
         .events()
         .filter((e): e is EventOf<"inbox.seen"> => e.type === "inbox.seen")
-        .map((e) => [e.data.to, e.data.items, e.data.inSession.uuid]);
+        .map((e): [string, string[], string] => [
+          e.data.to,
+          e.data.items,
+          e.data.inSession.uuid,
+        ]);
     const [o1, o2] = sent().map((e) => e.data.id);
     assert.deepEqual(seen(), [
       [lead.id, [o1], "r1"],
@@ -855,7 +864,7 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
       [lead.id, [goal!.id], "r4"],
     ]);
     // The last goal was delivered and never seen: delivered, with no `inbox.seen`.
-    assert.ok(!seen().some((s) => (s[1] as string[]).includes(late.id)));
+    assert.ok(!seen().some((s) => s[1].includes(late.id)));
     // The lead acted when its model last wrote, by the session's clock, though the platform read it later.
     assert.equal(
       d.daemon.state.agents[lead.id]!.lastActed! >= "2026-12-01T10:01:03.000Z",
@@ -909,7 +918,7 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
     await d.daemon.stopAll("restart");
     await d.close();
     const ledger = join(root, "transcripts", ".ledger.json");
-    const old = JSON.parse(readFileSync(ledger, "utf8"));
+    const old = record(JSON.parse(readFileSync(ledger, "utf8")), "the ledger");
     delete old.version;
     delete old.pending;
     writeFileSync(ledger, JSON.stringify(old));
@@ -924,11 +933,11 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
       .slice(count)
       .filter(
         (e) =>
-          (e.type === "message.sent" && e.data.inSession) ||
+          (e.type === "message.sent" && e.data.inSession !== undefined) ||
           e.type === "inbox.seen",
       );
     assert.deepEqual(after, []);
-    assert.equal(JSON.parse(readFileSync(ledger, "utf8")).version, 2);
+    assert.equal(at(JSON.parse(readFileSync(ledger, "utf8")), "version"), 2);
   } finally {
     await open.daemon.stopAll("test finished");
     await open.close();
@@ -937,7 +946,7 @@ test("both sides of the owner's conversation with the lead, when each was sent, 
   }
 });
 
-test("a transcript read before this reading gains what it missed: the lead's side, and the owner's words taken in mid-turn", async () => {
+void test("a transcript read before this reading gains what it missed: the lead's side, and the owner's words taken in mid-turn", async () => {
   const projects = mkdtempSync(join(tmpdir(), "ap-record-projects-"));
   const { root, d } = await program({ transcripts: projects });
   let open = d;
@@ -1004,15 +1013,29 @@ test("a transcript read before this reading gains what it missed: the lead's sid
   }
 });
 
-test("where links can't be made, transcripts are copied as they grow, and a replaced one is set aside", async () => {
+void test("where links can't be made, transcripts are copied as they grow, and a replaced one is set aside", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-record-copy-"));
   const projects = mkdtempSync(join(tmpdir(), "ap-record-projects-"));
   try {
-    const agent = {
+    const agent: Agent = {
+      id: "ag_w1",
       name: "w1",
+      role: "worker",
+      project: null,
+      supervisor: "owner",
+      depth: 1,
       backend: "local",
+      sessionId: null,
+      url: null,
+      model: "opus",
       brief: "Do the work.",
-    } as Agent;
+      goal: null,
+      state: "idle",
+      budget: 1,
+      spent: 0,
+      delegated: 0,
+      createdAt: "2026-12-01T10:00:00.000Z",
+    };
     mkdirSync(join(root, "agents", "w1", "program"), { recursive: true });
     const own = join(
       projects,

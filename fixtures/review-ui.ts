@@ -37,7 +37,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "0" },
   },
 });
-if (!values.from)
+if (values.from === undefined || values.from === "")
   throw new Error("usage: review-ui.ts --from <program root> [--port N]");
 const from = realpathSync(values.from);
 if (!existsSync(join(from, "daemon.db")))
@@ -64,7 +64,7 @@ const realProjects = join(homedir(), ".claude", "projects");
 const home = join(into, "home");
 const store = new Store(join(into, "daemon.db"));
 for (const a of Object.values(store.state.agents)) {
-  if (!a.sessionId) continue;
+  if (a.sessionId === null || a.sessionId === "") continue;
   const prefix = mangle(join(from, "agents", a.name, "program"));
   const dir = existsSync(realProjects)
     ? readdirSync(realProjects)
@@ -74,7 +74,7 @@ for (const a of Object.values(store.state.agents)) {
   const file = dir
     .map((d) => join(realProjects, d, `${a.sessionId}.jsonl`))
     .find((f) => existsSync(f));
-  if (!file) continue;
+  if (file === undefined) continue;
   const linked = join(
     home,
     ".claude",

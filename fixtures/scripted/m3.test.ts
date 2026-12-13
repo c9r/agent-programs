@@ -18,14 +18,12 @@ import {
   type Agent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, messageText } from "./read.ts";
 
 /** The next message, as the session reads it. */
 async function next(ctx: ScriptContext): Promise<{ text: string }> {
-  const i = (await ctx.receive((i) => i.kind === "message")) as {
-    from: string;
-    text: string;
-  };
-  return { text: `Message from ${i.from}:\n\n${i.text}` };
+  const i = await ctx.receive((i) => i.kind === "message");
+  return { text: `Message from ${i.from}:\n\n${messageText(i)}` };
 }
 
 const scripts: Record<string, Script> = {
@@ -124,17 +122,17 @@ const scripts: Record<string, Script> = {
   },
 };
 
-test("milestone 3: escalation, funding, and project approval", async () => {
+void test("milestone 3: escalation, funding, and project approval", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m3-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
   const s = d.daemon.state;
-  const until = async (fn: () => unknown) => {
+  const until = async (fn: () => boolean) => {
     const end = Date.now() + 15_000;
     while (!fn()) {
       if (Date.now() > end || d.scripted!.errors.length)
         throw new Error(
-          `stuck; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join("; ")}`,
+          `stuck; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${String(e.error)}`).join("; ")}`,
         );
       await new Promise((r) => setTimeout(r, 20));
     }
@@ -142,7 +140,7 @@ test("milestone 3: escalation, funding, and project approval", async () => {
   try {
     d.daemon.createProgram(FIXTURE_SETTINGS);
     await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
-    await until(() => s.projects.core);
+    await until(() => s.projects.core !== undefined);
     d.daemon.approveProject("core");
     d.daemon.say("Approved core.");
     await until(() => s.messages.some((m) => m.to.includes("owner")));
@@ -166,7 +164,7 @@ test("milestone 3: escalation, funding, and project approval", async () => {
     );
     d.daemon.approveProject("docs");
     d.daemon.say("Approved docs.");
-    await until(() => agentByName(s, "docs-lead"));
+    await until(() => agentByName(s, "docs-lead") !== undefined);
     assert.deepEqual(d.scripted!.errors, []);
 
     const events = d.daemon.store.events();
@@ -199,7 +197,7 @@ test("milestone 3: escalation, funding, and project approval", async () => {
   }
 });
 
-test("an agent whose turn spends its budget is paused, its supervisor told, and funding lets it carry on", async () => {
+void test("an agent whose turn spends its budget is paused, its supervisor told, and funding lets it carry on", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m3b-"));
   createFixture(root);
   const big = {
@@ -233,12 +231,12 @@ test("an agent whose turn spends its budget is paused, its supervisor told, and 
     // One model request costing $0.06 against a $0.02 budget; the turn then
     // ends.
     await ctx.call("meter", { usage: big });
-    assert.equal((await ctx.call("inbox")).json().exhausted, true);
+    assert.equal(at((await ctx.call("inbox")).json(), "exhausted"), true);
     // Its turn ends, as the mod reports one.
     await ctx.call("meter", { state: "idle" });
     // Paused, not gone: once funded, it carries on.
     await ctx.receive((i) => i.kind === "message" && i.from === "lead");
-    assert.equal((await ctx.call("inbox")).json().exhausted, false);
+    assert.equal(at((await ctx.call("inbox")).json(), "exhausted"), false);
     await ctx.call("send", { to: ["lead"], text: "carrying on" });
   };
   const d = await startDaemon({
@@ -270,7 +268,7 @@ test("an agent whose turn spends its budget is paused, its supervisor told, and 
   }
 });
 
-test("a stopped report resumes with its memory, and the owner can resume a stopped lead", async () => {
+void test("a stopped report resumes with its memory, and the owner can resume a stopped lead", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m3c-"));
   createFixture(root);
   let leadRuns = 0;
@@ -296,11 +294,9 @@ test("a stopped report resumes with its memory, and the owner can resume a stopp
   };
   const w1: Script = async (ctx) => {
     // Its first session waits to be stopped; the resumed one hears why it's back.
-    const m = (await ctx.receive((i) => i.kind === "message", 60_000)) as {
-      text: string;
-    };
+    const m = await ctx.receive((i) => i.kind === "message", 60_000);
     assert.match(
-      m.text,
+      messageText(m),
       /You were stopped, and lead resumed your session with its memory/,
     );
     await ctx.call("send", { to: ["lead"], text: "back" });

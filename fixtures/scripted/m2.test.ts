@@ -20,17 +20,15 @@ import {
   notifiedOf,
   updatesTo,
   type Agent,
-  type ProgramEvent,
+  type EventOf,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { messageText } from "./read.ts";
 
 /** The next message, as the session reads it. */
 async function next(ctx: ScriptContext): Promise<{ text: string }> {
-  const i = (await ctx.receive((i) => i.kind === "message")) as {
-    from: string;
-    text: string;
-  };
-  return { text: `Message from ${i.from}:\n\n${i.text}` };
+  const i = await ctx.receive((i) => i.kind === "message");
+  return { text: `Message from ${i.from}:\n\n${messageText(i)}` };
 }
 
 const from = (name: string) => (i: { kind: string; from: string }) =>
@@ -148,7 +146,7 @@ function projectLead(project: string, worker: string, repos: string[]): Script {
     // The worker's code comes as a proposal to review; its notes are already
     // on the project's branch of the program repository, where the program
     // lead pulls them without being asked.
-    assert.match((mr as any).text, new RegExp(`pkg proposal/${worker}/1`));
+    assert.match(messageText(mr), new RegExp(`pkg proposal/${worker}/1`));
     const merged = await merge(
       ctx,
       "pkg",
@@ -166,7 +164,7 @@ function projectLead(project: string, worker: string, repos: string[]): Script {
       await merge(ctx, repo, `project/${project}`, "main");
     await ctx.call("send", {
       to: ["lead"],
-      text: `${project}: merged main back (${(note as any).text.slice(0, 40)})`,
+      text: `${project}: merged main back (${messageText(note).slice(0, 40)})`,
     });
     await new Promise((r) => ctx.signal.addEventListener("abort", r));
   };
@@ -194,10 +192,13 @@ const scripts: Record<string, Script> = {
     // project's branch of the program repository too, as the lead does
     // periodically; and tell only the project it concerns.
     for (let i = 0; i < 2; i++) {
-      const mr = (await ctx.receive(
-        (m) => m.kind === "message" && /merge request/.test((m as any).text),
-      )) as any;
-      const project = mr.text.match(/project\/(\w+)/)[1];
+      const mr = messageText(
+        await ctx.receive(
+          (m) => m.kind === "message" && /merge request/.test(m.text),
+        ),
+      );
+      const project = /project\/(\w+)/.exec(mr)?.[1];
+      assert.ok(project !== undefined, mr);
       const landed: string[] = [];
       for (const repo of project === "strings" ? ["program", "pkg"] : ["pkg"]) {
         landed.push(
@@ -263,20 +264,21 @@ const scripts: Record<string, Script> = {
   },
 };
 
-test("milestone 2: the repository loop", async () => {
+void test("milestone 2: the repository loop", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-m2-"));
   const ws = createFixture(root);
   const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
   const s = d.daemon.state;
-  const until = async (fn: () => unknown, ms = 60_000) => {
+  const until = async (fn: () => boolean, ms = 60_000) => {
     const end = Date.now() + ms;
     while (!fn()) {
       if (Date.now() > end) {
-        const tail = (d.daemon.store.events() as ProgramEvent[])
+        const tail = d.daemon.store
+          .events()
           .slice(-12)
           .map((e) => `${e.type} ${JSON.stringify(e.data).slice(0, 160)}`);
         throw new Error(
-          `timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${e.error}`).join("; ")}\nlast events:\n${tail.join("\n")}`,
+          `timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${String(e.error)}`).join("; ")}\nlast events:\n${tail.join("\n")}`,
         );
       }
       await new Promise((r) => setTimeout(r, 25));
@@ -285,7 +287,10 @@ test("milestone 2: the repository loop", async () => {
   try {
     d.daemon.createProgram(FIXTURE_SETTINGS);
     await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
-    await until(() => s.projects.strings && s.projects.numbers);
+    await until(
+      () =>
+        s.projects.strings !== undefined && s.projects.numbers !== undefined,
+    );
     d.daemon.approveProject("strings");
     d.daemon.approveProject("numbers");
     d.daemon.say("Approved both.");
@@ -293,16 +298,14 @@ test("milestone 2: the repository loop", async () => {
     await new Promise((r) => setTimeout(r, 700)); // the last pushes reach the log
     assert.deepEqual(d.scripted!.errors, []);
 
-    const events = d.daemon.store.events() as ProgramEvent[];
+    const events = d.daemon.store.events();
     const name = (id: string) => s.agents[id]?.name ?? id;
 
     // Every push was seen by the hooks and attributed to the agent that made
     // it.
     const pushes = events
-      .filter((e) => e.type === "repo.updated")
-      .map(
-        (e: any) => `${e.data.repo}:${branchOf(e.data.ref)}:${e.data.pusher}`,
-      );
+      .filter((e): e is EventOf<"repo.updated"> => e.type === "repo.updated")
+      .map((e) => `${e.data.repo}:${branchOf(e.data.ref)}:${e.data.pusher}`);
     for (const p of [
       "pkg:proposal/s1/1:s1",
       "program:project/strings:s1",
