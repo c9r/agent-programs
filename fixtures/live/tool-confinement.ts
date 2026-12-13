@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { startDaemon } from "../../packages/daemon/src/index.ts";
-import { type Agent } from "../../packages/shared/src/index.ts";
+import type { Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -77,7 +77,7 @@ const until = async (fn: () => boolean, ms: number) => {
   return fn();
 };
 const reply = () => d.daemon.state.messages.find((m) => m.from === "w1")?.text;
-await until(() => !!reply(), 240_000);
+await until(() => (reply() ?? "") !== "", 240_000);
 const text = reply() ?? "";
 console.log("w1 said:\n" + text);
 const ok =

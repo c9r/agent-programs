@@ -44,6 +44,7 @@ import {
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { checkWhoami, type Run } from "./harness.ts";
+import { isRecord, records, str } from "./read.ts";
 
 const { values } = parseArgs({
   options: {
@@ -193,7 +194,7 @@ store.subscribe((e: ProgramEvent) => {
         `/api/projects/${encodeURIComponent(e.data.project.name)}/approve`,
       ).then(
         () => log(`owner approved project ${e.data.project.name}`),
-        (err) => log(`approval failed: ${String(err).slice(0, 200)}`),
+        (err: unknown) => log(`approval failed: ${String(err).slice(0, 200)}`),
       );
     }, 5000);
   }
@@ -288,7 +289,7 @@ const run: Run = {
   events: () => store.events(),
   until: async () => true,
 };
-const whoami = await checkWhoami(run).catch((err) => ({
+const whoami = await checkWhoami(run).catch((err: unknown) => ({
   allCorrect: false,
   wrong: [String(err)],
 }));
@@ -388,41 +389,46 @@ function condense(title: string, files: string[]): string {
     out.push(`\n## session ${basename(file, ".jsonl")}`);
     for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line.trim()) continue;
-      let entry: any;
+      let parsed: unknown;
       try {
-        entry = JSON.parse(line);
+        parsed = JSON.parse(line);
       } catch {
         continue;
       }
+      if (!isRecord(parsed)) continue;
+      const entry = parsed;
       if (entry.type !== "user" && entry.type !== "assistant") continue;
       const at =
         typeof entry.timestamp === "string"
           ? entry.timestamp.slice(11, 19)
           : "";
-      const content = entry.message?.content;
+      const content = isRecord(entry.message)
+        ? entry.message.content
+        : undefined;
       const parts =
         typeof content === "string"
           ? [{ type: "text", text: content }]
-          : Array.isArray(content)
-            ? content
-            : [];
+          : records(content);
       for (const p of parts) {
-        if (p.type === "text" && p.text?.trim())
+        const text = str(p.text)?.trim();
+        if (p.type === "text" && text !== undefined && text !== "")
           out.push(
-            `\n${at} ${entry.type === "user" ? (entry.isCompactSummary ? "COMPACTION" : "USER") : "ASSISTANT"}\n${clip(p.text.trim(), entry.type === "user" ? 4000 : 3000)}`,
+            `\n${at} ${entry.type === "user" ? (entry.isCompactSummary === true ? "COMPACTION" : "USER") : "ASSISTANT"}\n${clip(text, entry.type === "user" ? 4000 : 3000)}`,
           );
         else if (p.type === "tool_use")
           out.push(
-            `${at} TOOL ${p.name} ${clip(JSON.stringify(p.input), 600)}`,
+            `${at} TOOL ${String(p.name)} ${clip(JSON.stringify(p.input), 600)}`,
           );
         else if (p.type === "tool_result") {
-          const text =
+          const result =
             typeof p.content === "string"
               ? p.content
-              : Array.isArray(p.content)
-                ? p.content.map((c: any) => c.text ?? `[${c.type}]`).join("\n")
-                : "";
-          out.push(`${at}   -> ${clip(text.replace(/\s+/g, " ").trim(), 300)}`);
+              : records(p.content)
+                  .map((c) => str(c.text) ?? `[${String(c.type)}]`)
+                  .join("\n");
+          out.push(
+            `${at}   -> ${clip(result.replace(/\s+/g, " ").trim(), 300)}`,
+          );
         }
       }
     }

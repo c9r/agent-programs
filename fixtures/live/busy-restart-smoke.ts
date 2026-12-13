@@ -100,9 +100,10 @@ const dir = existsSync(projects)
       .map((p) => join(projects, p))
       .find((p) => existsSync(join(p, `${session}.jsonl`)))
   : undefined;
-const transcript = dir
-  ? readFileSync(join(dir, `${session}.jsonl`), "utf8")
-  : "";
+const transcript =
+  dir !== undefined && dir !== ""
+    ? readFileSync(join(dir, `${session}.jsonl`), "utf8")
+    : "";
 const noticed = transcript.includes("The platform restarted");
 log("restart notice in the transcript:", noticed, "| replies:", replies());
 

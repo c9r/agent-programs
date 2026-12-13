@@ -17,6 +17,7 @@ import {
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { toolJson, whoami } from "./read.ts";
 
 export interface Run {
   name: string;
@@ -104,11 +105,18 @@ export async function checkWhoami(
   for (const [id, sup] of supervisor) {
     const a = d.daemon.state.agents[id]!;
     const client = new Client({ name: "check", version: "0" });
-    const cloud = a.backend === "cloud" && d.relayUrl && a.sessionId;
-    const url = cloud ? `${d.relayUrl}/mcp` : d.mcpUrl;
+    const relayUrl = d.relayUrl;
+    const sessionId = a.sessionId;
+    const cloud =
+      a.backend === "cloud" &&
+      relayUrl !== null &&
+      relayUrl !== "" &&
+      sessionId !== null &&
+      sessionId !== "";
+    const url = cloud ? `${relayUrl}/mcp` : d.mcpUrl;
     const headers: Record<string, string> = cloud
       ? {
-          "X-Agent-Session": `cse_${a.sessionId!.slice(a.sessionId!.indexOf("_") + 1)}`,
+          "X-Agent-Session": `cse_${sessionId.slice(sessionId.indexOf("_") + 1)}`,
         }
       : { Authorization: `Bearer ${store.tokenFor(a.id)}` };
     await client.connect(
@@ -116,9 +124,8 @@ export async function checkWhoami(
         requestInit: { headers },
       }),
     );
-    const ans = JSON.parse(
-      ((await client.callTool({ name: "whoami", arguments: {} })) as any)
-        .content[0].text,
+    const ans = whoami(
+      toolJson(await client.callTool({ name: "whoami", arguments: {} })),
     );
     await client.close();
     const reports = [...supervisor]
@@ -128,8 +135,7 @@ export async function checkWhoami(
     if (
       ans.name !== names.get(id) ||
       ans.supervisor !== names.get(sup) ||
-      JSON.stringify(ans.reports.map((x: any) => x.name).sort()) !==
-        JSON.stringify(reports)
+      JSON.stringify(ans.reports.sort()) !== JSON.stringify(reports)
     )
       wrong.push(names.get(id)!);
   }
@@ -151,7 +157,7 @@ export async function finish(
     minutes: Math.round((Date.now() - run.t0) / 600) / 100,
     agents: Object.values(s.agents).map(
       (a) =>
-        `${a.name} (${a.role}, ${a.model}, ${a.backend}${a.project ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : run.name_(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`,
+        `${a.name} (${a.role}, ${a.model}, ${a.backend}${a.project !== null && a.project !== "" ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : run.name_(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`,
     ),
     messagesToOwner: s.messages
       .filter((m) => m.to.includes("owner"))

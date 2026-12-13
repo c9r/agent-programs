@@ -9,15 +9,21 @@ const db = new DatabaseSync(":memory:");
 for await (const line of createInterface({ input: process.stdin })) {
   let answer: unknown;
   try {
-    const { sql } = JSON.parse(line) as { sql: string };
+    const request: unknown = JSON.parse(line);
+    const sql =
+      typeof request === "object" && request !== null && "sql" in request
+        ? request.sql
+        : undefined;
+    if (typeof sql !== "string") throw new TypeError("the request has no sql");
     const stmt = db.prepare(sql);
     // Rows by position: a query may name two columns alike. Integers as BigInt,
     // then as JSON numbers when they fit and as decimal strings when they
-    // don't.
+    // don't. Its types say a row is a record by column name; returning arrays,
+    // a row's values in order are the array itself.
     stmt.setReturnArrays(true);
     stmt.setReadBigInts(true);
     const rows = stmt.columns().length
-      ? (stmt.all() as unknown as unknown[][])
+      ? stmt.all().map((r) => Object.values(r))
       : (stmt.run(), []);
     const json = rows.map((r) =>
       r.map((v) =>
@@ -31,7 +37,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     );
     answer = { ok: true, rows: json };
   } catch (err) {
-    answer = { ok: false, error: String((err as Error).message ?? err) };
+    const message =
+      typeof err === "object" && err !== null && "message" in err
+        ? err.message
+        : undefined;
+    answer = { ok: false, error: String(message ?? err) };
   }
   process.stdout.write(JSON.stringify(answer) + "\n");
 }

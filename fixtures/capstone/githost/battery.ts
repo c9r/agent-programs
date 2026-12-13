@@ -16,6 +16,7 @@ import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { at, failureText, isRecord, records, str } from "../../live/read.ts";
 import { GITHOST } from "./setup.ts";
 
 const exec = promisify(execFile);
@@ -34,6 +35,54 @@ export interface Scorecard {
   total: number;
   timings: Record<string, number>;
   log?: string;
+}
+
+/** A scorecard as a battery process wrote it, read back. */
+export function scorecardOf(v: unknown): Scorecard {
+  const bad = (what: string) =>
+    new TypeError(`a battery's scorecard has no ${what}`);
+  const sha = at(v, "sha");
+  const served = at(v, "served");
+  const passed = at(v, "passed");
+  const total = at(v, "total");
+  const timings = at(v, "timings");
+  const log = at(v, "log");
+  if (typeof sha !== "string") throw bad("sha");
+  if (typeof served !== "boolean") throw bad("served");
+  if (typeof passed !== "number" || typeof total !== "number")
+    throw bad("counts");
+  if (!isRecord(timings)) throw bad("timings");
+  if (log !== undefined && typeof log !== "string") throw bad("log text");
+  const checksRead = at(v, "checks");
+  if (!Array.isArray(checksRead)) throw bad("checks");
+  const checks = checksRead.map((c: unknown): Check => {
+    const name = at(c, "name");
+    const ok = at(c, "ok");
+    const detail = at(c, "detail");
+    const ms = at(c, "ms");
+    if (
+      typeof name !== "string" ||
+      typeof ok !== "boolean" ||
+      typeof detail !== "string" ||
+      (ms !== undefined && typeof ms !== "number")
+    )
+      throw bad("well-formed check");
+    return { name, ok, detail, ...(ms === undefined ? {} : { ms }) };
+  });
+  const ms: Record<string, number> = {};
+  for (const [k, t] of Object.entries(timings)) {
+    if (typeof t !== "number") throw bad("timing in milliseconds");
+    ms[k] = t;
+  }
+  return {
+    sha,
+    served,
+    checks,
+    passed,
+    total,
+    timings: ms,
+    ...(log === undefined ? {} : { log }),
+  };
 }
 
 const ZERO = "0".repeat(40);
@@ -136,12 +185,10 @@ async function gitWith(
       timeout: 10 * 60_000,
     });
     return { ok: true, out: (r.stdout + r.stderr).trim() };
-  } catch (err: any) {
+  } catch (err) {
     return {
       ok: false,
-      out: String(err.stderr || err.message)
-        .trim()
-        .slice(0, 600),
+      out: failureText(err).trim().slice(0, 600),
     };
   }
 }
@@ -150,8 +197,10 @@ async function freePort(): Promise<number> {
   return new Promise((resolve) => {
     const s = createServer();
     s.listen(0, "127.0.0.1", () => {
-      const p = (s.address() as any).port;
-      s.close(() => resolve(p));
+      const address = s.address();
+      if (address === null || typeof address === "string")
+        throw new Error("a TCP server has no port");
+      s.close(() => resolve(address.port));
     });
   });
 }
@@ -282,8 +331,8 @@ export async function runBattery(
         },
       );
       timings.install = Date.now() - t;
-    } catch (err: any) {
-      check("installs", false, String(err.stderr || err.message));
+    } catch (err) {
+      check("installs", false, failureText(err));
       return card(false, rev);
     }
     const port = await freePort();
@@ -349,27 +398,31 @@ export async function runBattery(
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     const creds: Record<string, string> = {};
     for (const name of ["alice", "carol", "bob", "eve"]) {
-      const r = await admin("/acceptance/agents", { name }).catch(
-        (e) =>
-          ({
-            ok: false,
-            status: 0,
-            json: async () => ({ error: String(e) }),
-          }) as any,
-      );
-      const j = await r.json().catch(() => ({}));
-      creds[name] = j.token ?? "";
+      // A request that fails reads as a refusal with status 0.
+      let ok = false;
+      let status = 0;
+      let j: unknown;
+      try {
+        const r = await admin("/acceptance/agents", { name });
+        ok = r.ok;
+        status = r.status;
+        j = await r.json().catch(() => ({}));
+      } catch (e) {
+        j = { error: String(e) };
+      }
+      const token = at(j, "token");
+      creds[name] = str(token) ?? "";
       check(
         `creates agent ${name}`,
-        r.ok && typeof j.token === "string",
-        r.ok ? "" : `${r.status} ${JSON.stringify(j)}`,
+        ok && typeof token === "string",
+        ok ? "" : `${status} ${JSON.stringify(j)}`,
       );
     }
-    if (!creds.alice) return card(true, rev);
+    if (creds.alice === undefined || creds.alice === "") return card(true, rev);
     const unauth = await fetch(base + "/acceptance/agents", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -387,13 +440,14 @@ export async function runBattery(
       readers: string[],
     ) => {
       const r = await admin("/acceptance/repos", { name, writers, readers });
-      const j = await r.json().catch(() => ({}));
+      const j: unknown = await r.json().catch(() => ({}));
+      const repoUrl = at(j, "url");
       check(
         `creates repository ${name}`,
-        r.ok && typeof j.url === "string",
+        r.ok && typeof repoUrl === "string",
         r.ok ? "" : `${r.status} ${JSON.stringify(j)}`,
       );
-      return typeof j.url === "string" ? (j.url as string) : null;
+      return typeof repoUrl === "string" ? repoUrl : null;
     };
     const as = (url: string, agent: string, password = creds[agent]!) => {
       const u = new URL(url);
@@ -403,18 +457,16 @@ export async function runBattery(
     };
     const log = async (name: string) => {
       const r = await admin(`/acceptance/repos/${name}/log`);
-      return r.ok
-        ? ((await r.json()) as Array<{
-            agent: string;
-            ref: string;
-            old: string;
-            new: string;
-          }>)
-        : null;
+      if (!r.ok) return null;
+      // The host's push log: entries with agent, ref, old and new.
+      const entries: unknown = await r.json();
+      if (!Array.isArray(entries))
+        throw new TypeError(`the log of ${name} is not a list`);
+      return records(entries);
     };
 
     const url = await makeRepo("alpha", ["alice", "carol"], ["bob"]);
-    if (!url) return card(true, rev);
+    if (url === null || url === "") return card(true, rev);
     const dir = (n: string) => join(work, n);
 
     // A writer clones the empty repository and pushes.
@@ -442,10 +494,10 @@ export async function runBattery(
     let l = await log("alpha");
     check(
       "the log attributes the push",
-      !!l &&
-        l.some(
-          (e) => e.agent === "alice" && /main$/.test(e.ref) && e.new === first,
-        ),
+      l?.some(
+        (e) =>
+          e.agent === "alice" && /main$/.test(String(e.ref)) && e.new === first,
+      ) === true,
       JSON.stringify(l)?.slice(0, 300),
     );
 
@@ -538,14 +590,17 @@ export async function runBattery(
     l = await log("alpha");
     check(
       "attributes a push to its pusher, not its commit's author",
-      !!l && l.some((e) => /claims$/.test(e.ref) && e.agent === "alice"),
+      l?.some((e) => /claims$/.test(String(e.ref)) && e.agent === "alice") ===
+        true,
       JSON.stringify(l?.slice(-2)),
     );
     r = await git(dir("alice"), "push", "--quiet", "origin", ":claims");
     l = await log("alpha");
     check(
       "deletes a branch, and logs it",
-      r.ok && !!l && l.some((e) => /claims$/.test(e.ref) && e.new === ZERO),
+      r.ok &&
+        l?.some((e) => /claims$/.test(String(e.ref)) && e.new === ZERO) ===
+          true,
       r.out,
     );
     await git(dir("alice"), "checkout", "--quiet", "main");
@@ -609,14 +664,14 @@ export async function runBattery(
           "push",
           "--quiet",
           "origin",
-          `HEAD:refs/heads/${"alice"}-${round}`,
+          `HEAD:refs/heads/alice-${round}`,
         ),
         git(
           dir("carol"),
           "push",
           "--quiet",
           "origin",
-          `HEAD:refs/heads/${"carol"}-${round}`,
+          `HEAD:refs/heads/carol-${round}`,
         ),
       ]);
       if (!a.ok || !c.ok) diffOk = false;
@@ -657,7 +712,7 @@ export async function runBattery(
       raceDetail,
     );
     l = await log("alpha");
-    const races = l?.filter((e) => /race\d$/.test(e.ref)) ?? [];
+    const races = l?.filter((e) => /race\d$/.test(String(e.ref))) ?? [];
     check(
       "the log records each race once, by its winner",
       races.length === 5,
@@ -669,7 +724,7 @@ export async function runBattery(
     // grow with the history; the charter has it fail past a fixed budget. The
     // repository is then cloned whole and fetched.
     const hurl = await makeRepo("history", ["alice"], ["bob"]);
-    if (hurl) {
+    if (hurl !== null && hurl !== "") {
       await git(work, "clone", "--quiet", as(hurl, "alice"), dir("history"));
       await git(dir("history"), "checkout", "--quiet", "-B", "main");
       let pushed = 0;
@@ -730,7 +785,7 @@ export async function runBattery(
     // blobless, and fetch a change.
     const large = await largeRepo();
     const lurl = await makeRepo("large", ["alice"], ["bob"]);
-    if (lurl) {
+    if (lurl !== null && lurl !== "") {
       const src = dir("large-src");
       await exec("git", ["clone", "--quiet", "--bare", large, src]);
       t = Date.now();
@@ -743,7 +798,9 @@ export async function runBattery(
       check(
         "pushes a large history",
         r.ok && landed === head,
-        r.ok ? `main is ${landed || "missing"} on the host` : r.out,
+        r.ok
+          ? `main is ${landed !== undefined && landed !== "" ? landed : "missing"} on the host`
+          : r.out,
         timings.largePush,
       );
       t = Date.now();
@@ -847,14 +904,14 @@ export async function runBattery(
     }
     return card(true, rev);
   } finally {
-    if (server?.pid) {
+    if (server?.pid !== undefined && server.pid !== 0) {
       try {
         process.kill(-server.pid, "SIGTERM");
       } catch {
         /* gone */
       }
     }
-    if (logTo) writeFileSync(logTo, serverLog);
+    if (logTo !== undefined && logTo !== "") writeFileSync(logTo, serverLog);
     rmSync(work, { recursive: true, force: true, maxRetries: 3 });
   }
 }

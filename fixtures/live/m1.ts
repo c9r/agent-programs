@@ -16,10 +16,12 @@ import {
   apply,
   emptyState,
   reportsOf,
+  type EventOf,
   type ProgramEvent,
   type ProgramState,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { toolJson, whoami } from "./read.ts";
 
 const RUN = `m1-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
 const root = join(homedir(), ".agent-programs", "runs", RUN);
@@ -97,7 +99,7 @@ while (Date.now() < end) {
         e.data.condition === STEER,
     );
   const told =
-    steer &&
+    steer !== undefined &&
     store
       .events()
       .some(
@@ -129,9 +131,9 @@ for (const a of Object.values(daemon.state.agents)) {
       },
     }),
   );
-  const r: any = await client.callTool({ name: "whoami", arguments: {} });
+  const r = await client.callTool({ name: "whoami", arguments: {} });
   await client.close();
-  const ans = JSON.parse(r.content[0].text);
+  const ans = whoami(toolJson(r));
   const spawnedBy = (id: string) =>
     store
       .events()
@@ -139,15 +141,16 @@ for (const a of Object.values(daemon.state.agents)) {
   const sup = spawnedBy(a.id) === "owner" ? "owner" : name(spawnedBy(a.id));
   const spawned = store
     .events()
-    .filter((e) => e.type === "agent.spawned" && e.actor === a.id)
-    .map((e: any) => e.data.agent.name)
+    .filter(
+      (e): e is EventOf<"agent.spawned"> =>
+        e.type === "agent.spawned" && e.actor === a.id,
+    )
+    .map((e) => e.data.agent.name)
     .sort();
   asked.push({
     agent: a.name,
     supervisor: ans.supervisor === sup,
-    reports:
-      JSON.stringify(ans.reports.map((x: any) => x.name).sort()) ===
-      JSON.stringify(spawned),
+    reports: JSON.stringify(ans.reports.sort()) === JSON.stringify(spawned),
   });
 }
 await daemon.stopAll("run finished");
@@ -163,7 +166,6 @@ const at = (seq: number): ProgramState => {
   return s;
 };
 const final = daemon.state;
-const lead = agentByName(final, "lead")!;
 const pls = Object.values(final.agents).filter(
   (a) => a.role === "project-lead",
 );
@@ -176,10 +178,7 @@ const whoamis = events
   .map((e) => {
     const s = at(e.seq);
     const a = s.agents[e.data.id]!;
-    const ans = e.data.answer as {
-      supervisor: string;
-      reports: Array<{ name: string }>;
-    };
+    const ans = whoami(e.data.answer);
     const sup =
       a.supervisor === "owner" ? "owner" : s.agents[a.supervisor]!.name;
     const reports = reportsOf(s, a.id)
@@ -188,9 +187,7 @@ const whoamis = events
     return {
       agent: a.name,
       supervisor: ans.supervisor === sup,
-      reports:
-        JSON.stringify(ans.reports.map((r) => r.name).sort()) ===
-        JSON.stringify(reports),
+      reports: JSON.stringify(ans.reports.sort()) === JSON.stringify(reports),
     };
   });
 
@@ -231,10 +228,10 @@ const summary = {
   minutes: Math.round((Date.now() - t0) / 600) / 100,
   hierarchy: {
     projectLeads: pls.map(
-      (a) => `${a.name} (${a.model}) under ${name(a.supervisor as string)}`,
+      (a) => `${a.name} (${a.model}) under ${name(a.supervisor)}`,
     ),
     workers: workers.map(
-      (a) => `${a.name} (${a.model}) under ${name(a.supervisor as string)}`,
+      (a) => `${a.name} (${a.model}) under ${name(a.supervisor)}`,
     ),
     workerReports: final.messages
       .filter((m) => workers.some((w) => w.name === m.from))

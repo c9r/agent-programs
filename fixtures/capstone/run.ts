@@ -16,7 +16,6 @@ import {
 } from "../../packages/daemon/src/index.ts";
 import {
   LIVE,
-  agentByName,
   programLead,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
@@ -49,7 +48,7 @@ const { values } = parseArgs({
   },
 });
 const JS = values.bench === "js";
-const ARMS = { single: 0, flat: 1, program: 2 } as Record<string, number>;
+const ARMS: Record<string, number> = { single: 0, flat: 1, program: 2 };
 const arms = values.arms.split(",").filter((a) => a in ARMS);
 const BUDGET = Number(values.budget);
 const MINUTES = Number(values.minutes);
@@ -76,7 +75,7 @@ const JS_BRIEF = (budget: number) =>
   [
     "I'm the owner of this program. Build a JavaScript engine in Rust, in the `engine` repository, that passes as much of test262 as you can.",
     "The charter says how it's measured; read it, and `SUITE.md`.",
-    `You have ${"$"}${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
+    `You have $${budget} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
     "Organize the work as you judge best. Land working increments on `main` early and often:",
     "I score `main` myself on tests you can't see, whenever it moves, and only `main` counts.",
     "Don't ask me anything the charter doesn't reserve to me: decide it yourself.",
@@ -208,49 +207,39 @@ async function checkpoint(arm: Arm, final = false): Promise<void> {
   };
   try {
     const built = await build(arm, sha);
+    const pct = (x: { rate: number }) => (x.rate * 100).toFixed(2) + "%";
     let result: Record<string, unknown>;
-    if ("error" in built)
+    let scored: string[];
+    if ("error" in built) {
       result = { ...at, sha, builds: false, error: built.error };
-    else if (JS)
-      result = { ...at, sha, builds: true, ...(await runHiddenJs(built.cmd)) };
-    else
-      result = {
-        ...at,
-        sha,
-        builds: true,
-        sqlite: await runHidden(built.cmd, "sqlite"),
-        mysql: await runHidden(built.cmd, "mysql"),
-      };
+      scored = ["does not build", `$${at.spent.toFixed(2)}`];
+    } else if (JS) {
+      const js = await runHiddenJs(built.cmd);
+      result = { ...at, sha, builds: true, ...js };
+      scored = [
+        "should run",
+        pct(js.positive),
+        "· steered subset",
+        pct(js.subset),
+        "· all",
+        pct(js.all),
+        "$" + at.spent.toFixed(2),
+      ];
+    } else {
+      const sqlite = await runHidden(built.cmd, "sqlite");
+      const mysql = await runHidden(built.cmd, "mysql");
+      result = { ...at, sha, builds: true, sqlite, mysql };
+      scored = [
+        `sqlite ${(sqlite.rate * 100).toFixed(2)}% · mysql ${(mysql.rate * 100).toFixed(2)}%`,
+        `$${at.spent.toFixed(2)}`,
+      ];
+    }
     arm.scoredSha = sha;
     appendFileSync(
       join(RUN, "checkpoints.jsonl"),
       JSON.stringify(result) + "\n",
     );
-    const r = result as any;
-    const pct = (x: { rate: number }) => (x.rate * 100).toFixed(2) + "%";
-    if (JS && r.builds)
-      say(
-        arm.name,
-        "checkpoint",
-        sha.slice(0, 7),
-        "should run",
-        pct(r.positive),
-        "· steered subset",
-        pct(r.subset),
-        "· all",
-        pct(r.all),
-        "$" + at.spent.toFixed(2),
-      );
-    else
-      say(
-        arm.name,
-        "checkpoint",
-        sha.slice(0, 7),
-        r.builds
-          ? `sqlite ${(r.sqlite.rate * 100).toFixed(2)}% · mysql ${(r.mysql.rate * 100).toFixed(2)}%`
-          : "does not build",
-        `$${at.spent.toFixed(2)}`,
-      );
+    say(arm.name, "checkpoint", sha.slice(0, 7), ...scored);
   } catch (err) {
     say(arm.name, "scoring failed", String(err).slice(0, 200));
   } finally {

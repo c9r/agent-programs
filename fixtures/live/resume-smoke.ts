@@ -118,4 +118,4 @@ log(
 );
 await d.daemon.stopAll("resume smoke finished");
 await d.close();
-process.exit(answered && reply?.includes(written) ? 0 : 1);
+process.exit(answered && reply?.includes(written) === true ? 0 : 1);

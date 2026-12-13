@@ -75,7 +75,7 @@ await d.daemon.startLead({
   model: "haiku",
   brief: [
     "This is a live check of the platform. Keep everything you write to one short sentence. In order:",
-    '1. Spawn one worker named w1, model haiku, budget 0.5, goal "You have sent your supervisor a message containing DONE.", with this brief: "Run `node -e \"setTimeout(() => console.log(\'waited\'), 45000)\"` with Bash in the foreground (not in the background). Then send your supervisor one message that says DONE, with any word a later message asks you to include. Then end your turn."',
+    '1. Spawn one worker named w1, model haiku, budget 0.5, goal "You have sent your supervisor a message containing DONE.", with this brief: "Run `node -e "setTimeout(() => console.log(\'waited\'), 45000)"` with Bash in the foreground (not in the background). Then send your supervisor one message that says DONE, with any word a later message asks you to include. Then end your turn."',
     '2. Right after spawning it, send w1 this message: "Also include the word KIWI in your DONE message."',
     "3. End your turn. The owner may type to you directly in this session: answer the owner here, in your session, not with send.",
     "4. When w1's DONE message arrives: fund w1 with 0.25, then stop w1, then resume w1 with 0.1, then stop w1 again. Then write CYCLE DONE here in your session and end your turn.",
@@ -257,20 +257,29 @@ const ownerSeen = all
     seen: seen.get(e.data.id)?.at ?? null,
   }));
 const budgets = all
-  .filter((e) =>
-    [
-      "budget.funded",
-      "budget.exhausted",
-      "agent.stopped",
-      "agent.retired",
-      "agent.resumed",
-    ].includes(e.type),
+  .filter(
+    (
+      e,
+    ): e is EventOf<
+      | "budget.funded"
+      | "budget.exhausted"
+      | "agent.stopped"
+      | "agent.retired"
+      | "agent.resumed"
+    > =>
+      [
+        "budget.funded",
+        "budget.exhausted",
+        "agent.stopped",
+        "agent.retired",
+        "agent.resumed",
+      ].includes(e.type),
   )
   .map((e) => ({
     type: e.type,
     by: nameOf(e.actor),
-    agent: nameOf((e.data as { id: string }).id),
-    budgets: (e.data as { budgets?: unknown }).budgets ?? null,
+    agent: nameOf(e.data.id),
+    budgets: e.data.budgets ?? null,
   }));
 const final = replay(all);
 const lastActed = Object.values(final.agents).map((a) => ({

@@ -17,6 +17,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { at, parseJson } from "../live/read.ts";
 
 export interface SltRecord {
   kind: "statement" | "query" | "halt";
@@ -90,7 +91,7 @@ export function parse(text: string): SltRecord[] {
         onlyif,
         sql: sql.join("\n"),
         types: head[1] ?? "",
-        sort: (head[2] as SltRecord["sort"]) ?? "nosort",
+        sort: sortOf(head[2]),
         expected: [],
       };
       if (lines[i] === "----") {
@@ -138,6 +139,51 @@ export function format(v: Value, t: string): string {
   const s = String(v);
   if (s === "") return "(empty)";
   return s.replace(/[^\x20-\x7e]/g, "@");
+}
+
+/** A query's sort mode; one sqllogictest doesn't name sorts none. */
+function sortOf(mode: string | undefined): NonNullable<SltRecord["sort"]> {
+  return mode === "rowsort" || mode === "valuesort" ? mode : "nosort";
+}
+
+/**
+ * An engine's reply to a record: the JSON it printed, of any shape, since the
+ * engine is the program's code under test. `{ ok, rows?, error? }` is what the
+ * runner asks for; the scorer reads whatever comes as it always has, so a
+ * malformed reply scores as it did.
+ */
+interface Reply {
+  ok: unknown;
+  rows: unknown;
+  error: unknown;
+}
+
+function replyOf(v: unknown): Reply | null {
+  // A reply of null, false, 0 or "" is no answer.
+  if (!Boolean(v)) return null;
+  return { ok: at(v, "ok"), rows: at(v, "rows"), error: at(v, "error") };
+}
+
+/** A value in words, as a template or `format` puts it. */
+const shown = (v: unknown): string => String(v);
+
+/** A reply's rows; rows that are there but not lists of cells are an error. */
+function rowsOf(rows: unknown): Value[][] {
+  if (rows === undefined || rows === null) return [];
+  if (!Array.isArray(rows))
+    throw new TypeError("the engine's rows are not a list");
+  return rows.map((row: unknown) => {
+    if (!Array.isArray(row)) throw new TypeError("a row is not a list");
+    // A cell of another kind formats as its text would.
+    return row.map((v: unknown): Value =>
+      v === null ||
+      typeof v === "number" ||
+      typeof v === "string" ||
+      typeof v === "boolean"
+        ? v
+        : shown(v),
+    );
+  });
 }
 
 function compareRows(a: string[], b: string[]): number {
@@ -202,10 +248,7 @@ class Engine {
       this.dead = true;
     });
   }
-  ask(
-    sql: string,
-    timeoutMs: number,
-  ): Promise<{ ok: boolean; rows?: Value[][]; error?: string } | null> {
+  ask(sql: string, timeoutMs: number): Promise<Reply | null> {
     if (this.dead) return Promise.resolve(null);
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -215,11 +258,14 @@ class Engine {
       }, timeoutMs);
       this.pending.push((line) => {
         clearTimeout(timer);
-        if (line === null) return resolve(null);
+        if (line === null) {
+          resolve(null);
+          return;
+        }
         try {
-          resolve(JSON.parse(line));
+          resolve(replyOf(parseJson(line)));
         } catch {
-          resolve({ ok: false, error: "unparsable answer" });
+          resolve({ ok: false, rows: undefined, error: "unparsable answer" });
         }
       });
       this.proc.stdin.write(JSON.stringify({ sql }) + "\n");
@@ -287,7 +333,7 @@ export async function runFile(
       )
         break;
       const answer = await engine.ask(r.sql, opts.timeoutMs ?? 10_000);
-      if (!answer) {
+      if (answer === null) {
         fail(r, engine.dead ? "engine hung or died" : "no answer");
         continue;
       }
@@ -298,17 +344,17 @@ export async function runFile(
         } else
           fail(
             r,
-            r.ok
-              ? `statement failed: ${answer.error}`
+            r.ok === true
+              ? `statement failed: ${shown(answer.error)}`
               : "statement should have failed",
           );
-      } else if (!answer.ok) {
-        fail(r, `query failed: ${answer.error}`);
-      } else if (matches(answer.rows ?? [], r)) {
+      } else if (!Boolean(answer.ok)) {
+        fail(r, `query failed: ${shown(answer.error)}`);
+      } else if (matches(rowsOf(answer.rows), r)) {
         result.passed++;
         if (r.skipif.length || r.onlyif.length) result.conditional.passed++;
       } else {
-        const got = values(answer.rows ?? [], r);
+        const got = values(rowsOf(answer.rows), r);
         fail(
           r,
           `wrong result: got ${got.slice(0, 6).join(", ")}${got.length > 6 ? ` … (${got.length})` : ""}`,

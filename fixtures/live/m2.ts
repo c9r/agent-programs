@@ -15,9 +15,11 @@ import {
   agentByName,
   branchOf,
   notifiedOf,
+  type EventOf,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { toolJson, whoami } from "./read.ts";
 
 const RUN = `m2-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
 const root = join(homedir(), ".agent-programs", "runs", RUN);
@@ -99,7 +101,7 @@ while (Date.now() < end) {
         e.data.condition === STEER,
     );
   const told =
-    steer &&
+    steer !== undefined &&
     store
       .events()
       .some(
@@ -129,9 +131,8 @@ for (const a of Object.values(daemon.state.agents)) {
       },
     }),
   );
-  const ans = JSON.parse(
-    ((await client.callTool({ name: "whoami", arguments: {} })) as any)
-      .content[0].text,
+  const ans = whoami(
+    toolJson(await client.callTool({ name: "whoami", arguments: {} })),
   );
   await client.close();
   const spawner = store
@@ -139,21 +140,23 @@ for (const a of Object.values(daemon.state.agents)) {
     .find((e) => e.type === "agent.spawned" && e.data.agent.id === a.id)!.actor;
   const spawned = store
     .events()
-    .filter((e) => e.type === "agent.spawned" && e.actor === a.id)
-    .map((e: any) => e.data.agent.name)
+    .filter(
+      (e): e is EventOf<"agent.spawned"> =>
+        e.type === "agent.spawned" && e.actor === a.id,
+    )
+    .map((e) => e.data.agent.name)
     .sort();
   asked.push({
     agent: a.name,
     ok:
       ans.supervisor === (spawner === "owner" ? "owner" : name(spawner)) &&
-      JSON.stringify(ans.reports.map((x: any) => x.name).sort()) ===
-        JSON.stringify(spawned),
+      JSON.stringify(ans.reports.sort()) === JSON.stringify(spawned),
   });
 }
 await daemon.stopAll("run finished");
 
 // ---- Checks ----
-const events = store.events() as ProgramEvent[];
+const events = store.events();
 const s = daemon.state;
 const updates = events.filter(
   (e): e is Extract<ProgramEvent, { type: "repo.updated" }> =>
@@ -175,7 +178,7 @@ const files = (repo: string, ref: string) => {
   }
 };
 const role = (n: string | null) =>
-  n ? (agentByName(s, n)?.role ?? "?") : "unknown";
+  n !== null && n !== "" ? (agentByName(s, n)?.role ?? "?") : "unknown";
 
 const steer = events.find(
   (e) =>
@@ -213,7 +216,7 @@ const summary = {
   minutes: Math.round((Date.now() - t0) / 600) / 100,
   agents: Object.values(s.agents).map(
     (a) =>
-      `${a.name} (${a.role}, ${a.model}${a.project ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : name(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`,
+      `${a.name} (${a.role}, ${a.model}${a.project !== null && a.project !== "" ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : name(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)}`,
   ),
   pushes: updates.map(
     (u) =>

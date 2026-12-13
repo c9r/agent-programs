@@ -17,6 +17,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { at, parseJson } from "../live/read.ts";
 
 /** The suite's root, with `harness/` and `test/`: TEST262 in the environment, or the capstone's copy. */
 export const TEST262 =
@@ -27,7 +28,7 @@ export interface Meta {
   includes: string[];
   flags: string[];
   features: string[];
-  negative?: { phase: string; type: string };
+  negative?: { phase: string; type: string } | undefined;
 }
 
 /** A test's YAML front matter, read for the few keys the runner needs. */
@@ -124,22 +125,37 @@ export function compose(
   };
 }
 
-interface Answer {
-  ok: boolean;
-  printed?: string[];
-  error?: { name?: string; message?: string; phase?: string };
+/**
+ * An engine's answer: the JSON it printed for a test, of any shape, since the
+ * engine is the program's code under test. `{ ok, printed?, error?: { name,
+ * message } }` is what the runner asks for; the scorer reads whatever comes by
+ * JavaScript's truthiness, as it always has, so a malformed answer scores as
+ * it did.
+ */
+type Answer = unknown;
+
+/** What an answer printed; a `printed` that is there but no list is an error. */
+function printedOf(a: Answer): unknown[] {
+  const printed = at(a, "printed") ?? [];
+  if (!Array.isArray(printed))
+    throw new TypeError("the engine's printed output is not a list");
+  return printed;
 }
 
 /** Whether an engine's answer passes the test. */
 export function passes(m: Meta, a: Answer): boolean {
-  if (m.negative) return !a.ok && a.error?.name === m.negative.type;
-  if (!a.ok) return false;
+  const ok = Boolean(at(a, "ok"));
+  if (m.negative) return !ok && at(a, "error", "name") === m.negative.type;
+  if (!ok) return false;
   if (m.flags.includes("async"))
-    return (a.printed ?? []).some((p) =>
+    return printedOf(a).some((p) =>
       String(p).startsWith("Test262:AsyncTestComplete"),
     );
   return true;
 }
+
+/** A value of an answer, in words, as a template would put it. */
+const shown = (v: unknown): string => String(v);
 
 class Engine {
   private proc: ChildProcessWithoutNullStreams;
@@ -179,9 +195,12 @@ class Engine {
       }, timeoutMs);
       this.waiting = (line) => {
         clearTimeout(timer);
-        if (line === null) return resolve(null);
+        if (line === null) {
+          resolve(null);
+          return;
+        }
         try {
-          resolve(JSON.parse(line));
+          resolve(parseJson(line));
         } catch {
           resolve({ ok: false, error: { name: "unparsable answer" } });
         }
@@ -243,15 +262,18 @@ export async function runTests(
       if (engine.dead) engine = new Engine(cmd);
       const { source, strict } = compose(src, m, mode);
       const a = await engine.run(source, strict, opts.timeoutMs ?? 10_000);
-      if (a && passes(m, a)) continue;
+      if (Boolean(a) && passes(m, a)) continue;
       ok = false;
       why =
         `${strict ? "strict" : "sloppy"}: ` +
-        (a
-          ? a.ok
+        (Boolean(a)
+          ? Boolean(at(a, "ok"))
             ? "completed, but expected " +
-              (m.negative ? `${m.negative.type}` : "async completion")
-            : `${a.error?.name}: ${a.error?.message ?? ""}`.slice(0, 160)
+              (m.negative ? m.negative.type : "async completion")
+            : `${shown(at(a, "error", "name"))}: ${shown(at(a, "error", "message") ?? "")}`.slice(
+                0,
+                160,
+              )
           : "engine hung or died");
       break;
     }

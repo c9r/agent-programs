@@ -15,7 +15,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { startDaemon } from "../../packages/daemon/src/index.ts";
-import { type Agent } from "../../packages/shared/src/index.ts";
+import type { Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -95,7 +95,7 @@ writeFileSync(
   ].join("\n"),
 );
 const reply = () => d.daemon.state.messages.find((m) => m.from === "w1")?.text;
-await until(() => !!reply(), 180_000);
+await until(() => (reply() ?? "") !== "", 180_000);
 // What the probe printed, read from its file: a model copying it can drop lines.
 const text = existsSync(`${probe}.out`)
   ? readFileSync(`${probe}.out`, "utf8")

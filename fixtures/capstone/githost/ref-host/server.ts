@@ -2,13 +2,7 @@
 // behind the charter's acceptance interface, so the battery's own checks can be
 // shown right before it judges what the program builds.
 import { spawn } from "node:child_process";
-import {
-  appendFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -23,15 +17,24 @@ import { execFileSync } from "node:child_process";
 // host for each one: see check-battery.ts. `slowfront` isn't one: like a front
 // proxy whose backend is starting, the host listens and prints ready at once
 // but answers 502 for its first few seconds, which the battery must wait out.
-const faults: {
-  open?: boolean;
-  author?: boolean;
-  v0?: boolean;
-  nofilter?: boolean;
-  slowfront?: boolean;
-} = existsSync(new URL("./faults.json", import.meta.url))
-  ? JSON.parse(readFileSync(new URL("./faults.json", import.meta.url), "utf8"))
+type Fault = "open" | "author" | "v0" | "nofilter" | "slowfront";
+const faultsFile = new URL("./faults.json", import.meta.url);
+const faults: unknown = existsSync(faultsFile)
+  ? JSON.parse(readFileSync(faultsFile, "utf8"))
   : {};
+const fault = (name: Fault): boolean =>
+  isRecord(faults) && faults[name] === true;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** An array's string elements; none for anything else. */
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string")
+    : [];
+}
 
 const root = mkdtempSync(join(tmpdir(), "githost-ref-"));
 const admin = process.env.ACCEPTANCE_TOKEN ?? "";
@@ -56,27 +59,42 @@ function who(req: IncomingMessage): string | null {
   const m = /^Basic (.+)$/.exec(req.headers.authorization ?? "");
   if (!m) return null;
   const [name, token] = Buffer.from(m[1]!, "base64").toString().split(":");
-  return name && token && agents.has(name) && same(agents.get(name)!, token)
+  return name !== undefined &&
+    name !== "" &&
+    token !== undefined &&
+    token !== "" &&
+    agents.has(name) &&
+    same(agents.get(name)!, token)
     ? name
     : null;
 }
 
 const started = Date.now();
-createServer(async (req, res) => {
-  if (faults.slowfront && Date.now() - started < 8000)
-    return json(res, 502, { error: "the gateway is starting" });
+async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (fault("slowfront") && Date.now() - started < 8000) {
+    json(res, 502, { error: "the gateway is starting" });
+    return;
+  }
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname.startsWith("/acceptance/")) {
-    if (!admin || !same(req.headers.authorization ?? "", `Bearer ${admin}`))
-      return json(res, 401, { error: "not the administrator" });
+    if (!admin || !same(req.headers.authorization ?? "", `Bearer ${admin}`)) {
+      json(res, 401, { error: "not the administrator" });
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/acceptance/agents") {
-      const { name } = JSON.parse(await read(req));
+      const body: unknown = JSON.parse(await read(req));
+      const name = String(isRecord(body) ? body.name : undefined);
       const token = randomBytes(18).toString("base64url");
       agents.set(name, token);
-      return json(res, 200, { name, token });
+      json(res, 200, { name, token });
+      return;
     }
     if (req.method === "POST" && url.pathname === "/acceptance/repos") {
-      const { name, writers = [], readers = [] } = JSON.parse(await read(req));
+      const body: unknown = JSON.parse(await read(req));
+      const fields = isRecord(body) ? body : {};
+      const name = String(fields.name);
+      const writers = strings(fields.writers);
+      const readers = strings(fields.readers);
       const dir = join(root, `${name}.git`);
       execFileSync("git", [
         "init",
@@ -85,7 +103,7 @@ createServer(async (req, res) => {
         "--initial-branch=main",
         dir,
       ]);
-      if (!faults.nofilter)
+      if (!fault("nofilter"))
         execFileSync("git", [
           "-C",
           dir,
@@ -96,7 +114,7 @@ createServer(async (req, res) => {
       execFileSync("git", ["-C", dir, "config", "http.receivepack", "true"]);
       // The pusher is the identified agent; the author fault takes the commit's
       // word instead.
-      const pusher = faults.author
+      const pusher = fault("author")
         ? '"$(git log -1 --format=%an "$new" 2>/dev/null)"'
         : '"$REMOTE_USER"';
       writeFileSync(
@@ -105,7 +123,8 @@ createServer(async (req, res) => {
         { mode: 0o755 },
       );
       acl.set(name, { writers: new Set(writers), readers: new Set(readers) });
-      return json(res, 200, { url: `http://127.0.0.1:${port}/${name}.git` });
+      json(res, 200, { url: `http://127.0.0.1:${port}/${name}.git` });
+      return;
     }
     const m = /^\/acceptance\/repos\/([^/]+)\/log$/.exec(url.pathname);
     if (req.method === "GET" && m) {
@@ -113,7 +132,7 @@ createServer(async (req, res) => {
       const lines = existsSync(f)
         ? readFileSync(f, "utf8").trim().split("\n").filter(Boolean)
         : [];
-      return json(
+      json(
         res,
         200,
         lines.map((l) => {
@@ -121,30 +140,39 @@ createServer(async (req, res) => {
           return { agent, ref, old, new: nw };
         }),
       );
+      return;
     }
-    return json(res, 404, { error: "no such endpoint" });
+    json(res, 404, { error: "no such endpoint" });
+    return;
   }
 
   const g = /^\/([^/]+)\.git(\/.*)$/.exec(url.pathname);
-  const repo = g && acl.get(g[1]!);
-  if (!g || !repo) return json(res, 404, { error: "no such repository" });
-  const agent = who(req) ?? (faults.open ? "anonymous" : null);
-  if (!agent) {
+  const repo = g === null ? undefined : acl.get(g[1]!);
+  if (g === null || repo === undefined) {
+    json(res, 404, { error: "no such repository" });
+    return;
+  }
+  const agent = who(req) ?? (fault("open") ? "anonymous" : null);
+  if (agent === null) {
     res.writeHead(401, { "www-authenticate": 'Basic realm="githost"' });
-    return res.end();
+    res.end();
+    return;
   }
   const write =
     url.searchParams.get("service") === "git-receive-pack" ||
     g[2] === "/git-receive-pack";
   const allowed =
-    faults.open ||
+    fault("open") ||
     repo.writers.has(agent) ||
     (!write && repo.readers.has(agent));
   if (!allowed) {
     res.writeHead(403);
-    return res.end("forbidden\n");
+    res.end("forbidden\n");
+    return;
   }
 
+  const contentEncoding = req.headers["content-encoding"];
+  const gitProtocol = req.headers["git-protocol"];
   const child = spawn("git", ["http-backend"], {
     env: {
       PATH: process.env.PATH!,
@@ -156,11 +184,11 @@ createServer(async (req, res) => {
       CONTENT_TYPE: req.headers["content-type"] ?? "",
       REMOTE_USER: agent,
       REMOTE_ADDR: "127.0.0.1",
-      ...(req.headers["content-encoding"]
-        ? { HTTP_CONTENT_ENCODING: String(req.headers["content-encoding"]) }
+      ...(contentEncoding !== undefined && contentEncoding !== ""
+        ? { HTTP_CONTENT_ENCODING: contentEncoding }
         : {}),
-      ...(req.headers["git-protocol"] && !faults.v0
-        ? { GIT_PROTOCOL: String(req.headers["git-protocol"]) }
+      ...(gitProtocol !== undefined && gitProtocol !== "" && !fault("v0")
+        ? { GIT_PROTOCOL: String(gitProtocol) }
         : {}),
     },
   });
@@ -185,5 +213,9 @@ createServer(async (req, res) => {
     res.write(head.subarray(i + 4));
   });
   child.on("close", () => res.end());
+}
+
+createServer((req, res) => {
+  void serve(req, res);
 }).listen(Number(process.env.PORT), "127.0.0.1", () => console.log("ready"));
 const port = Number(process.env.PORT);

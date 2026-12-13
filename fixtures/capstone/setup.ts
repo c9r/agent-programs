@@ -19,6 +19,7 @@ import {
   foundProgram,
   type Reach,
 } from "../../packages/daemon/src/index.ts";
+import { isStrings, parseJson } from "../live/read.ts";
 
 export const CAPSTONE = join(homedir(), ".agent-programs", "capstone");
 export const SUITE = join(CAPSTONE, "suite", "test");
@@ -47,13 +48,19 @@ function rng(seed: number): () => number {
  * files.
  */
 export function hiddenFiles(): string[] {
-  if (existsSync(HIDDEN_FILE))
-    return JSON.parse(readFileSync(HIDDEN_FILE, "utf8"));
+  if (existsSync(HIDDEN_FILE)) {
+    const kept = parseJson(readFileSync(HIDDEN_FILE, "utf8"));
+    if (!isStrings(kept))
+      throw new TypeError(`${HIDDEN_FILE} is not a list of files`);
+    return kept;
+  }
   const all = testFiles(SUITE);
-  const take = { select: 1, evidence: 2, index: 10, random: 17 } as Record<
-    string,
-    number
-  >;
+  const take: Record<string, number> = {
+    select: 1,
+    evidence: 2,
+    index: 10,
+    random: 17,
+  };
   const rand = rng(20261209);
   const hidden: string[] = [];
   for (const [prefix, n] of Object.entries(take)) {

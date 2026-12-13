@@ -30,6 +30,7 @@ import {
 import { STATUS_VIEW_URI, viewDomain } from "../../packages/mcp/src/index.ts";
 import { agentByName, type EventOf } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, records, str, toolResult, toolText } from "./read.ts";
 
 for (const k of Object.keys(process.env)) {
   if (k === "CLAUDECODE" || k === "AI_AGENT" || k.startsWith("CLAUDE_CODE_"))
@@ -154,7 +155,7 @@ const client = new Client(
           mimeTypes: ["text/html;profile=mcp-app"],
         },
       },
-    } as never,
+    },
   },
 );
 await client.connect(
@@ -166,48 +167,60 @@ const tools = (await client.listTools()).tools;
 log(
   `tools: ${tools.map((t) => t.name).join(", ")}; server: ${JSON.stringify(client.getServerVersion())}`,
 );
-const [page] = (await client.readResource({ uri: STATUS_VIEW_URI }))
-  .contents as Array<{ mimeType: string; text: string; _meta?: any }>;
+const page = (await client.readResource({ uri: STATUS_VIEW_URI })).contents[0];
+if (page === undefined || !("text" in page))
+  throw new Error("the status view's page has no text");
 const view = {
-  mimeType: page!.mimeType,
-  bytes: page!.text.length,
-  domain: page!._meta?.ui?.domain,
+  mimeType: page.mimeType,
+  bytes: page.text.length,
+  domain: at(page._meta, "ui", "domain"),
   expectedDomain: viewDomain(connector.url),
-  refreshesWith: /name: "program_status"/.test(page!.text),
+  refreshesWith: /name: "program_status"/.test(page.text),
 };
 log(`status view page: ${JSON.stringify(view)}`);
-const status: any = await client.callTool({
-  name: "program_status",
-  arguments: {},
-});
+const status = toolResult(
+  await client.callTool({
+    name: "program_status",
+    arguments: {},
+  }),
+);
 log(
-  `program_status: isError ${!!status.isError}, structured ${!!status.structuredContent}, lead ${status.structuredContent?.agent?.name}, text ${status.content[0].text.length} chars`,
+  `program_status: isError ${status.isError === true}, structured ${status.structuredContent !== undefined}, lead ${str(at(status.structuredContent, "agent", "name"))}, text ${toolText(status).length} chars`,
 );
 result.tools = tools.map((t) => ({
   name: t.name,
   annotations: t.annotations,
-  ui: (t._meta as any)?.ui ?? null,
+  ui: at(t._meta, "ui") ?? null,
 }));
 result.view = view;
 result.status = status.structuredContent;
 
+/** An ask's record: its timing and text, with the tool's structured answer. */
+type Answer = Record<string, unknown> & {
+  seconds: number;
+  isError: boolean;
+  text: string;
+};
+
 // 3. A question the idle lead answers inside the hold.
 let t = Date.now();
-const asked: any = await client.callTool(
-  {
-    name: "ask_lead",
-    arguments: {
-      text: "Owner here, through a Claude chat. In one sentence: what is your goal? Include the word MANGO.",
+const asked = toolResult(
+  await client.callTool(
+    {
+      name: "ask_lead",
+      arguments: {
+        text: "Owner here, through a Claude chat. In one sentence: what is your goal? Include the word MANGO.",
+      },
     },
-  },
-  undefined,
-  { timeout: 240_000 },
+    undefined,
+    { timeout: 240_000 },
+  ),
 );
-const first = {
+const first: Answer = {
   seconds: Math.round((Date.now() - t) / 1000),
-  isError: !!asked.isError,
+  isError: asked.isError === true,
   ...asked.structuredContent,
-  text: asked.content[0].text,
+  text: toolText(asked),
 };
 log(`ask_lead (idle lead): ${JSON.stringify(first)}`);
 result.ask = first;
@@ -215,51 +228,59 @@ result.ask = first;
 // 4. One that outlasts the hold: the reply comes by handle.
 await until(() => lead().state === "idle", 120_000);
 t = Date.now();
-const long: any = await client.callTool(
-  {
-    name: "ask_lead",
-    arguments: {
-      text: "Owner here again. First run this with Bash in the foreground, not in the background, with the Bash timeout set to 300000: node -e \"setTimeout(() => console.log('waited'), 215000)\". When it prints waited, tell me in one sentence that it finished, with the word PAPAYA.",
+const long = toolResult(
+  await client.callTool(
+    {
+      name: "ask_lead",
+      arguments: {
+        text: "Owner here again. First run this with Bash in the foreground, not in the background, with the Bash timeout set to 300000: node -e \"setTimeout(() => console.log('waited'), 215000)\". When it prints waited, tell me in one sentence that it finished, with the word PAPAYA.",
+      },
     },
-  },
-  undefined,
-  { timeout: 240_000 },
+    undefined,
+    { timeout: 240_000 },
+  ),
 );
-const second = {
+const second: Answer = {
   seconds: Math.round((Date.now() - t) / 1000),
-  isError: !!long.isError,
+  isError: long.isError === true,
   ...long.structuredContent,
-  text: long.content[0].text,
+  text: toolText(long),
 };
 log(`ask_lead (busy lead): ${JSON.stringify(second)}`);
 result.askLong = second;
 t = Date.now();
-let later: any = null;
-for (let i = 0; i < 4 && !later?.structuredContent?.done; i++) {
-  later = await client.callTool(
-    {
-      name: "lead_replies",
-      arguments: { after: second.message, wait_seconds: 180 },
-    },
-    undefined,
-    { timeout: 240_000 },
+const byHandle = async () =>
+  toolResult(
+    await client.callTool(
+      {
+        name: "lead_replies",
+        arguments: { after: second.message, wait_seconds: 180 },
+      },
+      undefined,
+      { timeout: 240_000 },
+    ),
   );
-}
-const third = {
+// Up to four holds, until the turn that took the message in has ended.
+let later = await byHandle();
+for (let i = 1; i < 4 && at(later.structuredContent, "done") !== true; i++)
+  later = await byHandle();
+const third: Answer = {
   seconds: Math.round((Date.now() - t) / 1000),
-  isError: !!later.isError,
+  isError: later.isError === true,
   ...later.structuredContent,
-  text: later.content[0].text,
+  text: toolText(later),
 };
 log(`lead_replies by handle: ${JSON.stringify(third)}`);
 result.repliesByHandle = third;
-const latest: any = await client.callTool({
-  name: "lead_replies",
-  arguments: {},
-});
+const latest = toolResult(
+  await client.callTool({
+    name: "lead_replies",
+    arguments: {},
+  }),
+);
 result.latest = latest.structuredContent;
 log(
-  `lead_replies (latest): ${latest.structuredContent.replies.length} messages`,
+  `lead_replies (latest): ${records(at(latest.structuredContent, "replies")).length} messages`,
 );
 await client.close();
 
@@ -307,17 +328,19 @@ const checks = {
   threeTools:
     tools.map((t) => t.name).join() === "program_status,ask_lead,lead_replies",
   viewDomain: view.domain === view.expectedDomain,
-  statusView: !status.isError && status.structuredContent?.view === "status",
+  statusView:
+    status.isError !== true &&
+    at(status.structuredContent, "view") === "status",
   replyMatchedInHold:
     first.done === true &&
-    first.replies?.some((r: any) => /MANGO/i.test(r.text)),
+    records(first.replies).some((r) => /MANGO/i.test(str(r.text) ?? "")),
   holdReturnedHandle:
     second.done === false &&
     typeof second.message === "string" &&
     second.seconds >= 195,
   replyByHandle:
     third.done === true &&
-    third.replies?.some((r: any) => /PAPAYA/i.test(r.text)),
+    records(third.replies).some((r) => /PAPAYA/i.test(str(r.text) ?? "")),
   ownerActsRecorded:
     owners.length === 2 &&
     owners.every(

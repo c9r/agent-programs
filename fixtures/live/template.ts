@@ -99,7 +99,7 @@ const started = store
   .map(
     (e) =>
       e.type === "agent.spawned" &&
-      `${e.data.agent.name}: ${e.data.agent.roleName ?? e.data.agent.role}${e.data.agent.project ? ` for ${e.data.agent.project}` : ""}, ${e.data.agent.model}`,
+      `${e.data.agent.name}: ${e.data.agent.roleName ?? e.data.agent.role}${e.data.agent.project !== null && e.data.agent.project !== "" ? ` for ${e.data.agent.project}` : ""}, ${e.data.agent.model}`,
   );
 const refused = store
   .events()

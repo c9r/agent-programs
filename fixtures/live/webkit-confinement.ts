@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { webkit, type Page } from "playwright-core";
 import { WebSocketServer } from "ws";
 import { ProgramWebKit } from "../../packages/daemon/src/webkit.ts";
+import { portOf } from "./read.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const root = join(
@@ -68,14 +69,14 @@ const server = createServer((req, res) => {
   } else res.end("<p>LOOPBACK-OK</p>");
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
-const port = (server.address() as { port: number }).port;
+const port = portOf(server.address());
 
 // The daemon's side, as it serves w1: every connection gets a WebKit of its own.
 const kit = new ProgramWebKit(root);
 const relay = new WebSocketServer({ port: 0, host: "127.0.0.1" });
 await new Promise((r) => relay.once("listening", r));
 relay.on("connection", (conn) => kit.connect(join(agents, "w1"), conn));
-const endpoint = `ws://127.0.0.1:${(relay.address() as { port: number }).port}`;
+const endpoint = `ws://127.0.0.1:${portOf(relay.address())}`;
 
 const browser = await webkit.connect(endpoint, { timeout: 60_000 });
 const page = await browser.newPage();
@@ -218,7 +219,7 @@ const bare = await webkit
   );
 check(
   "its server's port, without the daemon's path, refuses a client",
-  !!serverPort && !bare,
+  serverPort !== undefined && serverPort !== "" && !bare,
 );
 
 // A second connection gets a WebKit of its own, and closing one ends it.

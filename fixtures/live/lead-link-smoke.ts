@@ -23,8 +23,9 @@ import {
   type RunningDaemon,
 } from "../../packages/daemon/src/index.ts";
 import { scrubbed } from "../../packages/daemon/src/backends/lead.ts";
-import { agentByName } from "../../packages/shared/src/index.ts";
+import { agentByName, type EventOf } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, parseJson, records, str } from "./read.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const name = `lead-link-smoke-${stamp}`;
@@ -58,8 +59,8 @@ const bridgeOf = (sessionId: string): string | null => {
     "state.json",
   );
   return existsSync(file)
-    ? ((JSON.parse(readFileSync(file, "utf8")) as { bridgeSessionId?: string })
-        .bridgeSessionId ?? null)
+    ? (str(at(parseJson(readFileSync(file, "utf8")), "bridgeSessionId")) ??
+        null)
     : null;
 };
 /** What the lead's session wrote in its own thread since `since`, from Claude Code's transcript. */
@@ -74,21 +75,23 @@ const written = (sessionId: string, since: string): string[] => {
   if (!existsSync(file)) return [];
   const out: string[] = [];
   for (const line of readFileSync(file, "utf8").split("\n")) {
-    if (!line) continue;
-    const e = JSON.parse(line) as {
-      type?: string;
-      timestamp?: string;
-      message?: { content?: unknown };
-    };
+    if (line === "") continue;
+    const e = parseJson(line);
+    const timestamp = str(at(e, "timestamp"));
+    const content = at(e, "message", "content");
     if (
-      e.type !== "assistant" ||
-      !e.timestamp ||
-      e.timestamp < since ||
-      !Array.isArray(e.message?.content)
+      at(e, "type") !== "assistant" ||
+      timestamp === undefined ||
+      timestamp === "" ||
+      timestamp < since ||
+      !Array.isArray(content)
     )
       continue;
-    for (const b of e.message.content as Array<{ type: string; text?: string }>)
-      if (b.type === "text" && b.text) out.push(b.text);
+    for (const b of records(content)) {
+      const text = str(b.text);
+      if (b.type === "text" && text !== undefined && text !== "")
+        out.push(text);
+    }
   }
   return out;
 };
@@ -141,10 +144,14 @@ async function restart(
   const answered = await until(() => Boolean(answer()), 240_000);
   // The backend looks for the link again a few seconds after the restart.
   await new Promise((r) => setTimeout(r, 15_000));
+  const now0 = lead(d);
   const now = {
-    sessionId: lead(d).sessionId,
+    sessionId: now0.sessionId,
     url: lead(d).url,
-    bridge: lead(d).sessionId ? bridgeOf(lead(d).sessionId!) : null,
+    bridge:
+      now0.sessionId !== null && now0.sessionId !== ""
+        ? bridgeOf(now0.sessionId)
+        : null,
   };
   const kept =
     now.sessionId === first.sessionId &&
@@ -176,10 +183,11 @@ await restart(
 
 const urls = d.daemon.store
   .events()
-  .filter((e) => e.type === "agent.session")
-  .map((e) => (e.data as { url: string | null }).url);
-results.links = [...new Set(urls.filter(Boolean))];
-ok &&= (results.links as string[]).length === 1;
+  .filter((e): e is EventOf<"agent.session"> => e.type === "agent.session")
+  .map((e) => e.data.url);
+const links = [...new Set(urls.filter(Boolean))];
+results.links = links;
+ok &&= links.length === 1;
 console.log(JSON.stringify(results, null, 2));
 console.log(
   ok

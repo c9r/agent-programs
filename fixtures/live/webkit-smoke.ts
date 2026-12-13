@@ -21,8 +21,9 @@ import { join } from "node:path";
 import { webkit } from "playwright-core";
 import { WebSocket } from "ws";
 import { startDaemon } from "../../packages/daemon/src/index.ts";
-import { type Agent } from "../../packages/shared/src/index.ts";
+import type { Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, parseJson, str } from "./read.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const root = join(
@@ -219,12 +220,18 @@ check(
 );
 
 // Another agent's token reaches that agent's WebKit, which reads its folder and not w1's.
-const endpointOf = (dir: string) =>
-  (
-    JSON.parse(
-      readFileSync(join(dir, ".session", "settings.json"), "utf8"),
-    ) as { env: Record<string, string> }
-  ).env.PROGRAM_WEBKIT!;
+const endpointOf = (dir: string): string => {
+  const endpoint = str(
+    at(
+      parseJson(readFileSync(join(dir, ".session", "settings.json"), "utf8")),
+      "env",
+      "PROGRAM_WEBKIT",
+    ),
+  );
+  if (endpoint === undefined)
+    throw new Error(`no WebKit endpoint in ${dir}'s session settings`);
+  return endpoint;
+};
 const theirs = await webkit.connect(endpointOf(w2), { timeout: 60_000 });
 const page = await theirs.newPage();
 const read = async (file: string) =>
@@ -275,7 +282,7 @@ const after = await webkit.connect(w1Endpoint, { timeout: 10_000 }).then(
     await b.close();
     return "connected";
   },
-  (e: Error) => e.message,
+  (e: unknown) => (e instanceof Error ? e.message : String(e)),
 );
 check("a stopped agent's token reaches nothing", after.includes("403"));
 

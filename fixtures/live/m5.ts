@@ -10,6 +10,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer, { type Page } from "puppeteer-core";
+import type { EventOf } from "../../packages/shared/src/index.ts";
 import { agentByName, begin, checkWhoami, finish } from "./harness.ts";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -46,8 +47,8 @@ const owner = (what: string, act: () => Promise<void>) => {
     try {
       await act();
     } catch (err) {
-      console.log(`  owner action failed: ${what}: ${err}`);
-      failed.push(`${what}: ${err}`);
+      console.log(`  owner action failed: ${what}: ${String(err)}`);
+      failed.push(`${what}: ${String(err)}`);
     }
   });
 };
@@ -75,10 +76,7 @@ const clickText = async (selector: string, text: string) => {
 };
 const say = async (text: string, asGoal = false) => {
   await view("chat");
-  const checked = await page.$eval(
-    "input[type=checkbox]",
-    (el) => (el as HTMLInputElement).checked,
-  );
+  const checked = await page.$eval("input[type=checkbox]", (el) => el.checked);
   if (checked !== asGoal) await page.click("input[type=checkbox]");
   await page.type("textarea", text);
   await clickText("button", "Send");
@@ -90,7 +88,7 @@ let answered = false;
 let heldProject: string | null = null;
 store.subscribe((e) => {
   if (e.type === "project.created") {
-    const held = steered && !heldProject;
+    const held = steered && heldProject === null;
     if (held) heldProject = e.data.project.name;
     const name = e.data.project.name;
     setTimeout(
@@ -206,7 +204,7 @@ await finish(
     ownerThroughUi: events
       .filter((e) => e.seq > started && e.actor === "owner")
       .map(
-        (e: any) =>
+        (e) =>
           `${e.ts.slice(11, 19)} ${e.type} ${e.type === "message.sent" ? e.data.text.slice(0, 80) : e.type === "project.approved" ? e.data.name : e.type === "goal.set" ? "steer" : ""}`,
       ),
     escalation: s.messages
@@ -215,16 +213,16 @@ await finish(
         (m) => `${m.from} (${role(m.from)}) -> ${m.to.join(",")}: ${m.text}`,
       ),
     funds: events
-      .filter((e) => e.type === "budget.funded")
+      .filter((e): e is EventOf<"budget.funded"> => e.type === "budget.funded")
       .map(
-        (e: any) =>
+        (e) =>
           `${run.name_(e.actor)} gave ${run.name_(e.data.id)} $${e.data.amount}`,
       ),
     heldProject,
     refusals: events
-      .filter((e) => e.type === "gate.refused")
+      .filter((e): e is EventOf<"gate.refused"> => e.type === "gate.refused")
       .map(
-        (e: any) =>
+        (e) =>
           `${run.name_(e.actor)}: ${e.data.request} (${e.data.limit}) ${e.data.detail}`,
       ),
     ownerActionsFailed: failed,

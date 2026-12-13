@@ -17,6 +17,7 @@ import {
   foundProgram,
   type Reach,
 } from "../../../packages/daemon/src/index.ts";
+import { isStrings, parseJson } from "../../live/read.ts";
 import { CAPSTONE } from "../setup.ts";
 import { inScope, meta, testsUnder } from "../t262.ts";
 
@@ -43,8 +44,12 @@ function inScopeTests(): string[] {
 
 /** The hidden tests: 2,000 in-scope tests drawn at random once and kept, for every arm and checkpoint. */
 export function hiddenTests(): string[] {
-  if (existsSync(HIDDEN_FILE))
-    return JSON.parse(readFileSync(HIDDEN_FILE, "utf8"));
+  if (existsSync(HIDDEN_FILE)) {
+    const kept = parseJson(readFileSync(HIDDEN_FILE, "utf8"));
+    if (!isStrings(kept))
+      throw new TypeError(`${HIDDEN_FILE} is not a list of tests`);
+    return kept;
+  }
   const pool = inScopeTests();
   const rand = rng(20261209);
   const hidden: string[] = [];

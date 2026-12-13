@@ -8,8 +8,22 @@ import vm from "node:vm";
 // A rejection nothing handles belongs to the test, not to this process.
 process.on("unhandledRejection", () => {});
 
+/**
+ * A property of a thrown value, which may be anything from any realm: a
+ * primitive's as its wrapper object has it, as property access reads it.
+ */
+function prop(v: unknown, key: string): unknown {
+  if (v === null || v === undefined) return undefined;
+  // Object() boxes a primitive and returns an object as it is; its declared
+  // return type is any.
+  const value: unknown = Reflect.get(Object(v) as object, key);
+  return value;
+}
+
 for await (const line of createInterface({ input: process.stdin })) {
-  const { source } = JSON.parse(line) as { source: string };
+  const request: unknown = JSON.parse(line);
+  // vm.Script reads its code as a string, as a missing source reads "undefined".
+  const source = String(prop(request, "source"));
   const printed: string[] = [];
   const context = vm.createContext({
     print: (v: unknown) => {
@@ -24,8 +38,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     answer = {
       ok: false,
       error: {
-        name: (err as Error)?.name,
-        message: (err as Error)?.message,
+        name: prop(err, "name"),
+        message: prop(err, "message"),
         phase: "parse",
       },
       printed,
@@ -46,16 +60,14 @@ for await (const line of createInterface({ input: process.stdin })) {
       }
       answer = { ok: true, printed };
     } catch (err) {
-      const e = err as {
-        name?: string;
-        message?: string;
-        constructor?: { name?: string };
-      };
       answer = {
         ok: false,
         error: {
-          name: e?.name ?? e?.constructor?.name ?? "Error",
-          message: String(e?.message ?? err),
+          name:
+            prop(err, "name") ??
+            prop(prop(err, "constructor"), "name") ??
+            "Error",
+          message: String(prop(err, "message") ?? err),
           phase: "runtime",
         },
         printed,

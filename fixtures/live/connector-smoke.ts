@@ -10,12 +10,20 @@
 // tools it defers behind ToolSearch, not from what the model says.
 //
 //   node fixtures/live/connector-smoke.ts
-import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { startDaemon, type Reach } from "../../packages/daemon/src/index.ts";
 import { agentByName, type Agent } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import {
+  at,
+  contentText,
+  records,
+  str,
+  strings,
+  transcriptEntries,
+} from "./read.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const until = async (fn: () => boolean, ms: number) => {
@@ -39,33 +47,32 @@ function seen(a: Agent, reported: string | null): Seen {
   const file = globSync(
     join(homedir(), ".claude", "projects", "*", `${a.sessionId}.jsonl`),
   )[0];
-  const entries = file
-    ? readFileSync(file, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => JSON.parse(l))
-    : [];
+  const entries =
+    file !== undefined && file !== "" ? transcriptEntries(file) : [];
   const tools = new Set<string>();
   let callId: string | null = null;
   let sceneGuide: Seen["sceneGuide"] = null;
   for (const e of entries) {
-    for (const n of e.attachment?.type === "deferred_tools_delta"
-      ? (e.attachment.addedNames ?? [])
+    for (const n of at(e, "attachment", "type") === "deferred_tools_delta"
+      ? strings(at(e, "attachment", "addedNames"))
       : [])
       if (n.startsWith("mcp__")) tools.add(n);
-    for (const c of Array.isArray(e.message?.content)
-      ? e.message.content
-      : []) {
+    for (const c of records(at(e, "message", "content"))) {
       if (
         c.type === "tool_use" &&
         c.name === "mcp__claude_ai_VizMode__scene_guide"
       )
-        callId = c.id;
-      if (c.type === "tool_result" && c.tool_use_id === callId && callId) {
+        callId = str(c.id) ?? null;
+      if (
+        c.type === "tool_result" &&
+        c.tool_use_id === callId &&
+        callId !== null &&
+        callId !== ""
+      ) {
         const text = Array.isArray(c.content)
-          ? c.content.map((p: { text?: string }) => p.text ?? "").join("")
+          ? contentText(c.content)
           : String(c.content);
-        sceneGuide = { error: !!c.is_error, text: text.slice(0, 160) };
+        sceneGuide = { error: c.is_error === true, text: text.slice(0, 160) };
       }
     }
   }

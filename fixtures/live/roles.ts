@@ -46,6 +46,7 @@ import {
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { checkWhoami, type Run } from "./harness.ts";
+import { toolText } from "./read.ts";
 
 const { values } = parseArgs({
   options: {
@@ -119,8 +120,7 @@ async function guideOf(agentId: string): Promise<string> {
     }),
   );
   try {
-    return ((await client.callTool({ name: "guide", arguments: {} })) as any)
-      .content[0].text;
+    return toolText(await client.callTool({ name: "guide", arguments: {} }));
   } finally {
     await client.close();
   }
@@ -154,7 +154,7 @@ store.subscribe((e: ProgramEvent) => {
       : e.type === "repo.updated"
         ? `${e.data.repo} ${branchOf(e.data.ref)} ${e.data.after.slice(0, 7)} by ${e.data.pusher}: ${e.data.subject}`
         : e.type === "agent.spawned"
-          ? `${e.data.agent.name} as ${e.data.agent.roleName} (${e.data.agent.role}${e.data.agent.project ? `, ${e.data.agent.project}` : ""}, ${e.data.agent.model}, $${e.data.agent.budget})`
+          ? `${e.data.agent.name} as ${e.data.agent.roleName} (${e.data.agent.role}${e.data.agent.project !== null && e.data.agent.project !== "" ? `, ${e.data.agent.project}` : ""}, ${e.data.agent.model}, $${e.data.agent.budget})`
           : JSON.stringify(e.data);
   log(
     `${e.type.padEnd(16)} ${who(e.actor).padEnd(14)} ${text.replace(/\s+/g, " ").slice(0, 400)}`,
@@ -177,7 +177,7 @@ store.subscribe((e: ProgramEvent) => {
         `/api/projects/${encodeURIComponent(e.data.project.name)}/approve`,
       ).then(
         () => log(`owner approved project ${e.data.project.name}`),
-        (err) => log(`approval failed: ${String(err).slice(0, 200)}`),
+        (err: unknown) => log(`approval failed: ${String(err).slice(0, 200)}`),
       );
     }, 5000);
   }
@@ -187,7 +187,7 @@ store.subscribe((e: ProgramEvent) => {
     setTimeout(() => {
       guideOf(a.id).then(
         (g) => writeFileSync(join(record, "guides", `${a.name}.start.md`), g),
-        (err) =>
+        (err: unknown) =>
           log(`guide for ${a.name} failed: ${String(err).slice(0, 200)}`),
       );
     }, 1000);
@@ -266,7 +266,7 @@ const run: Run = {
   events: () => store.events(),
   until: async () => true,
 };
-const whoami = await checkWhoami(run).catch((err) => ({
+const whoami = await checkWhoami(run).catch((err: unknown) => ({
   allCorrect: false,
   wrong: [String(err)],
 }));
@@ -291,7 +291,7 @@ const summary = {
   budget: BUDGET,
   agents: Object.values(s.agents).map(
     (a) =>
-      `${a.name} (${a.roleName ?? a.role}; ${a.role}, ${a.model}${a.project ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : who(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)} of $${a.budget}`,
+      `${a.name} (${a.roleName ?? a.role}; ${a.role}, ${a.model}${a.project !== null && a.project !== "" ? `, ${a.project}` : ""}) under ${a.supervisor === "owner" ? "owner" : who(a.supervisor)}: ${a.state}, $${a.spent.toFixed(3)} of $${a.budget}`,
   ),
   totalSpend:
     Math.round(
@@ -299,7 +299,7 @@ const summary = {
     ) / 1000,
   projects: Object.values(s.projects).map(
     (p) =>
-      `${p.name}: $${p.budget}, ${p.approvedAt ? "approved" : "pending"}; ${p.purpose}`,
+      `${p.name}: $${p.budget}, ${p.approvedAt !== null && p.approvedAt !== "" ? "approved" : "pending"}; ${p.purpose}`,
   ),
   rolesOnMain: git(
     programBare,

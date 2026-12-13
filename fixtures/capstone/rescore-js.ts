@@ -7,25 +7,42 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { at, parseJson } from "../live/read.ts";
 import { buildEngine } from "./sealed.ts";
 import { runTests } from "./t262.ts";
 import { SUITE262, hiddenTests, steeredSubset } from "./js/setup.ts";
 
 const run = process.argv[2]!;
-const last = new Map<
-  string,
-  {
-    sha: string;
-    positive: { passed: number; total: number };
-    all: { passed: number; total: number };
-    subset: { passed: number; total: number };
-  }
->();
+interface Tally {
+  passed: number;
+  total: number;
+}
+interface Scored {
+  sha: string;
+  positive: Tally;
+  all: Tally;
+  subset: Tally;
+}
+/** One of the counts run.ts kept for a checkpoint. */
+function tally(c: unknown, key: string): Tally {
+  const passed = at(c, key, "passed");
+  const total = at(c, key, "total");
+  if (typeof passed !== "number" || typeof total !== "number")
+    throw new TypeError(`a checkpoint's ${key} is not a count`);
+  return { passed, total };
+}
+const last = new Map<string, Scored>();
 for (const line of readFileSync(join(run, "checkpoints.jsonl"), "utf8")
   .split("\n")
-  .filter(Boolean)) {
-  const c = JSON.parse(line);
-  if (c.builds) last.set(c.arm, c);
+  .filter((l) => l !== "")) {
+  const c = parseJson(line);
+  if (at(c, "builds") === true)
+    last.set(String(at(c, "arm")), {
+      sha: String(at(c, "sha")),
+      positive: tally(c, "positive"),
+      all: tally(c, "all"),
+      subset: tally(c, "subset"),
+    });
 }
 const pct = (p: number, t: number) =>
   `${p}/${t} (${((p / Math.max(1, t)) * 100).toFixed(2)}%)`;

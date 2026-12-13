@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { startDaemon } from "../../packages/daemon/src/index.ts";
 import { agentByName } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, contentText, parseJson, records, str } from "./read.ts";
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const root = join(homedir(), ".agent-programs", "runs", `view-smoke-${stamp}`);
@@ -69,36 +70,34 @@ function call(): {
   structured: boolean;
   isError: boolean;
 } | null {
-  const file = lead().sessionId
-    ? globSync(
-        join(
-          homedir(),
-          ".claude",
-          "projects",
-          "*",
-          `${lead().sessionId}.jsonl`,
-        ),
-      )[0]
-    : undefined;
-  if (!file) return null;
+  const sessionId = lead().sessionId;
+  const file =
+    sessionId !== null && sessionId !== ""
+      ? globSync(
+          join(homedir(), ".claude", "projects", "*", `${sessionId}.jsonl`),
+        )[0]
+      : undefined;
+  if (file === undefined || file === "") return null;
   let id: string | null = null;
   for (const line of readFileSync(file, "utf8").split("\n")) {
-    if (!line) continue;
-    const e = JSON.parse(line);
-    for (const c of Array.isArray(e.message?.content)
-      ? e.message.content
-      : []) {
+    if (line === "") continue;
+    const e = parseJson(line);
+    for (const c of records(at(e, "message", "content"))) {
       if (c.type === "tool_use" && c.name === "mcp__program__show_status")
-        id = c.id;
-      if (c.type === "tool_result" && id && c.tool_use_id === id) {
+        id = str(c.id) ?? null;
+      if (
+        c.type === "tool_result" &&
+        id !== null &&
+        id !== "" &&
+        c.tool_use_id === id
+      ) {
         const text =
-          typeof c.content === "string"
-            ? c.content
-            : c.content.map((p: { text?: string }) => p.text ?? "").join("");
+          typeof c.content === "string" ? c.content : contentText(c.content);
         return {
           result: text.slice(0, 200),
-          structured: e.mcpMeta?.structuredContent?.view === "status",
-          isError: !!c.is_error,
+          structured:
+            at(e, "mcpMeta", "structuredContent", "view") === "status",
+          isError: c.is_error === true,
         };
       }
     }
@@ -149,8 +148,8 @@ const finish = async () => {
   await d.close();
   process.exit(0);
 };
-process.on("SIGINT", finish);
-process.on("SIGTERM", finish);
+process.on("SIGINT", () => void finish());
+process.on("SIGTERM", () => void finish());
 // Writes the record as it grows, so it survives a hard stop.
 setInterval(
   () =>

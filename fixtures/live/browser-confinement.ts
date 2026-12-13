@@ -18,6 +18,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocketServer } from "ws";
 import { ProgramBrowser } from "../../packages/daemon/src/browser.ts";
+import { at, parseJson, portOf, str } from "./read.ts";
 
 const root = join(
   homedir(),
@@ -48,14 +49,14 @@ const server = createServer((req, res) => {
   } else res.end("<p>LOOPBACK-OK</p>");
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
-const port = (server.address() as { port: number }).port;
+const port = portOf(server.address());
 
 // The daemon's side, as it serves w1: every connection gets a browser of its own.
 const browser = new ProgramBrowser(root, { web: false });
 const relay = new WebSocketServer({ port: 0, host: "127.0.0.1" });
 await new Promise((r) => relay.once("listening", r));
 relay.on("connection", (conn) => browser.connect(join(agents, "w1"), conn));
-const endpoint = `ws://127.0.0.1:${(relay.address() as { port: number }).port}`;
+const endpoint = `ws://127.0.0.1:${portOf(relay.address())}`;
 
 /** One DevTools connection, with request and reply matched by id, and a page attached. */
 async function connect(url: string) {
@@ -65,16 +66,17 @@ async function connect(url: string) {
     ws.onerror = j;
   });
   let n = 0;
-  const waiting = new Map<number, (v: any) => void>();
+  const waiting = new Map<number, (v: unknown) => void>();
   ws.onmessage = (m) => {
-    const msg = JSON.parse(String(m.data));
-    if (msg.id && waiting.has(msg.id)) {
-      waiting.get(msg.id)!(msg);
-      waiting.delete(msg.id);
+    const msg = parseJson(String(m.data));
+    const id = at(msg, "id");
+    if (typeof id === "number" && id !== 0 && waiting.has(id)) {
+      waiting.get(id)!(msg);
+      waiting.delete(id);
     }
   };
   const send = (method: string, params: object = {}, sessionId?: string) =>
-    new Promise<any>((r) => {
+    new Promise<unknown>((r) => {
       const id = ++n;
       waiting.set(id, r);
       ws.send(
@@ -82,16 +84,22 @@ async function connect(url: string) {
           id,
           method,
           params,
-          ...(sessionId ? { sessionId } : {}),
+          ...(sessionId !== undefined && sessionId !== "" ? { sessionId } : {}),
         }),
       );
     });
-  const {
-    result: { targetId },
-  } = await send("Target.createTarget", { url: "about:blank" });
-  const {
-    result: { sessionId },
-  } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const targetId = at(
+    await send("Target.createTarget", { url: "about:blank" }),
+    "result",
+    "targetId",
+  );
+  const sessionId = str(
+    at(
+      await send("Target.attachToTarget", { targetId, flatten: true }),
+      "result",
+      "sessionId",
+    ),
+  );
   return {
     send,
     page: (method: string, params: object = {}) =>
@@ -107,7 +115,7 @@ async function text(url: string): Promise<string> {
   const r = await cdp.page("Runtime.evaluate", {
     expression: 'document.body ? document.body.innerText : ""',
   });
-  return String(r.result?.result?.value ?? "");
+  return str(at(r, "result", "result", "value")) ?? "";
 }
 async function download(to: string): Promise<boolean> {
   mkdirSync(to, { recursive: true });
@@ -139,14 +147,11 @@ check(
   "loads a server on loopback",
   (await text(`http://127.0.0.1:${port}/`)).includes("LOOPBACK-OK"),
 );
-const shot = await cdp.page("Page.captureScreenshot");
-check(
-  "takes a screenshot",
-  typeof shot.result?.data === "string" && shot.result.data.length > 100,
-);
+const shot = at(await cdp.page("Page.captureScreenshot"), "result", "data");
+check("takes a screenshot", typeof shot === "string" && shot.length > 100);
 check(
   "downloads into its own folder",
-  !!own() && (await download(join(own(), "downloads"))),
+  own() !== "" && (await download(join(own(), "downloads"))),
 );
 const outside = mkdtempSync(join(tmpdir(), "ap-confinement-target-"));
 check(

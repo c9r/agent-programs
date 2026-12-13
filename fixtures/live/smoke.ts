@@ -23,6 +23,7 @@ import {
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
+import { at, isRecord, parseJson, str } from "./read.ts";
 
 const WAIT_S = Number(process.argv[2] ?? 90);
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -144,15 +145,23 @@ const sdkCost = [...sdkLog.matchAll(/sdk_cost=([\d.]+)/g)]
 const transcript = globSync(
   join(homedir(), ".claude", "projects", "*", `${a.sessionId}.jsonl`),
 )[0];
-const raw = transcript ? readFileSync(transcript, "utf8") : "";
+const raw =
+  transcript !== undefined && transcript !== ""
+    ? readFileSync(transcript, "utf8")
+    : "";
 const checks = raw
   .split("\n")
-  .filter(Boolean)
-  .map((l) => JSON.parse(l))
-  .filter((e) => e.attachment?.type === "goal_status" && !e.attachment.sentinel)
+  .filter((l) => l !== "")
+  .map(parseJson)
+  .filter(isRecord)
+  .filter(
+    (e) =>
+      at(e, "attachment", "type") === "goal_status" &&
+      at(e, "attachment", "sentinel") !== true,
+  )
   .map(
     (e) =>
-      `${e.timestamp.slice(11, 19)} ${e.attachment.met ? "met" : "unmet"}: ${String(e.attachment.reason ?? "").slice(0, 120)}`,
+      `${str(e.timestamp)?.slice(11, 19)} ${at(e, "attachment", "met") === true ? "met" : "unmet"}: ${(str(at(e, "attachment", "reason")) ?? "").slice(0, 120)}`,
   );
 const summary = {
   root,

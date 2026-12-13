@@ -27,7 +27,8 @@ import {
   programLead,
   type ProgramEvent,
 } from "../../../packages/shared/src/index.ts";
-import type { Scorecard } from "./battery.ts";
+import { at, isRecord, parseJson } from "../../live/read.ts";
+import { scorecardOf, type Scorecard } from "./battery.ts";
 import { GITHOST, createGithost, githostReach } from "./setup.ts";
 
 const { values } = parseArgs({
@@ -142,7 +143,7 @@ if (RESUME) {
   });
   say("started:", root);
 }
-if (values.note) {
+if (values.note !== undefined && values.note !== "") {
   daemon.say(values.note);
   say("owner note:", values.note);
 }
@@ -169,12 +170,40 @@ type Card = {
   timings: Record<string, number>;
 };
 const history = join(root, "battery.jsonl");
+/** A line of battery.jsonl, which this harness wrote, read back on resuming. */
+function cardOf(line: string): Card {
+  const v = parseJson(line);
+  const minutes = at(v, "minutes");
+  const spent = at(v, "spent");
+  const sha = at(v, "sha");
+  const passed = at(v, "passed");
+  const total = at(v, "total");
+  const served = at(v, "served");
+  const timings = at(v, "timings");
+  if (
+    typeof minutes !== "number" ||
+    typeof spent !== "number" ||
+    typeof sha !== "string" ||
+    typeof passed !== "number" ||
+    typeof total !== "number" ||
+    typeof served !== "boolean" ||
+    !isRecord(timings)
+  )
+    throw new TypeError(`${history} holds a line that is not a scorecard`);
+  const ms: Record<string, number> = {};
+  for (const [k, t] of Object.entries(timings)) {
+    if (typeof t !== "number")
+      throw new TypeError(`${history} holds a timing that is not a number`);
+    ms[k] = t;
+  }
+  return { minutes, spent, sha, passed, total, served, timings: ms };
+}
 const cards: Card[] = existsSync(history)
   ? readFileSync(history, "utf8")
       .trim()
       .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l))
+      .filter((l) => l !== "")
+      .map(cardOf)
   : [];
 const exec = promisify(execFile);
 const BATTERY = new URL("./battery.ts", import.meta.url).pathname;
@@ -188,7 +217,7 @@ async function runBattery(sha: string, n: number): Promise<Scorecard> {
     maxBuffer: 64 << 20,
     timeout: 60 * 60_000,
   });
-  return JSON.parse(readFileSync(out, "utf8")) as Scorecard;
+  return scorecardOf(parseJson(readFileSync(out, "utf8")));
 }
 const spent = () =>
   Object.values(daemon.state.agents).reduce((t, a) => t + a.spent, 0);
@@ -239,7 +268,7 @@ async function battery(final = false): Promise<void> {
     const lead = programLead(daemon.state);
     // What the lead was last told is what "unchanged" compares with: results
     // it never received, while it was down, don't count.
-    const told = !final && lead && LIVE.has(lead.state);
+    const told = !final && lead !== undefined && LIVE.has(lead.state);
     if (told && !changed) {
       daemon.say(
         `My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`,
@@ -275,15 +304,14 @@ async function battery(final = false): Promise<void> {
 // A signal ends the harness, not the program: sessions detach, resumable with
 // --resume.
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
-  process.on(sig, async () => {
+  process.on(sig, () => {
     say(
       "harness stopping on",
       sig,
       "; the program can be resumed with --resume",
       root,
     );
-    await d.close();
-    process.exit(0);
+    void d.close().then(() => process.exit(0));
   });
 }
 
@@ -316,7 +344,7 @@ writeFileSync(
       spent: spent(),
       agents: Object.values(daemon.state.agents).map(
         (a) =>
-          `${a.name} (${a.role}, ${a.model}${a.project ? `, ${a.project}` : ""}) $${a.spent.toFixed(2)} ${a.state}`,
+          `${a.name} (${a.role}, ${a.model}${a.project !== null && a.project !== "" ? `, ${a.project}` : ""}) $${a.spent.toFixed(2)} ${a.state}`,
       ),
       battery: cards,
       messagesToOwner: daemon.state.messages

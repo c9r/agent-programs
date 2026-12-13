@@ -17,6 +17,7 @@ import { git, readRelayConfig } from "../../packages/daemon/src/index.ts";
 import {
   branchOf,
   notifiedOf,
+  type EventOf,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS } from "../setup.ts";
@@ -128,12 +129,12 @@ const whoami = await checkWhoami(run);
 await daemon.stopAll("run finished");
 
 // ---- Checks ----
-const events = run.events() as ProgramEvent[];
+const events = run.events();
 const s = daemon.state;
 const role = (n: string | null) =>
-  n ? (agentByName(s, n)?.role ?? "?") : "unknown";
+  n !== null && n !== "" ? (agentByName(s, n)?.role ?? "?") : "unknown";
 const backend = (n: string | null) =>
-  n ? (agentByName(s, n)?.backend ?? "?") : "unknown";
+  n !== null && n !== "" ? (agentByName(s, n)?.backend ?? "?") : "unknown";
 const updates = events.filter(
   (e): e is Extract<ProgramEvent, { type: "repo.updated" }> =>
     e.type === "repo.updated",
@@ -229,9 +230,9 @@ await finish(
           `${m.from} (${role(m.from)}, ${backend(m.from)}) -> ${m.to.join(",")}: ${m.text}`,
       ),
     funds: events
-      .filter((e) => e.type === "budget.funded")
+      .filter((e): e is EventOf<"budget.funded"> => e.type === "budget.funded")
       .map(
-        (e: any) =>
+        (e) =>
           `${run.name_(e.actor)} gave ${run.name_(e.data.id)} $${e.data.amount}`,
       ),
     steering: {
@@ -242,9 +243,9 @@ await finish(
         .sort(),
     },
     refusals: events
-      .filter((e) => e.type === "gate.refused")
+      .filter((e): e is EventOf<"gate.refused"> => e.type === "gate.refused")
       .map(
-        (e: any) =>
+        (e) =>
           `${run.name_(e.actor)}: ${e.data.request} (${e.data.limit}) ${e.data.detail}`,
       ),
     whoami,

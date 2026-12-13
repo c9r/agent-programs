@@ -87,13 +87,14 @@ const crate = (dir: string, buildRs?: string) => {
   mkdirSync(join(dir, "src"), { recursive: true });
   writeFileSync(
     join(dir, "Cargo.toml"),
-    `[package]\nname = "${dir.split("/").at(-1)}"\nversion = "0.1.0"\nedition = "2021"\n${buildRs ? 'build = "build.rs"\n' : ""}\n[workspace]\n`,
+    `[package]\nname = "${dir.split("/").at(-1)}"\nversion = "0.1.0"\nedition = "2021"\n${buildRs !== undefined && buildRs !== "" ? 'build = "build.rs"\n' : ""}\n[workspace]\n`,
   );
   writeFileSync(
     join(dir, "src", "main.rs"),
     'fn main() { println!("hello"); }\n',
   );
-  if (buildRs) writeFileSync(join(dir, "build.rs"), buildRs);
+  if (buildRs !== undefined && buildRs !== "")
+    writeFileSync(join(dir, "build.rs"), buildRs);
 };
 console.log(
   await d.daemon.spawn(lead.id, {
@@ -169,7 +170,7 @@ if (ready) {
     !!e &&
     e.data.removed.some((r) => r.path === "quick/target") &&
     !e.data.removed.some((r) => r.path.startsWith("slow/")) &&
-    !!e.data.inUse?.some((u) => u.path === "slow/target") &&
+    e.data.inUse?.some((u) => u.path === "slow/target") === true &&
     !existsSync(join(w1, "quick", "target")) &&
     built &&
     !!told;

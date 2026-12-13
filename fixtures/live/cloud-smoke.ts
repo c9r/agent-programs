@@ -12,7 +12,11 @@ import {
   readRelayConfig,
   startDaemon,
 } from "../../packages/daemon/src/index.ts";
-import { agentByName, branchOf } from "../../packages/shared/src/index.ts";
+import {
+  agentByName,
+  branchOf,
+  type EventOf,
+} from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 
 const RUN = `cloud-smoke-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
@@ -91,9 +95,9 @@ const summary = {
   },
   pushes: store
     .events()
-    .filter((e) => e.type === "repo.updated")
+    .filter((e): e is EventOf<"repo.updated"> => e.type === "repo.updated")
     .map(
-      (e: any) =>
+      (e) =>
         `${e.data.repo} ${branchOf(e.data.ref)} by ${e.data.pusher}: ${e.data.subject}`,
     ),
   messages: daemon.state.messages.map(

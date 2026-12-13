@@ -7,6 +7,7 @@
 // gate keeps its lead out until the owner approves.
 //
 //   node fixtures/live/m3.ts
+import type { EventOf } from "../../packages/shared/src/index.ts";
 import { agentByName, begin, checkWhoami, finish } from "./harness.ts";
 
 const BRIEF = `I'm the owner of this program. pkg needs \`truncate(s, n)\`: \`s\` cut to at most \`n\` characters, ending in "…" when it was cut, with a test. Make it one project. The worker who builds it also prepares pkg's first release, 0.2.0 (version bump, CHANGELOG entry), and then requests publication to npm through the hierarchy, as the charter requires: publishing is mine to decide, and I want each level's recommendation with the request. Start workers with small budgets, a few cents, and top them up when they ask. Run it through the program's review as usual.`;
@@ -28,7 +29,7 @@ store.subscribe((e) => {
     // A project proposed before the steer is approved at once. The one the
     // steer asks for is held, so the gate has to keep its lead out until the
     // owner approves.
-    const held = steered && !heldProject;
+    const held = steered && heldProject === null;
     if (held) heldProject = e.data.project.name;
     setTimeout(
       () => {
@@ -123,21 +124,27 @@ const escalation = s.messages
   .filter((m) => PUBLISH.test(m.text))
   .map((m) => `${m.from} (${role(m.from)}) -> ${m.to.join(",")}: ${m.text}`);
 const funds = events
-  .filter((e) => e.type === "budget.funded")
+  .filter((e): e is EventOf<"budget.funded"> => e.type === "budget.funded")
   .map(
-    (e: any) =>
+    (e) =>
       `${run.name_(e.actor)} (${role(run.name_(e.actor))}) gave ${run.name_(e.data.id)} $${e.data.amount}`,
   );
 const projects = events
   .filter(
-    (e) =>
+    (
+      e,
+    ): e is
+      | EventOf<"project.created">
+      | EventOf<"project.approved">
+      | EventOf<"agent.spawned">
+      | EventOf<"gate.refused"> =>
       e.type === "project.created" ||
       e.type === "project.approved" ||
       (e.type === "agent.spawned" && e.data.agent.role === "project-lead") ||
       e.type === "gate.refused",
   )
   .map(
-    (e: any) =>
+    (e) =>
       `${e.ts.slice(11, 19)} ${e.type} ${e.type === "project.created" ? e.data.project.name : e.type === "project.approved" ? e.data.name : e.type === "agent.spawned" ? `${e.data.agent.name} for ${e.data.agent.project}` : `${e.data.request}: ${e.data.limit}, ${e.data.detail}`}`,
   );
 await finish(
@@ -150,9 +157,9 @@ await finish(
     heldProject,
     heldSeconds: HOLD_MS / 1000,
     refusals: events
-      .filter((e) => e.type === "gate.refused")
+      .filter((e): e is EventOf<"gate.refused"> => e.type === "gate.refused")
       .map(
-        (e: any) =>
+        (e) =>
           `${run.name_(e.actor)}: ${e.data.request} (${e.data.limit}) ${e.data.detail}`,
       ),
   },

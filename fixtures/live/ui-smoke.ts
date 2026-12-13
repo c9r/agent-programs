@@ -32,7 +32,9 @@ try {
   checks.loggedInToHome = new URL(page.url()).pathname === "/";
   checks.showsProgram = text.includes(FIXTURE_SETTINGS.name);
   checks.offersStart = text.includes("Start the program lead");
-  if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
+  const shotPath = process.argv[2];
+  if (shotPath !== undefined && shotPath !== "")
+    await page.screenshot({ path: shotPath });
   const stranger = await browser.createBrowserContext();
   const other = await stranger.newPage();
   checks.apiRefusesWithoutToken =
