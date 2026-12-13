@@ -1,0 +1,30 @@
+# core-inlines's clones at 2026-12-13T20:27:03.567Z
+
+## program
+HEAD: project/core 9a52d8b
+branches:
+main 7e132cf origin/main 
+project/core 9a52d8b
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/core-inlines/2 e3f81b1
+branches:
+main aab2073 origin/main [behind 6]
+proposal/core-inlines/1 36b2cd7  
+proposal/core-inlines/2 e3f81b1
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

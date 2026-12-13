@@ -1,0 +1,28 @@
+# eval-2's clones at 2026-12-13T20:26:33.955Z
+
+## program
+HEAD: work/eval-2 65e97e3
+branches:
+main 7f88df7 origin/main 
+work/eval-2 65e97e3
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: main 36b2cd7
+branches:
+main 36b2cd7 origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

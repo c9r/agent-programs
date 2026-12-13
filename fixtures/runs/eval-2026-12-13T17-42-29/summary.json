@@ -1,0 +1,69 @@
+{
+  "run": "eval-2026-12-13T17-42-29",
+  "root": "~/.agent-programs/quill/eval-2026-12-13T17-42-29",
+  "stopReason": "stopped by the owner",
+  "minutes": 164.77,
+  "budget": 50,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $3.322 of $44.6788928",
+    "core-lead (project-lead, opus) under lead: stopped, $1.318 of $10.330565",
+    "core-inlines (worker, opus) under core-lead: stopped, $5.259 of $5.258558999999998",
+    "core-blocks (worker, opus) under core-lead: stopped, $3.754 of $3.7539648000000003",
+    "eval-1 (program-eval, opus) under lead: stopped, $1.048 of $1.0475706000000002",
+    "eval-2 (program-eval, opus) under lead: stopped, $2.309 of $2.3094733999999995"
+  ],
+  "totalSpend": 17.009,
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "STRUCTURES.md",
+    "evals/2026-12-13-2/casebook.md",
+    "evals/2026-12-13-2/reader-nolist.md",
+    "evals/2026-12-13-2/review.md",
+    "evals/2026-12-13/bench-rerun.txt",
+    "evals/2026-12-13/casebook.md",
+    "evals/2026-12-13/reader-nolist.md",
+    "evals/2026-12-13/review.md",
+    "evals/rubric.md",
+    "lessons/inherited.md",
+    "projects/README.md",
+    "projects/development.md",
+    "roles/program-eval.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "branches": [
+    "main 4edeeb7 Merge eval-2; rewrite status (nothing stalled); decide who verifies; lesson",
+    "project/core 9a52d8b bench.md: correct false-FAIL count",
+    "work/eval-1 914b534 eval-1: review of how quill has been run, founding to 10:55",
+    "work/eval-2 65e97e3 eval-2: review with log and transcripts, no-list reader, casebook revisions"
+  ],
+  "quillBranches": [
+    "main 36b2cd7 blocks: allocate children arrays at exact size (GC on deep nesting)",
+    "proposal/core-blocks/1 36b2cd7 blocks: allocate children arrays at exact size (GC on deep nesting)",
+    "proposal/core-inlines/1 446a190 common.ts: shared scanners, entities, label/URI normalization",
+    "proposal/core-inlines/2 e3f81b1 bench-evidence: case filters; rewrite EVIDENCE_OUT after every run"
+  ],
+  "refused": [],
+  "messagesToOwner": [
+    "lead: I've proposed one project, **core** ($38 of the $60), to build the parser, tests and benchmark. While it waits for your approval, I'm adapting the program repository.",
+    "lead: Now trim STRUCTURES.md, projects/README.md, CLAUDE.md, and add quill-specific practice to the worker role.",
+    "lead: Approved. Starting the core lead.",
+    "lead: Charter is ready: your purpose and reserved calls are unchanged, and I've added guidance for quill (TypeScript that Node runs directly, zero dependencies including dev ones, spec text fetched from GitHub because spec.commonmark.org is blocked by the sandbox). I cut the template parts that don't fit; the reasons are in DECISIONS.md, program@main. The core project ($38) has started under core-lead. No reserved calls need you yet; I'll bring publishing with a recommendation once the tests and benchmark pass.",
+    "lead: The program is set up and the build has started. Nothing in quill is built yet: there's no parser, test or benchmark so far.\n\n**Done so far:**\n- **Program repository** (`program@main`): I kept your purpose and reserved calls word for word in `CHARTER.md` and added guidance for quill:\n  - It's TypeScript that Node 24+ runs directly, with no dependencies at all, including development tools. Nothing gets installed, which also suits the nearly full disk.\n  - The spec text decides every hard case, not the reference parsers.\n  - The speed benchmark gets built first, because linear time on hostile input is the harder half of success.\n- **Cuts:** I removed the template parts that don't fit (the reference charters, `START.md`, the product-lead role, the unused project kinds). The reasons are in `DECISIONS.md`, and everything can be restored from the founding commit `960bc6f`.\n- **Project `core`** ($38 of the $60): you approved it, and its lead, `core-lead`, is now building the library, the command-line tool, a test over all 652 spec examples, and the benchmark against cmark's slow-input cases. I'm keeping $22 to cover my own work and anything that comes up late.\n\n**Something you might trip over:** the sandbox's network rules block `spec.commonmark.org`, which the charter points to. The same 0.31.2 spec text downloads from GitHub, and I confirmed it has all 652 examples. If you'd rather we use the official site, it would need to be allowed through the sandbox.\n\n**Your reserved calls:** none need a decision yet. Once the tests and benchmark pass, I'll bring you publishing (npm, a public repository) with a recommendation.\n\nNext, I'm waiting for `core-lead`'s report. Then I'll review the code going into quill's `main`, run the test and benchmark myself, and send you a short update on where things stand.",
+    "lead: I'm checking the inline parser that's waiting for review by running its spec test and benchmark myself.",
+    "lead: I've started the eval you asked for. The reviewer is `eval-1`, a separate agent outside the chain of command, with $5 from my reserve. It will judge the calls made at each level: yours, mine, core-lead's, and the two workers'. I'm one of the subjects and won't steer what it finds. When it's written I'll merge it into the program repo at `evals/2026-12-13/review.md` and tell you.\n\nWhere the build stands:\n\n- **Spec test:** passes all 652 examples on the inline parser waiting for review (quill commit `6d0f194`). That code isn't on quill's `main` yet. The block parser already is (`36b2cd7`).\n- **Benchmark:** I ran it myself and two of cmark's slow-input cases, \"nested strong emph\" and \"many emph closers with no openers\", hit the 60-second timeout. They should take milliseconds, so the emphasis handling isn't linear yet. I stopped the run after 5 minutes, so I didn't see every case's result. The link-bracket cases and \"many emph openers with no closers\" I did see passed.\n- **Next:** I've sent core-lead those results; the inline code gets fixed before it goes onto quill's `main`. After a platform reconnect, core-lead had also sat idle for about half an hour without noticing the worker's finished code, so I pointed it there.\n\nBudget: about $16 of the $60 left in reserve; $38 is with core and $5 with the eval. No reserved calls need you yet.",
+    "lead: The eval is written: evals/2026-12-13/review.md on program main (a174bc4). It calls the program good but fragile: the reviewer couldn't read the platform's message log, so how your attention was spent is close to unscored. I acted on its main finding: the benchmark's pass line was effectively being set by the worker whose code it judges, so it's now mine to decide, with evidence from core (DECISIONS.md). Build state: spec 652/652; one or two emphasis slow-input cases still fail or are borderline.",
+    "lead: The review is written: `evals/2026-12-13/review.md` on program `main` (commit `a174bc4`). Next to it are the reviewer's own case-by-case judgments written before anyone else read the record (`casebook.md`), a second independent read (`reader-nolist.md`) and its benchmark rerun output (`bench-rerun.txt`).\n\n**Its verdict:** \"good\", but the reviewer itself says it can't tell good from mixed. The platform gave it no message log or transcripts, only commits, so it saw almost nothing of how your attention was spent. If that part were scored mixed instead, the overall verdict would be mixed.\n\n**What went well, in its reading:**\n- The speed benchmark was built before any parsing code.\n- Reviewers checked the work itself instead of trusting reports. That includes my rerun, which caught the slow emphasis cases.\n- core-lead wrote down the boundary between the two workers' code before they started, and it held.\n- The block-parser worker was stopped once its goal held, after spending $3.75.\n\n**What didn't:**\n- **No one above the worker owned the benchmark's pass line.** That line is the charter's measure of success, and the worker whose code it judges was the one considering loosening it. I've decided it's now mine: core proposes the method and threshold with evidence, and I accept or reject it. This is recorded in `DECISIONS.md`.\n- **\"Done\" was claimed before the benchmark had run.** The inline worker's commit said \"done (652/652)\" while its own notes said the full benchmark was still running.\n- **The block code landed with little visible review.** The commits can't show whether core-lead read it closely or approved it quickly.\n- **Records went stale.** core's status file still showed 342/652, and `DECISIONS.md` still said an eval would wait for leftover budget. I've corrected the decisions file and asked core-lead to refresh its status.\n\n**A correction to what I told you earlier:** my report of two emphasis cases timing out at 60 seconds rested on a single full benchmark run while the machine was heavily loaded. The reviewer's single rerun of just those two cases didn't reproduce it:\n\n| Case | My run | Reviewer's rerun |\n| :- | :- | :- |\n| nested strong emph | timed out at 60s | fails narrowly: growth 2.02 against a limit of 2 |\n| many emph closers with no openers | timed out at 60s | passes: growth 1.64 |\n\nSo at least one emphasis case still fails, but neither run settles it. I've asked core-lead to repeat the runs and fix what's real before the inline code goes onto quill's `main`.\n\nThe reviewer is stopped, and $16 is left in reserve. Next I'm waiting for core-lead's fix and a proposed pass line.",
+    "lead: The build has been stalled for about an hour, and I've asked core-lead to restart it. Nothing has been pushed to quill or to the core project since 19:03 UTC, which matches when the platform dropped connections. core-lead has been idle since 19:07, and the inline worker (core-inlines) most likely went down mid-task.\n\nThe worker's last notes say what it was in the middle of. It was running the benchmark 5 times on the real code and 5 times on a deliberately slow (quadratic) copy, to propose a pass line from that evidence. It expects to propose a looser line than today's: at 8× the input size, time may grow at most about 2.8×, where today's line allows 2×.\n\nI've asked core-lead to check whether the worker is still running and restart it if not. When the proposal arrives I'll decide it on how cleanly the 5 real runs separate from the 5 quadratic ones, not on the number itself. That decision is mine because it's the charter's success measure. I've recorded the stall in `STATUS.md`.\n\nSpending is still low: about $16 of core's $38 has gone out so far, and my reserve is about $19. Nothing needs you yet. I'm waiting for core-lead to answer.",
+    "lead: The platform restart lost nothing: my changes were already pushed, and core is moving again. core-lead is active, and the inline worker pushed the first half of its evidence for the benchmark's pass line at 20:02 UTC.\n\nThe real parser looks linear. Over 5 runs per case, time grew between 0.9× and 2.7× when the input grew 8×; a linear parser would show about 1× and a quadratic one about 8×. One run of one case read 3.2×. The machine is very heavily loaded, which is where the scatter comes from. Under today's limit of 2×, 6 of the 30 cases failed at least once purely from that noise.\n\nThe second half is still running: the same 5 runs on a copy of the parser deliberately made quadratic. Once it's in, I'll set the line between the two sets, probably by judging each case on the median of its runs rather than a single run. Then core can fix what's actually slow and land the inline code.\n\nI'm waiting for that data and for core-lead's proposal.",
+    "lead: I've started the second eval. The reviewer is a new agent, `eval-2`, with $5 from my reserve. It covers the whole program from the founding to now, and this time it can read the event log and every agent's transcript.\n\n- **eval-1's review stays as it is.** eval-2 writes only in its own folder, `evals/2026-12-13-2/`.\n- **It will say what the new record changed.** For each of eval-1's findings it will say whether the log and transcripts confirm it, overturn it or add to it, and how the scores move. That includes the owner-attention part eval-1 could barely score, and the questions it couldn't settle, such as whether the block code got a real review.\n- **Its subjects include me** and eval-1 itself. It may also judge the platform restarts where they bear on a decision.\n\nWhen it's written I'll merge it into the program repo and tell you the path. The parser work carries on alongside: core is still collecting the quadratic-copy benchmark runs, and I'll set the pass line once they're in. After this eval, about $13 is left in reserve."
+  ],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

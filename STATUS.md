@@ -34,6 +34,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **Idle agents' build output reclaimed under disk pressure,** largest first, skipping anything a process is using, and telling the agent what was removed.
   - **An ended agent's unpushed work is kept** under `refs/archive/ended/`, and the daemon runs none of an agent's git filters (E32).
 - **The first eval of githost** (`evals/githost/review-2026-12-12.md`): a casebook, six blind readers and a calibration. The lead acted on remarks before judging their size, and the readers matched the casebook's direction on every paired item.
+- **The program-eval, live from the template** (`fixtures/runs/eval-2026-12-13T17-42-29/`, `notebooks/evals.md`, December 13 evening). quill founded from the template, $17.01 over 165 minutes. Asked for an eval in the owner's plain words, the lead found the role and rubric with `START.md` cut and started an evaluator in 84 seconds. Its review followed the role (casebook first, a reader with no list, every finding linked, the verdict's fragility stated), and its main finding was acted on within a minute. It had no log or transcripts, so `log` and `transcript` now give every agent the whole record (`07294f8`). A second eval on them cited events and transcript lines, found what commits couldn't show (two false stall alarms to the owner, the same benchmark run at four levels at once), and moved the node the first couldn't score. The lead acted on it within 30 seconds.
 - **An owner connector, built ahead of any request and off by default** (`ownerConnector`, `notebooks/owner-connector.md`): the owner's thinking about Claude chats steering a program was design input for githost's connector, which githost-product owns. The code stays unused here.
 - **The handover** (`notebooks/handover.md`): what githost must do to take over each piece of agent-programs, as requirements on VISION's V7–V12, given to githost-product.
 
@@ -45,7 +46,6 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
   - **The record's gaps from the eval are closed:** the lead's side of the conversation, owner messages typed mid-turn, true send times (`sentAt`), `lastActed`, `inbox.seen`, and budgets on every fund, stop and resume. Also a crash fix for a resumed session ending before its first message.
   - **A `show_status` MCP App view on the program server** (E37). Claude Code renders no MCP views, so it shows as a tool call in Remote Control. VizMode scenes reach the owner as the story's link, and the guide says so.
 - **Live on githost since December 13, 12:57 UTC:** the owner's TypeScript standard, `GITHOST_BIN_CACHE` for every agent, and the revised roles and program-eval template in agent-programs' template. The restart came in a minute with nothing building, and the lead's Remote Control link held.
-- **The program-eval, live, from 17:42 UTC December 13:** a fresh quill program founded from the template (`fixtures/live/quill.ts --name eval --budget 60 --hours 3 --eval-after 70`), on ports 7741/7742, logging to `~/.agent-programs/quill/eval-<time>/harness.log`. At 70 minutes the owner's side asks the lead for an eval in plain words, naming no file or role. What to read from it: whether the lead finds `roles/program-eval.md` and the rubric and starts an evaluator from them, what brief it writes, and whether the review judges the program's calls with links to their evidence. It also serves Next 3, the first template-founded program since the roles were revised. The record goes to `fixtures/runs/eval-<time>/`.
 - **Given to githost, December 13:** what agent-programs learned about MCP, MCP Apps and connectors (`notebooks/mcp-lessons.md`), about Claude Code mods (`notebooks/claude-code-mods.md`), and VizMode's lessons from its hosted MCP server, on githost's program repository under `notes/` on `owner-side/convergence`.
 
 ## Built
@@ -55,14 +55,14 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 ## Next
 
 1. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
-2. **The program-eval, run:** the role and rubric are in the template; start one on a program, reading its record, with its review linked into the record (notebooks/evals.md, December 13).
-3. **Watch the next program founded from the template** for what the quill runs left open: handover lines kept current mid-round, checking scripts on the worker's branch, and leads pushing their record.
+2. **The program-eval on githost,** now that its readers can use `log` and `transcript`: on the owner's request or at a phase's end, as the lead judges, not on a schedule of mine.
+3. **Watch the next program founded from the template** for whether project leads keep their project's status current, the one part of the record the eval run left stale.
 4. **A program that isn't software,** once the owner has said what they have in mind.
 5. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
 
 ## Unverified
 
-- Whether workers keep the handover line current mid-round and their checking scripts on their branch, and whether leads push their record at each round's end: none did in the quill runs of December 12–13. The roles have said why since then, but no run has tested it. Workers pushing code mid-round is established above.
+- Whether leads keep their project's record current: in the eval run of December 13 the workers did what the quill runs of December 12–13 didn't, under the revised roles (core-inlines pushed "where I am (bench evidence running)" mid-round, core-blocks pushed its probe, fuzz and skeleton tools to the project branch, and the program lead committed its status at each step), but core-lead's `projects/core/STATUS.md` stayed two hours stale, which both evals found. One run, one project lead.
 
 - A changed role file reaching a running session after compaction, when Claude Code rebuilds the prompt: not yet seen. Nor a project lead in a program-defined role, or a program large enough to keep the template's landing queue or a product lead: cadence needed neither.
 - Milestones 1 and 2 time out in the full suite at a load average around 300 to 400; each passes on its own.

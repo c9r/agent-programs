@@ -1,0 +1,29 @@
+# core-blocks's clones at 2026-12-13T18:21:38.543Z
+
+## program
+HEAD: project/core cc7e5c8
+branches:
+main 7e132cf origin/main 
+project/core cc7e5c8
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/core-blocks/1 36b2cd7
+branches:
+main 446a190 origin/main 
+proposal/core-blocks/1 36b2cd7 origin/proposal/core-blocks/1
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

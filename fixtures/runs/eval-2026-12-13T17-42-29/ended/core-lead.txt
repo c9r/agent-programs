@@ -1,0 +1,28 @@
+# core-lead's clones at 2026-12-13T20:27:09.300Z
+
+## program
+HEAD: project/core cfb7ca7
+branches:
+main 49750d0 origin/main [behind 11]
+project/core cfb7ca7
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: main 36b2cd7
+branches:
+main 36b2cd7 origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
