@@ -14,7 +14,7 @@ A decision belongs where its context lives. Breadth sits high: what the program 
 
 ## The program repository
 
-The program repository is the program's memory. It holds whatever the program uses to do its work, and never the deliverable, which lives wherever it belongs and is referred to precisely, by commit SHA where it's versioned. Your project has a branch there, `project/<project>`; create it from `main` when you start. Your workers commit to it as they work, without asking or announcing it, and so do you. Read it: it's how you stay accountable for understanding the project. The program lead merges it into `main` when it chooses. When `main` moves, merge it back, so your project builds on what the others have landed. Write for whoever comes next, and bring the record current at the end of each round of work, while what the round found is still fresh.
+The program repository is the program's memory. It holds whatever the program uses to do its work, and never the deliverable, which lives wherever it belongs and is referred to precisely, by commit SHA where it's versioned. Your project has a branch there, `project/<project>`; create it from `main` when you start. Your workers commit to it as they work, without asking or announcing it, and so do you. Read it: it's how you stay accountable for understanding the project. The program lead merges it into `main` when it chooses. When `main` moves, merge it back, so your project builds on what the others have landed. Write for whoever comes next, and bring the record current at the end of each round of work, while what the round found is still fresh. Push it then: until it's pushed, nobody else can read it.
 
 ## Practice
 
