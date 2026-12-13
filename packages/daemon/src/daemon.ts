@@ -29,7 +29,9 @@ import {
 import {
   Refusal,
   type InboxReply,
+  type AgentStatus,
   type Platform,
+  type TeamStatus,
   type SpawnArgs,
   type WhoAmI,
 } from "@ap/mcp";
@@ -1158,7 +1160,7 @@ export class Daemon implements Platform {
    * read, not asked by the lead, so the log records no act of the lead's, and
    * given whether the lead is running or not.
    */
-  overview(): { lead: WhoAmI; status: unknown } {
+  overview(): { lead: WhoAmI; status: TeamStatus } {
     const lead = programLead(this.state);
     if (!lead) throw new Refusal("The program has no lead yet.");
     return { lead: this.describe(lead), status: this.statusOf(lead) };
@@ -1391,13 +1393,16 @@ export class Daemon implements Platform {
       : `${target.name}'s goal is set; its session takes it up next.`;
   }
 
-  status(caller: AgentId, name?: string): unknown {
+  status(caller: AgentId, name?: string): AgentStatus | TeamStatus {
     this.live(caller);
-    return this.statusOf(this.agent(caller), name);
+    const self = this.agent(caller);
+    return name === undefined
+      ? this.statusOf(self)
+      : this.agentStatus(this.report(self, name, `status ${name}`));
   }
 
-  private statusOf(self: Agent, name?: string): unknown {
-    const view = (a: Agent) => ({
+  private agentStatus(a: Agent): AgentStatus {
+    return {
       name: a.name,
       role: roleOf(a),
       project: a.project,
@@ -1409,11 +1414,12 @@ export class Daemon implements Platform {
       delegated: money(a.delegated),
       lastActed: a.lastActed ?? null,
       reports: reportsOf(this.state, a.id).map((r) => r.name),
-    });
-    if (name !== undefined)
-      return view(this.report(self, name, `status ${name}`));
-    const out: Record<string, unknown> = {
-      reports: reportsOf(this.state, self.id).map(view),
+    };
+  }
+
+  private statusOf(self: Agent): TeamStatus {
+    const out: TeamStatus = {
+      reports: reportsOf(this.state, self.id).map((a) => this.agentStatus(a)),
     };
     if (self.role === "program-lead") {
       out.program = {

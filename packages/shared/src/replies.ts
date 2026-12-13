@@ -81,8 +81,11 @@ export function repliesTo(
   }
   const replies = seen
     ? events
-        .filter((e) => e.seq > sent.seq && isLead(leads, e))
-        .map((e) => reply(e as EventOf<"message.sent">))
+        .filter(
+          (e): e is EventOf<"message.sent"> =>
+            e.seq > sent.seq && isLead(leads, e),
+        )
+        .map(reply)
         .filter((r) => r.at >= seen.ts)
     : [];
   return {
@@ -105,7 +108,10 @@ export function leadMessages(
   last = 10,
 ): LeadReply[] {
   const all = events
-    .filter((e) => isLead(leads, e) && (after === null || e.seq > after))
-    .map((e) => reply(e as EventOf<"message.sent">));
+    .filter(
+      (e): e is EventOf<"message.sent"> =>
+        isLead(leads, e) && (after === null || e.seq > after),
+    )
+    .map(reply);
   return after === null ? all.slice(-last) : all;
 }

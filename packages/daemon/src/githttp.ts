@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
 /**
  * Serves the program's bare repositories over git's smart HTTP protocol, for
@@ -49,7 +50,9 @@ export async function gitHttp(
   child.on("error", () => {});
   req.signal.addEventListener("abort", () => child.kill());
   if (req.body)
-    Readable.fromWeb(req.body)
+    // The global Request is the DOM's in a program with the DOM lib, as the
+    // fixtures' is; at run time its body is Node's web stream.
+    Readable.fromWeb(req.body as NodeReadableStream<Uint8Array>)
       .pipe(child.stdin)
       .on("error", () => {});
   else child.stdin.end();

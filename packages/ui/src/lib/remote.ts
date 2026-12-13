@@ -122,11 +122,17 @@ export function remoteSource(
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!r.ok)
+    if (!r.ok) {
+      const failure: unknown = await r.json().catch(() => ({}));
       throw new Error(
-        ((await r.json().catch(() => ({}))) as { error?: string }).error ??
-          r.statusText,
+        typeof failure === "object" &&
+          failure !== null &&
+          "error" in failure &&
+          typeof failure.error === "string"
+          ? failure.error
+          : r.statusText,
       );
+    }
   }
   return { source, ready };
 }

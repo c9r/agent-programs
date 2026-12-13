@@ -1,4 +1,5 @@
 import type { AgentId, Backend, InboxItem, Usage } from "@ap/shared";
+import type { Money, StatusAgent, StatusProject } from "./views.ts";
 
 /** What the platform tells an agent about itself and its place in the org chart. */
 export interface WhoAmI {
@@ -15,6 +16,21 @@ export interface WhoAmI {
     state: string;
     project: string | null;
   }>;
+}
+
+/** One agent as `status` reports it. */
+export interface AgentStatus extends StatusAgent {
+  lastActed: string | null;
+}
+
+/**
+ * What `status` reports without a name: the caller's direct reports, and for
+ * the program lead the program's money and its projects.
+ */
+export interface TeamStatus {
+  reports: AgentStatus[];
+  program?: Money;
+  projects?: Array<Omit<StatusProject, "lead">>;
 }
 
 /** What `spawn` asks for, as the tool's parsed input gives it. */
@@ -50,7 +66,7 @@ export interface Platform {
   whoami(caller: AgentId): WhoAmI;
   spawn(caller: AgentId, args: SpawnArgs): Promise<string>;
   goal(caller: AgentId, name: string | undefined, condition: string): string;
-  status(caller: AgentId, name?: string): unknown;
+  status(caller: AgentId, name?: string): AgentStatus | TeamStatus;
   stop(caller: AgentId, name: string): Promise<string>;
   fund(caller: AgentId, name: string, amount: number): string;
   resume(caller: AgentId, name: string, amount?: number): Promise<string>;

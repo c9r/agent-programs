@@ -185,12 +185,12 @@ export function usersOf(snap: Snapshot, dir: string[], home: string[]): User[] {
 
 /** `[[dd-]hh:]mm:ss`, as ps prints a process's elapsed time. */
 export function parseElapsed(etime: string): number {
-  const [days, rest] = etime.includes("-")
-    ? (etime.split("-") as [string, string])
-    : ["0", etime];
+  const dash = etime.indexOf("-");
+  const [days, rest] =
+    dash === -1 ? ["0", etime] : [etime.slice(0, dash), etime.slice(dash + 1)];
   const parts = rest.split(":").map(Number);
   while (parts.length < 3) parts.unshift(0);
-  const [h, m, s] = parts as [number, number, number];
+  const [h = 0, m = 0, s = 0] = parts;
   return (((Number(days) * 24 + h) * 60 + m) * 60 + s) * 1000;
 }
 

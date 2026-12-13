@@ -8,7 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { LeadReply, RepliesTo } from "@ap/shared";
-import { Refusal, type WhoAmI } from "./platform.ts";
+import { Refusal, type TeamStatus, type WhoAmI } from "./platform.ts";
 import {
   STATUS_VIEW_URI,
   VIEW_MIME,
@@ -20,7 +20,7 @@ import {
 /** What the owner's connector asks of the daemon. Each method throws `Refusal` for what it can't do now, such as asking a lead that isn't running. */
 export interface OwnerPlatform {
   /** The program lead's place and the program's status, as the lead's own `whoami` and `status` would give them, without acting as the lead. */
-  overview(): { lead: WhoAmI; status: unknown };
+  overview(): { lead: WhoAmI; status: TeamStatus };
   /** Says `text` to the program lead as the owner, through a Claude chat; returns the message's id. */
   ask(text: string): string;
   /** What the lead has made of the owner's message `id`; null when there's no such message of the owner's. */

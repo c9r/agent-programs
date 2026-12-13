@@ -451,7 +451,8 @@ export async function keepWork(
         )
           .split("\n")
           .filter(Boolean)) {
-          const [branch, sha] = line.split(" ") as [string, string];
+          // A branch's name holds no space, so each line is the two fields.
+          const [branch = "", sha = ""] = line.split(" ");
           const there = await gitOut(
             bare(repo),
             "for-each-ref",

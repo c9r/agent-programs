@@ -16,6 +16,7 @@ import {
   VIEW_MIME,
   programServer,
   type Platform,
+  type TeamStatus,
   type WhoAmI,
 } from "../../packages/mcp/src/index.ts";
 import { startDaemon, type Script } from "../../packages/daemon/src/index.ts";
@@ -33,7 +34,7 @@ const ME: WhoAmI = {
   budget: { total: 100, spent: 12.5, delegated: 30, headroom: 57.5 },
   reports: [],
 };
-const STATUS = {
+const STATUS: TeamStatus = {
   reports: [
     {
       name: "core-lead",
@@ -46,6 +47,7 @@ const STATUS = {
       spent: 4,
       delegated: 6,
       reports: ["w1", "w2"],
+      lastActed: null,
     },
     {
       name: "scout",
@@ -58,6 +60,7 @@ const STATUS = {
       spent: 1,
       delegated: 0,
       reports: [],
+      lastActed: null,
     },
   ],
   program: { budget: 100, spent: 12.5, delegated: 30, headroom: 57.5 },

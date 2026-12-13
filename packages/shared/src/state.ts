@@ -178,7 +178,8 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
   const actor = s.agents[e.actor];
   if (actor) {
     const at = e.type === "message.sent" ? (e.data.sentAt ?? e.ts) : e.ts;
-    if (actor.lastActed === undefined || at > actor.lastActed) actor.lastActed = at;
+    if (actor.lastActed === undefined || at > actor.lastActed)
+      actor.lastActed = at;
   }
   switch (e.type) {
     case "program.created":
@@ -214,9 +215,10 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a = s.agents[e.data.id];
       // Logs from before agents ended their turns to wait record a `waiting`
       // state, a turn held open in a tool: idle, as far as anyone can tell.
-      if (a && LIVE.has(a.state))
-        a.state =
-          (e.data.state as string) === "waiting" ? "idle" : e.data.state;
+      if (a && LIVE.has(a.state)) {
+        const recorded: string = e.data.state;
+        a.state = recorded === "waiting" ? "idle" : e.data.state;
+      }
       break;
     }
     case "agent.resumed": {

@@ -4,6 +4,17 @@ import { join } from "node:path";
 import { parseFrame, type Frame } from "../relay/src/frame.ts";
 import { stringField } from "./json.ts";
 
+/**
+ * Node's WebSocket, which takes headers. A program that includes the DOM lib,
+ * as the fixtures' does, types the global as the browser's, which takes only
+ * protocols; at run time it is always Node's. The second parameter admits
+ * both, so the cast holds under either lib.
+ */
+const NodeWebSocket = WebSocket as new (
+  url: string,
+  init: string | string[] | { headers: Record<string, string> },
+) => WebSocket;
+
 /** Where the daemon finds the relay, and the key that lets it take a channel. Kept out of every repository. */
 export interface RelayConfig {
   /** The relay Worker, such as https://agent-programs-relay.example.workers.dev. */
@@ -79,7 +90,7 @@ export function linkRelay(
   const open = () => {
     if (closed) return;
     // Node's WebSocket takes headers, which a browser's doesn't.
-    const sock = new WebSocket(`${base.replace(/^http/, "ws")}/connect`, {
+    const sock = new NodeWebSocket(`${base.replace(/^http/, "ws")}/connect`, {
       headers: { authorization: `Bearer ${config.key}` },
     });
     ws = sock;
@@ -136,13 +147,16 @@ export function linkRelay(
       entry.body = null;
     }
     try {
-      const req = new Request(`http://relay${f.path}`, {
+      // A request body that streams needs `duplex`, which Node's RequestInit
+      // has and the DOM lib's, which the fixtures' program includes, lacks.
+      const init: RequestInit & { duplex: "half" } = {
         method: f.method,
         headers: f.headers,
         ...(hasBody ? { body } : {}),
         signal: abort.signal,
         duplex: "half",
-      });
+      };
+      const req = new Request(`http://relay${f.path}`, init);
       const res = await handle(req);
       send(sock, {
         t: "res",

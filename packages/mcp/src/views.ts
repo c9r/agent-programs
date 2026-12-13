@@ -6,7 +6,7 @@
 // Remote Control is one of them. A host that renders none still gets the
 // result as text, so a view never replaces what the model reads.
 import { createHash } from "node:crypto";
-import type { WhoAmI } from "./platform.ts";
+import type { AgentStatus, TeamStatus, WhoAmI } from "./platform.ts";
 
 /** MCP Apps' media type for a view. */
 export const VIEW_MIME = "text/html;profile=mcp-app";
@@ -66,16 +66,13 @@ export interface StatusView {
  */
 export function statusView(
   me: WhoAmI,
-  status: unknown,
+  status: AgentStatus | TeamStatus,
   owner: string | null,
   now = new Date(),
 ): StatusView {
-  const s = (status ?? {}) as {
-    reports?: StatusAgent[];
-    program?: Money;
-    projects?: Array<Omit<StatusProject, "lead">>;
-  };
-  const reports = s.reports ?? [];
+  // An agent's own status, asked by name, has no team to show.
+  const s: TeamStatus = "name" in status ? { reports: [] } : status;
+  const reports = s.reports;
   const view: StatusView = {
     view: "status",
     at: now.toISOString(),
