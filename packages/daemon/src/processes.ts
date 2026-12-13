@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { basename, sep } from "node:path";
 import { promisify } from "node:util";
+import { stringField } from "./json.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -241,7 +242,7 @@ export class MachineProcesses implements Processes {
       // A process whose command changed between the two reads is left for the next.
       if (!p || !m[2]!.startsWith(p.command)) continue;
       const agent = this.marker.exec(m[2]!.slice(p.command.length))?.[1];
-      if (!agent) continue;
+      if (agent === undefined) continue;
       const list = byAgent.get(agent) ?? [];
       list.push(p.pid);
       byAgent.set(agent, list);
@@ -264,8 +265,8 @@ export class MachineProcesses implements Processes {
         { encoding: "utf8", maxBuffer: 512 << 20 },
       ));
     } catch (err) {
-      stdout = (err as { stdout?: string }).stdout ?? "";
-      if (!stdout) throw err;
+      stdout = stringField(err, "stdout") ?? "";
+      if (stdout === "") throw err;
     }
     const open: NonNullable<Snapshot["open"]> = [];
     let pid = 0;

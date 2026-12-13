@@ -12,27 +12,13 @@
 // then `end`; the answer is `res`, `data` chunks, `end`. Either side may send
 // `abort`. Chunks stay well under a Durable Object's WebSocket message limit.
 import { DurableObject } from "cloudflare:workers";
+import { parseFrame, type Frame } from "./frame.ts";
 
 interface Env {
   RELAY: DurableObjectNamespace<Relay>;
   /** The daemon's key: only a holder may take a channel. */
   RELAY_KEY: string;
 }
-
-type Frame =
-  | {
-      t: "req";
-      id: string;
-      method: string;
-      path: string;
-      headers: [string, string][];
-    }
-  | { t: "res"; id: string; status: number; headers: [string, string][] }
-  | { t: "data"; id: string; b64: string }
-  | { t: "end"; id: string }
-  | { t: "abort"; id: string; reason?: string }
-  | { t: "ping" }
-  | { t: "pong" };
 
 const CHUNK = 192 * 1024;
 const CHANNEL = /^[a-z0-9-]{8,64}$/;
@@ -41,7 +27,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const [, channel] = url.pathname.split("/");
-    if (!channel || !CHANNEL.test(channel))
+    if (channel === undefined || !CHANNEL.test(channel))
       return new Response("agent-programs relay\n", { status: 404 });
     return env.RELAY.get(env.RELAY.idFromName(channel)).fetch(req);
   },
@@ -59,7 +45,7 @@ export class Relay extends DurableObject<Env> {
   private daemon: WebSocket | null = null;
   private readonly pending = new Map<string, Pending>();
 
-  async fetch(req: Request): Promise<Response> {
+  override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const rest = url.pathname.split("/").slice(2).join("/");
     if (rest === "connect") return this.accept(req);
@@ -78,14 +64,19 @@ export class Relay extends DurableObject<Env> {
     ) {
       return new Response("not the daemon", { status: 401 });
     }
-    const [client, server] = Object.values(new WebSocketPair());
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
     server.accept();
     // A daemon that reconnects replaces the old socket; what was in flight on
     // it is lost.
     this.drop("the daemon reconnected");
     this.daemon?.close(1012, "replaced");
     this.daemon = server;
-    server.addEventListener("message", (ev) => this.receive(server, ev.data));
+    server.addEventListener("message", (ev) => {
+      const data: unknown = ev.data;
+      this.receive(server, data);
+    });
     const gone = () => {
       if (this.daemon === server) {
         this.daemon = null;
@@ -150,10 +141,14 @@ export class Relay extends DurableObject<Env> {
     return answer;
   }
 
-  private receive(ws: WebSocket, raw: string | ArrayBuffer): void {
+  private receive(ws: WebSocket, raw: unknown): void {
     if (typeof raw !== "string") return;
-    const f = JSON.parse(raw) as Frame;
-    if (f.t === "ping") return ws.send(JSON.stringify({ t: "pong" }));
+    const f = parseFrame(raw);
+    if (f === null) return;
+    if (f.t === "ping") {
+      ws.send(JSON.stringify({ t: "pong" }));
+      return;
+    }
     if (f.t === "pong" || f.t === "req") return;
     const p = this.pending.get(f.id);
     if (!p) return;
@@ -194,9 +189,11 @@ export class Relay extends DurableObject<Env> {
 
 /** Re-chunks a body into pieces no larger than CHUNK. */
 async function* chunks(
-  body: ReadableStream<Uint8Array>,
+  body: ReadableStream<unknown>,
 ): AsyncGenerator<Uint8Array> {
   for await (const piece of body) {
+    // A request's body is bytes.
+    if (!(piece instanceof Uint8Array)) continue;
     for (let i = 0; i < piece.byteLength; i += CHUNK)
       yield piece.subarray(i, i + CHUNK);
   }

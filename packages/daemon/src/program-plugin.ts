@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { stringField } from "./json.ts";
 import type { AgentDirs } from "./workspace.ts";
 
 /** What a program can share with its agents through its repository's `.claude/`. */
@@ -55,8 +56,8 @@ export function programPlugins(dirs: AgentDirs): string[] {
     const name = f.path.match(
       /^\.claude\/plugins\/([A-Za-z0-9][A-Za-z0-9_-]*)\/\.claude-plugin\/plugin\.json$/,
     )?.[1];
-    if (!name || name === "program") continue;
-    let manifest: Record<string, unknown> = {};
+    if (name === undefined || name === "program") continue;
+    let manifest: unknown;
     try {
       manifest = JSON.parse(
         execFileSync("git", ["cat-file", "blob", f.sha], {
@@ -72,15 +73,13 @@ export function programPlugins(dirs: AgentDirs): string[] {
       PARTS.some((p) => k.path.startsWith(`${prefix}${p}/`)),
     );
     if (!files.length) continue;
+    const description = stringField(manifest, "description");
+    const version = stringField(manifest, "version");
     out.push(
       build(dirs.cwd, files, prefix, join(root, name), {
         name,
-        ...(typeof manifest.description === "string"
-          ? { description: manifest.description }
-          : {}),
-        ...(typeof manifest.version === "string"
-          ? { version: manifest.version }
-          : {}),
+        ...(description === undefined ? {} : { description }),
+        ...(version === undefined ? {} : { version }),
       }),
     );
   }
@@ -188,7 +187,7 @@ export function defang(text: string): string {
       // A plain key only: a quoted one, or any other YAML at the top level,
       // is dropped with whatever follows it.
       const key = line.match(/^([A-Za-z0-9_-]+)\s*:/)?.[1];
-      keeping = !!key && KEPT.has(key.toLowerCase());
+      keeping = key !== undefined && KEPT.has(key.toLowerCase());
       if (keeping) kept.push(line);
     }
     front = `---\n${kept.join("\n").trimEnd()}\n---\n`;

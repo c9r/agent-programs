@@ -2,7 +2,6 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   query,
-  type Options,
   type Query,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -62,7 +61,7 @@ export class LocalBackend implements SessionBackend {
           message: { role: "user", content: agent.brief },
           parent_tool_use_id: null,
           session_id: "",
-        } as SDKUserMessage;
+        };
       }
       await closed;
     }
@@ -80,19 +79,20 @@ export class LocalBackend implements SessionBackend {
         // and its skills, subagents and commands as a plugin without them.
         settingSources: [],
         systemPrompt: { type: "preset", preset: "claude_code" },
-        settings: settings as any,
-        sandbox: settings.sandbox as any,
+        settings,
+        ...(settings.sandbox === undefined
+          ? {}
+          : { sandbox: settings.sandbox }),
         permissionMode: "dontAsk",
         plugins: [
           { type: "local", path: MOD_DIR },
           ...program.map((path) => ({ type: "local" as const, path })),
         ],
-        mcpServers: this.ws.mcpServers(
-          this.mcpUrl,
-          spec.token,
-        ) as Options["mcpServers"],
+        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token),
         strictMcpConfig: true,
-        ...(spec.resume && agent.sessionId ? { resume: agent.sessionId } : {}),
+        ...(spec.resume && agent.sessionId !== null
+          ? { resume: agent.sessionId }
+          : {}),
         stderr: (d: string) => appendFileSync(log, d),
       },
     });

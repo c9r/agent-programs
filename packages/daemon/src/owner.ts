@@ -34,9 +34,9 @@ const root =
       statSync(join(b, "owner-url")).mtimeMs -
       statSync(join(a, "owner-url")).mtimeMs,
   )[0];
-if (!root || !existsSync(join(root, "owner-url"))) {
+if (root === undefined || root === "" || !existsSync(join(root, "owner-url"))) {
   console.error(
-    named
+    named !== undefined && named !== ""
       ? `${named} has no running program's owner URL`
       : "no program found under ~/.agent-programs",
   );

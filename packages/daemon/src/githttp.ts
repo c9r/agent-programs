@@ -35,9 +35,10 @@ export async function gitHttp(
     REMOTE_ADDR: "127.0.0.1",
   };
   const encoding = req.headers.get("content-encoding");
-  if (encoding) env.HTTP_CONTENT_ENCODING = encoding;
+  if (encoding !== null && encoding !== "")
+    env.HTTP_CONTENT_ENCODING = encoding;
   const protocol = req.headers.get("git-protocol");
-  if (protocol) env.GIT_PROTOCOL = protocol;
+  if (protocol !== null && protocol !== "") env.GIT_PROTOCOL = protocol;
 
   const child = spawn("git", ["http-backend"], {
     env,
@@ -48,7 +49,7 @@ export async function gitHttp(
   child.on("error", () => {});
   req.signal.addEventListener("abort", () => child.kill());
   if (req.body)
-    Readable.fromWeb(req.body as never)
+    Readable.fromWeb(req.body)
       .pipe(child.stdin)
       .on("error", () => {});
   else child.stdin.end();
@@ -59,10 +60,12 @@ export async function gitHttp(
   let split = -1;
   while (split < 0) {
     const next = await reader.next();
-    if (next.done)
+    if (next.done === true)
       return new Response(`git http-backend failed: ${stderr}\n`, {
         status: 500,
       });
+    // A stdout without an encoding yields Buffers; Node types its iterator
+    // as yielding anything.
     buf = Buffer.concat([buf, next.value as Buffer]);
     split = buf.indexOf("\r\n\r\n");
   }
@@ -82,10 +85,10 @@ export async function gitHttp(
       if (rest.length) c.enqueue(new Uint8Array(rest));
       for (
         let next = await reader.next();
-        !next.done;
+        next.done !== true;
         next = await reader.next()
       )
-        c.enqueue(new Uint8Array(next.value as Buffer));
+        c.enqueue(new Uint8Array(next.value as Buffer)); // Buffers, as above.
       c.close();
     },
   });

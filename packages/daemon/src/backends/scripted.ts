@@ -5,6 +5,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent, InboxItem } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import { arrayOf, field, isRecord, stringField } from "../json.ts";
 import { gitAsync as git, type Workspace } from "../workspace.ts";
 
 /** What a scripted agent can do: call its tools, and wait for its inbox, as a model would through the mod. */
@@ -14,7 +15,7 @@ export interface ScriptContext {
     tool: string,
     args?: Record<string, unknown>,
     signal?: AbortSignal,
-  ): Promise<{ text: string; isError: boolean; json(): any }>;
+  ): Promise<{ text: string; isError: boolean; json(): unknown }>;
   /** Waits until an inbox item matches, and returns it. Everything pulled before it is kept for later waits. */
   receive(
     match?: (item: InboxItem) => boolean,
@@ -31,6 +32,22 @@ export interface ScriptContext {
 }
 
 export type Script = (ctx: ScriptContext) => Promise<void>;
+
+/** Whether a value is an inbox item, as the `inbox` tool lists one. */
+function isInboxItem(value: unknown): value is InboxItem {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.from !== "string"
+  )
+    return false;
+  if (value.kind === "goal") return typeof value.condition === "string";
+  return (
+    value.kind === "message" &&
+    typeof value.text === "string" &&
+    (value.asUser === undefined || typeof value.asUser === "boolean")
+  );
+}
 
 /**
  * Agents played by scripts instead of models, through the same MCP server, gate
@@ -94,16 +111,19 @@ export class ScriptedBackend implements SessionBackend {
 
     const held: InboxItem[] = [];
     const call: ScriptContext["call"] = async (tool, args = {}, signal) => {
-      const r: any = await client.callTool(
+      const r: unknown = await client.callTool(
         { name: tool, arguments: args },
         undefined,
         signal ? { signal } : undefined,
       );
-      const text = r.content?.[0]?.text ?? "";
+      const text = stringField(arrayOf(field(r, "content"))?.[0], "text") ?? "";
       return {
         text,
-        isError: Boolean(r.isError),
-        json: () => JSON.parse(text),
+        isError: field(r, "isError") === true,
+        json: () => {
+          const value: unknown = JSON.parse(text);
+          return value;
+        },
       };
     };
     // A deadline for a script that is already failing: one that passes is
@@ -122,7 +142,11 @@ export class ScriptedBackend implements SessionBackend {
           throw new Error(
             `${spec.agent.name}: nothing matching arrived within ${timeoutMs} ms; held ${JSON.stringify(held)}`,
           );
-        const items: InboxItem[] = (await call("inbox")).json().items;
+        const items = arrayOf(field((await call("inbox")).json(), "items"));
+        if (items === undefined || !items.every(isInboxItem))
+          throw new Error(
+            `${spec.agent.name}: the inbox replied with something other than items`,
+          );
         held.push(...items);
         if (items.length) await call("ack", { items: items.map((i) => i.id) });
         await new Promise((r) => setTimeout(r, 20));

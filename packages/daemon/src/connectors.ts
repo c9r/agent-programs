@@ -64,7 +64,11 @@ export function pickConnectors(
   const found: Record<string, ConnectorConfig> = {};
   const refused: string[] = [];
   for (const name of names) {
-    if (owner && connectorRule(name) === connectorRule(owner)) {
+    if (
+      owner !== undefined &&
+      owner !== "" &&
+      connectorRule(name) === connectorRule(owner)
+    ) {
       refused.push(name);
       continue;
     }

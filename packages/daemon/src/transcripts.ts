@@ -19,6 +19,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import type { Agent, TranscriptRef } from "@ap/shared";
+import { field, isRecord, parseJson, stringField } from "./json.ts";
 
 /** Where Claude Code files its sessions' transcripts, by working directory. */
 export const CLAUDE_PROJECTS = join(homedir(), ".claude", "projects");
@@ -38,13 +39,12 @@ function textOf(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
-    .map((c: any) =>
-      typeof c === "string"
-        ? c
-        : c?.type === "text"
-          ? (c.text ?? "")
-          : `[${c?.type ?? "part"}]`,
-    )
+    .map((c: unknown) => {
+      if (typeof c === "string") return c;
+      const type = field(c, "type");
+      if (type === "text") return stringField(c, "text") ?? "";
+      return `[${typeof type === "string" ? type : "part"}]`;
+    })
     .join("\n");
 }
 
@@ -74,50 +74,61 @@ export interface Prompt {
  * passed it, which the log has already; not tool results, hook text or
  * compaction summaries.
  */
-export function promptOf(d: any, brief: string): Prompt | null {
-  if (!d || d.isSidechain || typeof d.uuid !== "string") return null;
-  let origin: any;
+export function promptOf(d: unknown, brief: string): Prompt | null {
+  if (!isRecord(d) || d.isSidechain === true) return null;
+  const uuid = d.uuid;
+  if (typeof uuid !== "string") return null;
+  let origin: unknown;
   let text: string;
   if (d.type === "user") {
-    if (d.isMeta || d.isCompactSummary || d.isVisibleInTranscriptOnly)
+    if (
+      d.isMeta === true ||
+      d.isCompactSummary === true ||
+      d.isVisibleInTranscriptOnly === true
+    )
       return null;
-    const content = d.message?.content;
+    const content = field(d.message, "content");
     if (
       Array.isArray(content) &&
-      content.some((c: any) => c?.type === "tool_result")
+      content.some((c: unknown) => field(c, "type") === "tool_result")
     )
       return null;
     origin = d.origin;
-    text =
-      typeof d.pluginPrompt?.text === "string"
-        ? d.pluginPrompt.text
-        : textOf(content);
+    text = stringField(d.pluginPrompt, "text") ?? textOf(content);
   } else if (
     d.type === "attachment" &&
-    d.attachment?.type === "queued_command"
+    field(d.attachment, "type") === "queued_command"
   ) {
-    origin = d.attachment.origin;
-    text = textOf(d.attachment.prompt);
+    origin = field(d.attachment, "origin");
+    text = textOf(field(d.attachment, "prompt"));
   } else {
     return null;
   }
-  const kind = origin?.kind;
+  const kind = field(origin, "kind");
   const by =
     kind === "human" || kind === "bridge"
       ? "owner"
-      : kind === "plugin" && origin.name === "program-mod"
+      : kind === "plugin" && field(origin, "name") === "program-mod"
         ? "platform"
         : null;
   text = text.trim();
-  if (!by || !text || (by === "owner" && text === brief.trim())) return null;
-  const ts = String(d.timestamp ?? "");
+  if (by === null || text === "" || (by === "owner" && text === brief.trim()))
+    return null;
+  const ts = timestampOf(d);
   const sentAt =
     typeof d.sentAtMs === "number" ? new Date(d.sentAtMs).toISOString() : ts;
-  return { by, text, uuid: d.uuid, ts, sentAt };
+  return { by, text, uuid, ts, sentAt };
+}
+
+/** A transcript entry's time, an ISO string as Claude Code records it; '' where it records none. */
+function timestampOf(d: Record<string, unknown>): string {
+  const t = d.timestamp;
+  if (typeof t === "string") return t;
+  return t === undefined || t === null ? "" : JSON.stringify(t);
 }
 
 /** What the owner typed, if a transcript entry is something the owner typed straight into the session. */
-export function typedByOwner(d: any, brief: string): string | null {
+export function typedByOwner(d: unknown, brief: string): string | null {
   const p = promptOf(d, brief);
   return p?.by === "owner" ? p.text : null;
 }
@@ -128,21 +139,28 @@ export function typedByOwner(d: any, brief: string): string | null {
  * subagent's, an API error, or an answer Claude Code made up in the model's
  * place (`<synthetic>`), which carries no request id.
  */
-export function responseOf(d: any): string | null {
+export function responseOf(d: unknown): string | null {
   if (
-    d?.type !== "assistant" ||
-    d.isSidechain ||
-    d.isApiErrorMessage ||
+    !isRecord(d) ||
+    d.type !== "assistant" ||
+    d.isSidechain === true ||
+    d.isApiErrorMessage === true ||
     typeof d.uuid !== "string"
   )
     return null;
-  if (typeof d.requestId !== "string" || d.message?.model === "<synthetic>")
+  if (
+    typeof d.requestId !== "string" ||
+    field(d.message, "model") === "<synthetic>"
+  )
     return null;
-  const content = d.message?.content;
+  const content = field(d.message, "content");
   if (!Array.isArray(content)) return "";
   return content
-    .filter((c: any) => c?.type === "text" && typeof c.text === "string")
-    .map((c: any) => c.text)
+    .flatMap((c: unknown) => {
+      const text =
+        field(c, "type") === "text" ? stringField(c, "text") : undefined;
+      return text === undefined ? [] : [text];
+    })
     .join("\n\n")
     .trim();
 }
@@ -182,6 +200,17 @@ interface Ledger {
  * text.
  */
 const READING = 2;
+
+/** Whether a value read from the ledger's file is a ledger the keeper wrote. */
+function isLedger(value: unknown): value is Ledger {
+  return (
+    isRecord(value) &&
+    (value.mode === "link" || value.mode === "copy") &&
+    isRecord(value.read) &&
+    (value.pending === undefined || isRecord(value.pending)) &&
+    (value.version === undefined || typeof value.version === "number")
+  );
+}
 
 function sameFile(a: Stats, b: Stats): boolean {
   return a.ino === b.ino && a.dev === b.dev;
@@ -233,7 +262,8 @@ export class Transcripts {
     this.ledgerFile = join(root, "transcripts", ".ledger.json");
     let kept: Ledger | null = null;
     try {
-      kept = JSON.parse(readFileSync(this.ledgerFile, "utf8"));
+      const value = parseJson(readFileSync(this.ledgerFile, "utf8"));
+      if (isLedger(value)) kept = value;
     } catch {
       /* the first pass */
     }
@@ -366,14 +396,10 @@ export class Transcripts {
       line.includes('"name":"program-mod"');
     const response =
       line.includes('"type":"assistant"') &&
-      (agent.backend === "lead" || !!waiting?.length);
+      (agent.backend === "lead" || (waiting?.length ?? 0) > 0);
     if (!prompt && !response) return;
-    let d: any;
-    try {
-      d = JSON.parse(line);
-    } catch {
-      return;
-    }
+    const d = parseJson(line);
+    if (d === undefined) return;
     const p = prompt ? promptOf(d, agent.brief) : null;
     if (p) {
       if (p.by === "owner")
@@ -387,13 +413,10 @@ export class Transcripts {
       return;
     }
     const text = responseOf(d);
-    if (text === null) return;
-    const at: TranscriptRef = {
-      sessionId,
-      uuid: d.uuid,
-      ts: String(d.timestamp ?? ""),
-    };
-    if (waiting?.length) {
+    // A response is an entry with a uuid, as responseOf checked.
+    if (text === null || !isRecord(d) || typeof d.uuid !== "string") return;
+    const at: TranscriptRef = { sessionId, uuid: d.uuid, ts: timestampOf(d) };
+    if (waiting !== undefined && waiting.length > 0) {
       this.reports.seen?.(agent, waiting, at);
       delete this.ledger.pending![rel];
     }
@@ -418,11 +441,11 @@ export class Transcripts {
     try {
       await link(src, dst);
       return true;
-    } catch (err: any) {
+    } catch (err) {
+      const code = stringField(err, "code");
       if (
-        !["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK"].includes(
-          err?.code,
-        )
+        code === undefined ||
+        !["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK"].includes(code)
       )
         throw err;
       this.ledger.mode = "copy";
@@ -447,18 +470,18 @@ export class Transcripts {
     if (!s) return;
     let d = await stat(dst).catch(() => null);
     const lines = src.endsWith(".jsonl");
-    let linked = !!d && sameFile(s, d!);
+    let linked = d !== null && sameFile(s, d);
     if (!linked && this.ledger.mode === "link") {
       if (d) {
         if (lines) await rename(dst, aside(dst));
         else await rm(dst, { force: true });
-        if (rel) delete this.ledger.read[rel];
+        if (rel !== null) delete this.ledger.read[rel];
         d = null;
       }
       linked = await this.link(src, dst);
     }
     if (linked) {
-      if (!rel) return;
+      if (rel === null) return;
       let from = this.ledger.read[rel] ?? 0;
       if (s.size < from) from = 0;
       this.ledger.read[rel] = await readLines(src, from, s.size, null, each);
@@ -500,8 +523,8 @@ async function readLines(
   appendTo: string | null,
   each?: (line: string) => void,
 ): Promise<number> {
-  if (from >= size || (!appendTo && !each))
-    return Math.max(from, appendTo ? from : size);
+  if (from >= size || (appendTo === null && !each))
+    return Math.max(from, appendTo !== null ? from : size);
   const fh = await open(src, "r");
   let at = from;
   try {
@@ -519,7 +542,7 @@ async function readLines(
         continue;
       }
       const whole = buf.subarray(0, nl + 1);
-      if (appendTo) await appendFile(appendTo, whole);
+      if (appendTo !== null) await appendFile(appendTo, whole);
       at += whole.length;
       if (each)
         for (const line of whole.toString("utf8").split("\n"))

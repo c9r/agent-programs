@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Agent } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
+import { stringField } from "../json.ts";
 import type { Workspace } from "../workspace.ts";
 import { ensureTrusted, scrubbed } from "./lead.ts";
 
@@ -58,16 +59,17 @@ export class CloudBackend implements SessionBackend {
       maxBuffer: 4 << 20,
     }).then(
       (r) => r.stdout,
-      (err) => String(err.stdout ?? err.message),
+      (err: unknown) =>
+        stringField(err, "stdout") ?? stringField(err, "message") ?? "",
     );
     const sessionId = out.match(/AP_SESSION=(session_[A-Za-z0-9]+)/)?.[1];
-    if (!sessionId) {
+    if (sessionId === undefined) {
       const why = out
         .match(/AP_ERROR=(.*)/)?.[1]
         ?.replace(/\x1b\[[0-9;?<>=]*[a-zA-Z]/g, "")
         .trim();
       throw new Error(
-        `claude --cloud did not create a session${why ? `: ${why}` : ""}`,
+        `claude --cloud did not create a session${why !== undefined && why !== "" ? `: ${why}` : ""}`,
       );
     }
     this.reporter.session(

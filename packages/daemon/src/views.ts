@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Agent, RepoView, TranscriptEntry } from "@ap/shared";
+import { arrayOf, field, isRecord, parseJson, stringField } from "./json.ts";
 import { keptTranscripts } from "./transcripts.ts";
 
 export type { RepoView, TranscriptEntry };
@@ -39,8 +40,10 @@ function textOf(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content))
     return content
-      .map((c: any) => (typeof c === "string" ? c : (c?.text ?? "")))
-      .filter(Boolean)
+      .map((c: unknown) =>
+        typeof c === "string" ? c : (stringField(c, "text") ?? ""),
+      )
+      .filter((t) => t !== "")
       .join("\n");
   return "";
 }
@@ -56,7 +59,7 @@ const read = new Map<string, { stamp: string; entries: TranscriptEntry[] }>();
  */
 export function transcript(root: string, agent: Agent): TranscriptEntry[] {
   if (
-    !agent.sessionId ||
+    agent.sessionId === null ||
     agent.backend === "cloud" ||
     agent.backend === "scripted"
   )
@@ -72,7 +75,7 @@ export function transcript(root: string, agent: Agent): TranscriptEntry[] {
       join(root, "agents", agent.name, "program"),
       agent.sessionId,
     ) ?? (existsSync(kept) ? kept : null);
-  if (!file) return [];
+  if (file === null) return [];
   const st = statSync(file);
   const stamp = `${st.size}:${st.mtimeMs}`;
   const known = read.get(file);
@@ -87,49 +90,51 @@ function parseTranscript(file: string): TranscriptEntry[] {
   const tools = new Map<string, Extract<TranscriptEntry, { kind: "tool" }>>();
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line) continue;
-    let d: any;
-    try {
-      d = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const ts = d.timestamp ?? "";
-    if (d.type === "user" && !d.isSidechain) {
-      const content = d.message?.content;
-      if (Array.isArray(content)) {
-        for (const c of content) {
-          if (c.type === "tool_result") {
-            const t = tools.get(c.tool_use_id);
+    const d = parseJson(line);
+    if (!isRecord(d)) continue;
+    const ts = stringField(d, "timestamp") ?? "";
+    const content = field(d.message, "content");
+    const parts = arrayOf(content);
+    if (d.type === "user" && d.isSidechain !== true) {
+      if (parts !== undefined) {
+        for (const c of parts) {
+          const type = field(c, "type");
+          if (type === "tool_result") {
+            const id = stringField(c, "tool_use_id");
+            const t = id === undefined ? undefined : tools.get(id);
             if (t) {
-              t.result = textOf(c.content).slice(0, 4000);
-              t.isError = Boolean(c.is_error);
+              t.result = textOf(field(c, "content")).slice(0, 4000);
+              t.isError = field(c, "is_error") === true;
             }
-          } else if (c.type === "text") {
-            out.push({
-              kind: "user",
-              ts,
-              text: c.text,
-              from: classify(c.text),
-            });
+          } else if (type === "text") {
+            const text = stringField(c, "text") ?? "";
+            out.push({ kind: "user", ts, text, from: classify(text) });
           }
         }
       } else if (typeof content === "string") {
         out.push({ kind: "user", ts, text: content, from: classify(content) });
       }
-    } else if (d.type === "assistant" && !d.isSidechain) {
-      for (const c of d.message?.content ?? []) {
-        if (c.type === "text" && c.text.trim())
-          out.push({ kind: "assistant", ts, text: c.text });
-        if (c.type === "tool_use") {
+    } else if (
+      d.type === "assistant" &&
+      d.isSidechain !== true &&
+      parts !== undefined
+    ) {
+      for (const c of parts) {
+        const type = field(c, "type");
+        const text = stringField(c, "text");
+        if (type === "text" && text !== undefined && text.trim() !== "")
+          out.push({ kind: "assistant", ts, text });
+        if (type === "tool_use") {
           const t: Extract<TranscriptEntry, { kind: "tool" }> = {
             kind: "tool",
             ts,
-            name: c.name,
-            input: JSON.stringify(c.input),
+            name: stringField(c, "name") ?? "",
+            input: JSON.stringify(field(c, "input")),
             result: null,
             isError: false,
           };
-          tools.set(c.id, t);
+          const id = stringField(c, "id");
+          if (id !== undefined) tools.set(id, t);
           out.push(t);
         }
       }

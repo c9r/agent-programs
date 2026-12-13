@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseFrame, type Frame } from "../relay/src/frame.ts";
+import { stringField } from "./json.ts";
 
 /** Where the daemon finds the relay, and the key that lets it take a channel. Kept out of every repository. */
 export interface RelayConfig {
@@ -13,29 +15,16 @@ export const RELAY_CONFIG = join(homedir(), ".agent-programs", "relay.json");
 
 export function readRelayConfig(path = RELAY_CONFIG): RelayConfig | null {
   try {
-    const c = JSON.parse(readFileSync(path, "utf8"));
-    return typeof c.url === "string" && typeof c.key === "string"
-      ? { url: c.url.replace(/\/$/, ""), key: c.key }
+    const c: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const url = stringField(c, "url");
+    const key = stringField(c, "key");
+    return url !== undefined && key !== undefined
+      ? { url: url.replace(/\/$/, ""), key }
       : null;
   } catch {
     return null;
   }
 }
-
-type Frame =
-  | {
-      t: "req";
-      id: string;
-      method: string;
-      path: string;
-      headers: [string, string][];
-    }
-  | { t: "res"; id: string; status: number; headers: [string, string][] }
-  | { t: "data"; id: string; b64: string }
-  | { t: "end"; id: string }
-  | { t: "abort"; id: string; reason?: string }
-  | { t: "ping" }
-  | { t: "pong" };
 
 interface Inbound {
   body: ReadableStreamDefaultController<Uint8Array> | null;
@@ -92,7 +81,7 @@ export function linkRelay(
     // Node's WebSocket takes headers, which a browser's doesn't.
     const sock = new WebSocket(`${base.replace(/^http/, "ws")}/connect`, {
       headers: { authorization: `Bearer ${config.key}` },
-    } as never);
+    });
     ws = sock;
     sock.addEventListener("open", () => {
       delay = 1000;
@@ -112,8 +101,12 @@ export function linkRelay(
   };
 
   const receive = (sock: WebSocket, raw: string) => {
-    const f = JSON.parse(raw) as Frame;
-    if (f.t === "ping") return send(sock, { t: "pong" });
+    const f = parseFrame(raw);
+    if (f === null) return;
+    if (f.t === "ping") {
+      send(sock, { t: "pong" });
+      return;
+    }
     if (f.t === "pong" || f.t === "res") return;
     if (f.t === "req") return void serve(sock, f);
     const r = inbound.get(f.id);
@@ -146,10 +139,10 @@ export function linkRelay(
       const req = new Request(`http://relay${f.path}`, {
         method: f.method,
         headers: f.headers,
-        body: hasBody ? body : undefined,
+        ...(hasBody ? { body } : {}),
         signal: abort.signal,
         duplex: "half",
-      } as RequestInit);
+      });
       const res = await handle(req);
       send(sock, {
         t: "res",
@@ -158,8 +151,11 @@ export function linkRelay(
         headers: [...res.headers],
       });
       if (res.body) {
-        for await (const piece of res.body as unknown as AsyncIterable<Uint8Array>) {
+        for await (const chunk of res.body) {
           if (abort.signal.aborted) break;
+          // A response's body is bytes, though Node types its chunks as any.
+          const piece: unknown = chunk;
+          if (!(piece instanceof Uint8Array)) continue;
           for (let i = 0; i < piece.byteLength; i += CHUNK)
             send(sock, {
               t: "data",

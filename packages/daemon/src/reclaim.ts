@@ -120,9 +120,9 @@ export async function reclaim(
   for (const repo of clones) {
     const dir = join(root, repo);
     const st = await lstat(join(dir, ".git")).catch(() => null);
-    if (!st?.isDirectory()) continue;
+    if (st?.isDirectory() !== true) continue;
     const work = await holdsWork(dir, bare(repo));
-    if (work) {
+    if (work !== null) {
       out.kept.push({ path: repo, reason: work });
       continue;
     }
@@ -257,7 +257,7 @@ async function findBuildOutput(
         const cache = join(path, ".cache");
         if (
           e.name === "node_modules" &&
-          (await lstat(cache).catch(() => null))?.isDirectory() &&
+          (await lstat(cache).catch(() => null))?.isDirectory() === true &&
           (await isBuildOutput(cache, ".cache", new Set(), here))
         )
           found.push({ path: cache, home });
@@ -286,7 +286,7 @@ async function isBuildOutput(
     existsSync(join(path, "CACHEDIR.TAG")) ||
     existsSync(join(path, "pyvenv.cfg"));
   if (!marked && !IGNORED_OUTPUT.has(name)) return false;
-  if (!repo) return marked;
+  if (repo === null) return marked;
   const rel = relative(repo, path);
   try {
     if (await gitOut(repo, "ls-files", "-z", "--", rel)) return false;
@@ -323,7 +323,7 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
       return "stashed changes";
     const worktrees = (await gitOut(dir, "worktree", "list", "--porcelain"))
       .split("\n\n")
-      .filter((w) => w.trim() && !/^prunable/m.test(w));
+      .filter((w) => w.trim() !== "" && !/^prunable/m.test(w));
     if (worktrees.length > 1) return "linked worktrees";
     const status = await withBorrowed(dir, async (b) =>
       (
@@ -363,7 +363,7 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
     const tips = new Map<string, string>();
     for (const line of refs) {
       const [name, obj, peeled] = line.split(" ");
-      tips.set(peeled || obj!, name!);
+      tips.set(peeled !== undefined && peeled !== "" ? peeled : obj!, name!);
     }
     const head = await gitOut(
       dir,
@@ -436,7 +436,7 @@ export async function keepWork(
   for (const repo of clones) {
     const dir = join(root, repo);
     const st = await lstat(join(dir, ".git")).catch(() => null);
-    if (!st?.isDirectory() || !existsSync(bare(repo))) continue;
+    if (st?.isDirectory() !== true || !existsSync(bare(repo))) continue;
     try {
       await withBorrowed(dir, async ({ scratch, t, env: inT, head }) => {
         const take: Array<{ name: string; sha: string; what: string }> = [];
@@ -484,7 +484,7 @@ export async function keepWork(
           for (const l of status) {
             if (!l.startsWith("?? ")) continue;
             const s = await lstat(join(dir, l.slice(3))).catch(() => null);
-            if (s?.isFile() && s.size > KEEP_MAX_FILE)
+            if (s?.isFile() === true && s.size > KEEP_MAX_FILE)
               big.push("/" + l.slice(3));
           }
           if (big.length)

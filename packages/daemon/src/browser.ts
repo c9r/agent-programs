@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Readable, Writable } from "node:stream";
-import type { WebSocket } from "ws";
+import { Readable, Writable } from "node:stream";
+import type { RawData, WebSocket } from "ws";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -98,8 +98,10 @@ export class ProgramBrowser {
     );
     this.running.add(proc);
     // Chrome reads messages on fd 3 and writes on fd 4, each ended by a NUL.
-    const toChrome = proc.stdio[3] as Writable;
-    const fromChrome = proc.stdio[4] as Readable;
+    const toChrome = proc.stdio[3];
+    const fromChrome = proc.stdio[4];
+    if (!(toChrome instanceof Writable) || !(fromChrome instanceof Readable))
+      throw new Error("Chrome's pipes did not open");
     fromChrome.setEncoding("utf8");
     let pending = "";
     fromChrome.on("data", (chunk: string) => {
@@ -114,7 +116,7 @@ export class ProgramBrowser {
       }
     });
     toChrome.on("error", () => socket.close());
-    socket.on("message", (data) => toChrome.write(`${String(data)}\0`));
+    socket.on("message", (data) => toChrome.write(`${text(data)}\0`));
     socket.on("close", () => proc.kill());
     socket.on("error", () => proc.kill());
     proc.on("exit", () => {
@@ -239,4 +241,11 @@ function stopUsing(profile: string): void {
   } catch {
     // pgrep exits 1 when nothing matches.
   }
+}
+
+/** A WebSocket message's text: ws hands a message over as bytes. */
+function text(data: RawData): string {
+  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
+  if (Buffer.isBuffer(data)) return data.toString("utf8");
+  return Buffer.from(data).toString("utf8");
 }

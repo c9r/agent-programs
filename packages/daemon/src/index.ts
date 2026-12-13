@@ -83,7 +83,8 @@ export interface RunningDaemon {
   /** The owner's connector, which any of the owner's Claude chats adds by this URL and token, when the daemon has a relay. */
   connector: { url: string; token: string; name: string } | null;
   loginUrl(): string;
-  scripted?: ScriptedBackend;
+  /** The scripted backend, when the daemon plays agents from scripts. */
+  scripted: ScriptedBackend | undefined;
   /** Copies what agents' transcripts gained now, rather than at the next pass. */
   keepTranscripts(): Promise<void>;
   close(): Promise<void>;
@@ -154,8 +155,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
           req.url?.match(/^\/(browser|webkit)\/([A-Za-z0-9_-]+)$/) ?? [];
         const serving =
           kind === "browser" ? browser : kind === "webkit" ? webkit : null;
-        const who = token ? store.agentForToken(token) : undefined;
-        const a = who?.current ? daemon.state.agents[who.agent] : undefined;
+        const who =
+          token !== undefined ? store.agentForToken(token) : undefined;
+        const a =
+          who?.current === true ? daemon.state.agents[who.agent] : undefined;
         if (!serving || !a || !LIVE.has(a.state)) {
           socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
           return;
@@ -163,7 +166,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
         // Refused before a WebKit starts, in words that say which version to use.
         const refusal =
           kind === "webkit" ? versionRefusal(req.headers["user-agent"]) : null;
-        if (refusal) {
+        if (refusal !== null) {
           socket.end(
             `HTTP/1.1 428 Precondition Required\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n${refusal}\n`,
           );
@@ -198,18 +201,20 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   let keepNow: () => Promise<void> = async () => {};
   // The connector's tools are the owner's: no agent's session may have them,
   // whatever the program names (`Reach.connectors`), and local or cloud.
-  ws.ownerConnector = opts.ownerConnector ? connectorName(opts.root) : null;
+  ws.ownerConnector =
+    opts.ownerConnector === true ? connectorName(opts.root) : null;
   if (opts.relay) {
     const channel = channelOf(opts.root);
     const url = `${opts.relay.url}/${channel}${CONNECTOR_PATH}`;
-    const owner = opts.ownerConnector
-      ? connectorApp(daemon, {
-          token: connectorToken(opts.root),
-          url,
-          keep: () => keepNow(),
-          ownerUrl: () => ownerBase,
-        })
-      : null;
+    const owner =
+      opts.ownerConnector === true
+        ? connectorApp(daemon, {
+            token: connectorToken(opts.root),
+            url,
+            keep: () => keepNow(),
+            ownerUrl: () => ownerBase,
+          })
+        : null;
     if (owner) {
       closeConnector = owner.close;
       connector = {
@@ -306,7 +311,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     sweeping = true;
     daemon
       .sweepProcesses(STRAY_MS)
-      .catch((err) => console.error("process sweep failed", err))
+      .catch((err: unknown) => console.error("process sweep failed", err))
       .finally(() => (sweeping = false));
   }, 60_000);
   // Agents' transcripts, kept with the program as they grow, and what the
@@ -321,15 +326,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       said: (a, text, at) => daemon.saidInSession(a.id, text, at),
       seen: (a, prompts, reply) => daemon.seenInSession(a.id, prompts, reply),
     },
-    { projects: opts.transcripts },
+    opts.transcripts === undefined ? {} : { projects: opts.transcripts },
   );
   const keepTranscripts = () =>
     transcripts
       .keep(Object.values(daemon.state.agents))
-      .catch((err) => console.error("keeping transcripts failed", err));
+      .catch((err: unknown) =>
+        console.error("keeping transcripts failed", err),
+      );
   keepNow = keepTranscripts;
   void keepTranscripts();
-  const keeper = setInterval(keepTranscripts, TRANSCRIPT_MS);
+  const keeper = setInterval(() => void keepTranscripts(), TRANSCRIPT_MS);
 
   return {
     daemon,
@@ -353,9 +360,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
         server.close();
         // A held request, such as the UI's event stream, would keep
         // the port open.
-        (
-          server as { closeAllConnections?: () => void }
-        ).closeAllConnections?.();
+        if ("closeAllConnections" in server) server.closeAllConnections();
       }
       owner.close();
       await browser?.close();

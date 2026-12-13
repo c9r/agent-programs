@@ -37,9 +37,13 @@ const root =
       statSync(join(b, "connector-url")).mtimeMs -
       statSync(join(a, "connector-url")).mtimeMs,
   )[0];
-if (!root || !existsSync(join(root, "connector-url"))) {
+if (
+  root === undefined ||
+  root === "" ||
+  !existsSync(join(root, "connector-url"))
+) {
   console.error(
-    named
+    named !== undefined && named !== ""
       ? `${named} has no connector: its daemon makes one at its start when ~/.agent-programs/relay.json links it to the relay`
       : "no program with a connector found under ~/.agent-programs",
   );

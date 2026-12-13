@@ -16,10 +16,12 @@ import {
   type ProgramReader,
   type ProgramEvent,
   type RepoView,
+  type Settings,
 } from "@ap/shared";
-import type { Daemon } from "./daemon.ts";
+import type { Daemon, LeadArgs } from "./daemon.ts";
 import type { Workspace } from "./workspace.ts";
 import { gitHttp } from "./githttp.ts";
+import { isRecord } from "./json.ts";
 import { ownerChannel } from "./store.ts";
 import { repoFile, repoNames, repoView, transcript } from "./views.ts";
 
@@ -44,7 +46,10 @@ function uiSnapshot(under: string): string {
   return dir;
 }
 
-function bearer(c: Context): string {
+/** The token a request carries as a bearer; '' where it carries none. */
+function bearer(c: {
+  req: { header(name: string): string | undefined };
+}): string {
   return (c.req.header("authorization") ?? "").replace(/^Bearer\s+/i, "");
 }
 
@@ -54,12 +59,97 @@ function same(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-async function body(c: Context): Promise<any> {
+/** A request's JSON body, to read with the checks below; {} where it has none. */
+async function body(c: Context): Promise<Record<string, unknown>> {
   try {
-    return await c.req.json();
+    const value: unknown = await c.req.json();
+    return isRecord(value) ? value : {};
   } catch {
     return {};
   }
+}
+
+type Kind = "string" | "number" | "boolean";
+type KindOf<K extends Kind> = K extends "string"
+  ? string
+  : K extends "number"
+    ? number
+    : boolean;
+
+/** A field of the owner's request, if given: refused when it isn't of its kind. */
+function given<K extends Kind>(
+  b: Record<string, unknown>,
+  key: string,
+  kind: K,
+): KindOf<K> | undefined {
+  const v = b[key];
+  if (v === undefined) return undefined;
+  if (!isKind(v, kind)) throw new Refusal(`${key} must be a ${kind}.`);
+  return v;
+}
+
+function isKind<K extends Kind>(v: unknown, kind: K): v is KindOf<K> {
+  return typeof v === kind;
+}
+
+/** A field the owner's request must give. */
+function needed<K extends Kind>(
+  b: Record<string, unknown>,
+  key: string,
+  kind: K,
+): KindOf<K> {
+  const v = given(b, key, kind);
+  if (v === undefined) throw new Refusal(`Give ${key}.`);
+  return v;
+}
+
+/** The settings the owner's request changes. */
+function settingsPatch(b: Record<string, unknown>): Partial<Settings> {
+  const patch: Partial<Settings> = {};
+  const name = given(b, "name", "string");
+  if (name !== undefined) patch.name = name;
+  const budget = given(b, "budget", "number");
+  if (budget !== undefined) patch.budget = budget;
+  const maxDepth = given(b, "maxDepth", "number");
+  if (maxDepth !== undefined) patch.maxDepth = maxDepth;
+  const maxLocal = given(b, "maxLocal", "number");
+  if (maxLocal !== undefined) patch.maxLocal = maxLocal;
+  const maxCloud = given(b, "maxCloud", "number");
+  if (maxCloud !== undefined) patch.maxCloud = maxCloud;
+  const defaultModel = given(b, "defaultModel", "string");
+  if (defaultModel !== undefined) patch.defaultModel = defaultModel;
+  const leadStartsProjects = given(b, "leadStartsProjects", "boolean");
+  if (leadStartsProjects !== undefined)
+    patch.leadStartsProjects = leadStartsProjects;
+  return patch;
+}
+
+/** A new program's settings, as the owner's request gives them. */
+function settingsOf(value: unknown): Settings {
+  const b = isRecord(value) ? value : {};
+  const patch = settingsPatch(b);
+  return {
+    name: needed(b, "name", "string"),
+    budget: needed(b, "budget", "number"),
+    maxDepth: needed(b, "maxDepth", "number"),
+    maxLocal: needed(b, "maxLocal", "number"),
+    maxCloud: needed(b, "maxCloud", "number"),
+    defaultModel: needed(b, "defaultModel", "string"),
+    ...(patch.leadStartsProjects === undefined
+      ? {}
+      : { leadStartsProjects: patch.leadStartsProjects }),
+  };
+}
+
+/** The program lead the owner's request starts. */
+function leadOf(b: Record<string, unknown>): LeadArgs {
+  const model = given(b, "model", "string");
+  return {
+    name: needed(b, "name", "string"),
+    brief: needed(b, "brief", "string"),
+    goal: needed(b, "goal", "string"),
+    ...(model === undefined ? {} : { model }),
+  };
 }
 
 /** Runs an owner operation, turning a refusal into a 409 the caller can read. */
@@ -94,12 +184,15 @@ export function agentApp(
     const token = bearer(c);
     if (token) return daemon.store.agentForToken(token);
     const remote = c.req.header("x-agent-session");
-    const agent = remote ? daemon.agentForCloudSession(remote) : undefined;
-    return agent ? { agent, current: true } : undefined;
+    const agent =
+      remote !== undefined && remote !== ""
+        ? daemon.agentForCloudSession(remote)
+        : undefined;
+    return agent !== undefined ? { agent, current: true } : undefined;
   };
   const caller = (c: Context): AgentId | undefined => {
     const s = session(c);
-    return s?.current ? s.agent : undefined;
+    return s?.current === true ? s.agent : undefined;
   };
   app.all("/mcp", async (c) => {
     const s = session(c);
@@ -107,8 +200,8 @@ export function agentApp(
     // A replaced session's calls say nothing about whether the agent's current
     // one is alive.
     if (s.current) daemon.touch(s.agent);
+    // Stateless: without a session id generator, each request stands alone.
     const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
     await programServer(s.current ? daemon : replacedSession(daemon), s.agent, {
@@ -121,7 +214,7 @@ export function agentApp(
   // read.
   app.get("/agent", (c) => {
     const agent = caller(c);
-    if (!agent) return c.text("unknown agent\n", 401);
+    if (agent === undefined) return c.text("unknown agent\n", 401);
     const a = daemon.state.agents[agent]!;
     return c.text(`${a.name}\n${ws.deliverables().join(" ")}\n`);
   });
@@ -129,7 +222,7 @@ export function agentApp(
     const agent = caller(c);
     // Git asks again with credentials only after a 401 that names a scheme;
     // ours never will.
-    if (!agent) return c.text("unknown agent\n", 403);
+    if (agent === undefined) return c.text("unknown agent\n", 403);
     const a = daemon.state.agents[agent]!;
     if (!LIVE.has(a.state)) return c.text(`${a.name} is ${a.state}\n`, 403);
     return gitHttp(
@@ -189,7 +282,8 @@ export function ownerApp(
     if (
       c.req.method !== "GET" &&
       c.req.method !== "HEAD" &&
-      origin &&
+      origin !== undefined &&
+      origin !== "" &&
       origin !== new URL(c.req.url).origin
     ) {
       return c.json({ error: "cross-origin request refused" }, 403);
@@ -197,7 +291,7 @@ export function ownerApp(
     // Who the owner's acts come from, for the log: the UI's own pages, in a
     // browser, which marks their requests same-origin in a header no page can
     // set, or a tool holding the owner's token.
-    await ownerChannel.run(
+    return ownerChannel.run(
       {
         channel:
           c.req.header("sec-fetch-site") === "same-origin" ? "ui" : "api",
@@ -270,13 +364,15 @@ export function ownerApp(
   });
 
   app.post("/api/program", async (c) =>
-    op(c, async () => daemon.createProgram((await body(c)).settings)),
+    op(c, async () =>
+      daemon.createProgram(settingsOf((await body(c)).settings)),
+    ),
   );
   app.patch("/api/settings", async (c) =>
-    op(c, async () => daemon.changeSettings(await body(c))),
+    op(c, async () => daemon.changeSettings(settingsPatch(await body(c)))),
   );
   app.post("/api/lead", async (c) =>
-    op(c, async () => daemon.startLead(await body(c))),
+    op(c, async () => daemon.startLead(leadOf(await body(c)))),
   );
   // `via` names a tool sending on the owner's behalf, so the record tells it
   // from what the owner wrote.
@@ -286,8 +382,8 @@ export function ownerApp(
       return {
         ok: true,
         id: daemon.say(
-          b.text,
-          typeof b.via === "string" && b.via.trim()
+          needed(b, "text", "string"),
+          typeof b.via === "string" && b.via.trim() !== ""
             ? b.via.trim().slice(0, 40)
             : undefined,
         ),
@@ -295,14 +391,19 @@ export function ownerApp(
     }),
   );
   app.post("/api/lead/goal", async (c) =>
-    op(c, async () => daemon.steer((await body(c)).condition)),
+    op(c, async () =>
+      daemon.steer(needed(await body(c), "condition", "string")),
+    ),
   );
   app.post("/api/lead/resume", async (c) =>
     op(c, async () => ({ text: await daemon.resumeLead() })),
   );
   app.post("/api/projects/:name/approve", async (c) =>
     op(c, async () =>
-      daemon.approveProject(c.req.param("name"), (await body(c)).budget),
+      daemon.approveProject(
+        c.req.param("name"),
+        given(await body(c), "budget", "number"),
+      ),
     ),
   );
   app.post("/api/stop", async (c) =>
@@ -411,7 +512,7 @@ function ownerSource(
     repo: async (name) => {
       const seq = changed.get(name) ?? 0;
       const known = views.get(name);
-      if (known && known.seq === seq) return known.view;
+      if (known?.seq === seq) return known.view;
       const view = repoView(root, name);
       views.set(name, { seq, view });
       return view;
@@ -420,7 +521,7 @@ function ownerSource(
       const seq = changed.get(repo) ?? 0;
       const key = `${repo}:${path}`;
       const known = files.get(key);
-      if (known && known.seq === seq) return known.text;
+      if (known?.seq === seq) return known.text;
       const text = repoFile(root, repo, path);
       files.set(key, { seq, text });
       return text;

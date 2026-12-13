@@ -12,7 +12,13 @@ import {
   type OwnerPlatform,
   type OwnerServerOptions,
 } from "@ap/mcp";
-import { leadMessages, programLead, repliesTo, type AgentId } from "@ap/shared";
+import {
+  leadMessages,
+  programLead,
+  repliesTo,
+  type AgentId,
+  type ProgramEvent,
+} from "@ap/shared";
 import type { Daemon } from "./daemon.ts";
 import { ownerChannel } from "./store.ts";
 
@@ -87,12 +93,7 @@ function ownerPlatform(
   const seqOf = new Map<string, number>();
   /** The seq of every message to the owner from anyone but the owner. */
   const toOwner: number[] = [];
-  const index = (e: {
-    seq: number;
-    type: string;
-    actor: string;
-    data: any;
-  }) => {
+  const index = (e: ProgramEvent) => {
     if (e.type !== "message.sent") return;
     seqOf.set(e.data.id, e.seq);
     if (e.actor !== "owner" && e.data.to.includes("owner")) toOwner.push(e.seq);
@@ -157,11 +158,14 @@ export function connectorApp(
         "WWW-Authenticate": 'Bearer realm="program-owner"',
       });
     }
-    await ownerChannel.run({ channel: "connector", name: "Claude chat" }, next);
+    return ownerChannel.run(
+      { channel: "connector", name: "Claude chat" },
+      next,
+    );
   });
   app.all(CONNECTOR_PATH, async (c) => {
+    // Stateless: without a session id generator, each request stands alone.
     const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
     await ownerServer(platform, opts).connect(transport);

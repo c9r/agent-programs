@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import type { Agent } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
 import { programPlugins } from "../program-plugin.ts";
+import { arrayOf, field, stringField } from "../json.ts";
 import { MOD_DIR, type Workspace } from "../workspace.ts";
 
 const run = promisify(execFile);
@@ -105,8 +106,9 @@ export class LeadBackend implements SessionBackend {
       ...(dirs.extra.length ? ["--add-dir", ...dirs.extra] : []),
     ];
 
-    const resume = spec.resume && agent.sessionId;
-    if (resume) {
+    const resume =
+      spec.resume && agent.sessionId !== null ? agent.sessionId : null;
+    if (resume !== null) {
       // A background session outlives the daemon, but it is cut off from the
       // new one for good: Claude Code doesn't reconnect an MCP server that went
       // away. Restarting it in place, with the options it keeps, reconnects it
@@ -114,22 +116,21 @@ export class LeadBackend implements SessionBackend {
       // so the owner's link and thread carry on (E36). Starting it with
       // options of any kind makes a copy, with a link of its own.
       if (
-        sameLaunch(launchFile, agent.sessionId!, options) &&
-        (await this.respawn(agent.sessionId!, env))
+        sameLaunch(launchFile, resume, options) &&
+        (await this.respawn(resume, env))
       ) {
-        if (this.remoteControl)
-          void this.findUrl(agent.id, agent.sessionId!, env);
+        if (this.remoteControl) void this.findUrl(agent.id, resume, env);
         return;
       }
       // Its options changed, or Claude Code no longer has it: resume its
       // conversation in a copy. Stop the old one first, so it never runs twice.
-      await this.halt(agent.sessionId!);
+      await this.halt(resume);
     }
 
     const args = [
       "--bg",
       ...options,
-      ...(resume ? ["--resume", agent.sessionId!] : ["--", agent.brief]),
+      ...(resume !== null ? ["--resume", resume] : ["--", agent.brief]),
     ];
     const { stdout, stderr } = await run(this.claude, args, {
       cwd: dirs.cwd,
@@ -138,7 +139,7 @@ export class LeadBackend implements SessionBackend {
     // A background session takes an id of its own (it ignores --session-id);
     // its short id is the prefix.
     const short = (stdout + stderr).match(/backgrounded · ([0-9a-f]{8})/)?.[1];
-    if (!short)
+    if (short === undefined)
       throw new Error(`claude --bg said: ${(stdout + stderr).trim()}`);
     let sessionId: string;
     try {
@@ -171,7 +172,7 @@ export class LeadBackend implements SessionBackend {
       return false;
     }
     for (let i = 0; i < 20; i++) {
-      if (await this.running(sessionId, env)) return true;
+      if ((await this.running(sessionId, env)) === true) return true;
       await new Promise((r) => setTimeout(r, 500));
     }
     return false;
@@ -184,13 +185,8 @@ export class LeadBackend implements SessionBackend {
   ): Promise<boolean | undefined> {
     try {
       const { stdout } = await run(this.claude, ["agents", "--json"], { env });
-      const found = (
-        JSON.parse(stdout) as Array<{
-          sessionId: string;
-          status?: string | null;
-        }>
-      ).find((a) => a.sessionId === sessionId);
-      return !!found?.status;
+      const found = listed(stdout).find((a) => a.sessionId === sessionId);
+      return (found?.status ?? "") !== "";
     } catch {
       return undefined;
     }
@@ -202,9 +198,7 @@ export class LeadBackend implements SessionBackend {
   ): Promise<string> {
     for (let i = 0; i < 10; i++) {
       const { stdout } = await run(this.claude, ["agents", "--json"], { env });
-      const found = (
-        JSON.parse(stdout) as Array<{ id?: string; sessionId: string }>
-      ).find((a) => a.id === short);
+      const found = listed(stdout).find((a) => a.id === short);
       if (found) return found.sessionId;
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -233,7 +227,7 @@ export class LeadBackend implements SessionBackend {
         const url = stdout
           .match(/https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g)
           ?.at(-1);
-        if (url) {
+        if (url !== undefined) {
           this.reporter.session(id, sessionId, url);
           return;
         }
@@ -274,11 +268,38 @@ export class LeadBackend implements SessionBackend {
   }
 
   async stop(agent: Agent): Promise<void> {
-    if (!agent.sessionId) return;
+    if (agent.sessionId === null) return;
     await run(this.claude, ["stop", agent.sessionId.slice(0, 8)], {
       env: scrubbed(),
     }).catch(() => {});
   }
+}
+
+/** A background session as `claude agents --json` lists it. */
+interface Listed {
+  id: string | undefined;
+  sessionId: string;
+  status: string | undefined;
+}
+
+/** The background sessions `claude agents --json` printed. */
+function listed(stdout: string): Listed[] {
+  const value: unknown = JSON.parse(stdout);
+  const list = arrayOf(value);
+  if (list === undefined)
+    throw new Error(`claude agents --json printed no list: ${stdout}`);
+  return list.flatMap((a) => {
+    const sessionId = stringField(a, "sessionId");
+    return sessionId === undefined
+      ? []
+      : [
+          {
+            id: stringField(a, "id"),
+            sessionId,
+            status: stringField(a, "status"),
+          },
+        ];
+  });
 }
 
 /** How the daemon last started a lead's background session: its id, and the options Claude Code keeps with it. */
@@ -297,10 +318,10 @@ function sameLaunch(
   options: string[],
 ): boolean {
   try {
-    const last = JSON.parse(readFileSync(file, "utf8")) as Launch;
+    const last: unknown = JSON.parse(readFileSync(file, "utf8"));
     return (
-      last.sessionId === sessionId &&
-      JSON.stringify(last.options) === JSON.stringify(options)
+      field(last, "sessionId") === sessionId &&
+      JSON.stringify(field(last, "options")) === JSON.stringify(options)
     );
   } catch {
     return false;
@@ -325,10 +346,13 @@ export function scrubbed(): Record<string, string> {
 
 function isTrusted(dir: string): boolean {
   try {
-    const config = JSON.parse(
+    const config: unknown = JSON.parse(
       readFileSync(join(homedir(), ".claude.json"), "utf8"),
     );
-    return config.projects?.[dir]?.hasTrustDialogAccepted === true;
+    return (
+      field(field(field(config, "projects"), dir), "hasTrustDialogAccepted") ===
+      true
+    );
   } catch {
     return false;
   }

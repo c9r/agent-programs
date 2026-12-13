@@ -11,12 +11,17 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type {
+  McpServerConfig,
+  Settings as ClaudeSettings,
+} from "@anthropic-ai/claude-agent-sdk";
 import type { Agent } from "@ap/shared";
 import {
   connectorRule,
   connectorServer,
   type ConnectorConfig,
 } from "./connectors.ts";
+import { isRecord, parseJson } from "./json.ts";
 import type { Heads } from "./reclaim.ts";
 import { ROLE_NAME, frontMatter } from "./roles.ts";
 
@@ -227,9 +232,10 @@ done
     // owner's own connector to this program among them, so the settings it
     // loads from the repository deny that connector's tools.
     const settingsNow = onMain(".claude/settings.json");
-    const settings = this.ownerConnector
-      ? denying(settingsNow, connectorRule(this.ownerConnector))
-      : null;
+    const settings =
+      this.ownerConnector !== null
+        ? denying(settingsNow, connectorRule(this.ownerConnector))
+        : null;
     const changes: Array<[string, string]> = [];
     if (current.trim() !== mcp.trim()) changes.push([".mcp.json", mcp]);
     if (settings !== null && settings.trim() !== settingsNow.trim())
@@ -318,7 +324,7 @@ done
     const names = listing
       .split("\n")
       .map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1])
-      .filter((n): n is string => !!n);
+      .filter((n): n is string => n !== undefined && n !== "");
     if (!names.length && !listing.trim()) return null;
     return names.map((name) => ({
       name,
@@ -366,7 +372,7 @@ done
    * Done on every start, since the port can change across restarts.
    */
   prepare(agent: Agent, token: string): AgentDirs {
-    if (!this.gitBase)
+    if (this.gitBase === null)
       throw new Error("the daemon is not listening for git yet");
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, ".session"), { recursive: true });
@@ -416,7 +422,7 @@ done
       root,
       cwd: clone("program"),
       extra: this.deliverables().map(clone),
-      ...(this.browser ? { browser: `${this.browser}/${token}` } : {}),
+      ...(this.browser !== null ? { browser: `${this.browser}/${token}` } : {}),
       ...(this.webkit
         ? {
             webkit: {
@@ -441,10 +447,7 @@ done
    * session's MCP config is strict: the platform's, and the connectors its
    * program names (E34).
    */
-  mcpServers(
-    mcpUrl: string,
-    token: string,
-  ): Record<string, Record<string, unknown>> {
+  mcpServers(mcpUrl: string, token: string): Record<string, McpServerConfig> {
     return {
       program: {
         type: "http",
@@ -481,7 +484,7 @@ done
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_CONFIG_NOSYSTEM: "1",
       XDG_CONFIG_HOME: join(dirs.root, ".session", "config"),
-      ...(dirs.browser ? { PROGRAM_BROWSER: dirs.browser } : {}),
+      ...(dirs.browser !== undefined ? { PROGRAM_BROWSER: dirs.browser } : {}),
       ...(dirs.webkit
         ? {
             PROGRAM_WEBKIT: dirs.webkit.endpoint,
@@ -498,7 +501,7 @@ done
    * one is there to answer. Claude Code's own messaging is denied so every
    * message takes the program's path.
    */
-  settings(dirs: AgentDirs): Record<string, unknown> {
+  settings(dirs: AgentDirs): ClaudeSettings {
     const own = `/${dirs.root}/**`;
     // The session's own controls, which the platform writes and the agent
     // only reads: Claude Code reloads a settings file it watches, so an agent
@@ -546,7 +549,9 @@ done
           "PushNotification",
           ...((this.reach.web ?? true) ? [] : ["WebFetch", "WebSearch"]),
           // The owner's connector to this program, which acts as the owner.
-          ...(this.ownerConnector ? [connectorRule(this.ownerConnector)] : []),
+          ...(this.ownerConnector !== null
+            ? [connectorRule(this.ownerConnector)]
+            : []),
           // The owner's own Chrome, through the Claude in Chrome extension,
           // which the owner's config can turn on for every session (E29).
           "mcp__claude-in-chrome",
@@ -647,12 +652,23 @@ done
  * under `refs/archive/` isn't fetched, and stays where the clone put it. The
  * record goes once used, so a later clone starts from `main` again.
  */
+function isHeads(value: unknown): value is Heads {
+  const nullable = (v: unknown) => v === null || typeof v === "string";
+  return (
+    isRecord(value) &&
+    nullable(value.head) &&
+    nullable(value.commit) &&
+    isRecord(value.branches) &&
+    Object.values(value.branches).every((sha) => typeof sha === "string")
+  );
+}
+
 function restoreHeads(dir: string, record: string): void {
   if (!existsSync(record)) return;
   try {
-    const { head, commit, branches } = JSON.parse(
-      readFileSync(record, "utf8"),
-    ) as Heads;
+    const read = parseJson(readFileSync(record, "utf8"));
+    if (!isHeads(read)) throw new Error(`${record} is not a record of heads`);
+    const { head, commit, branches } = read;
     const has = (sha: string): boolean => {
       try {
         git(dir, "cat-file", "-e", `${sha}^{commit}`);
@@ -669,10 +685,11 @@ function restoreHeads(dir: string, record: string): void {
       "--short",
       "HEAD",
     );
-    if (head && branches[head] && has(branches[head])) {
-      git(dir, "checkout", "--quiet", "--no-track", "-B", head, branches[head]);
+    const tip = head === null ? undefined : branches[head];
+    if (head !== null && tip !== undefined && tip !== "" && has(tip)) {
+      git(dir, "checkout", "--quiet", "--no-track", "-B", head, tip);
       on = head;
-    } else if (!head && commit && has(commit)) {
+    } else if (head === null && commit !== null && has(commit)) {
       git(dir, "checkout", "--quiet", "--detach", commit);
       on = null;
     }
@@ -701,7 +718,10 @@ export function ownerEnv(): Record<string, string> {
     "TMPDIR",
   ];
   const env: Record<string, string> = {};
-  for (const k of keep) if (process.env[k]) env[k] = process.env[k]!;
+  for (const k of keep) {
+    const v = process.env[k];
+    if (v !== undefined && v !== "") env[k] = v;
+  }
   return env;
 }
 
@@ -748,21 +768,16 @@ export async function gitAsync(
  * settings that can be read, which are left alone.
  */
 export function denying(text: string, rule: string): string | null {
-  let settings: any;
-  try {
-    settings = text.trim() ? JSON.parse(text) : {};
-  } catch {
-    return null;
-  }
-  if (!settings || typeof settings !== "object" || Array.isArray(settings))
-    return null;
-  const permissions =
-    settings.permissions && typeof settings.permissions === "object"
-      ? settings.permissions
-      : (settings.permissions = {});
+  const settings: unknown = text.trim() ? parseJson(text) : {};
+  if (!isRecord(settings) || Array.isArray(settings)) return null;
+  const permissions = isRecord(settings.permissions)
+    ? settings.permissions
+    : {};
+  settings.permissions = permissions;
   const deny: unknown[] = Array.isArray(permissions.deny)
     ? permissions.deny
-    : (permissions.deny = []);
+    : [];
+  permissions.deny = deny;
   if (deny.includes(rule)) return text;
   deny.push(rule);
   return JSON.stringify(settings, null, 2) + "\n";

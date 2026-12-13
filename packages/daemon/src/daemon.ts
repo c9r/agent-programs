@@ -21,7 +21,6 @@ import {
   type EventBody,
   type OwnerSource,
   type Principal,
-  type ProgramEvent,
   type ProgramState,
   type Settings,
   type TranscriptRef,
@@ -83,7 +82,7 @@ function platformVersion(): string | null {
     const opts = {
       cwd: GUIDES.pathname,
       encoding: "utf8" as const,
-      stdio: ["ignore", "pipe", "ignore"] as Array<"ignore" | "pipe">,
+      stdio: ["ignore", "pipe", "ignore"] satisfies Array<"ignore" | "pipe">,
     };
     const head = execFileSync("git", ["rev-parse", "HEAD"], opts).trim();
     const modified =
@@ -255,8 +254,7 @@ export class Daemon implements Platform {
     const a = Object.values(this.state.agents).find(
       (x) =>
         x.backend === "cloud" &&
-        x.sessionId &&
-        x.sessionId.slice(x.sessionId.indexOf("_") + 1) === key,
+        x.sessionId?.slice(x.sessionId.indexOf("_") + 1) === key,
     );
     return a?.id;
   }
@@ -394,7 +392,11 @@ export class Daemon implements Platform {
    */
   async reclaimDisk(snap: Snapshot, now = Date.now()): Promise<void> {
     if (!this.folders) return;
-    const ends = (this.ends ??= { seq: 0, at: new Map(), done: new Set() });
+    const ends = (this.ends ??= {
+      seq: 0,
+      at: new Map<AgentId, number>(),
+      done: new Set<AgentId>(),
+    });
     for (const e of this.store.events(ends.seq)) {
       ends.seq = e.seq;
       const ended =
@@ -426,7 +428,7 @@ export class Daemon implements Platform {
       // Once per end, even when it fails: retrying every minute would only
       // repeat the failure, which the daemon's own log keeps.
       ends.done.add(a.id);
-      const pass = this.reclaimFolder(a).catch((err) =>
+      const pass = this.reclaimFolder(a).catch((err: unknown) =>
         console.error(`reclaiming ${a.name}'s folder failed`, err),
       );
       this.reclaiming.set(a.id, pass);
@@ -651,7 +653,7 @@ export class Daemon implements Platform {
       throw new Refusal("The program lead is not running.");
     const source: OwnerSource = {
       ...currentOwnerSource(),
-      ...(via ? { name: via } : {}),
+      ...(via !== undefined && via !== "" ? { name: via } : {}),
     };
     const typed = source.channel === "ui" || source.channel === "session";
     const label = typed
@@ -667,7 +669,7 @@ export class Daemon implements Platform {
           to: [lead.name],
           text,
           asUser: true,
-          ...(label ? { via: label } : {}),
+          ...(label !== undefined && label !== "" ? { via: label } : {}),
         },
       },
       source,
@@ -813,7 +815,7 @@ export class Daemon implements Platform {
     for (const p of prompts) {
       if (p.by === "owner") {
         const m = messages.get(p.uuid);
-        if (m && !seen.has(m)) items.push(m);
+        if (m !== undefined && !seen.has(m)) items.push(m);
         continue;
       }
       const at = waiting.findIndex((i) => submitted(p.text, i.text));
@@ -853,7 +855,8 @@ export class Daemon implements Platform {
   approveProject(name: string, budget?: number): void {
     const p = this.state.projects[name];
     if (!p) throw new Refusal(`No project named ${name}.`);
-    if (p.approvedAt) throw new Refusal(`${name} is already approved.`);
+    if (p.approvedAt !== null)
+      throw new Refusal(`${name} is already approved.`);
     const lead = programLead(this.state);
     const was = lead ? paused(lead) : false;
     this.store.append("owner", {
@@ -935,7 +938,11 @@ export class Daemon implements Platform {
     if (!a || !LIVE.has(a.state) || a.state === state) return;
     this.store.append("daemon", {
       type: "agent.state",
-      data: { id: agentId, state, ...(reason ? { reason } : {}) },
+      data: {
+        id: agentId,
+        state,
+        ...(reason !== undefined && reason !== "" ? { reason } : {}),
+      },
     });
   }
 
@@ -971,7 +978,7 @@ export class Daemon implements Platform {
       seq: s.seq + 1,
       ts: new Date().toISOString(),
       actor,
-    } as ProgramEvent);
+    });
     const a = after.agents[body.data.id];
     if (!a) return body;
     const of = (x: Agent): BudgetState => ({
@@ -983,7 +990,7 @@ export class Daemon implements Platform {
     const sup =
       a.supervisor === "owner" ? undefined : after.agents[a.supervisor];
     const project =
-      a.role === "project-lead" && a.project
+      a.role === "project-lead" && a.project !== null
         ? after.projects[a.project]
         : undefined;
     const budgets: BudgetsAfter = {
@@ -1205,7 +1212,7 @@ export class Daemon implements Platform {
           "project",
           `there is no project named ${args.project}; propose it with the project tool`,
         );
-      if (!p.approvedAt)
+      if (p.approvedAt === null)
         this.refuse(
           caller,
           request,
@@ -1295,7 +1302,11 @@ export class Daemon implements Platform {
     }
     if (roles.some((r) => r.name === name)) return;
     const list = roles
-      .map((r) => (r.description ? `${r.name} (${r.description})` : r.name))
+      .map((r) =>
+        r.description !== null && r.description !== ""
+          ? `${r.name} (${r.description})`
+          : r.name,
+      )
       .join("; ");
     this.refuse(
       caller,
@@ -1521,7 +1532,7 @@ export class Daemon implements Platform {
       ["program", ...folders.deliverables()],
       (repo) => join(folders.repos, `${repo}.git`),
       new Date(),
-    ).catch((err) => {
+    ).catch((err: unknown) => {
       console.error(`keeping ${a.name}'s work failed`, err);
       return [];
     });
@@ -1558,7 +1569,7 @@ export class Daemon implements Platform {
     amount: number,
   ): Promise<string> {
     if (LIVE.has(a.state)) return `${a.name} is ${a.state} already.`;
-    if (!a.sessionId)
+    if (a.sessionId === null)
       throw new Refusal(
         `${a.name} never had a session to resume; start another agent for its work.`,
       );
@@ -1584,8 +1595,9 @@ export class Daemon implements Platform {
         `${a.name}'s cloud session no longer reaches the platform; start another agent for its work.`,
       );
     }
-    const lead = a.role === "project-lead" && a.project ? a.project : null;
-    if (lead) {
+    const lead =
+      a.role === "project-lead" && a.project !== null ? a.project : null;
+    if (lead !== null) {
       const running = Object.values(this.state.agents).find(
         (x) =>
           x.id !== a.id &&
@@ -1610,7 +1622,7 @@ export class Daemon implements Platform {
     this.setState(a.id, "idle");
     // A project lead takes up what its project hasn't committed, as a new lead
     // would, before anything from the caller's own headroom.
-    const rest = lead ? projectRemainder(this.state, lead) : 0;
+    const rest = lead !== null ? projectRemainder(this.state, lead) : 0;
     if (rest > 0)
       this.store.append(
         by,
@@ -1751,7 +1763,7 @@ export class Daemon implements Platform {
     });
     // The owner may have granted the lead the authority to start projects; a
     // project the owner asked for, or the lead judged right, then starts at once.
-    if (this.settings().leadStartsProjects) {
+    if (this.settings().leadStartsProjects === true) {
       this.store.append(caller, {
         type: "project.approved",
         data: { name, budget },
@@ -1866,7 +1878,7 @@ export class Daemon implements Platform {
         ? null
         : (this.repository?.programContext(at) ?? null);
     const withProgram = (text: string) =>
-      program
+      program !== null && program !== ""
         ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}`
         : text;
     const roles = this.repository?.roles(at) ?? null;
@@ -1895,7 +1907,7 @@ export class Daemon implements Platform {
     const open = roles.filter((r) => r.name !== DEFAULT_ROLE["program-lead"]);
     const choices =
       a.depth < (this.state.settings?.maxDepth ?? 0) && open.length
-        ? ` The roles a report can be started in:\n${open.map((r) => `- \`${r.name}\`${r.description ? `: ${r.description}` : ""}`).join("\n")}`
+        ? ` The roles a report can be started in:\n${open.map((r) => `- \`${r.name}\`${r.description !== null && r.description !== "" ? `: ${r.description}` : ""}`).join("\n")}`
         : "";
     const role = file === null ? "" : `${frontMatter(file).body.trimEnd()}\n\n`;
     return withProgram(`${role}${platform}\n\n${where}${choices}`);

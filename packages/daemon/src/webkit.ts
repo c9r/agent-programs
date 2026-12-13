@@ -16,6 +16,7 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { WebSocket, type RawData } from "ws";
 import { ancestors } from "./browser.ts";
+import { parseJson, stringField } from "./json.ts";
 
 /** The platform's own playwright-core, which runs every agent's WebKit. */
 const PACKAGE = dirname(
@@ -25,11 +26,16 @@ const PACKAGE = dirname(
 );
 
 /** Its version. A client must match it to the minor version: Playwright's protocol changes between them. */
-export const PLAYWRIGHT_VERSION: string = (
-  JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
-    version: string;
-  }
-).version;
+export const PLAYWRIGHT_VERSION: string = versionOf(
+  readFileSync(join(PACKAGE, "package.json"), "utf8"),
+);
+
+function versionOf(manifest: string): string {
+  const version = stringField(parseJson(manifest), "version");
+  if (version === undefined)
+    throw new Error("playwright-core's package.json names no version");
+  return version;
+}
 
 /**
  * The server each connection runs: Playwright's WebKit server, on loopback at
@@ -135,7 +141,7 @@ export class ProgramWebKit {
       if (proc) proc.kill();
       else rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
       // A close reason fits in 123 bytes.
-      if (reason)
+      if (reason !== undefined && reason !== "")
         socket.close(1011, reason.replace(/[^\x20-\x7e]/g, "?").slice(0, 123));
       else socket.close();
     };
@@ -174,10 +180,10 @@ export class ProgramWebKit {
       proc = p;
       this.running.add(p);
       let errors = "";
-      p.stderr!.on("data", (chunk: Buffer) => {
+      p.stderr.on("data", (chunk: Buffer) => {
         errors = (errors + chunk.toString()).slice(-2000);
       });
-      createInterface({ input: p.stdout! }).once("line", (endpoint) => {
+      createInterface({ input: p.stdout }).once("line", (endpoint) => {
         if (ended) return;
         const up = new WebSocket(endpoint, { maxPayload: 256 * 1024 * 1024 });
         upstream = up;
@@ -195,7 +201,7 @@ export class ProgramWebKit {
         end(
           upstream
             ? undefined
-            : `WebKit didn't start${last ? `: ${last}` : ""}`,
+            : `WebKit didn't start${last !== undefined && last !== "" ? `: ${last}` : ""}`,
         );
         rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
       };
@@ -266,8 +272,10 @@ export class ProgramWebKit {
  */
 function serverEnv(tmp: string): Record<string, string> {
   const env: Record<string, string> = { TMPDIR: tmp };
-  for (const k of ["PATH", "HOME", "USER", "LOGNAME", "LANG"])
-    if (process.env[k]) env[k] = process.env[k]!;
+  for (const k of ["PATH", "HOME", "USER", "LOGNAME", "LANG"]) {
+    const v = process.env[k];
+    if (v !== undefined && v !== "") env[k] = v;
+  }
   return env;
 }
 
@@ -295,7 +303,8 @@ function install(): Promise<void> {
 export function versionRefusal(userAgent: string | undefined): string | null {
   const minor = (v: string) => v.split(".").slice(0, 2).join(".");
   const theirs = userAgent?.match(/^Playwright\/(\d+\.\d+\.\d+)/)?.[1];
-  if (!theirs || minor(theirs) === minor(PLAYWRIGHT_VERSION)) return null;
+  if (theirs === undefined || minor(theirs) === minor(PLAYWRIGHT_VERSION))
+    return null;
   return `This WebKit runs playwright-core ${PLAYWRIGHT_VERSION}, and your client is ${theirs}. Playwright's protocol changes between minor versions, so connect with playwright-core@${PLAYWRIGHT_VERSION}.`;
 }
 

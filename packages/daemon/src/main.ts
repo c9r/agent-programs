@@ -38,15 +38,14 @@ if (values.fixture && fresh) {
   d.daemon.createProgram(FIXTURE_SETTINGS);
 }
 console.log(
-  `program at ${root}${d.relayUrl ? `\ncloud agents reach it at ${d.relayUrl}` : ""}\nowner UI: ${d.loginUrl()}\n(the link works once; pnpm ui opens the UI signed in at any time)`,
+  `program at ${root}${d.relayUrl !== null ? `\ncloud agents reach it at ${d.relayUrl}` : ""}\nowner UI: ${d.loginUrl()}\n(the link works once; pnpm ui opens the UI signed in at any time)`,
 );
 
 let closing = false;
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
-  process.on(sig, async () => {
+  process.on(sig, () => {
     if (closing) return;
     closing = true;
-    await d.close();
-    process.exit(0);
+    void d.close().then(() => process.exit(0));
   });
 }

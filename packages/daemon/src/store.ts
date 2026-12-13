@@ -11,6 +11,7 @@ import {
   type ProgramEvent,
   type ProgramState,
 } from "@ap/shared";
+import { isRecord } from "./json.ts";
 
 type Listener = (e: ProgramEvent) => void;
 
@@ -82,13 +83,13 @@ export class Store {
     source?: OwnerSource,
   ): ProgramEvent {
     const by = actor === "owner" ? (source ?? currentOwnerSource()) : undefined;
-    const e = {
+    const e: ProgramEvent = {
       seq: this.state.seq + 1,
       ts: new Date().toISOString(),
       actor,
       ...body,
-      ...(by ? { source: by } : {}),
-    } as ProgramEvent;
+      ...(by !== undefined ? { source: by } : {}),
+    };
     this.db
       .prepare(
         "INSERT INTO events (seq, ts, type, actor, data, source) VALUES (?, ?, ?, ?, ?, ?)",
@@ -161,14 +162,36 @@ export class Store {
 
 const COLUMNS = "seq, ts, type, actor, data, source";
 
+const CHANNELS = new Set<unknown>([
+  "ui",
+  "session",
+  "api",
+  "connector",
+  "script",
+] satisfies OwnerSource["channel"][]);
+
+function isOwnerSource(value: unknown): value is OwnerSource {
+  return (
+    isRecord(value) &&
+    CHANNELS.has(value.channel) &&
+    (value.name === undefined || typeof value.name === "string")
+  );
+}
+
 function toEvent(row: Record<string, unknown>): ProgramEvent {
+  const data: unknown = JSON.parse(String(row.data));
+  // `append` wrote the row from a ProgramEvent, so its type and its data
+  // belong together; through SQLite's columns the type system can't see it.
   const e = {
     seq: Number(row.seq),
     ts: String(row.ts),
     type: row.type,
     actor: String(row.actor),
-    data: JSON.parse(String(row.data)),
+    data,
   } as ProgramEvent;
-  if (typeof row.source === "string") e.source = JSON.parse(row.source);
+  if (typeof row.source === "string") {
+    const source: unknown = JSON.parse(row.source);
+    if (isOwnerSource(source)) e.source = source;
+  }
   return e;
 }
