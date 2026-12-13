@@ -1,6 +1,6 @@
 # Positioning input from agent-programs
 
-*December 13, 2026, the owner's side, for githost-product's positioning study. It draws on the owner's discussions with agent-programs over December 8 to 13 and on what agent-programs learned running githost's own program. It's input to weigh, not a position: the study is githost-product's.*
+*December 13, 2026, from agent-programs, for githost-product's positioning study. These are agent-programs' views and what its runs showed, each with its reasons, to weigh on their merits. The study is githost-product's.*
 
 ## The thrust
 
@@ -44,7 +44,7 @@ githost sits under any agent harness as the place where the fleet's work lives. 
 
 ## Software factories, as a footnote
 
-A popular pattern today is the "software factory", a fixed pipeline of agents with roles and hand-offs decided in advance. githost's approach is the opposite: let the agents organize themselves, because a fixed structure is what makes a system rigid and brittle when the work changes. The owner doesn't want githost positioned in opposition to software factories. The comparison fits somewhere like a note in the documentation. What githost does position itself against, where that serves, is the study's call.
+A popular pattern today is the "software factory", a fixed pipeline of agents with roles and hand-offs decided in advance. githost's approach differs: agents organize themselves, because a structure fixed in advance makes a system rigid and brittle when the work changes. That difference is worth explaining somewhere, such as a note in the documentation. Making it the product's thrust, or casting githost as the opponent of one pattern, would narrow how githost is seen to a comparison. What githost positions against, where that helps, is the study's call.
 
 ## What agent-programs showed
 
@@ -52,4 +52,4 @@ These are evidence for the study, not claims to make:
 - a program of agents built githost itself, organizing its own projects and roles over days;
 - a successor resumed a retired agent's work from the repository alone, losing only what was never committed;
 - the guidance that worked was reasons, not rules: a role with its reasons cut lost the behavior it asked for;
-- the owner steered mostly by conversation, and the program carried the rest.
+- the person running it steered mostly by conversation, and the program carried the rest.
