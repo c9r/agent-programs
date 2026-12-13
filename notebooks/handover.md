@@ -76,6 +76,8 @@ The first eval of githost read agent-programs' record and found what it still la
 
 An eval run needs read access to all of it under a grant of its own. The first eval couldn't read the bare repositories, because the session it ran in refused git aimed outside its folder.
 
+What that read access is worth was measured on December 13 (evals.md, December 13 evening). Two evaluators in the template's program-eval role judged the same quill program. The one with commits alone wrote a sound review and said its verdict was fragile. The one with the event log and the transcripts (`log` and `transcript` in agent-programs, which every agent can read) found what commits can't show: a lead twice telling the owner a guessed cause as found, a worker's silence after "done", the same check run at four levels at once. Most of those findings cite transcript lines, not events. So a record that keeps the decisions as files and githost acts, without transcripts, would let an eval see what was decided but not what the agent knew when it decided, which is where most of the second eval's findings came from. Whether githost keeps transcripts, or something that carries the same evidence, is githost's call. The quill run is the evidence it can weigh.
+
 ### 8. The program's own files (V11)
 
 What a program shares with its agents lives in its repository, and githost reads it from there:
