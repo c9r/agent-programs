@@ -422,7 +422,7 @@ That replay turned up a false report: at 06:28 the battery told the lead `3df565
 
 **Cost and time:** 134 minutes and $26.41 (lead $3.81, parser $10.19, bench $0.35, parser-2 $8.07, parser-3 $2.11, parser-4 $1.88), including my restart at 75 minutes. I stopped the run at 09:00 UTC with the GFM proposal reviewed and the lead and `parser-4` hardening the bench against load; GFM never landed on quill's `main`, which the check didn't need. Every `whoami` was correct, no gate refused anything, and the one message to the owner was the publication call, which I declined as the owner. No session wrote an auto-memory. At the stop the platform kept `parser-4`'s one uncommitted file the same way (`work.kept`).
 
-**Harness:** `fixtures/live/memory.ts` is `roles.ts` for this charter with fixed ports, a `retire` file that sends the lead the same request each time, each ended agent's clones recorded the moment it ends, and condensed transcripts. Workers' own folders are outside any agent's reach, so the harness, not the successor, is what could see the first retiree's uncommitted round.
+**Harness:** `fixtures/live/memory.ts` (since renamed `quill.ts`, with the eval check added) is `roles.ts` for this charter with fixed ports, a `retire` file that sends the lead the same request each time, each ended agent's clones recorded the moment it ends, and condensed transcripts. Workers' own folders are outside any agent's reach, so the harness, not the successor, is what could see the first retiree's uncommitted round.
 
 ### Safari's engine for agents (December 12, 20:00 UTC)
 

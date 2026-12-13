@@ -1,21 +1,29 @@
-// The memory check, live: does the program repository carry a worker's work to
-// a successor, with nothing else? quill, a CommonMark parser whose core takes a
-// worker several rounds, is founded from the template on a charter I wrote,
-// and its lead staffs it as it judges. When a worker is partway through, the
-// person running the script writes the worker's name into a file named
-// `retire` in the run's folder. The script then asks the lead, from the
-// owner's side, to retire it without warning and start a successor briefed
-// with the goal and the repository alone, and it records the retired worker's
-// clones as they stood: what was pushed and what only its folder held.
+// quill, live: a program founded from the template on a charter I wrote,
+// quill, a CommonMark parser whose core takes a worker several rounds. Its lead
+// staffs it as it judges, and the owner's side asks for checks along the way:
 //
-//   node fixtures/live/memory.ts [--budget 50] [--hours 3]
-//   node fixtures/live/memory.ts --resume <root> [--hours 3]
+// - The memory check: does the program repository carry a worker's work to a
+//   successor, with nothing else? When a worker is partway through, write its
+//   name into a file named `retire` in the run's folder. The script asks the
+//   lead to retire it without warning and start a successor briefed with the
+//   goal and the repository alone, and it records the retired worker's clones
+//   as they stood: what was pushed and what only its folder held.
+// - The eval: with `--eval-after <minutes>`, the owner's side then asks the
+//   lead for an eval of how the program has been run so far, in the owner's
+//   ordinary words and nothing more, so the run shows whether the template's
+//   program-eval role and rubric are found, started and followed from what
+//   the program repository says about them.
+// - Anything else: text written into a file named `ask` reaches the lead from
+//   the owner's side.
+//
+//   node fixtures/live/quill.ts [--name memory] [--budget 50] [--hours 3] [--eval-after 60]
+//   node fixtures/live/quill.ts --resume <root> [--hours 3]
 //
 // The daemon listens on fixed ports (7741 for agents, 7742 for the owner), so
 // a restart keeps the URLs agents remember. A file named `stop` ends the run,
 // and `detach` ends only this script, as in roles.ts. The record goes to
-// fixtures/runs/<run>/: the event log, a summary, the repositories as git
-// bundles, each ended agent's clones at its end, and every session's
+// fixtures/runs/<name>-<time>/: the event log, a summary, the repositories as
+// git bundles, each ended agent's clones at its end, and every session's
 // transcript, condensed.
 import {
   appendFileSync,
@@ -48,7 +56,9 @@ import { isRecord, records, str } from "./read.ts";
 
 const { values } = parseArgs({
   options: {
+    name: { type: "string", default: "quill" },
     budget: { type: "string", default: "50" },
+    "eval-after": { type: "string" },
     hours: { type: "string", default: "3" },
     resume: { type: "string" },
     "agent-port": { type: "string", default: "7741" },
@@ -65,7 +75,7 @@ const root =
     homedir(),
     ".agent-programs",
     "quill",
-    `memory-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`,
+    `${values.name}-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`,
   );
 const name = basename(root);
 const record = new URL(`../runs/${name}/`, import.meta.url).pathname;
@@ -227,6 +237,25 @@ const retirement = (worker: string) =>
     `After that, lead the successor as you would any worker.`,
   ].join(" ");
 
+/**
+ * The owner's request for an eval, as the owner would make it. It names no
+ * file and no role: finding them is part of what the run shows.
+ */
+const EVAL_REQUEST =
+  "I'd like an eval of how this program has been run so far, for me: the calls made at each level, what went well and what didn't. Start one, and tell me where the review is when it's written.";
+const evalAt =
+  values["eval-after"] === undefined
+    ? undefined
+    : t0 + Number(values["eval-after"]) * 60_000;
+let evalAsked = store
+  .events()
+  .some(
+    (e) =>
+      e.type === "message.sent" &&
+      e.actor === "owner" &&
+      e.data.text === EVAL_REQUEST,
+  );
+
 if (!RESUME) {
   daemon.createProgram({
     name: "quill",
@@ -272,6 +301,26 @@ while (!stopReason) {
       log(`asked the lead to retire ${worker}`);
     } catch (err) {
       log(`asking failed: ${String(err)}`);
+    }
+  }
+  const asked = join(root, "ask");
+  if (existsSync(asked)) {
+    const text = readFileSync(asked, "utf8").trim();
+    rmSync(asked);
+    try {
+      daemon.say(text, "owner-side");
+      log(`asked the lead: ${text.slice(0, 200)}`);
+    } catch (err) {
+      log(`asking failed: ${String(err)}`);
+    }
+  }
+  if (!evalAsked && evalAt !== undefined && Date.now() > evalAt) {
+    evalAsked = true;
+    try {
+      daemon.say(EVAL_REQUEST, "owner-side");
+      log("asked the lead for an eval");
+    } catch (err) {
+      log(`asking for the eval failed: ${String(err)}`);
     }
   }
   if (existsSync(join(root, "stop"))) stopReason = "stopped by the owner";
