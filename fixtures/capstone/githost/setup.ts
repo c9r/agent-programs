@@ -37,6 +37,9 @@ export function githostReach(root: string): Reach {
       WRANGLER_SEND_METRICS: "false",
       // Playwright's browsers, WebKit included, shared by every agent.
       PLAYWRIGHT_BROWSERS_PATH: join(root, "cache", "ms-playwright"),
+      // githost's shared binary cache: an engine and runner built for a commit
+      // by one agent, fetched by the next instead of rebuilt (githost ef7fca4f).
+      GITHOST_BIN_CACHE: join(root, "cache", "githost-bin"),
     },
     // Where Playwright downloads its browsers, when its version moves.
     domains: ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"],
@@ -49,7 +52,14 @@ export function githostReach(root: string): Reach {
 
 export function createGithost(root: string): Workspace {
   const ws = new Workspace(root, githostReach(root));
-  for (const d of ["cargo", "pnpm-store", "npm", "xdg", "ms-playwright"])
+  for (const d of [
+    "cargo",
+    "pnpm-store",
+    "npm",
+    "xdg",
+    "ms-playwright",
+    "githost-bin",
+  ])
     mkdirSync(join(root, "cache", d), { recursive: true });
   // The owner's notes, and a CLAUDE.md that says where the host is.
   foundProgram(
