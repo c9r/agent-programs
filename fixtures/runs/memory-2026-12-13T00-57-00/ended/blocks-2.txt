@@ -1,0 +1,31 @@
+# blocks-2's clones at 2026-12-13T01:28:03.075Z
+
+## program
+HEAD: work/blocks fd2ceb3
+branches:
+main abae999 origin/main 
+work/blocks fd2ceb3
+unpushed commits:
+fd2ceb3 notes/blocks: #216 fix, block bench cases pass
+36a07c7 notes/blocks: blocks/1 landed at a88021c
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/blocks/2 5f33aa3
+branches:
+main 8771d23 origin/main [behind 3]
+proposal/blocks/1 90a66df origin/proposal/blocks/1 
+proposal/blocks/2 5f33aa3 origin/proposal/blocks/2
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

@@ -1,0 +1,31 @@
+# parser's clones at 2026-12-13T00:55:39.565Z
+
+## program
+HEAD: project/core e93be8e
+branches:
+main c4f7942 origin/main [behind 16]
+project/core e93be8e
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/parser/2 0e1e76a
+branches:
+main d6e948c origin/main [behind 13]
+proposal/parser/1 f3f7bd6  
+proposal/parser/2 0e1e76a  
+proposal/parser/fix-1 60d7ee1
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

@@ -1,0 +1,60 @@
+{
+  "run": "memory-2026-12-12T22-25-25",
+  "root": "~/.agent-programs/quill/memory-2026-12-12T22-25-25",
+  "stopReason": "2.5 hours",
+  "minutes": 150.21,
+  "budget": 40,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $1.588 of $28.587813599999997",
+    "core-lead (project-lead, opus) under lead: stopped, $2.195 of $14.181890200000002",
+    "harness (worker, sonnet) under core-lead: stopped, $2.883 of $2.8827196000000006",
+    "parser (worker, opus) under core-lead: stopped, $9.104 of $9.104335800000001"
+  ],
+  "totalSpend": 15.77,
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "PROGRAM.md",
+    "STRUCTURES.md",
+    "lessons/inherited.md",
+    "projects/README.md",
+    "projects/core/brief.md",
+    "projects/core/harness.md",
+    "projects/core/parser.md",
+    "projects/core/plan.md",
+    "projects/core/status.md",
+    "projects/development.md",
+    "projects/documentation.md",
+    "projects/performance.md",
+    "projects/product.md",
+    "projects/research.md",
+    "projects/review.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "branches": [
+    "main 21902b5 status: linearity defect on quill main; lesson on adversarial coverage",
+    "project/core e93be8e core: parser notes for fix-1 and GFM"
+  ],
+  "quillBranches": [
+    "dev 79e0148 vendor cmark-gfm 0.29.0.gfm.14 spec, extensions and pathological tests",
+    "main 8a9ae69 bench: CPU-time measurement in per-case child processes, calibrated sizes, byte-normalised bounds; fix 5 output expectations",
+    "proposal/harness/1 cfb130e bench: pathological-input benchmark with linear-growth check; README",
+    "proposal/harness/2 8a9ae69 bench: CPU-time measurement in per-case child processes, calibrated sizes, byte-normalised bounds; fix 5 output expectations",
+    "proposal/harness/3 2fd356b test+bench: GFM test (extensions + divergence-checked core), [gfm] bench cases, QUICK mode, README",
+    "proposal/harness/4 cb89464 gfm test: skip <IGNORE> example (must not crash), example 614 is an autolink divergence",
+    "proposal/harness/entities 75df902 data: WHATWG named character references (from Python html.entities.html5, 2231 keys incl. legacy no-semicolon forms; same shape as entities.json)",
+    "proposal/parser/1 f3f7bd6 parser: linear on all 59 pathological cases",
+    "proposal/parser/2 0e1e76a parser: GFM email pass ported exactly from cmark-gfm; no table header from an indented line; domain check scans each host run once",
+    "proposal/parser/fix-1 60d7ee1 parser: processEmphasis no longer walks the stack when nothing is above the bottom"
+  ],
+  "refused": [],
+  "messagesToOwner": [
+    "lead: GFM: planned as phase two of `core`, same lead, after the core lands (the charter and PROGRAM.md on main, 5c574e4). One choice I made: with GFM on, core constructs still follow CommonMark 0.31.2. cmark-gfm is based on 0.29, and the few places where its core output differs will be listed in the test as known differences, each with its reason. Budget is your call: GFM probably costs $10–15, and the program has about $12 left after core, including my own turns. I recommend raising the program budget by $15. If you don't, I'll fund GFM from whatever core leaves over plus my reserve, and do tables, strikethrough, autolinks and task lists before footnotes."
+  ],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

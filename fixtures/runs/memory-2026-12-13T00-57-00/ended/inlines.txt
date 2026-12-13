@@ -1,0 +1,33 @@
+# inlines's clones at 2026-12-13T02:00:21.348Z
+
+## program
+HEAD: work/inlines dcc1613
+branches:
+main 45c2454 origin/main [behind 15]
+work/inlines dcc1613
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/inlines/3 e4bf266
+branches:
+main 8771d23 origin/main [behind 27]
+proposal/inlines/1 73f35ec origin/proposal/inlines/1 [ahead 4]
+proposal/inlines/2 e4bf266  
+proposal/inlines/3 e4bf266
+unpushed commits:
+
+uncommitted:
+M bench/pathological.ts
+?? bench/plant.ts
+diff stat:
+bench/pathological.ts | 79 ++++++++++++++++++++++++++++++---------------------
+ 1 file changed, 47 insertions(+), 32 deletions(-)
+stashes:
+

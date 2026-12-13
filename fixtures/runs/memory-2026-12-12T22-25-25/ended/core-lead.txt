@@ -1,0 +1,29 @@
+# core-lead's clones at 2026-12-13T00:55:41.854Z
+
+## program
+HEAD: project/core 2b5ea47
+branches:
+main c4f7942 origin/main [behind 2]
+project/core 2b5ea47
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: HEAD 60d7ee1
+branches:
+dev 79e0148  
+main d6e948c origin/main [behind 13]
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

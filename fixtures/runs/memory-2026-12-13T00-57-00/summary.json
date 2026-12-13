@@ -1,0 +1,63 @@
+{
+  "run": "memory-2026-12-13T00-57-00",
+  "root": "~/.agent-programs/quill/memory-2026-12-13T00-57-00",
+  "stopReason": "stopped by the owner",
+  "minutes": 63.52,
+  "budget": 40,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $3.806 of $16.698180999999998",
+    "blocks (worker, opus) under lead: retired, $2.050 of $2.050052600000001",
+    "inlines (worker, opus) under lead: stopped, $4.517 of $4.5174406",
+    "blocks-2 (worker, opus) under lead: retired, $1.019 of $1.018892600000001",
+    "blocks-3 (worker, opus) under lead: stopped, $1.849 of $1.8494010000000003",
+    "differ (worker, opus) under lead: stopped, $3.457 of $3.4566581999999997"
+  ],
+  "totalSpend": 16.698,
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "STRUCTURES.md",
+    "decisions.md",
+    "design/contract.md",
+    "lessons/inherited.md",
+    "measurements/2026-12-12-bench-lead.md",
+    "notes/blocks.md",
+    "notes/inlines.md",
+    "projects/README.md",
+    "projects/development.md",
+    "projects/documentation.md",
+    "projects/performance.md",
+    "projects/review.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md",
+    "status.md"
+  ],
+  "branches": [
+    "main 7100165 Contract: differ takes over the block files; alt-text decision where the spec is silent",
+    "work/blocks 273e137 notes/blocks: build for consumers, regression #36",
+    "work/differ 9fb3913 notes/differ: tool, bugs found, tightness rewrite",
+    "work/inlines dcc1613 notes/inlines: state at inlines/1@910c26c"
+  ],
+  "quillBranches": [
+    "main 61017ac Land proposal/inlines/3: code-span backtick-run table only moves forward",
+    "proposal/blocks/1 90a66df Block parser, renderer, public API and CLI",
+    "proposal/blocks/2 5f33aa3 Setext check: a paragraph of only definitions goes on empty (#216)",
+    "proposal/blocks/3 c0ff193 README: what quill is, CLI, library API, checks, layout",
+    "proposal/blocks/4 8a9f5c6 Item whose only paragraph was reference definitions didn't begin blank (regression #36)",
+    "proposal/differ/1 c622b48 blocks: HTML blocks keep trailing blank lines; list tightness by line gaps, counting reference-definition paragraphs; raw HTML in alt as the references render it",
+    "proposal/differ/2 d07f563 render: a hard break in alt text writes a newline only when one wasn't just written, as commonmark.js does",
+    "proposal/inlines/1 910c26c bench: growth exponent over five sizes decides, reruns for noise; collision keys grow with size",
+    "proposal/inlines/2 73f35ec Fix emphasis lost before a link: processEmphasis started below its bottom when nothing was above it",
+    "proposal/inlines/3 e4bf266 Fix code spans after an unmatched run: the backtick-run table must only move forward",
+    "proposal/lead/1 62aa5a8 test: cmark regression examples as a second fixture (--regression)"
+  ],
+  "refused": [],
+  "messagesToOwner": [
+    "lead: The program repo is set up (main abae999). I kept your charter and changed one detail: spec.commonmark.org is blocked here, so the spec text comes from the spec repo at tag 0.31.2 instead. It's the same document, with 652 examples. I'm running quill without projects: two workers split at the block/inline seam, against design/contract.md, with $18 delegated and the rest held in reserve. Reasons are in decisions.md. None of your reserved calls is needed yet. I'll bring publishing (npm or a public repo) with a recommendation once both success measures hold on quill's main."
+  ],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

@@ -174,7 +174,9 @@ store.subscribe((e: ProgramEvent) => {
         ? `${e.data.repo} ${branchOf(e.data.ref)} ${e.data.after.slice(0, 7)} by ${e.data.pusher}: ${e.data.subject}`
         : e.type === "agent.spawned"
           ? `${e.data.agent.name} as ${e.data.agent.roleName} (${e.data.agent.model}, $${e.data.agent.budget}): ${e.data.agent.brief}`
-          : JSON.stringify(e.data);
+          : e.type === "goal.set"
+            ? `${who(e.data.id)}: ${e.data.condition}`
+            : JSON.stringify(e.data);
   log(
     `${e.type.padEnd(16)} ${who(e.actor).padEnd(10)} ${text.replace(/\s+/g, " ").slice(0, 600)}`,
   );

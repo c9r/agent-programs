@@ -1,0 +1,33 @@
+# harness's clones at 2026-12-13T00:55:36.970Z
+
+## program
+HEAD: project/core 6359fb6
+branches:
+main c4f7942 origin/main 
+project/core 6359fb6
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/harness/4 cb89464
+branches:
+main d6e948c origin/main [behind 13]
+proposal/harness/1 cfb130e  
+proposal/harness/2 8a9ae69  
+proposal/harness/3 2fd356b  
+proposal/harness/4 cb89464  
+proposal/harness/entities 75df902
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
