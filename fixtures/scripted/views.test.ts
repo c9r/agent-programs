@@ -98,6 +98,8 @@ function fake(over: Partial<Platform> = {}): Platform {
     send: no,
     project: no,
     inbox: no,
+    log: no,
+    transcript: no,
     ack: no,
     guide: no,
     meter: no,

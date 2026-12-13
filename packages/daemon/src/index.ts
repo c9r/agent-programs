@@ -305,6 +305,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // holds that can be rebuilt or recovered.
   if (!opts.scripts) daemon.processes = new MachineProcesses(ws.agents);
   daemon.folders = ws;
+  daemon.programRoot = opts.root;
   let sweeping = false;
   const sweeper = setInterval(() => {
     if (sweeping) return;

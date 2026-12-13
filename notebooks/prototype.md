@@ -53,6 +53,7 @@ Every agent, local or cloud, mounts the same HTTP MCP server. A local agent is i
 | `retire(name, successor?)` | Retires a direct report and reassigns its reports |
 | `send(to, text)` | Sends a message to one or more agents by name |
 | `project(name, budget)` | The program lead creates a project, as `spawn` creates an agent. The owner approves it out of band |
+| `log` / `transcript` | Read the program's event log, and any agent's session transcript by line. Everyone may read all of the record |
 
 The server also has tools only the `program-mod` calls: one for the agent's inbox, one for its role and the platform's part of its prompt, and one for reporting its usage.
 

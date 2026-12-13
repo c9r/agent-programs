@@ -51,8 +51,8 @@ import {
   branchOf,
   type ProgramEvent,
 } from "../../packages/shared/src/index.ts";
+import { entryParts } from "../../packages/daemon/src/reading.ts";
 import { checkWhoami, type Run } from "./harness.ts";
-import { isRecord, records, str } from "./read.ts";
 
 const { values } = parseArgs({
   options: {
@@ -429,60 +429,21 @@ process.exit(0);
 
 /**
  * A session's transcripts as text: what it was told, what it said, and each
- * tool call with its input and the start of its result, by time. Thinking and
- * subagents' own transcripts are left out.
+ * tool call with its input and the start of its result, by time, as the
+ * `transcript` tool reads them. Thinking and subagents' own transcripts are
+ * left out.
  */
 function condense(title: string, files: string[]): string {
   const out = [`# ${title}: transcript, condensed`];
-  const clip = (s: string, n: number) =>
-    s.length > n ? s.slice(0, n) + ` [... ${s.length - n} more]` : s;
   for (const file of files.sort()) {
     out.push(`\n## session ${basename(file, ".jsonl")}`);
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.trim()) continue;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (!isRecord(parsed)) continue;
-      const entry = parsed;
-      if (entry.type !== "user" && entry.type !== "assistant") continue;
-      const at =
-        typeof entry.timestamp === "string"
-          ? entry.timestamp.slice(11, 19)
-          : "";
-      const content = isRecord(entry.message)
-        ? entry.message.content
-        : undefined;
-      const parts =
-        typeof content === "string"
-          ? [{ type: "text", text: content }]
-          : records(content);
-      for (const p of parts) {
-        const text = str(p.text)?.trim();
-        if (p.type === "text" && text !== undefined && text !== "")
-          out.push(
-            `\n${at} ${entry.type === "user" ? (entry.isCompactSummary === true ? "COMPACTION" : "USER") : "ASSISTANT"}\n${clip(text, entry.type === "user" ? 4000 : 3000)}`,
-          );
-        else if (p.type === "tool_use")
-          out.push(
-            `${at} TOOL ${String(p.name)} ${clip(JSON.stringify(p.input), 600)}`,
-          );
-        else if (p.type === "tool_result") {
-          const result =
-            typeof p.content === "string"
-              ? p.content
-              : records(p.content)
-                  .map((c) => str(c.text) ?? `[${String(c.type)}]`)
-                  .join("\n");
-          out.push(
-            `${at}   -> ${clip(result.replace(/\s+/g, " ").trim(), 300)}`,
-          );
-        }
-      }
-    }
+    for (const line of readFileSync(file, "utf8").split("\n"))
+      for (const p of entryParts(line))
+        out.push(
+          p.kind === "TOOL" || p.kind === "RESULT"
+            ? `${p.at} ${p.kind} ${p.text}`
+            : `\n${p.at} ${p.kind}\n${p.text}`,
+        );
   }
   return out.join("\n") + "\n";
 }

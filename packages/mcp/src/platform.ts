@@ -54,6 +54,53 @@ export interface InboxReply {
   goal: string | null;
 }
 
+/**
+ * What `log` reads: the program's event log, filtered. With no filter it gives
+ * the first `limit` events, leaving out the platform's bookkeeping (metering
+ * and inbox deliveries), which naming `types` brings back.
+ */
+export interface LogQuery {
+  /** Events after this number in the log. */
+  after?: number | undefined;
+  /** Events before this number in the log. */
+  before?: number | undefined;
+  /** Events at or after this time (ISO 8601). */
+  since?: string | undefined;
+  /** Events before this time (ISO 8601). */
+  until?: string | undefined;
+  /** Events an agent took or that name it: its messages either way, its spawn, goals, funds and pushes. */
+  agent?: string | undefined;
+  /** Event types, such as `message.sent`, or prefixes ending in a dot, such as `agent.` */
+  types?: string[] | undefined;
+  /** Text the event contains, ignoring case. */
+  text?: string | undefined;
+  /** How many events to give, from 1 to 500; 100 by default. */
+  limit?: number | undefined;
+  /** The latest matching events instead of the earliest. */
+  last?: boolean | undefined;
+  /** Every field whole; long texts are otherwise cut at 1,500 characters. */
+  full?: boolean | undefined;
+}
+
+/**
+ * What `transcript` reads: one agent's session transcripts as the platform
+ * keeps them, numbered by line of the kept file so a finding can cite one.
+ * With only `agent`, it lists the agent's sessions.
+ */
+export interface TranscriptQuery {
+  agent: string;
+  /** A session id or its prefix; the agent's latest session by default. */
+  session?: string | undefined;
+  /** The first line to show. */
+  from?: number | undefined;
+  /** The last line to show; at most 300 after `from`. */
+  to?: number | undefined;
+  /** Lines whose text contains this, ignoring case. */
+  search?: string | undefined;
+  /** Tool inputs and results whole, instead of cut. */
+  full?: boolean | undefined;
+}
+
 /** A refusal or an error the calling agent should read and act on. */
 export class Refusal extends Error {}
 
@@ -81,6 +128,10 @@ export interface Platform {
   inbox(caller: AgentId): InboxReply;
   ack(caller: AgentId, items: string[]): void;
   guide(caller: AgentId): string;
+  /** The program's event log, read: every agent may read all of it. */
+  log(caller: AgentId, query: LogQuery): string;
+  /** An agent's kept session transcripts, read: every agent may read any. */
+  transcript(caller: AgentId, query: TranscriptQuery): Promise<string>;
   meter(
     caller: AgentId,
     report: {

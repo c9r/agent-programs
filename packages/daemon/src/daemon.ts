@@ -30,6 +30,8 @@ import {
   Refusal,
   type InboxReply,
   type AgentStatus,
+  type LogQuery,
+  type TranscriptQuery,
   type Platform,
   type TeamStatus,
   type SpawnArgs,
@@ -60,6 +62,8 @@ import {
   type KeptWork,
   type Regenerable,
 } from "./reclaim.ts";
+import { readLog, readTranscript } from "./reading.ts";
+import { keptTranscripts } from "./transcripts.ts";
 import { frontMatter } from "./roles.ts";
 import { currentOwnerSource, type Store } from "./store.ts";
 
@@ -1831,6 +1835,23 @@ export class Daemon implements Platform {
 
   /** The program repository, which roles and the program's instructions are read from. */
   repository: ProgramRepository | null = null;
+
+  /** The program's folder, where its kept transcripts are; null where none are kept. */
+  programRoot: string | null = null;
+
+  log(caller: AgentId, query: LogQuery): string {
+    this.agent(caller);
+    return readLog(this.store, this.state, query);
+  }
+
+  transcript(caller: AgentId, query: TranscriptQuery): Promise<string> {
+    this.agent(caller);
+    const a = agentByName(this.state, query.agent);
+    if (!a) throw new Refusal(`No agent is named ${query.agent}.`);
+    if (this.programRoot === null)
+      throw new Refusal("This platform keeps no transcripts.");
+    return readTranscript(keptTranscripts(this.programRoot, a.name), query);
+  }
 
   /**
    * What the agent's session adds to its system prompt, read afresh each time

@@ -72,6 +72,8 @@ export function replacedSession(platform: Platform): Platform {
     inbox: () => ({ items: [], exhausted: true, goal: null }),
     ack: () => {},
     guide: (caller) => platform.guide(caller),
+    log: refuse,
+    transcript: refuse,
     // What it spent was spent, but its turns are no longer the agent's.
     meter: (caller, report) => platform.meter(caller, { usage: report.usage }),
   };
@@ -237,6 +239,111 @@ export function programServer(
         throw err;
       }
     },
+  );
+
+  s.registerTool(
+    "log",
+    {
+      description:
+        "Read the program's event log: every message, brief, goal, spawn, fund, stop, push and refusal, with its number and time, as the platform recorded it. " +
+        "Everyone in the program may read all of it. Filter by agent, type, text, number or time, and page with `after` or `before`; cite an event by its number (`#123`). " +
+        "Metering and inbox deliveries are left out unless `types` names them.",
+      inputSchema: {
+        after: z
+          .number()
+          .int()
+          .nonnegative()
+          .optional()
+          .describe("Events after this number."),
+        before: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Events before this number."),
+        since: z
+          .string()
+          .optional()
+          .describe("Events at or after this time, ISO 8601."),
+        until: z
+          .string()
+          .optional()
+          .describe("Events before this time, ISO 8601."),
+        agent: z
+          .string()
+          .optional()
+          .describe(
+            "An agent's name: what it did, and what names it, such as messages to it.",
+          ),
+        types: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "Event types, such as `message.sent` or `goal.set`, or prefixes ending in a dot, such as `agent.`",
+          ),
+        text: z
+          .string()
+          .optional()
+          .describe("Text the event contains, ignoring case."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe("How many events, 100 by default."),
+        last: z
+          .boolean()
+          .optional()
+          .describe("The latest matching events instead of the earliest."),
+        full: z
+          .boolean()
+          .optional()
+          .describe("Long texts whole, instead of cut at 1,500 characters."),
+      },
+    },
+    (a) => run(() => platform.log(caller, a)),
+  );
+
+  s.registerTool(
+    "transcript",
+    {
+      description:
+        "Read an agent's session transcripts as the platform keeps them: what it was told, what it said, and each tool call with its result, by line. " +
+        "Everyone in the program may read anyone's. With only `agent`, lists its sessions with their sizes and spans. " +
+        "Then read a range of lines with `from` and `to`, or find lines with `search`; cite a line as `<agent>/<session>:<line>`. " +
+        "Only sessions on the owner's machine are kept; a cloud session's transcript isn't.",
+      inputSchema: {
+        agent: z.string().describe("The agent's name."),
+        session: z
+          .string()
+          .optional()
+          .describe(
+            "A session id or its prefix; the latest session by default.",
+          ),
+        from: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The first line to show."),
+        to: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The last line to show, at most 300 after `from`."),
+        search: z
+          .string()
+          .optional()
+          .describe("Lines whose text contains this, ignoring case."),
+        full: z
+          .boolean()
+          .optional()
+          .describe("Tool inputs and results whole, instead of cut."),
+      },
+    },
+    (a) => run(() => platform.transcript(caller, a)),
   );
 
   s.registerTool(
