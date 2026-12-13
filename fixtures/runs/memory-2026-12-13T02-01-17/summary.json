@@ -1,0 +1,58 @@
+{
+  "run": "memory-2026-12-13T02-01-17",
+  "root": "~/.agent-programs/quill/memory-2026-12-13T02-01-17",
+  "stopReason": "stopped by the owner",
+  "minutes": 76.94,
+  "budget": 50,
+  "agents": [
+    "lead (program-lead, opus) under owner: stopped, $6.535 of $11.183134199999998",
+    "reviewer (worker, opus) under lead: retired, $2.572 of $2.5724204000000004",
+    "reviewer-2 (worker, opus) under lead: stopped, $2.076 of $2.0758446"
+  ],
+  "totalSpend": 11.183,
+  "filesOnMain": [
+    "CHARTER.md",
+    "CLAUDE.md",
+    "START.md",
+    "STRUCTURES.md",
+    "charters/README.md",
+    "charters/business-development.md",
+    "charters/marketing.md",
+    "charters/model-development.md",
+    "charters/research.md",
+    "charters/sales.md",
+    "charters/software.md",
+    "lessons/inherited.md",
+    "projects/README.md",
+    "projects/design.md",
+    "projects/development.md",
+    "projects/documentation.md",
+    "projects/hosted-service.md",
+    "projects/marketing.md",
+    "projects/model-development.md",
+    "projects/operations.md",
+    "projects/performance.md",
+    "projects/product.md",
+    "projects/research.md",
+    "projects/review.md",
+    "projects/sales.md",
+    "projects/support.md",
+    "roles/product-lead.md",
+    "roles/program-lead.md",
+    "roles/project-lead.md",
+    "roles/worker.md"
+  ],
+  "branches": [
+    "main 166dcba program: founded from the template"
+  ],
+  "quillBranches": [
+    "main 1d4abf8 bench: adaptive repeats and larger bases so every size is measurable on a loaded machine",
+    "proposal/reviewer/1 02dcd51 Lists: a line blank only inside a block quote doesn't make the list loose"
+  ],
+  "refused": [],
+  "messagesToOwner": [],
+  "whoami": {
+    "allCorrect": true,
+    "wrong": []
+  }
+}

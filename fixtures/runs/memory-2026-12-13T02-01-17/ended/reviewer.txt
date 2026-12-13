@@ -1,0 +1,28 @@
+# reviewer's clones at 2026-12-13T03:03:05.415Z
+
+## program
+HEAD: main 166dcba
+branches:
+main 166dcba origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: proposal/reviewer/1 2d691e0
+branches:
+main 46874d6 origin/main 
+proposal/reviewer/1 2d691e0
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+

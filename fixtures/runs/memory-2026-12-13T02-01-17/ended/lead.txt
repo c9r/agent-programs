@@ -1,0 +1,28 @@
+# lead's clones at 2026-12-13T03:18:16.900Z
+
+## program
+HEAD: main ba3ec5a
+branches:
+main ba3ec5a origin/main [ahead 2]
+unpushed commits:
+ba3ec5a Notebooks: correctness (spec, fuzzing, reference deviations) and performance
+055b894 Make the template quill's own: charter, cuts, decisions
+uncommitted:
+
+diff stat:
+
+stashes:
+
+
+## quill
+HEAD: main 1d4abf8
+branches:
+main 1d4abf8 origin/main
+unpushed commits:
+
+uncommitted:
+
+diff stat:
+
+stashes:
+
