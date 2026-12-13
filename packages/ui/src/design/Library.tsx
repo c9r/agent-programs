@@ -33,7 +33,6 @@ import {
   Miniature,
   IconButton,
   InlineText,
-  Key,
   Lane,
   Link,
   LinkButton,
@@ -78,6 +77,7 @@ import {
   type Hue,
   type IconName,
 } from "./index.ts";
+import { nonEmpty } from "./filled.ts";
 
 /*
  * The library: every component of the design system in every state it has,
@@ -132,14 +132,14 @@ function Specimen({
 }) {
   return (
     <div class="lib__specimen">
-      {(title || note) && (
+      {(nonEmpty(title) || nonEmpty(note)) && (
         <p class="lib__caption">
-          {title && <span class="t-strong">{title}</span>}
-          {title && note && " · "}
-          {note && <span class="t-tertiary">{note}</span>}
+          {nonEmpty(title) && <span class="t-strong">{title}</span>}
+          {nonEmpty(title) && nonEmpty(note) && " · "}
+          {nonEmpty(note) && <span class="t-tertiary">{note}</span>}
         </p>
       )}
-      <div class={wide ? "lib__pair lib__pair--wide" : "lib__pair"}>
+      <div class={wide === true ? "lib__pair lib__pair--wide" : "lib__pair"}>
         <div class="lib__pane lib__pane--light">
           <span class="lib__scheme">Light</span>
           {show()}

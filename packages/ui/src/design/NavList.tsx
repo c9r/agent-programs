@@ -22,7 +22,7 @@ export function NavList({ label, items }: { label: string; items: NavItem[] }) {
             <a
               class="nav-list__link"
               href={n.href}
-              aria-current={n.current ? "page" : undefined}
+              aria-current={n.current === true ? "page" : undefined}
             >
               {n.icon && <Icon name={n.icon} />}
               {n.label}

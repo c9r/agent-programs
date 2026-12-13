@@ -7,6 +7,7 @@ import {
 } from "@ap/shared";
 import type { View } from "../lib/program.ts";
 import type { TranscriptState } from "../lib/doing.ts";
+import { filled } from "../design/filled.ts";
 
 /**
  * Everything the owner's pages read and do, in one place. Pages, endpoints and
@@ -70,7 +71,9 @@ export function programOf(locals: App.Locals): OwnerProgram {
           agents.map(async (a) => {
             const local =
               a.backend !== "cloud" && a.backend !== "scripted" && a.sessionId;
-            const entries = local ? await source.transcript(a.name) : null;
+            const entries = filled(local)
+              ? await source.transcript(a.name)
+              : null;
             out.set(
               a.name,
               entries ? { status: "read", entries } : { status: "absent" },

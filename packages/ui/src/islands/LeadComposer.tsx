@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { Callout, Composer, Segmented } from "../design/index.ts";
 import { actions, outcome } from "../lib/act.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 /**
  * What the owner writes to the program lead: a message, or a new goal. The
@@ -31,7 +32,7 @@ export function LeadComposer({ lead }: { lead: string }) {
   };
   return (
     <>
-      {err && (
+      {nonEmpty(err) && (
         <Callout
           tone="danger"
           title={
@@ -44,7 +45,7 @@ export function LeadComposer({ lead }: { lead: string }) {
       <Composer
         value={text}
         onInput={setText}
-        onSend={send}
+        onSend={() => void send()}
         busy={busy}
         label={
           mode === "goal"

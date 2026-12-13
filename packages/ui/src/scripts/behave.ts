@@ -8,11 +8,14 @@ import { formatTime } from "../design/Time.tsx";
 import { applyMode } from "../lib/theme.ts";
 import { refresh } from "./live.ts";
 import { signOut } from "./owner-token.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 const each = <T extends Element>(selector: string, f: (el: T) => void) =>
   document.querySelectorAll<T>(selector).forEach(f);
 /** The first segment of a path: the view it belongs to. */
 const viewOf = (url: URL) => url.pathname.split("/")[1] ?? "";
+/** The element an event happened on, if it happened on one. */
+const targetOf = (e: Event) => (e.target instanceof Element ? e.target : null);
 
 // ---- Long messages: a toggle only where the text runs past its lines ----
 
@@ -35,7 +38,7 @@ function expandables(): void {
   });
 }
 document.addEventListener("click", (e) => {
-  const toggle = (e.target as Element).closest(".expandable__toggle");
+  const toggle = targetOf(e)?.closest(".expandable__toggle");
   if (!toggle) return;
   const box = toggle.closest(".expandable")!;
   const open = box.toggleAttribute("data-ui-open");
@@ -67,7 +70,7 @@ document.addEventListener(
   true,
 );
 document.addEventListener("click", (e) => {
-  if (!(e.target as Element).closest(".chat__latest")) return;
+  if (!targetOf(e)?.closest(".chat__latest")) return;
   const el = document.querySelector(".chat__scroll");
   el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
 });
@@ -115,7 +118,7 @@ function readPulse(plot: HTMLElement, x: number | null): void {
 }
 let pointer: { plot: HTMLElement; x: number } | null = null;
 document.addEventListener("pointermove", (e) => {
-  const plot = (e.target as Element).closest<HTMLElement>(".pulse__plot");
+  const plot = targetOf(e)?.closest<HTMLElement>(".pulse__plot");
   if (pointer && pointer.plot !== plot) {
     readPulse(pointer.plot, null);
     pointer = null;
@@ -129,18 +132,19 @@ document.addEventListener("pointermove", (e) => {
 
 let typing: ReturnType<typeof setTimeout> | null = null;
 function searchUrl(form: HTMLFormElement): string {
-  const q = new URLSearchParams(
-    new FormData(form) as unknown as Record<string, string>,
-  );
-  if (!q.get("q")?.trim()) q.delete("q");
+  // The search form's fields are all text: no file to leave out.
+  const q = new URLSearchParams();
+  for (const [name, value] of new FormData(form))
+    if (typeof value === "string") q.append(name, value);
+  if ((q.get("q")?.trim() ?? "") === "") q.delete("q");
   const text = q.toString();
   return form.getAttribute("action") + (text ? `?${text}` : "");
 }
 document.addEventListener("input", (e) => {
-  const form = (e.target as Element).closest<HTMLFormElement>(
+  const form = targetOf(e)?.closest<HTMLFormElement>(
     "form[data-messages-search]",
   );
-  if (!form || (e.target as HTMLElement).localName !== "input") return;
+  if (!form || targetOf(e)?.localName !== "input") return;
   if (typing) clearTimeout(typing);
   typing = setTimeout(() => {
     void refresh(new URL(searchUrl(form), location.href).href, true);
@@ -149,7 +153,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener(
   "submit",
   (e) => {
-    const form = (e.target as Element).closest<HTMLFormElement>(
+    const form = targetOf(e)?.closest<HTMLFormElement>(
       "form[data-messages-search]",
     );
     if (!form) return;
@@ -159,7 +163,7 @@ document.addEventListener(
   true,
 );
 document.addEventListener("change", (e) => {
-  const select = (e.target as Element).closest<HTMLSelectElement>(
+  const select = targetOf(e)?.closest<HTMLSelectElement>(
     "select[data-messages-who]",
   );
   if (select) void navigate(select.value);
@@ -169,14 +173,16 @@ document.addEventListener("change", (e) => {
  * is never rewritten to mark it.
  */
 function highlight(): void {
-  const registry = (
-    globalThis.CSS as { highlights?: Map<string, unknown> } | undefined
-  )?.highlights;
+  // Not every browser has the API, whatever the DOM's types say.
+  const registry =
+    typeof CSS !== "undefined" && "highlights" in CSS
+      ? CSS.highlights
+      : undefined;
   if (!registry || typeof Highlight === "undefined") return;
   registry.delete("search");
   const list = document.querySelector<HTMLElement>(".list[data-q]");
   const q = list?.dataset.q;
-  if (!list || !q) return;
+  if (!list || !nonEmpty(q)) return;
   const ranges: Range[] = [];
   const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -194,7 +200,7 @@ function highlight(): void {
 // ---- Signing out: forget the token here ----
 
 document.addEventListener("click", (e) => {
-  if ((e.target as Element).closest("[data-sign-out]")) void signOut();
+  if (targetOf(e)?.closest("[data-sign-out]")) void signOut();
 });
 
 // ---- Page changes ----
@@ -241,5 +247,5 @@ document.addEventListener("ui:refreshed", () => {
     if (atEnd.get(el) ?? true) el.scrollTop = el.scrollHeight;
   });
   highlight();
-  if (pointer?.plot.isConnected) readPulse(pointer.plot, pointer.x);
+  if (pointer?.plot.isConnected === true) readPulse(pointer.plot, pointer.x);
 });

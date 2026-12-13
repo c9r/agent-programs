@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
+import { filled } from "./filled.ts";
 
 /** A step of the space scale, as the tokens name it. */
 export type Space =
@@ -110,16 +111,16 @@ export function Cluster({
 }) {
   // Inline, it is a span, so it can sit in a line of text (a paragraph can't hold a div).
   return el(
-    as ?? (inline ? "span" : "div"),
+    as ?? (inline === true ? "span" : "div"),
     cx(
       "cluster",
-      inline && "cluster--inline",
+      inline === true && "cluster--inline",
       gap && `gap-${gap}`,
       rowGap && `row-gap-${rowGap}`,
       align && `cluster--${align}`,
       justify === "between" && "cluster--between",
       justify === "end" && "cluster--justify-end",
-      wrap && "cluster--wrap",
+      wrap === true && "cluster--wrap",
       c,
     ),
     rest,
@@ -134,7 +135,9 @@ export function Page({
   wide?: boolean;
   children: ComponentChildren;
 }) {
-  return <div class={wide ? "page page--wide" : "page"}>{children}</div>;
+  return (
+    <div class={wide === true ? "page page--wide" : "page"}>{children}</div>
+  );
 }
 
 /**
@@ -155,8 +158,8 @@ export function SectionHead({
   return (
     <div class="section-head">
       <h2 id={id}>{title}</h2>
-      {aside && <span class="section-head__aside">{aside}</span>}
-      {end && <span class="section-head__end">{end}</span>}
+      {filled(aside) && <span class="section-head__aside">{aside}</span>}
+      {filled(end) && <span class="section-head__end">{end}</span>}
     </div>
   );
 }
@@ -227,7 +230,7 @@ export function Actions({
 }) {
   return (
     <div class="actions">
-      {status && <div class="actions__status">{status}</div>}
+      {filled(status) && <div class="actions__status">{status}</div>}
       {children}
     </div>
   );

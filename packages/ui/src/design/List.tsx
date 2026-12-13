@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
 import { hueStyle, type Hue } from "./hue.ts";
+import { filled } from "./filled.ts";
 
 export type Density =
   | "tight"
@@ -29,7 +30,7 @@ export function List({
   density?: Density;
   inset?: boolean;
   ordered?: boolean;
-  found?: string;
+  found?: string | undefined;
   label?: string;
   class?: string;
   children: ComponentChildren;
@@ -37,10 +38,10 @@ export function List({
   const cls = cx(
     "list",
     density !== "normal" && `list--${density}`,
-    inset && "list--inset",
+    inset === true && "list--inset",
     c,
   );
-  return ordered ? (
+  return ordered === true ? (
     <ol class={cls} aria-label={label} role="list" data-q={found}>
       {children}
     </ol>
@@ -76,8 +77,8 @@ export function ListRow({
       id={id}
       class={cx(
         "list__row",
-        owner && "list__row--owner",
-        arrives && "arrives",
+        owner === true && "list__row--owner",
+        arrives === true && "arrives",
         hue && "hued",
         c,
       )}
@@ -115,12 +116,12 @@ export function Entry({
   children: ComponentChildren;
 }) {
   return (
-    <div class={sentence ? "entry entry--sentence" : "entry"}>
+    <div class={sentence === true ? "entry entry--sentence" : "entry"}>
       <div class="entry__head">
         <span class="t-meta">{time}</span>
         <div class="entry__text">{children}</div>
       </div>
-      {body && <div class="entry__body">{body}</div>}
+      {filled(body) && <div class="entry__body">{body}</div>}
     </div>
   );
 }
@@ -141,9 +142,12 @@ export function PartHead({
   below?: boolean;
 }) {
   return (
-    <h3 id={id} class={below ? "part-head part-head--below" : "part-head"}>
+    <h3
+      id={id}
+      class={below === true ? "part-head part-head--below" : "part-head"}
+    >
       <span>{title}</span>
-      {aside && <span class="part-head__aside">{aside}</span>}
+      {filled(aside) && <span class="part-head__aside">{aside}</span>}
     </h3>
   );
 }

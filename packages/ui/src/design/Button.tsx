@@ -53,7 +53,7 @@ export function Button({
   return (
     <button
       type={type}
-      class={classes(variant, size, block ? "btn--block" : undefined)}
+      class={classes(variant, size, block === true ? "btn--block" : undefined)}
       {...rest}
     >
       {icon && <Icon name={icon} size={size === "sm" ? "sm" : "md"} />}
@@ -73,11 +73,22 @@ export function IconButton({
   size = "md",
   class: place,
   ...rest
-}: Omit<ButtonProps, "children" | "icon"> & { icon: IconName; label: string }) {
+}: Omit<ButtonProps, "children" | "icon" | "class"> & {
+  icon: IconName;
+  label: string;
+  /** Classes placing the button, added to its own. */
+  class?: string | undefined;
+}) {
   return (
     <button
       type="button"
-      class={classes(variant, size, place ? `btn--icon ${place}` : "btn--icon")}
+      class={classes(
+        variant,
+        size,
+        place !== undefined && place !== ""
+          ? `btn--icon ${place}`
+          : "btn--icon",
+      )}
       aria-label={label}
       title={label}
       {...rest}
@@ -107,12 +118,12 @@ export function LinkButton({
     <a
       class={classes(variant, size)}
       href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noreferrer" : undefined}
+      target={external === true ? "_blank" : undefined}
+      rel={external === true ? "noreferrer" : undefined}
     >
       {icon && <Icon name={icon} size={size === "sm" ? "sm" : "md"} />}
       {children}
-      {external && <Icon name="external" size="sm" />}
+      {external === true && <Icon name="external" size="sm" />}
     </a>
   );
 }

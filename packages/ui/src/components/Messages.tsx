@@ -23,8 +23,9 @@ import {
   dayLabel,
 } from "../design/index.ts";
 import { hueOf } from "../lib/hue.ts";
-import { type View } from "../lib/program.ts";
+import type { View } from "../lib/program.ts";
 import { AgentLink, Names, Provide } from "./bits.tsx";
+import { nonEmpty } from "../design/filled.ts";
 
 type Dir = "up" | "down" | "across";
 const LABEL: Record<Dir, string> = { up: "Up", down: "Down", across: "Across" };
@@ -33,7 +34,7 @@ export const PAGE = 100;
 /** What the messages view shows, all of it in its address. */
 export interface MessageQuery {
   /** One agent's messages, or the owner's: /messages/<agent>. */
-  who?: string;
+  who?: string | undefined;
   /** Text to search for: ?q=. */
   q: string;
   /** One direction in the org chart: ?dir=. */
@@ -48,7 +49,9 @@ export function messagesHref(m: MessageQuery): string {
   if (m.q.trim()) q.set("q", m.q.trim());
   if (m.dir !== "all") q.set("dir", m.dir);
   if (m.shown > PAGE) q.set("shown", String(m.shown));
-  const path = m.who ? `/messages/${encodeURIComponent(m.who)}` : "/messages";
+  const path = nonEmpty(m.who)
+    ? `/messages/${encodeURIComponent(m.who)}`
+    : "/messages";
   return q.size ? `${path}?${q}` : path;
 }
 
@@ -71,14 +74,14 @@ function MessagesBody({ v, query }: { v: View; query: MessageQuery }) {
   const s = v.state;
   const clock = useContext(ClockContext);
   const who =
-    query.who && (query.who === "owner" || agentByName(s, query.who))
+    nonEmpty(query.who) && (query.who === "owner" || agentByName(s, query.who))
       ? query.who
       : undefined;
   const names = [...new Set(s.messages.flatMap((m) => [m.from, ...m.to]))].sort(
     (a, b) => (a === "owner" ? -1 : b === "owner" ? 1 : a.localeCompare(b)),
   );
   const q = query.q.trim().toLowerCase();
-  const mine = who
+  const mine = nonEmpty(who)
     ? s.messages.filter((m) => m.from === who || m.to.includes(who))
     : s.messages;
   const matching = mine.filter(
@@ -118,7 +121,7 @@ function MessagesBody({ v, query }: { v: View; query: MessageQuery }) {
           >
             <option
               value={messagesHref({ ...here, who: undefined, shown: PAGE })}
-              selected={!who}
+              selected={!nonEmpty(who)}
             >
               Everyone
             </option>
@@ -211,7 +214,7 @@ function MessagesBody({ v, query }: { v: View; query: MessageQuery }) {
 function MessageRow({ v, m }: { v: View; m: Message }) {
   const s = v.state;
   const from = m.from === "owner" ? undefined : agentByName(s, m.from);
-  const dir = m.direction as Dir;
+  const dir = m.direction;
   return (
     <ListRow
       arrives
@@ -234,7 +237,7 @@ function MessageRow({ v, m }: { v: View; m: Message }) {
           </span>
           <span>
             <Names names={m.to} />
-            {m.via && <span class="t-meta"> · via {m.via}</span>}
+            {nonEmpty(m.via) && <span class="t-meta"> · via {m.via}</span>}
           </span>
         </Cluster>
       </Entry>

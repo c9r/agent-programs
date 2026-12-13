@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
+import { filled } from "./filled.ts";
 
 /**
  * The bar at the top of every view: what the view is, at the size of the
@@ -27,10 +28,12 @@ export function ViewBar({
       <div class={`viewbar__inner viewbar__inner--${width}`}>
         <div class="viewbar__head">
           <h1 class="viewbar__title">{title}</h1>
-          {context && <span class="viewbar__context">{context}</span>}
+          {filled(context) && <span class="viewbar__context">{context}</span>}
         </div>
-        {children && (
-          <div class={cx("viewbar__end", fill && "viewbar__end--fill")}>
+        {filled(children) && (
+          <div
+            class={cx("viewbar__end", fill === true && "viewbar__end--fill")}
+          >
             {children}
           </div>
         )}

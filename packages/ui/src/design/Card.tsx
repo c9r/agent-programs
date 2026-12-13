@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
 import { hueStyle, type Hue } from "./hue.ts";
+import { nonEmpty } from "./filled.ts";
 
 /**
  * A contained thing, raised. accent: ringed in clay, the owner's to take up.
@@ -33,12 +34,12 @@ export function Card({
     "card",
     tone && `card--${tone}`,
     size && `card--${size}`,
-    panel && "card--panel",
+    panel === true && "card--panel",
     hue && "hued",
     c,
   );
   const style = hue ? hueStyle(hue) : undefined;
-  if (href)
+  if (nonEmpty(href))
     return (
       <a class={cls} style={style} href={href} aria-label={label}>
         {children}
@@ -76,7 +77,7 @@ export function CardScroll({
   children: ComponentChildren;
 }) {
   return (
-    <div class="card__scroll" data-scroll-end={end ? "" : undefined}>
+    <div class="card__scroll" data-scroll-end={end === true ? "" : undefined}>
       {children}
     </div>
   );

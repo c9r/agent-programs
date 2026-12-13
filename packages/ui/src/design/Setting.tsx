@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { filled, nonEmpty } from "./filled.ts";
 
 /** One labeled setting: its name and what it means, beside its control. */
 export function Setting({
@@ -15,14 +16,14 @@ export function Setting({
   return (
     <div class="setting">
       <div class="setting__label">
-        {id ? (
+        {nonEmpty(id) ? (
           <label class="setting__name" for={id}>
             {name}
           </label>
         ) : (
           <span class="setting__name">{name}</span>
         )}
-        {hint && <span class="setting__hint">{hint}</span>}
+        {filled(hint) && <span class="setting__hint">{hint}</span>}
       </div>
       <div class="setting__control">{children}</div>
     </div>
@@ -46,8 +47,12 @@ export function SettingsGroup({
 }) {
   return (
     <div
-      class={apart ? "settings-group settings-group--apart" : "settings-group"}
-      data-ui-dirty={dirty ? "" : undefined}
+      class={
+        apart === true
+          ? "settings-group settings-group--apart"
+          : "settings-group"
+      }
+      data-ui-dirty={dirty === true ? "" : undefined}
     >
       {children}
     </div>

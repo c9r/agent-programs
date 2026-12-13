@@ -1,5 +1,6 @@
 import type { Agent, ProgramState } from "@ap/shared";
 import { INK, type Hue } from "../design/hue.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 export { hueStyle, type Hue } from "../design/hue.ts";
 
@@ -34,7 +35,7 @@ export function hueOf(
   const n = Object.keys(s.projects).length;
   if (!cache || cache.projects !== n)
     cache = { seq: s.seq, projects: n, hues: projectHues(s) };
-  return (project && cache.hues.get(project)) || INK;
+  return (nonEmpty(project) && cache.hues.get(project)) || INK;
 }
 
 export function agentHue(s: ProgramState, a: Agent | undefined): Hue {

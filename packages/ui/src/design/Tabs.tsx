@@ -29,7 +29,7 @@ export function Tabs<K extends string>({
   /** Set in a view bar: the current tab's mark sits on the bar's lower edge. */
   bar?: boolean;
 }) {
-  const cls = bar ? "tabs tabs--bar" : "tabs";
+  const cls = bar === true ? "tabs tabs--bar" : "tabs";
   const list = useRef<HTMLDivElement>(null);
   if (href) {
     return (

@@ -12,6 +12,7 @@ import {
 } from "../design/index.ts";
 import { money } from "../lib/program.ts";
 import { actions, outcome } from "../lib/act.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 const MODELS = ["opus", "sonnet", "haiku", "fable"];
 type Draft = {
@@ -77,9 +78,32 @@ export function LimitsForm({
   const d = draft ?? draftOf(limits);
   const bad = problems(d, spent);
   const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(limits));
-  const set = (k: keyof Draft) => (e: Event) => {
+  const set = (k: keyof Draft) => (e: { currentTarget: { value: string } }) => {
     setResult(null);
-    setDraft({ ...d, [k]: (e.target as HTMLInputElement).value });
+    setDraft({ ...d, [k]: e.currentTarget.value });
+  };
+  const save = async () => {
+    setBusy(true);
+    const patch: Partial<Limits> = {
+      budget: Number(d.budget),
+      maxDepth: Number(d.maxDepth),
+      maxLocal: Number(d.maxLocal),
+      maxCloud: Number(d.maxCloud),
+      defaultModel: d.defaultModel,
+    };
+    const r = await outcome(actions.changeSettings(patch));
+    setBusy(false);
+    if (r.ok) {
+      setDraft(null);
+      setResult({
+        ok: true,
+        text: "Saved. The daemon holds every request to the new limits from now on.",
+      });
+    } else
+      setResult({
+        ok: false,
+        text: r.error ?? "The daemon refused it.",
+      });
   };
   const field = (
     k: keyof Draft,
@@ -89,18 +113,18 @@ export function LimitsForm({
   ) => (
     <Setting name={label} hint={hint} id={`limit-${k}`}>
       <Cluster inline gap="1-5">
-        {prefix && <span class="t-secondary">{prefix}</span>}
+        {nonEmpty(prefix) && <span class="t-secondary">{prefix}</span>}
         <TextInput
           narrow
           id={`limit-${k}`}
           inputMode={k === "budget" ? "decimal" : "numeric"}
           value={d[k]}
           onInput={set(k)}
-          aria-invalid={bad[k] ? true : undefined}
-          aria-describedby={bad[k] ? `limit-${k}-err` : undefined}
+          aria-invalid={nonEmpty(bad[k]) ? true : undefined}
+          aria-describedby={nonEmpty(bad[k]) ? `limit-${k}-err` : undefined}
         />
       </Cluster>
-      {bad[k] && (
+      {nonEmpty(bad[k]) && (
         <span class="t-small t-danger" id={`limit-${k}-err`}>
           {bad[k]}
         </span>
@@ -186,29 +210,7 @@ export function LimitsForm({
         <Button
           variant="primary"
           disabled={!dirty || busy || Object.keys(bad).length > 0}
-          onClick={async () => {
-            setBusy(true);
-            const patch: Partial<Limits> = {
-              budget: Number(d.budget),
-              maxDepth: Number(d.maxDepth),
-              maxLocal: Number(d.maxLocal),
-              maxCloud: Number(d.maxCloud),
-              defaultModel: d.defaultModel,
-            };
-            const r = await outcome(actions.changeSettings(patch));
-            setBusy(false);
-            if (r.ok) {
-              setDraft(null);
-              setResult({
-                ok: true,
-                text: "Saved. The daemon holds every request to the new limits from now on.",
-              });
-            } else
-              setResult({
-                ok: false,
-                text: r.error ?? "The daemon refused it.",
-              });
-          }}
+          onClick={() => void save()}
         >
           {busy ? "Saving…" : "Save changes"}
         </Button>

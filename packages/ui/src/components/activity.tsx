@@ -19,6 +19,7 @@ import {
 import { money, nameOf, roleLabel } from "../lib/program.ts";
 import { hueOf } from "../lib/hue.ts";
 import { AgentLink } from "./bits.tsx";
+import { nonEmpty } from "../design/filled.ts";
 
 /**
  * An event as a sentence about a decision, or null for the platform's own
@@ -47,7 +48,7 @@ export function describe(s: ProgramState, e: ProgramEvent) {
         <>
           {who} started <AgentLink name={a.name} />,{" "}
           {roleLabel(a).toLowerCase()}
-          {a.project ? ` for ${a.project}` : ""}, on {a.model} with{" "}
+          {nonEmpty(a.project) ? ` for ${a.project}` : ""}, on {a.model} with{" "}
           {money(a.budget)}.
         </>
       );
@@ -120,7 +121,7 @@ export function describe(s: ProgramState, e: ProgramEvent) {
         <>
           {who} gave <AgentLink name={nameOf(s, e.data.id)} />{" "}
           {money(e.data.amount)} more
-          {e.data.fromProject
+          {e.data.fromProject === true
             ? ` from ${b?.project?.name ?? "its project"}`
             : ""}
           {left}.
@@ -145,11 +146,15 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       // Proposals are pushed; project branches and main are curated, so a push
       // there lands work.
       const curated = b === "main" || b.startsWith("project/");
-      const by = e.data.pusher ? <AgentLink name={e.data.pusher} /> : "Someone";
+      const by = nonEmpty(e.data.pusher) ? (
+        <AgentLink name={e.data.pusher} />
+      ) : (
+        "Someone"
+      );
       const tip = (
         <>
           <code>{e.data.after.slice(0, 7)}</code>
-          {e.data.subject ? (
+          {nonEmpty(e.data.subject) ? (
             <>
               {" "}
               ·{" "}

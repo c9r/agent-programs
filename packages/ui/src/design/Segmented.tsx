@@ -26,7 +26,7 @@ export function Segmented<K extends string>({
   size?: "sm" | "md";
 }) {
   const group = useRef<HTMLDivElement>(null);
-  const enabled = items.filter((s) => !s.disabled);
+  const enabled = items.filter((s) => s.disabled !== true);
   const move = (e: KeyboardEvent) => {
     const step =
       e.key === "ArrowRight" || e.key === "ArrowDown"
@@ -93,7 +93,7 @@ export function SegmentedLinks<K extends string>({
       aria-label={label}
     >
       {items.map((s) =>
-        s.disabled ? (
+        s.disabled === true ? (
           <span class="segmented__item" aria-disabled="true">
             {s.label}
             {s.count !== undefined && <span class="t-num">{s.count}</span>}

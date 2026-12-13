@@ -35,11 +35,11 @@ export function RailItem({
     <li class="rail__item hued" style={hueStyle(hue)}>
       <span class="rail__line" aria-hidden="true" />
       <div class="rail__body">
-        <p class="rail__head" data-merge={merge || undefined}>
+        <p class="rail__head" data-merge={merge === true || undefined}>
           <span
             class="rail__node"
             aria-hidden="true"
-            data-merge={merge || undefined}
+            data-merge={merge === true || undefined}
           />
           {head}
         </p>

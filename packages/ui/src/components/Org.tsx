@@ -64,6 +64,7 @@ import {
   orgHref,
 } from "./bits.tsx";
 import { AgentLane, laneWindow } from "./Pulse.tsx";
+import { nonEmpty } from "../design/filled.ts";
 
 const ENDED = new Set<Agent["state"]>(["stopped", "retired", "failed"]);
 
@@ -77,7 +78,7 @@ function roleWord(a: Agent): string | undefined {
 
 interface TreeCtx {
   s: ProgramState;
-  selected?: string;
+  selected?: string | undefined;
   dim: boolean;
   act: Activity;
   from: number;
@@ -175,7 +176,7 @@ function Transcript({
       <Empty>
         A cloud agent's transcript lives in its session at claude.ai, not on
         this machine.
-        {a.url && (
+        {nonEmpty(a.url) && (
           <>
             {" "}
             <a class="link" href={a.url} target="_blank" rel="noreferrer">
@@ -248,7 +249,7 @@ function Transcript({
               <TurnBubble
                 {...at}
                 from={
-                  got.from ? (
+                  nonEmpty(got.from) ? (
                     <>
                       {got.label ? `${got.label} from ` : ""}
                       <AgentLink name={got.from} />
@@ -311,14 +312,15 @@ function Panel({
 }: {
   v: View;
   a: Agent;
-  tab?: string;
+  tab?: string | undefined;
   t: TranscriptState | undefined;
   all: boolean;
 }) {
   const s = v.state;
   const goals = v.events.filter(
-    (e) => e.type === "goal.set" && e.data.id === a.id,
-  ) as Array<Extract<(typeof v.events)[number], { type: "goal.set" }>>;
+    (e): e is Extract<(typeof v.events)[number], { type: "goal.set" }> =>
+      e.type === "goal.set" && e.data.id === a.id,
+  );
   const current = goals[goals.length - 1];
   const earlier = goals.slice(0, -1).reverse();
   const msgs = s.messages.filter(
@@ -347,7 +349,7 @@ function Panel({
                 <Swatch />
                 <span>
                   {roleLabel(a)}
-                  {a.project ? (
+                  {nonEmpty(a.project) ? (
                     <>
                       {" "}
                       of <Name hue={hue}>{a.project}</Name>
@@ -413,7 +415,7 @@ function Panel({
               )}
               {a.backend === "cloud" ? ", in a cloud session" : ""}
               {" · "}
-              {a.lastActed ? (
+              {nonEmpty(a.lastActed) ? (
                 <>
                   last acted <Time ts={a.lastActed} />
                 </>
@@ -421,7 +423,7 @@ function Panel({
                 "has not acted yet"
               )}
             </span>
-            {a.url && (
+            {nonEmpty(a.url) && (
               <Link external href={a.url}>
                 {a.role === "program-lead"
                   ? "Open in Remote Control"
@@ -545,7 +547,10 @@ export function chosenAgent(
   s: ProgramState,
   selected?: string,
 ): Agent | undefined {
-  return (selected ? agentByName(s, selected) : undefined) ?? programLead(s);
+  return (
+    (nonEmpty(selected) ? agentByName(s, selected) : undefined) ??
+    programLead(s)
+  );
 }
 
 export function Org({
@@ -556,8 +561,8 @@ export function Org({
   all,
 }: {
   v: View;
-  selected?: string;
-  tab?: string;
+  selected?: string | undefined;
+  tab?: string | undefined;
   t: TranscriptState | undefined;
   all: boolean;
 }) {
@@ -576,8 +581,8 @@ function OrgBody({
   all,
 }: {
   v: View;
-  selected?: string;
-  tab?: string;
+  selected?: string | undefined;
+  tab?: string | undefined;
   t: TranscriptState | undefined;
   all: boolean;
 }) {
@@ -610,7 +615,10 @@ function OrgBody({
       />
       <Page wide>
         {roots.length ? (
-          <Columns split="detail" class={selected ? "org org--chosen" : "org"}>
+          <Columns
+            split="detail"
+            class={nonEmpty(selected) ? "org org--chosen" : "org"}
+          >
             <section class="org-tree" aria-label="Org chart">
               <div class="org-tree__head t-meta">
                 <Cluster inline gap="2-5">

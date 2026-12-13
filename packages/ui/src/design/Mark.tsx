@@ -1,5 +1,6 @@
 import type { AgentState } from "@ap/shared";
 import { cx } from "./cx.ts";
+import { nonEmpty } from "./filled.ts";
 
 export type MarkShape =
   | "dot"
@@ -25,9 +26,9 @@ export function Mark({
   label,
 }: {
   shape?: MarkShape;
-  tone?: MarkTone;
+  tone?: MarkTone | undefined;
   size?: "sm" | "md";
-  breathe?: boolean;
+  breathe?: boolean | undefined;
   label?: string;
 }) {
   const cls = cx(
@@ -35,9 +36,9 @@ export function Mark({
     shape !== "dot" && `mark--${shape}`,
     tone !== "hue" && `mark--${tone}`,
     size === "sm" && "mark--sm",
-    breathe && "mark--breathe",
+    breathe === true && "mark--breathe",
   );
-  return label ? (
+  return nonEmpty(label) ? (
     <span class={cls} role="img" aria-label={label} title={label} />
   ) : (
     <span class={cls} aria-hidden="true" />

@@ -35,7 +35,9 @@ export function morph(next: Document): void {
   const then = next.querySelector(".shell");
   if (!now || !then) return;
   const replaced: Array<[Element, Element]> = [];
-  Idiomorph.morph(now, then, {
+  // Synchronous here: Idiomorph returns a promise only when it merges a
+  // document head, and this morphs the shell alone.
+  void Idiomorph.morph(now, then, {
     morphStyle: "outerHTML",
     ignoreActiveValue: true,
     restoreFocus: true,

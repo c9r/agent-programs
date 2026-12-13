@@ -34,6 +34,7 @@ import { activityOf, streamsOf } from "../lib/pulse.ts";
 import { AgentLink, AgentRow, DoingLine, Names, Provide } from "./bits.tsx";
 import { Activity } from "./activity.tsx";
 import { Pulse, type Range } from "./Pulse.tsx";
+import { nonEmpty } from "../design/filled.ts";
 
 const spentBy = (agents: Agent[]) => agents.reduce((t, a) => t + a.spent, 0);
 const liveFirst = (a: Agent, b: Agent) =>
@@ -208,7 +209,7 @@ function statusParts(file: string | null): {
   lede: string | null;
   section: string | null;
 } {
-  if (!file) return { lede: null, section: null };
+  if (!nonEmpty(file)) return { lede: null, section: null };
   const body = file.replace(/^# .*\n/, "").trim();
   const [head = "", ...sections] = body.split(/^## /m);
   const lede = head.trim() || null;
@@ -320,13 +321,19 @@ function Standing({
   // What the owner wrote, not what a tool sent for them.
   const told = [...s.messages]
     .reverse()
-    .find((m) => m.from === "owner" && !m.via && m.to.includes(lead.name));
+    .find(
+      (m) => m.from === "owner" && !nonEmpty(m.via) && m.to.includes(lead.name),
+    );
   const goalSet = [...v.events]
     .reverse()
     .find((e) => e.type === "goal.set" && e.data.id === lead.id);
   const goalBy = goalSet ? nameOf(s, goalSet.actor) : null;
   const nothing =
-    !lead.goal && !status.lede && !status.section && !report && !told;
+    !nonEmpty(lead.goal) &&
+    !nonEmpty(status.lede) &&
+    !nonEmpty(status.section) &&
+    !report &&
+    !told;
   return (
     <Section
       id="standing"
@@ -337,11 +344,11 @@ function Standing({
         <Empty>The program lead hasn't reported anything yet.</Empty>
       ) : (
         <List density="roomy">
-          {lead.goal && (
+          {nonEmpty(lead.goal) && (
             <StandingPart
               title="Goal"
               source={
-                goalBy ? (
+                nonEmpty(goalBy) ? (
                   <>
                     set by <AgentLink name={goalBy} /> ·{" "}
                     <Time ts={goalSet!.ts} />
@@ -356,7 +363,7 @@ function Standing({
               </Expandable>
             </StandingPart>
           )}
-          {(status.lede || status.section) && (
+          {(nonEmpty(status.lede) || nonEmpty(status.section)) && (
             <StandingPart
               title="Status"
               source={
@@ -369,8 +376,10 @@ function Standing({
               }
             >
               <Expandable lines={9}>
-                {status.lede && <RichText class="t-prose" text={status.lede} />}
-                {status.section && (
+                {nonEmpty(status.lede) && (
+                  <RichText class="t-prose" text={status.lede} />
+                )}
+                {nonEmpty(status.section) && (
                   <RichText class="t-prose t-secondary" text={status.section} />
                 )}
               </Expandable>

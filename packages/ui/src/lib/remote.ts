@@ -52,6 +52,8 @@ export function remoteSource(
               .filter((l) => l.startsWith("data:"))
               .map((l) => l.slice(5).trimStart())
               .join("\n");
+            // The daemon's own events, typed by @ap/shared on both ends: the
+            // dev server trusts its daemon as the built UI trusts its host.
             if (data && !/^event: ping$/m.test(block))
               take(JSON.parse(data) as ProgramEvent);
           }
@@ -71,6 +73,7 @@ export function remoteSource(
     });
   const json = async <T>(path: string): Promise<T | null> => {
     const r = await get(path);
+    // JSON the daemon's API answers with, of the type its route returns.
     return r.ok ? ((await r.json()) as T) : null;
   };
 
@@ -87,7 +90,7 @@ export function remoteSource(
       const entries = await json<TranscriptEntry[]>(
         `/api/transcript/${encodeURIComponent(name)}`,
       );
-      return entries?.length ? entries : null;
+      return entries !== null && entries.length > 0 ? entries : null;
     },
     repos: async () => (await json<string[]>("/api/repos")) ?? [],
     repo: (name) => json<RepoView>(`/api/repos/${encodeURIComponent(name)}`),

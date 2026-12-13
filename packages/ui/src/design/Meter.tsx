@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
 import { Mark } from "./Mark.tsx";
+import { filled } from "./filled.ts";
 
 const shareOf = (n: number, total: number) =>
   Math.max(0, Math.min(100, (n / (total > 0 ? total : 1)) * 100));
@@ -18,7 +19,7 @@ export function MeterBar({
   spent: number;
   given: number;
   reserve?: number;
-  label?: string;
+  label?: string | undefined;
 }) {
   const total = given > 0 ? given : 1;
   const spentShare = shareOf(spent, total);
@@ -132,11 +133,11 @@ export function Figure({
   wide?: boolean;
 }) {
   return (
-    <div class={wide ? "figure figure--wide" : "figure"}>
+    <div class={wide === true ? "figure figure--wide" : "figure"}>
       <dt class="figure__label">{label}</dt>
       <dd class="figure__value">
         {value}
-        {of && <span class="figure__of">{of}</span>}
+        {filled(of) && <span class="figure__of">{of}</span>}
       </dd>
       {meter && (
         <dd class="figure__meter">
@@ -147,7 +148,7 @@ export function Figure({
           />
         </dd>
       )}
-      {sub && <dd class="figure__sub t-num">{sub}</dd>}
+      {filled(sub) && <dd class="figure__sub t-num">{sub}</dd>}
     </div>
   );
 }

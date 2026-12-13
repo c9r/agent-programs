@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
 import { CodeBlock, Disclosure } from "./Disclosure.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
+import { filled } from "./filled.ts";
 
 /**
  * Turns set as chat apps set them, oldest first. `page`: the owner's own
@@ -65,9 +66,9 @@ export function TurnBubble({
 }) {
   return (
     <li class="turn turn--bubble" id={id} title={title}>
-      {from && <p class="turn__from t-meta">{from}</p>}
+      {filled(from) && <p class="turn__from t-meta">{from}</p>}
       <div class="bubble">{children}</div>
-      {note && <p class="turn__note t-meta">{note}</p>}
+      {filled(note) && <p class="turn__note t-meta">{note}</p>}
     </li>
   );
 }
@@ -139,7 +140,7 @@ export function TurnTool({
   return (
     <li
       class="turn--tool"
-      data-error={error || undefined}
+      data-error={error === true || undefined}
       id={id}
       title={title}
     >
@@ -148,10 +149,12 @@ export function TurnTool({
         summary={
           <>
             <code class="turn__tool">{tool}</code>
-            <span class={cx("turn__args t-truncate", running && "shimmer")}>
+            <span
+              class={cx("turn__args t-truncate", running === true && "shimmer")}
+            >
               {args}
             </span>
-            {running && <span class="u-sr-only">running</span>}
+            {running === true && <span class="u-sr-only">running</span>}
           </>
         }
       >

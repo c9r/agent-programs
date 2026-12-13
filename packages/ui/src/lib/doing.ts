@@ -5,6 +5,7 @@ import {
   type TranscriptEntry,
 } from "@ap/shared";
 import type { View } from "./program.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 /**
  * What an agent is doing now, as far as anything here can tell. Two sources
@@ -60,6 +61,10 @@ function shortPath(s: string): string {
   return parts.length > 3 ? `…/${parts.slice(-3).join("/")}` : s;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 export function toolCall(
   name: string,
   input: string,
@@ -67,25 +72,28 @@ export function toolCall(
   const tool = name
     .replace(/^mcp__program__/, "program.")
     .replace(/^mcp__[^_]+__/, "");
-  let args: Record<string, unknown> = {};
+  let args: unknown = {};
   try {
-    args = JSON.parse(input) as Record<string, unknown>;
+    args = JSON.parse(input);
   } catch {
     /* a truncated input */
   }
-  const pick = (k: string) =>
-    typeof args[k] === "string" ? (args[k] as string) : null;
+  const pick = (k: string): string | null => {
+    const value = isRecord(args) ? args[k] : undefined;
+    return typeof value === "string" ? value : null;
+  };
+  const command = pick("command");
   const what =
     pick("description") ??
     pick("file_path") ??
     pick("path") ??
     pick("pattern") ??
     pick("url") ??
-    (pick("command") ? firstLine(pick("command")!) : null) ??
+    (command !== null && command !== "" ? firstLine(command) : null) ??
     pick("to") ??
     pick("condition") ??
     pick("text");
-  return { tool, what: what ? shortPath(firstLine(what)) : "" };
+  return { tool, what: nonEmpty(what) ? shortPath(firstLine(what)) : "" };
 }
 
 export function fromTranscript(entries: Entry[]): Doing | null {
@@ -130,7 +138,7 @@ export function fromPlatform(events: ProgramEvent[], a: Agent): Doing | null {
     if (e.type === "repo.updated" && e.data.pusher === a.name)
       return {
         verb: "pushed",
-        text: `${e.data.repo}:${branchOf(e.data.ref)}${e.data.subject ? ` · ${e.data.subject}` : ""}`,
+        text: `${e.data.repo}:${branchOf(e.data.ref)}${nonEmpty(e.data.subject) ? ` · ${e.data.subject}` : ""}`,
         ts: e.ts,
         source: "platform",
         running: false,

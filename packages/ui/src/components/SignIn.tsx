@@ -11,7 +11,7 @@ export function SignIn({ refused }: { refused?: boolean }) {
       <Page>
         <Stack gap="3" class="measure">
           <p class="t-lede">
-            {refused
+            {refused === true
               ? "The owner token this browser kept is no longer the program’s: its file was deleted, and the daemon made a new one when it restarted."
               : "This browser isn’t signed in as the program’s owner, so the daemon won’t show it the program."}
           </p>

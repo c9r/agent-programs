@@ -72,7 +72,7 @@ export function ModelBadge({
 }) {
   const { usual } = useContext(ProgramContext);
   const f = family(model);
-  if (!always && f === usual) return null;
+  if (always !== true && f === usual) return null;
   const label = f === "other" ? model : f[0]!.toUpperCase() + f.slice(1);
   return (
     <Badge tone={f === "other" ? "neutral" : "model"} title={model}>
@@ -107,7 +107,7 @@ export function Names({ names, quiet }: { names: string[]; quiet?: boolean }) {
       {names.map((n, i) => (
         <>
           {i === 0 ? "" : i === names.length - 1 ? " and " : ", "}
-          {quiet ? (
+          {quiet === true ? (
             <Name
               href={orgHref(n)}
               tone="quiet"
@@ -125,7 +125,13 @@ export function Names({ names, quiet }: { names: string[]; quiet?: boolean }) {
 }
 
 /** An agent as one line in a list: its state, name, role where asked, model where unusual, spend. */
-export function AgentRow({ agent, role }: { agent: Agent; role?: string }) {
+export function AgentRow({
+  agent,
+  role,
+}: {
+  agent: Agent;
+  role?: string | undefined;
+}) {
   const { s } = useContext(ProgramContext);
   return (
     <Row
@@ -165,7 +171,9 @@ export function DoingLine({
     return (
       <p
         class={
-          standalone ? "doing doing--standalone t-meta" : "doing hang t-meta"
+          standalone === true
+            ? "doing doing--standalone t-meta"
+            : "doing hang t-meta"
         }
       >
         Nothing yet.

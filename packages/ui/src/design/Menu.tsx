@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { Avatar } from "./Avatar.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
+import { filled } from "./filled.ts";
 
 export type MenuEntry =
   | {
@@ -57,7 +58,8 @@ export function MenuButton({
     if (!open) return;
     focusAt(0);
     const outside = (e: PointerEvent) => {
-      if (!anchor.current?.contains(e.target as Node)) close(false);
+      const target = e.target instanceof Node ? e.target : null;
+      if (anchor.current?.contains(target) !== true) close(false);
     };
     const away = () => close(false);
     document.addEventListener("pointerdown", outside);
@@ -70,7 +72,8 @@ export function MenuButton({
 
   const onMenuKey = (e: KeyboardEvent) => {
     const all = items();
-    const i = all.indexOf(document.activeElement as HTMLElement);
+    const active = document.activeElement;
+    const i = active instanceof HTMLElement ? all.indexOf(active) : -1;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       focusAt(i + 1);
@@ -145,16 +148,16 @@ function MenuItems({
   head?: ComponentChildren;
   entries: MenuEntry[];
   onPick?: (e: Extract<MenuEntry, { kind: "link" }>) => void;
-  demo?: number;
+  demo?: number | undefined;
 }) {
   return (
     <>
-      {head && (
+      {filled(head) && (
         <div class="menu__head" role="none">
           {head}
         </div>
       )}
-      {head && <div class="menu__separator" role="separator" />}
+      {filled(head) && <div class="menu__separator" role="separator" />}
       {entries.map((e, i) =>
         e.kind === "separator" ? (
           <div class="menu__separator" role="separator" />
@@ -165,13 +168,13 @@ function MenuItems({
             href={e.href}
             tabIndex={-1}
             data-demo={demo === i ? "hover" : undefined}
-            target={e.external ? "_blank" : undefined}
-            rel={e.external ? "noreferrer" : undefined}
+            target={e.external === true ? "_blank" : undefined}
+            rel={e.external === true ? "noreferrer" : undefined}
             onClick={() => onPick?.(e)}
           >
             {e.icon && <Icon name={e.icon} />}
             {e.label}
-            {e.external && (
+            {e.external === true && (
               <span class="menu__end">
                 <Icon name="external" size="sm" />
               </span>

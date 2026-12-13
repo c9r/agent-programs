@@ -25,7 +25,7 @@ export function Composer({
   busy?: boolean;
   children?: ComponentChildren;
 }) {
-  const ready = Boolean(value.trim()) && !busy;
+  const ready = Boolean(value.trim()) && busy !== true;
   return (
     <div class="composer">
       <textarea
@@ -34,7 +34,7 @@ export function Composer({
         value={value}
         placeholder={placeholder}
         aria-label={label}
-        onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
+        onInput={(e) => onInput(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();

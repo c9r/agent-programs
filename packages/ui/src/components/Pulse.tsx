@@ -22,6 +22,7 @@ import {
   type Span,
 } from "../lib/pulse.ts";
 import type { View } from "../lib/program.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 const HOUR = 3_600_000;
 export type Range = "6h" | "24h" | "all";
@@ -121,7 +122,7 @@ export function Pulse({
   const landingsOf = (project: string | null) =>
     a.landings.filter((l) => {
       if (!l.deliverable || l.ts < from || l.ts > end) return false;
-      const by = l.pusher ? agentByName(s, l.pusher) : undefined;
+      const by = nonEmpty(l.pusher) ? agentByName(s, l.pusher) : undefined;
       return (by?.project ?? null) === project;
     });
   const words = a.words.filter((w) => w.ts >= from && w.ts <= end);
@@ -266,7 +267,7 @@ export function Pulse({
                           clock,
                           "clock",
                         )}
-                        {l.subject ? ` · ${l.subject}` : ""}
+                        {nonEmpty(l.subject) ? ` · ${l.subject}` : ""}
                       </title>
                     </circle>
                   ))}

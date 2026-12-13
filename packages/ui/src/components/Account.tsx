@@ -1,5 +1,6 @@
 import type { OwnerAccess } from "@ap/shared";
 import { AccountLabel, MenuButton, type MenuEntry } from "../design/index.ts";
+import { nonEmpty } from "../design/filled.ts";
 
 /** Who is at this screen, as honestly as the UI can say: it has no names. */
 export function accessWords(access: OwnerAccess): string {
@@ -29,7 +30,7 @@ export function Account({
       href: "/library",
       icon: "library",
     },
-    ...(leadUrl && access === "owner"
+    ...(nonEmpty(leadUrl) && access === "owner"
       ? [
           {
             kind: "link" as const,
@@ -49,7 +50,9 @@ export function Account({
       entries={entries}
       head={
         <>
-          <span class="t-strong">Owner{program ? ` of ${program}` : ""}</span>
+          <span class="t-strong">
+            Owner{nonEmpty(program) ? ` of ${program}` : ""}
+          </span>
           <span class="t-meta">{who}</span>
         </>
       }

@@ -5,6 +5,7 @@ import {
   type ProgramEvent,
   type ProgramState,
 } from "@ap/shared";
+import { nonEmpty } from "../design/filled.ts";
 
 /**
  * The program as a page renders it, on the server: the daemon's own state and
@@ -23,7 +24,9 @@ export interface View {
  * States the owner acts on when they choose, never a queue they owe.
  */
 export function readyForOwner(s: ProgramState) {
-  const proposed = Object.values(s.projects).filter((p) => !p.approvedAt);
+  const proposed = Object.values(s.projects).filter(
+    (p) => !nonEmpty(p.approvedAt),
+  );
   const lastSaid = [...s.messages].reverse().find((m) => m.from === "owner");
   const fresh = s.messages.filter(
     (m) => m.to.includes("owner") && (!lastSaid || m.ts > lastSaid.ts),
@@ -81,7 +84,7 @@ export const ROLE: Record<Agent["role"], string> = {
 
 /** The role an agent works in, as a label: a program's own role by its name, `design-lead` as "Design lead". */
 export function roleLabel(a: Agent): string {
-  if (!a.roleName || a.roleName === a.role) return ROLE[a.role];
+  if (!nonEmpty(a.roleName) || a.roleName === a.role) return ROLE[a.role];
   const words = a.roleName.replace(/-/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

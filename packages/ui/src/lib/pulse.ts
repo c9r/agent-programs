@@ -5,6 +5,7 @@ import {
   type ProgramEvent,
   type ProgramState,
 } from "@ap/shared";
+import { nonEmpty } from "../design/filled.ts";
 
 /**
  * The program's activity over time, from the event log alone: when each agent
@@ -96,14 +97,18 @@ export function activityOf(s: ProgramState, events: ProgramEvent[]): Activity {
       });
     } else if (e.type === "message.sent") {
       const from = e.actor === "owner" ? "owner" : s.agents[e.actor]?.name;
-      const sent = e.data.sentAt ? Date.parse(e.data.sentAt) : t;
+      const sent = nonEmpty(e.data.sentAt) ? Date.parse(e.data.sentAt) : t;
       if (
         e.actor === "owner" &&
-        !e.data.via &&
+        !nonEmpty(e.data.via) &&
         e.data.to.some((n) => leadNames.has(n))
       )
         words.push({ ts: sent, from: "owner", text: e.data.text });
-      else if (from && leadNames.has(from) && e.data.to.includes("owner"))
+      else if (
+        nonEmpty(from) &&
+        leadNames.has(from) &&
+        e.data.to.includes("owner")
+      )
         words.push({ ts: sent, from: "lead", text: e.data.text });
     }
   }
@@ -166,7 +171,7 @@ export interface Stream {
 export function streamsOf(s: ProgramState): Stream[] {
   const agents = Object.values(s.agents);
   const projects = Object.values(s.projects)
-    .filter((p) => p.approvedAt)
+    .filter((p) => nonEmpty(p.approvedAt))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const lead = agents.filter((a) => a.project === null);
   return [

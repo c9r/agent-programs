@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { nonEmpty } from "./filled.ts";
 
 /**
  * The system's icons: 16 px line drawings on a 16-unit grid, stroked in the
@@ -139,9 +140,9 @@ export function Icon({
     <svg
       class={size === "sm" ? "icon icon--sm" : "icon"}
       viewBox="0 0 16 16"
-      role={label ? "img" : undefined}
+      role={nonEmpty(label) ? "img" : undefined}
       aria-label={label}
-      aria-hidden={label ? undefined : true}
+      aria-hidden={nonEmpty(label) ? undefined : true}
     >
       {PATHS[name]}
     </svg>

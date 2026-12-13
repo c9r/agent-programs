@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { nonEmpty } from "./filled.ts";
 
 /** What isn't there yet, said plainly where it would be. */
 export function Empty({
@@ -10,7 +11,7 @@ export function Empty({
 }) {
   return (
     <div class="empty">
-      {title && <div class="empty__title">{title}</div>}
+      {nonEmpty(title) && <div class="empty__title">{title}</div>}
       {children}
     </div>
   );

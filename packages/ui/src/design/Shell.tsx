@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { Icon } from "./Icon.tsx";
+import { nonEmpty } from "./filled.ts";
 
 /**
  * The sidebar: the chrome beside every view. Its brand (the program's name, a
@@ -38,7 +39,9 @@ export function Sidebar({
           title="Menu"
         >
           <Icon name="menu" />
-          {alert && <span class="sidebar__menu-dot" aria-hidden="true" />}
+          {alert === true && (
+            <span class="sidebar__menu-dot" aria-hidden="true" />
+          )}
         </button>
       </div>
       <div class="sidebar__panel" id="sidebar-panel" popover="auto">
@@ -89,7 +92,7 @@ export function SidebarNote({
   href?: string;
   children: ComponentChildren;
 }) {
-  return href ? (
+  return nonEmpty(href) ? (
     <a class="sidebar__note" href={href}>
       {children}
     </a>

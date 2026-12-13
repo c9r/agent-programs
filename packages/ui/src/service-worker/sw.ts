@@ -8,10 +8,12 @@
 // It is served as /sw.js with its types stripped (src/pages/sw.js.ts), so it
 // uses only syntax that erases and imports nothing.
 
-const scope = self;
-if (!(scope instanceof ServiceWorkerGlobalScope)) {
+if (!(self instanceof ServiceWorkerGlobalScope)) {
   throw new TypeError("sw.ts runs only as a service worker");
 }
+// Checked above, and named with its own type so that its events are a
+// service worker's, not a worker's in general.
+const scope: ServiceWorkerGlobalScope = self;
 
 const STORE = "ap-owner";
 const KEY = "/owner-token";

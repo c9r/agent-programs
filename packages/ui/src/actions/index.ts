@@ -52,15 +52,14 @@ export const server = {
     handler: ({ condition }, ctx) => act(ctx.locals, (a) => a.steer(condition)),
   }),
   changeSettings: defineAction({
-    input: z
-      .object({
-        budget: z.number(),
-        maxDepth: z.number(),
-        maxLocal: z.number(),
-        maxCloud: z.number(),
-        defaultModel: z.string(),
-      })
-      .partial(),
+    // Each left out or given: a key is never sent holding undefined.
+    input: z.object({
+      budget: z.number().exactOptional(),
+      maxDepth: z.number().exactOptional(),
+      maxLocal: z.number().exactOptional(),
+      maxCloud: z.number().exactOptional(),
+      defaultModel: z.string().exactOptional(),
+    }),
     handler: (patch, ctx) => act(ctx.locals, (a) => a.changeSettings(patch)),
   }),
   stopAll: defineAction({

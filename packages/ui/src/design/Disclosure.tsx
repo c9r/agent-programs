@@ -40,7 +40,9 @@ export function CodeBlock({
   children: ComponentChildren;
 }) {
   return (
-    <pre class={output ? "code-block code-block--output" : "code-block"}>
+    <pre
+      class={output === true ? "code-block code-block--output" : "code-block"}
+    >
       {children}
     </pre>
   );

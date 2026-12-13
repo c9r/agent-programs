@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { cx } from "./cx.ts";
 import { hueStyle, type Hue } from "./hue.ts";
 import { Icon } from "./Icon.tsx";
+import { nonEmpty } from "./filled.ts";
 
 /**
  * A name: an agent's, a stream's, a repository's. Medium, never broken at
@@ -19,7 +20,7 @@ export function Name({
   title,
   children,
 }: {
-  href?: string;
+  href?: string | undefined;
   hue?: Hue;
   tone?: "owner" | "quiet";
   mono?: boolean;
@@ -31,13 +32,13 @@ export function Name({
   const cls = cx(
     "name",
     hue && "hued",
-    projected && "name--hue",
+    projected === true && "name--hue",
     tone && `name--${tone}`,
-    mono && "name--mono",
-    truncate && "t-truncate",
+    mono === true && "name--mono",
+    truncate === true && "t-truncate",
   );
   const style = hue ? hueStyle(hue) : undefined;
-  return href ? (
+  return nonEmpty(href) ? (
     <a class={cls} style={style} href={href} title={title}>
       {children}
     </a>
@@ -67,7 +68,7 @@ export function Link({
   external?: boolean;
   children: ComponentChildren;
 }) {
-  return external ? (
+  return external === true ? (
     <a class="link link--icon" href={href} target="_blank" rel="noreferrer">
       {children}
       <Icon name="external" size="sm" />

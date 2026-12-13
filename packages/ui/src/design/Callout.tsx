@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { Icon, type IconName } from "./Icon.tsx";
+import { nonEmpty } from "./filled.ts";
 
 const ICON: Record<"neutral" | "accent" | "danger", IconName> = {
   neutral: "info",
@@ -26,7 +27,7 @@ export function Callout({
     >
       <Icon name={icon ?? ICON[tone]} />
       <div class="callout__body">
-        {title && <div class="callout__title">{title}</div>}
+        {nonEmpty(title) && <div class="callout__title">{title}</div>}
         {children}
       </div>
     </div>

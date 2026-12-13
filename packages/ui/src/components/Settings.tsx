@@ -14,6 +14,7 @@ import {
 } from "../design/index.ts";
 import type { View } from "../lib/program.ts";
 import { AgentLink, Provide } from "./bits.tsx";
+import { nonEmpty } from "../design/filled.ts";
 
 export type Section = "appearance" | "program" | "session";
 const SECTIONS: Array<{ key: Section; label: string }> = [
@@ -135,7 +136,7 @@ function Session({ v }: { v: View }) {
   const s = v.state;
   const lead = programLead(s);
   const cloud = Object.values(s.agents).filter(
-    (a) => a.backend === "cloud" && a.url,
+    (a) => a.backend === "cloud" && nonEmpty(a.url),
   );
   const external = (href: string, text: string) => (
     <Link external href={href}>
@@ -204,7 +205,7 @@ function Session({ v }: { v: View }) {
           >
             {!lead ? (
               <span class="t-secondary">No program lead yet.</span>
-            ) : lead.url ? (
+            ) : nonEmpty(lead.url) ? (
               <span>
                 <AgentLink name={lead.name} />
                 's session: {external(lead.url, "open it at claude.ai")}

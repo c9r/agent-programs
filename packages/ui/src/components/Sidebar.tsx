@@ -83,7 +83,7 @@ export function Sidebar({
     key: keyof typeof PATHS;
     label: string;
     icon: IconName;
-    count?: number;
+    count?: number | undefined;
     countLabel?: string;
     accent?: boolean;
   }> = [
@@ -147,7 +147,7 @@ export function Sidebar({
             icon: n.icon,
             current: place === n.key,
             end:
-              n.count === undefined ? undefined : n.accent ? (
+              n.count === undefined ? undefined : n.accent === true ? (
                 <Badge tone="accent" count title={n.countLabel}>
                   {n.count}
                 </Badge>

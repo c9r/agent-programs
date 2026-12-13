@@ -5,6 +5,7 @@ import { hueStyle, type Hue } from "./hue.ts";
 import { StatusDot } from "./Mark.tsx";
 import { Name } from "./Name.tsx";
 import { InlineText } from "./RichText.tsx";
+import { nonEmpty } from "./filled.ts";
 
 /**
  * An agent as one line, the same wherever agents are listed: its state in
@@ -32,7 +33,7 @@ export function AgentRow({
   name: string;
   nameHref?: string;
   hue: Hue;
-  role?: string;
+  role?: string | undefined;
   badge?: ComponentChildren;
   lane?: ComponentChildren;
   spend: string;
@@ -40,16 +41,18 @@ export function AgentRow({
   current?: boolean;
   dim?: boolean;
   /** For the library: show the row as hovered. */
-  demo?: "hover";
+  demo?: "hover" | undefined;
 }) {
   const body = (
     <>
       <StatusDot state={state} />
       <span class="agent-row__name">
-        <Name href={href ? undefined : nameHref} hue={hue}>
+        <Name href={nonEmpty(href) ? undefined : nameHref} hue={hue}>
           {name}
         </Name>
-        {role && <span class="agent-row__role t-meta t-truncate">{role}</span>}
+        {nonEmpty(role) && (
+          <span class="agent-row__role t-meta t-truncate">{role}</span>
+        )}
         {badge}
       </span>
       {lane}
@@ -58,19 +61,19 @@ export function AgentRow({
   );
   const cls = cx("agent-row hued", lane !== undefined && "agent-row--lane");
   const style = hueStyle(hue);
-  return href ? (
+  return nonEmpty(href) ? (
     <a
       class={cls}
       style={style}
       href={href}
-      aria-current={current ? "true" : undefined}
-      data-dim={dim ? "" : undefined}
+      aria-current={current === true ? "true" : undefined}
+      data-dim={dim === true ? "" : undefined}
       data-demo={demo}
     >
       {body}
     </a>
   ) : (
-    <div class={cls} style={style} data-dim={dim ? "" : undefined}>
+    <div class={cls} style={style} data-dim={dim === true ? "" : undefined}>
       {body}
     </div>
   );
@@ -94,26 +97,26 @@ export function Doing({
   title,
 }: {
   verb: string;
-  tool?: string;
+  tool?: string | undefined;
   text: string;
   when: ComponentChildren;
   running?: boolean;
   quiet?: boolean;
-  standalone?: boolean;
+  standalone?: boolean | undefined;
   title?: string;
 }) {
   return (
     <p
-      class={cx("doing", standalone ? "doing--standalone" : "hang")}
+      class={cx("doing", standalone === true ? "doing--standalone" : "hang")}
       title={title}
-      data-running={running ? "" : undefined}
+      data-running={running === true ? "" : undefined}
     >
       <span class="doing__verb">{verb}</span>
-      {tool && <code class="doing__tool">{tool}</code>}
-      <span class={running ? "doing__text shimmer" : "doing__text"}>
+      {nonEmpty(tool) && <code class="doing__tool">{tool}</code>}
+      <span class={running === true ? "doing__text shimmer" : "doing__text"}>
         <InlineText text={text} />
       </span>
-      <span class="doing__when" data-quiet={quiet ? "" : undefined}>
+      <span class="doing__when" data-quiet={quiet === true ? "" : undefined}>
         {when}
       </span>
     </p>

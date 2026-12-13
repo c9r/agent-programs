@@ -20,6 +20,10 @@ import {
 } from "../design/index.ts";
 import type { View } from "../lib/program.ts";
 import { ModelBadge, Provide } from "./bits.tsx";
+import { nonEmpty } from "../design/filled.ts";
+
+type Event = View["events"][number];
+type Of<T extends Event["type"]> = Extract<Event, { type: T }>;
 
 type Turn = {
   ts: string;
@@ -59,16 +63,16 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
   const clock = useContext(ClockContext);
   const lead = programLead(s);
   const opening = v.events.find(
-    (e) =>
+    (e): e is Of<"agent.spawned"> =>
       e.type === "agent.spawned" &&
       e.actor === "owner" &&
-      lead &&
+      lead !== undefined &&
       e.data.agent.id === lead.id,
   );
   const turns: Turn[] = !lead
     ? []
     : [
-        ...(opening && opening.type === "agent.spawned"
+        ...(opening !== undefined
           ? [
               {
                 ts: opening.ts,
@@ -87,11 +91,11 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
             ts: m.ts,
             kind: m.from === "owner" ? ("owner" as const) : ("lead" as const),
             text: m.text,
-            ...(m.via ? { via: m.via } : {}),
+            ...(m.via !== undefined && m.via !== "" ? { via: m.via } : {}),
           })),
         ...v.events
           .filter(
-            (e) =>
+            (e): e is Of<"goal.set"> =>
               e.type === "goal.set" &&
               e.actor === "owner" &&
               e.data.id === lead.id,
@@ -99,7 +103,7 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
           .map((e) => ({
             ts: e.ts,
             kind: "goal" as const,
-            text: (e as Extract<typeof e, { type: "goal.set" }>).data.condition,
+            text: e.data.condition,
           })),
       ].sort((a, b) => a.ts.localeCompare(b.ts));
   const full = (ts: string) =>
@@ -123,7 +127,7 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
           )
         }
       >
-        {lead?.url && (
+        {nonEmpty(lead?.url) && (
           <LinkButton href={lead.url} size="sm" variant="ghost" external>
             Open in Remote Control
           </LinkButton>
@@ -162,7 +166,10 @@ function ChatBody({ v, composer }: { v: View; composer?: ComponentChildren }) {
                     <RichText class="t-chat" text={t.text} />
                   </TurnText>
                 ) : (
-                  <TurnBubble {...at} note={t.via && <>Via {t.via}</>}>
+                  <TurnBubble
+                    {...at}
+                    note={nonEmpty(t.via) && <>Via {t.via}</>}
+                  >
                     {t.kind === "brief" && <p class="t-label">Brief</p>}
                     <RichText class="t-chat" text={t.text} />
                   </TurnBubble>

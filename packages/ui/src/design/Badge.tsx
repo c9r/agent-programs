@@ -16,7 +16,7 @@ export function Badge({
 }: {
   tone?: BadgeTone;
   count?: boolean;
-  title?: string;
+  title?: string | undefined;
   children: ComponentChildren;
 }) {
   return (
@@ -24,7 +24,7 @@ export function Badge({
       class={cx(
         "badge",
         tone !== "neutral" && `badge--${tone}`,
-        count && "badge--count",
+        count === true && "badge--count",
       )}
       title={title}
     >

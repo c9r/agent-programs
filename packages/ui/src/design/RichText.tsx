@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { nonEmpty } from "./filled.ts";
 
 /*
  * Agents write plain text with a little Markdown in it: paragraphs, "- " and
@@ -42,7 +43,8 @@ type Block =
 
 function blocks(text: string): Block[] {
   const out: Block[] = [];
-  let cur = null as Block | null;
+  // The block lines join: the last one, until a blank line closes it.
+  let cur: Block | null = out.at(-1) ?? null;
   for (const raw of text.replace(/\r/g, "").split("\n")) {
     const line = raw.trimEnd();
     if (!line.trim()) {
@@ -81,7 +83,7 @@ export function RichText({
   class?: string;
 }) {
   return (
-    <div class={cls ? `rich ${cls}` : "rich"}>
+    <div class={nonEmpty(cls) ? `rich ${cls}` : "rich"}>
       {blocks(text).map((b) =>
         b.kind === "p" ? (
           <p>

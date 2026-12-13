@@ -6,6 +6,7 @@ import type {
 } from "preact";
 import { cx } from "./cx.ts";
 import { Icon } from "./Icon.tsx";
+import { nonEmpty } from "./filled.ts";
 
 /** A labeled control. The hint follows the label in the same line, quieter. */
 export function Field({
@@ -21,7 +22,7 @@ export function Field({
     <label class="field">
       <span class="field__label">
         {label}
-        {hint && <span class="field__hint"> · {hint}</span>}
+        {nonEmpty(hint) && <span class="field__hint"> · {hint}</span>}
       </span>
       {children}
     </label>
@@ -29,6 +30,13 @@ export function Field({
 }
 
 type Size = { size?: "sm" | "md" };
+
+/**
+ * Omit, member by member: preact's attribute types are unions (a select with
+ * `multiple` or without), which a plain Omit flattens into a type neither
+ * member fits.
+ */
+type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea class="input" {...props} />;
@@ -39,12 +47,10 @@ export function Select({
   size,
   class: c,
   ...props
-}: Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & Size) {
+}: Without<SelectHTMLAttributes<HTMLSelectElement>, "size" | "class"> &
+  Size & { class?: string | undefined }) {
   return (
-    <select
-      class={cx("input", size === "sm" && "input--sm", c as string)}
-      {...(props as SelectHTMLAttributes<HTMLSelectElement>)}
-    />
+    <select class={cx("input", size === "sm" && "input--sm", c)} {...props} />
   );
 }
 
@@ -53,16 +59,16 @@ export function TextInput({
   narrow,
   size,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> &
+}: Without<InputHTMLAttributes<HTMLInputElement>, "size"> &
   Size & { narrow?: boolean }) {
   return (
     <input
       class={cx(
         "input",
-        narrow && "input--narrow",
+        narrow === true && "input--narrow",
         size === "sm" && "input--sm",
       )}
-      {...(props as InputHTMLAttributes<HTMLInputElement>)}
+      {...props}
     />
   );
 }
@@ -72,7 +78,10 @@ export function Search({
   size,
   label,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> &
+}: Without<
+  Extract<InputHTMLAttributes<HTMLInputElement>, { type: "search" }>,
+  "size" | "type"
+> &
   Size & { label: string }) {
   return (
     <label class="search">
@@ -81,10 +90,8 @@ export function Search({
         class={cx("input", size === "sm" && "input--sm")}
         aria-label={label}
         autocomplete="off"
-        {...({
-          ...props,
-          type: "search",
-        } as InputHTMLAttributes<HTMLInputElement>)}
+        {...props}
+        type="search"
       />
     </label>
   );
