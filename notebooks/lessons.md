@@ -144,6 +144,10 @@ What ended them:
 - private TMPDIRs;
 - the rule "on shared infrastructure, assume nothing is yours unless you created it this session" (web.md).
 
+### Load is not the danger; a careless command is
+
+On December 13 the machine ran at a load average of 240–300 for hours with 30 sessions, and nothing suffered: the scheduler handles ordinary concurrent work, and the owner raised the live limit from 24 to 30 rather than hold the program back for load. What crashed the machine that evening was one command. The lead, checking whether a few markdown files still mentioned something, first searched `'*.md'` correctly, then wrapped the search in a loop over every remote branch and dropped the path filter, so `git grep` read every file of every branch of a 1.2 GB repository, binaries included. It mapped about 100 GB and the kernel panicked (`cpt_mapcnt_inc: refcnt overflow`). The cure isn't a mechanism or a rule about searching; it's the judgment the first search already showed: search where the answer could be.
+
 ## The program lead
 
 From lead.md, with the project leads' view of it.
