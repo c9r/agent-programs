@@ -7,7 +7,7 @@ import type { Agent } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
 import { programPlugins } from "../program-plugin.ts";
 import { arrayOf, field, stringField } from "../json.ts";
-import { MOD_DIR, type Workspace } from "../workspace.ts";
+import { MOD_DIR, ownerEnv, type Workspace } from "../workspace.ts";
 
 const run = promisify(execFile);
 
@@ -69,7 +69,14 @@ export class LeadBackend implements SessionBackend {
       }),
       { mode: 0o600 },
     );
-    const env = { ...this.ws.env(dirs) };
+    // The owner's plain environment, never the agent's. `claude --bg` hands
+    // the session to Claude Code's shared daemon, whose environment is that of
+    // whoever started it first: started from here with the lead's, it gave
+    // every background session on the machine the lead's temporary folder,
+    // git config and browser link, the owner's own and other runners'
+    // included. The lead's variables reach its session through its settings,
+    // which a background session reads its environment from (E18).
+    const env = ownerEnv();
     for (const dir of [dirs.cwd, ...dirs.extra])
       ensureTrusted(this.claude, dir, env);
 
