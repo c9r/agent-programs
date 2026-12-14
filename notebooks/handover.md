@@ -12,6 +12,24 @@ Almost everything agent-programs does is already a githost mechanism, or planned
 
 VISION puts these in V8 (runs), V9 (spend) and V10 (the plugin). The requirements below are what those steps must cover, beyond what their done-when lines say.
 
+## Where sessions run (December 13, with the owner; not yet sent to githost)
+
+Under iteration with the owner before it goes to githost. Two things must both hold: a person can run a program on a subscription on their own machine, for personal use, as this program does today, and githost can run managed cloud sessions on Anthropic's infrastructure, Cloudflare's, or anyone else's. Large long-running fleets will end up on token billing, so the managed path is where scale goes, while the local path remains the personal one.
+
+**A runner is where a session runs, registered by the user the way CI has self-hosted runners.** The agent is githost's wherever it runs: its identity, grants, goal, budget and record. A runner supplies only the machine and the model login. Any Claude Code or Agent SDK session joins as an agent by adding the mod; with only githost's MCP server it can act, but nothing reaches it mid-turn.
+
+- **Local, on a subscription.** A thin daemon registers as the user's runner and pulls "start or wake this agent" from githost, as the mod pulls deliveries, so nothing listens on a port. It runs `claude --bg "<prompt>" --plugin-dir … --mcp-config …`, or `claude --resume <id> --bg` to wake, on the user's own login. Claude Code's own supervisor keeps the sessions; `--resume` doesn't restore the plugin and MCP flags, so the runner passes them again. Sleep is the process exiting, and wake is a resume on a mention or assignment. Remote Control can also start sessions on a connected machine from claude.ai or the phone, with no daemon. A stored login refreshes for at most 30 days, so a headless runner needs `claude auth login` about monthly.
+- **Anthropic's cloud.** Claude Code cloud sessions on a subscription or an organization's Claude Code usage, with the mod from the marketplace committed in the repository (cloud sessions take plugins only from committed settings or the account). Started interactively (`claude --cloud`), from routines (fire API; configuration fixed in the web UI), or dispatched to an environment. A scripted `--cloud` create with a description is refused; the documented scripted create needs `--environment`.
+- **Managed, on Cloudflare or elsewhere.** githost runs sessions in its own containers, on token billing with the customer's own API key, or as a self-hosted environment runner (`claude self-hosted-runner`, Linux or macOS, Docker and Kubernetes recipes in the docs) consuming the organization's Claude Code usage. Self-hosted environments are a beta for Team and Enterprise; the docs don't mention Ultra, and whether a Cloudflare container can host a runner is untested.
+
+**Constant across runners:** the mod is all a session needs, and delivery has to go through it (no documented way exists for a script to send into a running background session). Budget works under both billings, labeled: on a subscription the mod meters from inside and the record says reported; where githost holds the key it measures. Transcripts: a local runner uploads them as the run's log, managed runners keep them as CI keeps logs, and Anthropic-hosted sessions keep a reference.
+
+**The constraint:** the Agent SDK docs say third-party products may not offer claude.ai login or rate limits, agents built on the SDK included, without Anthropic's prior approval. A runner on the user's own machine running the user's own `claude` is the user using Claude Code. githost.ai starting sessions on its customers' subscriptions is the case that needs approval, so managed runs use the customer's key or Claude Code's sanctioned paths. That bears on the owner's reserved call on how githost.ai carries customers' model credentials.
+
+**What it changes:** V8a becomes the runner protocol plus the local runner, and V8c (containers) is another runner kind rather than another system. agent-programs' daemon is the first local runner in all but name; moving this program means pointing it at githost's protocol one capability at a time.
+
+Sources: Claude Code's docs (agent-view, sessions, claude-code-on-the-web, self-hosted-environments and its reference and testing pages, remote-control, routines, authentication, agent-sdk/overview), read 2026-12-13, and `claude --help`.
+
 ## Requirements
 
 ### 1. An agent session is a long-lived, resumable run (V8)
