@@ -178,6 +178,8 @@ void test("processes: a live agent hears what was stopped; a stopped agent's are
       kill: async (ps) => void killed.push([...ps].sort((a, b) => a - b)),
     };
     d.daemon.processes = fake;
+    // A daemon up for an hour: only what outlived its command by 30 minutes goes.
+    d.daemon.startedAt = Date.now() - 60 * min;
     await d.daemon.sweepProcesses(30 * min);
     assert.deepEqual(killed, [[501, 502]]);
     const told = d.daemon.state.messages.filter(
@@ -271,6 +273,38 @@ void test("processes: what is using a folder, read from this machine", async () 
     );
   } finally {
     for (const p of [holder, between, naming, beside]) p.kill("SIGKILL");
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("processes: after a restart, what a session inside the daemon left behind goes at once", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-sweep-"));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: () => idle });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
+    const snap = snapshot(
+      [
+        // Left behind when the last daemon, and the session inside it, ended.
+        proc(601, 1, 12, "node scripts/serve.mjs"),
+        proc(602, 601, 12, "workerd serve"),
+        // Started since this daemon did, and still within its grace.
+        proc(603, 1, 2, "node scripts/serve.mjs"),
+      ],
+      { lead: [601, 602, 603] },
+    );
+    const killed: number[][] = [];
+    d.daemon.processes = {
+      list: () => snap,
+      withFiles: async () => snap,
+      kill: async (ps) => void killed.push([...ps].sort((a, b) => a - b)),
+    };
+    d.daemon.startedAt = Date.now() - 5 * min;
+    await d.daemon.sweepProcesses(30 * min);
+    assert.deepEqual(killed, [[601, 602]]);
+  } finally {
+    await d.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

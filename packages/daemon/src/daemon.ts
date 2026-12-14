@@ -323,6 +323,8 @@ export class Daemon implements Platform {
 
   /** The processes agents leave on this machine; none in scripted runs. */
   processes: Processes | null = null;
+  /** When this daemon started, which a restart's leftovers predate; a test says otherwise. */
+  startedAt = Date.now();
 
   /**
    * Ends what agents' commands left running that no agent can reach: every
@@ -339,7 +341,16 @@ export class Daemon implements Platform {
       const a = agentByName(this.state, name);
       if (!a || a.backend === "cloud") continue;
       const live = LIVE.has(a.state);
-      const doomed = live ? strays(snap, name, minAgeMs) : allOf(snap, name);
+      // A session that runs inside the daemon ended with the last one, so
+      // whatever it left to launchd before this daemon started has nobody left
+      // to use it: those go at once, and only what started since waits out
+      // `minAgeMs`. A lead's background session outlives a restart and keeps
+      // its own.
+      const age =
+        (this.forceBackend ?? a.backend) === "lead"
+          ? minAgeMs
+          : Math.min(minAgeMs, Date.now() - this.startedAt);
+      const doomed = live ? strays(snap, name, age) : allOf(snap, name);
       if (!doomed.length) continue;
       // An agent resumed since the list was read keeps its processes.
       if (!live && LIVE.has(this.agent(a.id).state)) continue;
