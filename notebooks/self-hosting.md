@@ -13,6 +13,7 @@ When this design goes to githost, the brief carries these decisions for githost 
   - streamed live, for example over a WebSocket, so someone can follow a session as it happens without it becoming chat.
 
   There may be several paths, chosen in the mod's settings on the client side. Nothing here is decided; it's for githost to work out.
+- **Renewing an agent in a fresh session (the owner: "a killer feature").** Because an agent is its identity, grants, budget, reports and record, and a session is only one conversation it has, any agent can be started again in a new session that begins from its record, keeping everything that matters. On December 14 agent-programs did this for githost's lead (`POST /api/lead/renew`, commit 97173ff): after eight compactions its session was carrying its own habits forward as fact, and the fresh one started from the record and its corrected guide. In githost it would be an action on any agent, open to its supervisor and its person, and recorded as such.
 
 Related: `notebooks/handover.md` (the December 12 requirements, already on githost's `owner-side/convergence` branch as `notes/handover.md`), `notebooks/convergence.md` (why githost is the home), and githost's VISION.md, steps V7–V12 (program repository, `projects/product/VISION.md`).
 
