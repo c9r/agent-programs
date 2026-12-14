@@ -67,7 +67,12 @@ void test("a session edits its own clone without Claude Code's worktree guard, n
 
 void test("a program can close the common hosts and the web, keeping only its own", () => {
   const s = session({ domains: ["crates.io"], common: false, web: false });
-  assert.deepEqual(s.domains.sort(), ["127.0.0.1", "crates.io"]);
+  assert.deepEqual(s.domains.sort(), [
+    "127.0.0.1",
+    "::1",
+    "crates.io",
+    "localhost",
+  ]);
   assert.ok(
     !s.allow.includes("WebFetch") &&
       s.deny.includes("WebFetch") &&

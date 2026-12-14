@@ -694,13 +694,16 @@ done
         // Loopback, which every agent needs: its clones fetch and push over
         // HTTP to the daemon's git server, which the sandbox reaches only with
         // local binding allowed, and the program's own dev servers listen
-        // there. The daemon's ports each ask for their own credential.
+        // there, on IPv4 or IPv6 (workerd's prerender server connects over
+        // ::1). The daemon's ports each ask for their own credential.
         // Beyond loopback, the common registries and GitHub, and whatever the
         // program adds.
         network: {
           allowedDomains: [
             ...new Set([
               "127.0.0.1",
+              "::1",
+              "localhost",
               ...((this.reach.common ?? true) ? COMMON_DOMAINS : []),
               ...(this.reach.domains ?? []),
             ]),
