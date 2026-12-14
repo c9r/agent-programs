@@ -110,6 +110,12 @@ export interface Reach {
    */
   connectors?: string[];
   /**
+   * Public MCP servers over HTTP every agent gets, by name, such as a
+   * vendor's documentation search. Only servers that need no credential:
+   * whatever is here reaches every session as written.
+   */
+  mcp?: Record<string, { url: string }>;
+  /**
    * A githost the program's agents join, each once it holds a token there: an
    * agent whose folder has `.githost/token` (which githost's join tools write
    * from inside its sandbox) gets a `githost` MCP server at `mcp` with that
@@ -480,6 +486,12 @@ done
           { ...c },
         ]),
       ),
+      ...Object.fromEntries(
+        Object.entries(this.reach.mcp ?? {}).map(([name, s]) => [
+          name,
+          { type: "http" as const, url: s.url },
+        ]),
+      ),
       ...(githost === null || this.reach.githost === undefined
         ? {}
         : {
@@ -593,6 +605,7 @@ done
           "mcp__program",
           // An agent's own githost connection, which exists only once it has joined.
           ...(this.reach.githost === undefined ? [] : ["mcp__githost"]),
+          ...Object.keys(this.reach.mcp ?? {}).map((n) => `mcp__${n}`),
           ...(this.reach.connectors ?? []).map(connectorRule),
           "ToolSearch",
           "Task",

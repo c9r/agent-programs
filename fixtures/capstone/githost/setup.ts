@@ -47,6 +47,8 @@ export function githostReach(root: string): Reach {
     // VizMode, the owner's connector for narrated, animated scenes, so an
     // agent can draw the owner a visual explainer of what it's building.
     connectors: ["VizMode"],
+    // Cloudflare's documentation search: public, read-only, no credential.
+    mcp: { "cloudflare-docs": { url: "https://docs.mcp.cloudflare.com/mcp" } },
     ...dogfood(),
   };
 }

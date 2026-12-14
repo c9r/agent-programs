@@ -204,3 +204,19 @@ void test("an agent that has joined githost gets its githost server and plugin; 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+void test("a program's public MCP servers reach every session, with their tools allowed", () => {
+  const s = session(
+    {
+      mcp: {
+        "cloudflare-docs": { url: "https://docs.mcp.cloudflare.com/mcp" },
+      },
+    },
+    {},
+  );
+  assert.deepEqual(s.servers["cloudflare-docs"], {
+    type: "http",
+    url: "https://docs.mcp.cloudflare.com/mcp",
+  });
+  assert.ok(s.allow.includes("mcp__cloudflare-docs"));
+});
