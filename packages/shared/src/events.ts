@@ -52,7 +52,13 @@ export type EventBody =
    */
   | {
       type: "agent.resumed";
-      data: { id: AgentId; by: AgentId | "owner"; budgets?: BudgetsAfter };
+      data: {
+        id: AgentId;
+        by: AgentId | "owner";
+        budgets?: BudgetsAfter;
+        /** In a new session started from its record, not its old conversation. */
+        fresh?: true;
+      };
     }
   | {
       type: "agent.reassigned";

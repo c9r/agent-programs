@@ -58,7 +58,7 @@ export class LocalBackend implements SessionBackend {
       if (!spec.resume) {
         yield {
           type: "user",
-          message: { role: "user", content: agent.brief },
+          message: { role: "user", content: spec.first ?? agent.brief },
           parent_tool_use_id: null,
           session_id: "",
         };

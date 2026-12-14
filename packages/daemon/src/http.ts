@@ -398,6 +398,9 @@ export function ownerApp(
   app.post("/api/lead/resume", async (c) =>
     op(c, async () => ({ text: await daemon.resumeLead() })),
   );
+  app.post("/api/lead/renew", async (c) =>
+    op(c, async () => ({ text: await daemon.renewLead() })),
+  );
   app.post("/api/projects/:name/approve", async (c) =>
     op(c, async () =>
       daemon.approveProject(

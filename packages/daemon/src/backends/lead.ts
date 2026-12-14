@@ -130,7 +130,9 @@ export class LeadBackend implements SessionBackend {
     const args = [
       "--bg",
       ...options,
-      ...(resume !== null ? ["--resume", resume] : ["--", agent.brief]),
+      ...(resume !== null
+        ? ["--resume", resume]
+        : ["--", spec.first ?? agent.brief]),
     ];
     const { stdout, stderr } = await run(this.claude, args, {
       cwd: dirs.cwd,

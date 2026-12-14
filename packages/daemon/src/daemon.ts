@@ -1322,7 +1322,11 @@ export class Daemon implements Platform {
     );
   }
 
-  private async launch(agent: Agent, resume: boolean): Promise<void> {
+  private async launch(
+    agent: Agent,
+    resume: boolean,
+    first?: string,
+  ): Promise<void> {
     // A pass over its folder finishes first, and stops at its next step now
     // that the agent is live: the session then clones what it took.
     await this.reclaiming.get(agent.id);
@@ -1344,6 +1348,7 @@ export class Daemon implements Platform {
         agent: this.agent(agent.id),
         token,
         resume,
+        ...(first !== undefined ? { first } : {}),
       });
       await this.settle(agent.id);
     } catch (err) {
@@ -1570,6 +1575,28 @@ export class Daemon implements Platform {
       "the owner",
       Math.max(0, this.settings().budget - lead.budget),
     );
+  }
+
+  /**
+   * The owner starts the program lead in a new session: the same agent, with
+   * its identity, budget, reports and record, and a conversation that begins
+   * from the record instead of carrying on one that has compacted many times.
+   * Its old session is stopped first, and the new one's token ends the old
+   * one's access in any case.
+   */
+  async renewLead(): Promise<string> {
+    const lead = programLead(this.state);
+    if (!lead) throw new Refusal("The program has no lead to start again.");
+    if (lead.sessionId === null)
+      throw new Refusal(`${lead.name} has no session yet.`);
+    await this.backendFor(lead.backend).stop(lead);
+    this.store.append("owner", {
+      type: "agent.resumed",
+      data: { id: lead.id, by: "owner", fresh: true },
+    });
+    this.setState(lead.id, "idle");
+    await this.launch(this.agent(lead.id), false, renewal(lead.brief));
+    return `${lead.name} is starting in a new session, from its record.`;
   }
 
   private async revive(
@@ -2018,4 +2045,18 @@ function size(bytes: number): string {
 function keptLine(kept: KeptWork[]): string {
   if (!kept.length) return "";
   return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.ref}\` (${k.what})`).join("; ")}. Fetch a ref by name to read it.`;
+}
+
+/**
+ * The first message of a program lead's new session: that it is one, where its
+ * memory is, and the brief it was started with.
+ */
+function renewal(brief: string): string {
+  return [
+    "You are this program's lead, in a new session. The program has been running for some time, and your earlier sessions have ended. What they and the program did is in the program repository and your reports' records, not in this conversation: read the record before you act on anything that turns on it.",
+    "",
+    "The brief you were started with:",
+    "",
+    brief,
+  ].join("\n");
 }

@@ -6,6 +6,11 @@ export interface SessionSpec {
   token: string;
   /** Continue the agent's existing session instead of starting one with its brief. */
   resume: boolean;
+  /**
+   * A new session's first message, in place of the agent's brief: for an agent
+   * that already has a history, starting again from its record.
+   */
+  first?: string;
 }
 
 /** How a backend tells the daemon what became of a session it runs. */
