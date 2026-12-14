@@ -1,10 +1,10 @@
 # githost running its own program: the self-hosting design
 
-*December 13, 2026, worked out between the owner and the owner's side (agent-programs-5). **Not sent to githost.** The owner wants to keep iterating on it before it goes over ("I may want to iterate on the planned design and requirements a bit more with you before I throw it over the fence"). There's no rush: agent-programs already runs the program, githost is getting its foundations in place, and the lead shouldn't be loaded with this now. When it does go, it goes as described under "The path", below. Each section is pinned down further as the work gets closer.*
+*Worked out December 13–14, 2026, between the owner and the owner's side (agent-programs-5), and sent to githost's lead on December 14. It's context to think with, not a spec: githost's teams design their parts, and where they see better than this, they should do better than this. The owner wants the program to start planning and preparing for this work now, with each expert team taking its part and the design worked out across teams together.*
 
-## For the brief to githost's lead: include these
+## Decisions for githost to make
 
-When this design goes to githost, the brief carries these decisions for githost to make. Don't let them drop.
+The owner raised these while working this out. They're githost's to decide and design, and shouldn't drop.
 
 - **Whether githost stores agents' transcripts (raised by the owner, December 13).** The owner's assumption had been that it wouldn't: you don't chat through githost, and evals judge how agents worked from their actions. But transcripts are different from chat, and they would be useful. Storing them should be optional. What makes them valuable is linking both ways: from an issue, a commit, a review or a decision to the moment in the transcript where it happened, and back. It's githost's decision, and githost designs it. Nothing below assumes either answer; where it mentions transcripts, it's conditional on this.
 - **If it does, how and when transcripts reach githost (also raised by the owner, December 13).** Options include:
@@ -60,13 +60,13 @@ Related: `notebooks/handover.md` (the December 12 requirements, already on githo
 
 **Constant across runners.** The mod is all a session needs, and delivery has to go through it: there's no documented way for a script to send into a running background session. Budget works under both billings, labeled: on a subscription the mod meters from inside and the record says reported; where githost holds the key it measures. Transcripts, if githost stores them (its decision; see the top): a local runner uploads them as the run's log, managed runners keep them as CI keeps logs, Anthropic-hosted sessions keep a reference.
 
-**The constraint.** The Agent SDK docs say third-party products may not offer claude.ai login or rate limits, agents built on the SDK included, without Anthropic's prior approval. A runner on the user's own machine running the user's own `claude` is the user using Claude Code. githost.ai starting sessions on its customers' subscriptions is the case that needs approval, so managed runs use the customer's key or Claude Code's sanctioned paths. This bears on the owner's open reserved call: how githost.ai carries customers' model credentials.
+**The constraint.** The Agent SDK docs say third-party products may not offer claude.ai login or rate limits, agents built on the SDK included, without Anthropic's prior approval. A runner on the user's own machine running the user's own `claude` is the user using Claude Code. githost.ai starting sessions on its customers' subscriptions is the case that needs approval, so managed runs use the customer's key or Claude Code's sanctioned paths. So how githost.ai carries customers' model credentials is a design question for githost's teams, inside that constraint.
 
 **What it changes in VISION.** V8a becomes the runner protocol plus the local runner; V8c (containers) is another runner kind, not another system. agent-programs' daemon is the first local runner in all but name, and moving this program means pointing it at githost's protocol one capability at a time.
 
 ## githostd: the local runner (proposed, December 13)
 
-*The owner's side's proposal, in answer to the owner's question; not yet discussed.*
+*The owner's side's proposal, in answer to the owner's question. A starting point for whoever designs githost's runner, not its design.*
 
 **What it is.** One small process on the user's machine that does what githost can't do from the server: start and wake sessions on the user's own Claude login, give each a credential, and clean up after them. Everything else stays in githost: identity, grants, goals, budget, delivery, the record, the UI. It holds no program state of its own, so losing it loses nothing; on restart it asks githost what it should be running and reconciles.
 
@@ -134,13 +134,13 @@ All have remote MCP over HTTP with OAuth or headers, headless start and resume, 
 
 So the Claude plugin stays thin, with delivery, goals and identity in githost's MCP server.
 
-## The path to githost (proposed; held until the owner is ready)
+## The path to githost (proposed)
 
-1. **Visible, not assigned.** githost-product (not the lead) files "this program runs on githost" as a parent issue with children for its steps, each carrying VISION's "done when" and "retires" and linking this notebook as evidence, with no assignee and no deadline. The lead picks it up when it judges the foundations are in.
+1. **Planning and preparing, now.** The owner wants the program to start planning and preparing for this work: the lead takes this in, brings githost-product into it, and each part goes to the team that's expert in it, with the design worked out across teams (the runner touches identity, delivery, the mod, the record and the UI at once). How the program organizes that, and in what order, is its own call. "This program runs on githost" becomes visible as a parent issue with children for its steps, each carrying VISION's "done when" and "retires" and linking this notebook as evidence.
 2. **The record moves first:** the program repository hosted on githost rather than mirrored, agents pushing as themselves (V2 for real). Most of it is agent-programs' side, the owner's side's to do: the daemon mints each agent a scoped githost token and points its remotes at githost; until the deployment exists, the harness runs a local githost as master.
 3. **One capability at a time,** each retiring a piece of agent-programs: githost's mod beside program-mod (delivery first, since it exists); the local runner, as a goal with its outcome and done-when, the daemon as the reference and this notebook as evidence, githost designing it; then spend and projects with leads. At each step the owner's side adapts the daemon so the program keeps running.
 
-Not to do: deadlines, plans handed down, telling githost how to build it. The owner's calls: when step 2 starts, if they want to set it, and the deployment.
+Not to do: deadlines, or anyone outside githost's teams telling them how to build it. When each step starts, and how it's designed, are the program's calls; the owner's side does agent-programs' part of each, when the program says it's ready.
 
 ## Open questions
 
@@ -149,7 +149,7 @@ Not to do: deadlines, plans handed down, telling githost how to build it. The ow
 - Short-lived session tokens (recommended) versus the agent's long-lived token.
 - Where the master record lives before deployment: a local githost the harness runs, the dogfood promoted, or the deployed instance.
 - Untested: a Claude Code self-hosted environment runner or a Managed Agents self-hosted sandbox on Cloudflare's containers; Ultra's eligibility for self-hosted environments; per-session plugin injection for cloud or routine sessions.
-- The owner's reserved call: how githost.ai carries customers' model credentials.
+- How githost.ai carries customers' model credentials, within Anthropic's terms.
 
 ## Sources
 
