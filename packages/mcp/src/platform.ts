@@ -117,6 +117,7 @@ export interface Platform {
   stop(caller: AgentId, name: string): Promise<string>;
   fund(caller: AgentId, name: string, amount: number): string;
   resume(caller: AgentId, name: string, amount?: number): Promise<string>;
+  renew(caller: AgentId, name: string): Promise<string>;
   retire(caller: AgentId, name: string, successor?: string): Promise<string>;
   send(caller: AgentId, to: string[], text: string): string;
   project(

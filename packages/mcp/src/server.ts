@@ -66,6 +66,7 @@ export function replacedSession(platform: Platform): Platform {
     stop: refuse,
     fund: refuse,
     resume: refuse,
+    renew: refuse,
     retire: refuse,
     send: refuse,
     project: refuse,
@@ -381,6 +382,17 @@ export function programServer(
       },
     },
     (a) => run(() => platform.resume(caller, a.name, a.budget)),
+  );
+
+  s.registerTool(
+    "renew",
+    {
+      description:
+        "Start a direct report again in a new session, from its record: the same agent, with its name, goal, budget, reports and record, and a fresh conversation in place of one whose summaries have gone stale. A compacted session believes its summary and stops looking; a renewed one knows what it lacks and reads the record. " +
+        "Its first message says it's a new session and gives its brief; everything else it reads from the record. Works on a live report or a stopped one.",
+      inputSchema: { name: z.string() },
+    },
+    (a) => run(() => platform.renew(caller, a.name)),
   );
 
   s.registerTool(

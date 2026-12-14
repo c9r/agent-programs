@@ -1578,25 +1578,48 @@ export class Daemon implements Platform {
   }
 
   /**
-   * The owner starts the program lead in a new session: the same agent, with
-   * its identity, budget, reports and record, and a conversation that begins
-   * from the record instead of carrying on one that has compacted many times.
-   * Its old session is stopped first, and the new one's token ends the old
-   * one's access in any case.
+   * A supervisor starts a direct report in a new session: the same agent, with
+   * its identity, budget, goal, reports and record, and a conversation that
+   * begins from the record instead of carrying on one whose summaries have
+   * gone stale. A live report's old session is stopped first, and the new
+   * one's token ends the old one's access in any case.
    */
+  async renew(caller: AgentId, name: string): Promise<string> {
+    this.live(caller);
+    const self = this.agent(caller);
+    const a = this.report(self, name, `renew ${name}`);
+    return this.renewAgent(a, caller, self.name);
+  }
+
+  /** The owner renews the program lead, as a supervisor renews a report. */
   async renewLead(): Promise<string> {
     const lead = programLead(this.state);
     if (!lead) throw new Refusal("The program has no lead to start again.");
-    if (lead.sessionId === null)
-      throw new Refusal(`${lead.name} has no session yet.`);
-    await this.backendFor(lead.backend).stop(lead);
-    this.store.append("owner", {
+    return this.renewAgent(lead, "owner", "the owner");
+  }
+
+  private async renewAgent(
+    a: Agent,
+    by: AgentId | "owner",
+    byName: string,
+  ): Promise<string> {
+    if (a.sessionId === null)
+      throw new Refusal(`${a.name} has no session yet to start again.`);
+    if (a.backend === "cloud")
+      throw new Refusal(
+        `${a.name} runs in a cloud session, which can't be started again from here; start another agent for its work.`,
+      );
+    if (!LIVE.has(a.state)) return this.revive(a, by, byName, 0, true);
+    await this.backendFor(a.backend).stop(a);
+    this.store.append(by, {
       type: "agent.resumed",
-      data: { id: lead.id, by: "owner", fresh: true },
+      data: { id: a.id, by, fresh: true },
     });
-    this.setState(lead.id, "idle");
-    await this.launch(this.agent(lead.id), false, renewal(lead.brief));
-    return `${lead.name} is starting in a new session, from its record.`;
+    this.setState(a.id, "idle");
+    await this.launch(this.agent(a.id), false, renewal(a));
+    if (!LIVE.has(this.agent(a.id).state))
+      return `${a.name} was stopped while it started again.`;
+    return `${a.name} is starting in a new session, from its record.`;
   }
 
   private async revive(
@@ -1604,6 +1627,7 @@ export class Daemon implements Platform {
     by: AgentId | "owner",
     byName: string,
     amount: number,
+    fresh = false,
   ): Promise<string> {
     if (LIVE.has(a.state)) return `${a.name} is ${a.state} already.`;
     if (a.sessionId === null)
@@ -1653,7 +1677,10 @@ export class Daemon implements Platform {
     const was = a.state;
     this.store.append(
       by,
-      this.withBudgets(by, { type: "agent.resumed", data: { id: a.id, by } }),
+      this.withBudgets(by, {
+        type: "agent.resumed",
+        data: { id: a.id, by, ...(fresh ? { fresh: true as const } : {}) },
+      }),
     );
     // Its old turn is over; its new session's program-mod reports from here.
     this.setState(a.id, "idle");
@@ -1676,7 +1703,7 @@ export class Daemon implements Platform {
           data: { id: a.id, amount },
         }),
       );
-    await this.launch(this.agent(a.id), true);
+    await this.launch(this.agent(a.id), !fresh, fresh ? renewal(a) : undefined);
     if (!LIVE.has(this.agent(a.id).state))
       return `${a.name} was stopped while it resumed.`;
     // Reports it had when it stopped went to its supervisor or a successor,
@@ -2048,15 +2075,15 @@ function keptLine(kept: KeptWork[]): string {
 }
 
 /**
- * The first message of a program lead's new session: that it is one, where its
- * memory is, and the brief it was started with.
+ * The first message of an agent's new session: that it is one, where its
+ * memory is, and the brief it was started with. The record carries the rest.
  */
-function renewal(brief: string): string {
+function renewal(a: Agent): string {
   return [
-    "You are this program's lead, in a new session. The program has been running for some time, and your earlier sessions have ended. What they and the program did is in the program repository and your reports' records, not in this conversation: read the record before you act on anything that turns on it.",
+    `You are ${a.name}, in a new session. Your earlier sessions have ended. What they did is in the program repository and the records of the work, not in this conversation: read the record before you act on anything that turns on it.`,
     "",
     "The brief you were started with:",
     "",
-    brief,
+    a.brief,
   ].join("\n");
 }
