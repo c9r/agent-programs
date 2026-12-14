@@ -252,7 +252,8 @@ async function battery(final = false): Promise<void> {
     );
     // The owner tells the lead what the battery found on every move of main,
     // in full when what fails changed, in a line when it didn't: the brief
-    // promises a result, and silence reads as one still to come.
+    // promises a result, and silence reads as one still to come. The line
+    // says it wants no answer: the lead had taken to acknowledging each.
     const failing = card.checks.filter((c) => !c.ok);
     // A change is any change in what fails, not only in how many.
     const failingNames = (c: Scorecard) =>
@@ -271,7 +272,7 @@ async function battery(final = false): Promise<void> {
     const told = !final && lead !== undefined && LIVE.has(lead.state);
     if (told && !changed) {
       daemon.say(
-        `My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass.`,
+        `My battery on githost main ${sha.slice(0, 7)}: unchanged, ${card.passed} of ${card.total} checks pass. No reply needed.`,
         "battery",
       );
     } else if (told) {
