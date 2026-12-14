@@ -56,12 +56,17 @@ export function strings(value: unknown): string[] {
 
 /**
  * What a failed child process said: its stderr, or where that is empty, its
- * error's message (`err.stderr || err.message`).
+ * stdout, and failing both, its error's message.
  */
 export function failureText(err: unknown): string {
   const stderr = at(err, "stderr");
   if (typeof stderr === "string" && stderr !== "") return stderr;
   if (Buffer.isBuffer(stderr) && stderr.length > 0) return String(stderr);
+  // Some tools, pnpm among them, print their errors to stdout, and the
+  // message starts with the whole command line.
+  const stdout = at(err, "stdout");
+  if (typeof stdout === "string" && stdout.trim() !== "") return stdout;
+  if (Buffer.isBuffer(stdout) && stdout.length > 0) return String(stdout);
   return String(at(err, "message"));
 }
 

@@ -332,7 +332,8 @@ export async function runBattery(
       );
       timings.install = Date.now() - t;
     } catch (err) {
-      check("installs", false, failureText(err));
+      // An install's error is at the end of its output.
+      check("installs", false, failureText(err).trim().slice(-400));
       return card(false, rev);
     }
     const port = await freePort();
