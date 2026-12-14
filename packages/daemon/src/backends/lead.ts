@@ -55,6 +55,7 @@ export class LeadBackend implements SessionBackend {
     // Built afresh, into one folder of plugins whatever the program shares, so
     // the session's options stay the same when that changes.
     programPlugins(dirs);
+    this.ws.githostPlugin(dirs);
     const plugins = join(session, "program-plugins");
     mkdirSync(plugins, { recursive: true });
     writeFileSync(
@@ -64,7 +65,7 @@ export class LeadBackend implements SessionBackend {
     writeFileSync(
       mcpFile,
       JSON.stringify({
-        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token),
+        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token, dirs),
       }),
       { mode: 0o600 },
     );

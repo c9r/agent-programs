@@ -46,6 +46,8 @@ export class LocalBackend implements SessionBackend {
     const dirs = this.ws.prepare(agent, spec.token);
     const settings = this.ws.settings(dirs);
     const program = programPlugins(dirs);
+    const githost = this.ws.githostPlugin(dirs);
+    if (githost !== null) program.push(githost);
     const log = join(dirs.root, ".session", "sdk.log");
     writeFileSync(
       join(dirs.root, ".session", "settings.json"),
@@ -88,7 +90,7 @@ export class LocalBackend implements SessionBackend {
           { type: "local", path: MOD_DIR },
           ...program.map((path) => ({ type: "local" as const, path })),
         ],
-        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token),
+        mcpServers: this.ws.mcpServers(this.mcpUrl, spec.token, dirs),
         strictMcpConfig: true,
         ...(spec.resume && agent.sessionId !== null
           ? { resume: agent.sessionId }

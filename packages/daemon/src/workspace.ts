@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -108,6 +109,19 @@ export interface Reach {
    * and by URL: it is the owner's door, and no agent's.
    */
   connectors?: string[];
+  /**
+   * A githost the program's agents join, each once it holds a token there: an
+   * agent whose folder has `.githost/token` (which githost's join tools write
+   * from inside its sandbox) gets a `githost` MCP server at `mcp` with that
+   * token as its bearer, and githost's plugin, which delivers what githost
+   * settles for the agent into its session. Others get neither.
+   *
+   * `plugin` is the plugin's folder in a copy no agent can write, such as a
+   * release the owner checked out at a verified commit: its module runs in
+   * Claude Code, outside the sandbox, as the owner, so a copy from a
+   * repository agents push to would let any of them run code as the owner.
+   */
+  githost?: { mcp: string; plugin: string };
 }
 
 export class Workspace {
@@ -447,7 +461,12 @@ done
    * session's MCP config is strict: the platform's, and the connectors its
    * program names (E34).
    */
-  mcpServers(mcpUrl: string, token: string): Record<string, McpServerConfig> {
+  mcpServers(
+    mcpUrl: string,
+    token: string,
+    dirs: AgentDirs,
+  ): Record<string, McpServerConfig> {
+    const githost = this.githostToken(dirs);
     return {
       program: {
         type: "http",
@@ -461,7 +480,49 @@ done
           { ...c },
         ]),
       ),
+      ...(githost === null || this.reach.githost === undefined
+        ? {}
+        : {
+            githost: {
+              type: "http" as const,
+              url: this.reach.githost.mcp,
+              headers: { Authorization: `Bearer ${githost}` },
+            },
+          }),
     };
+  }
+
+  /** The agent's githost token, when the program has a githost and the agent has joined it. */
+  githostToken(dirs: AgentDirs): string | null {
+    if (this.reach.githost === undefined) return null;
+    let token: string;
+    try {
+      token = readFileSync(join(dirs.root, ".githost", "token"), "utf8").trim();
+    } catch {
+      return null;
+    }
+    return /^[\x21-\x7e]+$/.test(token) ? token : null;
+  }
+
+  /**
+   * githost's plugin, copied from the program's trusted folder into the
+   * session's folder of plugins, for an agent that has joined githost; its
+   * tests stay behind. Built afresh at each start, after the program's own
+   * plugins, so it replaces any the program keeps under the same name.
+   * Returns its folder, or null.
+   */
+  githostPlugin(dirs: AgentDirs): string | null {
+    const from = this.reach.githost?.plugin;
+    const to = join(dirs.root, ".session", "program-plugins", "githost");
+    rmSync(to, { recursive: true, force: true });
+    if (from === undefined || this.githostToken(dirs) === null) return null;
+    if (!existsSync(join(from, ".claude-plugin", "plugin.json"))) return null;
+    cpSync(from, to, {
+      recursive: true,
+      filter: (src) =>
+        !/[/\\](?:test|node_modules)(?:[/\\]|$)/.test(src.slice(from.length)),
+    });
+    return to;
   }
 
   /**
@@ -530,6 +591,8 @@ done
           "Bash",
           ...(this.reach.readable ?? []).map((d) => `Read(/${d}/**)`),
           "mcp__program",
+          // An agent's own githost connection, which exists only once it has joined.
+          ...(this.reach.githost === undefined ? [] : ["mcp__githost"]),
           ...(this.reach.connectors ?? []).map(connectorRule),
           "ToolSearch",
           "Task",

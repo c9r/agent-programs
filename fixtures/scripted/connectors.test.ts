@@ -4,7 +4,13 @@
 // `mcpServers`) under a strict MCP config, and their permissions from
 // `Workspace.settings` (E34).
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -36,7 +42,11 @@ function session(
       extra: [],
     });
     return {
-      servers: ws.mcpServers("http://127.0.0.1:1/mcp", "tok"),
+      servers: ws.mcpServers("http://127.0.0.1:1/mcp", "tok", {
+        root: join(root, "agents", "w1"),
+        cwd: join(root, "agents", "w1", "program"),
+        extra: [],
+      }),
       allow: strings(at(s, "permissions", "allow"), "permissions.allow"),
     };
   } finally {
@@ -125,4 +135,72 @@ void test("connectors are picked from the account by name, and names the account
     ).missing,
     ["VizMode"],
   );
+});
+
+void test("an agent that has joined githost gets its githost server and plugin; one that hasn't gets neither", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-githost-"));
+  try {
+    // githost's plugin, in a folder no agent writes, with tests that stay behind.
+    const plugin = join(root, "release", "plugins", "githost");
+    mkdirSync(join(plugin, ".claude-plugin"), { recursive: true });
+    mkdirSync(join(plugin, "hooks"), { recursive: true });
+    mkdirSync(join(plugin, "test"), { recursive: true });
+    writeFileSync(
+      join(plugin, ".claude-plugin", "plugin.json"),
+      '{"name":"githost"}',
+    );
+    writeFileSync(join(plugin, "hooks", "hooks.json"), "{}");
+    writeFileSync(join(plugin, "test", "plugin.test.ts"), "");
+    const ws = new Workspace(root, {
+      githost: { mcp: "http://127.0.0.1:2/mcp", plugin },
+    });
+    const dirs = (name: string) => ({
+      root: join(root, "agents", name),
+      cwd: join(root, "agents", name, "program"),
+      extra: [],
+    });
+    mkdirSync(join(root, "agents", "joined", ".githost"), { recursive: true });
+    writeFileSync(
+      join(root, "agents", "joined", ".githost", "token"),
+      "ght_abc\n",
+    );
+    mkdirSync(join(root, "agents", "other"), { recursive: true });
+
+    const joined = ws.mcpServers(
+      "http://127.0.0.1:1/mcp",
+      "tok",
+      dirs("joined"),
+    );
+    assert.deepEqual(joined.githost, {
+      type: "http",
+      url: "http://127.0.0.1:2/mcp",
+      headers: { Authorization: "Bearer ght_abc" },
+    });
+    const copied = ws.githostPlugin(dirs("joined"));
+    assert.equal(
+      copied,
+      join(root, "agents", "joined", ".session", "program-plugins", "githost"),
+    );
+    assert.ok(existsSync(join(copied, "hooks", "hooks.json")));
+    assert.ok(!existsSync(join(copied, "test")));
+    assert.ok(
+      strings(
+        at(ws.settings(dirs("joined")), "permissions", "allow"),
+        "allow",
+      ).includes("mcp__githost"),
+    );
+
+    const other = ws.mcpServers("http://127.0.0.1:1/mcp", "tok", dirs("other"));
+    assert.deepEqual(Object.keys(other), ["program"]);
+    assert.equal(ws.githostPlugin(dirs("other")), null);
+
+    // A program without a githost gives no one either, token or not.
+    const plain = new Workspace(root, {});
+    assert.deepEqual(Object.keys(plain.mcpServers("u", "t", dirs("joined"))), [
+      "program",
+    ]);
+    assert.equal(plain.githostPlugin(dirs("joined")), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

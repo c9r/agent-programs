@@ -2,7 +2,7 @@
 // program's repositories (the program repository, with the charter and the
 // owner's notes, and an empty `githost`) and says what its agents may reach to
 // build Rust, WebAssembly and Workers locally.
-import { cpSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -47,7 +47,31 @@ export function githostReach(root: string): Reach {
     // VizMode, the owner's connector for narrated, animated scenes, so an
     // agent can draw the owner a visual explainer of what it's building.
     connectors: ["VizMode"],
+    ...dogfood(),
   };
+}
+
+/**
+ * The owner's own githost (selfhost's dogfood), which agents join one by one
+ * as the program gives them tokens: its MCP endpoint, and githost's plugin
+ * from the release it runs, which the owner checked out at a verified commit
+ * outside every agent's reach. None until the owner runs it.
+ */
+function dogfood(): Pick<Reach, "githost"> {
+  const root =
+    process.env.GITHOST_DOGFOOD ?? join(homedir(), "githost-dogfood");
+  const plugin = join(root, "release", "plugins", "githost");
+  if (!existsSync(join(plugin, ".claude-plugin", "plugin.json"))) return {};
+  let port = "7800";
+  try {
+    port =
+      readFileSync(join(root, "dogfood.env"), "utf8").match(
+        /^PORT=(\d+)$/m,
+      )?.[1] ?? port;
+  } catch {
+    // No settings yet: the dogfood's default port.
+  }
+  return { githost: { mcp: `http://127.0.0.1:${port}/mcp`, plugin } };
 }
 
 export function createGithost(root: string): Workspace {
