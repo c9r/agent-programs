@@ -193,6 +193,43 @@ async function gitWith(
   }
 }
 
+/**
+ * Stops the served host and everything under it. pnpm runs the script in a
+ * process group of its own, and the host can outlast a TERM while it closes
+ * the connections the battery's clients left open, so a TERM to the group
+ * alone left hosts listening for minutes after a passing run. Every process
+ * in the tree gets the TERM, and whatever is left ten seconds later is killed.
+ */
+async function stopTree(pid: number): Promise<void> {
+  const { stdout } = await exec("ps", ["-Ao", "pid=,ppid="]);
+  const children = new Map<number, number[]>();
+  for (const line of stdout.split("\n")) {
+    const [p, pp] = line.trim().split(/\s+/).map(Number);
+    if (p === undefined || pp === undefined || Number.isNaN(p)) continue;
+    children.set(pp, [...(children.get(pp) ?? []), p]);
+  }
+  const all: number[] = [];
+  const walk = (p: number): void => {
+    all.push(p);
+    for (const c of children.get(p) ?? []) walk(c);
+  };
+  walk(pid);
+  const signal = (p: number, sig: NodeJS.Signals | 0): boolean => {
+    try {
+      process.kill(p, sig);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const p of all) signal(p, "SIGTERM");
+  for (let i = 0; i < 20; i++) {
+    if (!all.some((p) => signal(p, 0))) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  for (const p of all) signal(p, "SIGKILL");
+}
+
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
     const s = createServer();
@@ -905,13 +942,8 @@ export async function runBattery(
     }
     return card(true, rev);
   } finally {
-    if (server?.pid !== undefined && server.pid !== 0) {
-      try {
-        process.kill(-server.pid, "SIGTERM");
-      } catch {
-        /* gone */
-      }
-    }
+    if (server?.pid !== undefined && server.pid !== 0)
+      await stopTree(server.pid).catch(() => {});
     if (logTo !== undefined && logTo !== "") writeFileSync(logTo, serverLog);
     rmSync(work, { recursive: true, force: true, maxRetries: 3 });
   }
