@@ -31,7 +31,7 @@ Related: `notebooks/handover.md` (the December 12 requirements, already on githo
 
 **The program doesn't use githost yet.** Its repositories live on agent-programs' daemon; the owner's dogfood mirrors the program repository read-only every minute.
 
-**Distance, as judged on December 13:** days for the record to move and agents to act there as themselves; the agent side is the larger half, roughly a focused stretch like V1–V6 (about four days at this program's pace), one to two weeks. The owner's deployment isn't on this path: self-hosting here can run against a local githost.
+**What's left, as of December 13:** the record moving onto githost, with agents acting there as themselves; and the agent side, the larger half: the local runner, the rest of the mod, spend, and projects with leads. (An earlier version guessed at durations. They were guesses, and they mean nothing for work agents do in minutes, so this says what remains instead.)
 
 ## What the owner set
 
