@@ -40,13 +40,16 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 ## In flight
 
-- **The githost program is running** toward its charter and VISION.md (githost is the product: the source of truth for fleets of agents). The harness runs detached, pid 42507, on agent-programs `6c99001`, which carries everything above. The owner's side watches budgets, failures, pauses, messages to the owner and the disk, and handles what's outside agents' sandboxes so the lead never hands it to the owner.
+- **The githost program is running** toward its charter and VISION.md (githost is the product: the source of truth for fleets of agents). The harness runs detached, pid 3814, resumed at 21:20 UTC on December 13 after a kernel panic rebooted the machine, on agent-programs `ce93dd0`, so its agents have `log` and `transcript`. Its live session limit is 30 (the owner's call, December 13). The owner's side watches budgets, failures, pauses, messages to the owner and the disk, and handles what's outside agents' sandboxes so the lead never hands it to the owner.
 - **Shipped and live on githost, late December 12:**
   - **The lead's Remote Control link survives restarts:** the daemon restarts its session in place with `claude respawn` (E36); confirmed on githost's next restart.
   - **The record's gaps from the eval are closed:** the lead's side of the conversation, owner messages typed mid-turn, true send times (`sentAt`), `lastActed`, `inbox.seen`, and budgets on every fund, stop and resume. Also a crash fix for a resumed session ending before its first message.
   - **A `show_status` MCP App view on the program server** (E37). Claude Code renders no MCP views, so it shows as a tool call in Remote Control. VizMode scenes reach the owner as the story's link, and the guide says so.
 - **Live on githost since December 13, 12:57 UTC:** the owner's TypeScript standard, `GITHOST_BIN_CACHE` for every agent, and the revised roles and program-eval template in agent-programs' template. The restart came in a minute with nothing building, and the lead's Remote Control link held.
 - **Given to githost, December 13:** what agent-programs learned about MCP, MCP Apps and connectors (`notebooks/mcp-lessons.md`), about Claude Code mods (`notebooks/claude-code-mods.md`), and VizMode's lessons from its hosted MCP server, on githost's program repository under `notes/` on `owner-side/convergence`.
+
+- **The self-hosting design, iterating with the owner** (`notebooks/self-hosting.md`): how githost takes over running this program, with runners of four kinds (local on a subscription through a thin daemon, Claude cloud, Managed Agents, containers), identity from the token, and harness-neutral choices for other harnesses later. Held until the owner sends it; nothing of it is on githost's branch.
+- **December 13, evening:** a `git grep` over every branch of a 1.2 GB repository panicked the kernel (`cpt_mapcnt_inc: refcnt overflow`, about 100 GB mapped). Both bare repositories passed fsck, and the run resumed. VizMode's feedback from the program went to vizmode-1, which fixed three items and filed eight (#231–238 on its repository).
 
 ## Built
 
