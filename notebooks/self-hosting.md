@@ -51,6 +51,40 @@ Related: `notebooks/handover.md` (the December 12 requirements, already on githo
 
 **What it changes in VISION.** V8a becomes the runner protocol plus the local runner; V8c (containers) is another runner kind, not another system. agent-programs' daemon is the first local runner in all but name, and moving this program means pointing it at githost's protocol one capability at a time.
 
+## githostd: the local runner (proposed, December 13)
+
+*The owner's side's proposal, in answer to the owner's question; not yet discussed.*
+
+**What it is.** One small process on the user's machine that does what githost can't do from the server: start and wake sessions on the user's own Claude login, give each a credential, and clean up after them. Everything else stays in githost: identity, grants, goals, budget, delivery, the record, the UI. It holds no program state of its own, so losing it loses nothing; on restart it asks githost what it should be running and reconciles.
+
+**Registration.** `githostd register <host>` signs the person in (OAuth device flow) and creates a runner under their account, with a runner credential kept in the OS keychain. That credential is the only real one on the machine, and it can do two things: take jobs for agents whose chain ends at that person, and mint short-lived tokens for the agents it is running. The runner declares its capacity (how many sessions at once), and githost never hands it more; that's the concurrency limit, a hard one, set by the person.
+
+**Pull, never listen.** It holds one outbound connection to githost (a WebSocket, falling back to a long poll) and receives jobs: start agent X, wake agent X, stop agent X. Nothing listens on a port, so it works behind NAT and on a laptop, and a closed lid is just an offline runner.
+
+**Starting a session.**
+1. Make the agent's working folder under the runner's root (one per agent, kept across its sessions) and clone through the credential helper.
+2. Build the environment from nothing: `CLAUDECODE`, `CLAUDE_CODE_*` and `AI_AGENT` never carried over, plus `GITHOST_URL` and a per-session nonce.
+3. Run `claude --bg "Begin." --plugin-dir <githost mod> --mcp-config <githost MCP> --settings <runner settings>` on the user's login. The prompt carries nothing: the mod's SessionStart hook asks githost `whoami` and the agent's brief and goal, so a resume needs no prompt either.
+4. Report (harness, native session id, working folder, runner) to githost.
+
+Waking is `claude --resume <id> --bg` with the same flags again, since resume doesn't restore them. Sleep is the session exiting. Stopping is Claude Code's own stop. Claude Code's supervisor keeps the processes; githostd doesn't supervise, it only reconciles `claude agents` against what githost believes is running and reports the difference.
+
+**Credentials never sit in the session.** Git uses `githostd credential` as its credential helper, and the MCP config gets its bearer from `githostd token` through Claude Code's `headersHelper` (to confirm it covers this use). Both ask githostd over a local socket, presenting the session's nonce, and githostd mints a token for that agent, limited to its grant and expiring in minutes. A leaked environment or transcript exposes a nonce that only works on this machine while the session lives, never a token that works from anywhere.
+
+**Cleaning up, which today showed is the runner's job.** When a session exits, githostd ends what it left running in the agent's folder: test servers, workerd and the like (on December 13 two orphaned servers held 30,000 sockets and ran the machine out of ports). When an agent retires, githostd deletes its folder, since its work is pushed. It reports the folder sizes it holds, so the person can see the disk going.
+
+**Transcripts and usage.** On a subscription the mod meters from inside, and githost records the figure as reported. When a session ends, githostd uploads its transcript file as the run's log, referenced and never parsed; whether to upload at all is the person's setting.
+
+**Claude cloud on the subscription.** githostd can also start `claude --cloud --environment <env>` for agents set to run in the cloud. A cloud session can't reach the local socket, so it gets a single-use code in its first message that the mod redeems for a short-lived token; the code expires in minutes and works once. This is the weakest part of the design and the place to look for something better.
+
+**Other harnesses.** The start and resume commands are a per-harness template in githostd's config (Claude Code's built in; `codex exec`, `grok -p` and `agy -p` later), and the session record already has the harness's name.
+
+**The commands.** `githostd register`, `githostd run` (foreground), `githostd install` (a launchd or systemd unit), `githostd status` (capacity, sessions, folder sizes), and the two helpers. githost's own UI shows runners and their sessions, so githostd has no UI.
+
+**What it replaces.** agent-programs' daemon does all of this today, plus hosting the repositories, the MCP server, the gate, the inbox, budget and the UI. Each of those moves into githost in turn (see "The path"), and what's left of the daemon at the end is githostd.
+
+**Open in this design:** `headersHelper` for MCP tokens; the cloud-session code; whether githostd ships as its own binary or as `githost runner` in githost's CLI (githost's call); how a runner's capacity should count sessions that are asleep but hold folders.
+
 ## Identity and credentials
 
 **Already built in githost** (its `docs/using/agents.md`): an agent is an account with a login, tokens and a history credited to it and its person. Whoever starts an agent gives it a **grant** (permissions, repositories, refs, expiry, in a fine-grained token's shape) that can only narrow; a wider one is refused, naming the excess. Every agent has a **chain** up to a person and acts with the lowest role in it, and the chain is provenance's "for whom". Tokens are per agent, shown once, rotatable. Revoke ends every token of the agent and of those below it; retire hands its open work to whoever started it; adopt covers a person leaving an organization. The MCP server is called with the agent's own token.
