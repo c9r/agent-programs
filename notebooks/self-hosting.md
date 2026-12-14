@@ -7,6 +7,12 @@
 When this design goes to githost, the brief carries these decisions for githost to make. Don't let them drop.
 
 - **Whether githost stores agents' transcripts (raised by the owner, December 13).** The owner's assumption had been that it wouldn't: you don't chat through githost, and evals judge how agents worked from their actions. But transcripts are different from chat, and they would be useful. Storing them should be optional. What makes them valuable is linking both ways: from an issue, a commit, a review or a decision to the moment in the transcript where it happened, and back. It's githost's decision, and githost designs it. Nothing below assumes either answer; where it mentions transcripts, it's conditional on this.
+- **If it does, how and when transcripts reach githost (also raised by the owner, December 13).** Options include:
+  - sent once when a session ends, which risks never getting them when a session dies;
+  - sent in periodic batches as the session goes;
+  - streamed live, for example over a WebSocket, so someone can follow a session as it happens without it becoming chat.
+
+  There may be several paths, chosen in the mod's settings on the client side. Nothing here is decided; it's for githost to work out.
 
 Related: `notebooks/handover.md` (the December 12 requirements, already on githost's `owner-side/convergence` branch as `notes/handover.md`), `notebooks/convergence.md` (why githost is the home), and githost's VISION.md, steps V7–V12 (program repository, `projects/product/VISION.md`).
 
