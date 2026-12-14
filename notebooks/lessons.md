@@ -148,6 +148,10 @@ What ended them:
 
 On December 13 the machine ran at a load average of 240–300 for hours with 30 sessions, and nothing suffered: the scheduler handles ordinary concurrent work, and the owner raised the live limit from 24 to 30 rather than hold the program back for load. What crashed the machine that evening was one command. The lead, checking whether a few markdown files still mentioned something, first searched `'*.md'` correctly, then wrapped the search in a loop over every remote branch and dropped the path filter, so `git grep` read every file of every branch of a 1.2 GB repository, binaries included. It mapped about 100 GB and the kernel panicked (`cpt_mapcnt_inc: refcnt overflow`). The cure isn't a mechanism or a rule about searching; it's the judgment the first search already showed: search where the answer could be.
 
+### Work from the record, not from a summary of the conversation
+
+An agent works better from the record than from its compacted summaries. A summary is the session's own account, written by the agent that holds its misconceptions and blind spots, and the next stretch of the session inherits them as fact. That's fine for a while, then it starts to fall apart. There's no set number: the owner has had sessions hold strong after 30 compactions and others fail badly after one. So no count can decide when, only someone watching the work. On December 13 githost's lead, eight compactions in, kept briefing recipes after every correction, and it said itself that it had worked all night from its summary rather than the record. The cure was to renew it: a new session for the same agent, starting from the record and its current guide (`POST /api/lead/renew`, December 14). Renewal works because an agent's memory is the record, and a session is one conversation it has.
+
 ## The program lead
 
 From lead.md, with the project leads' view of it.
