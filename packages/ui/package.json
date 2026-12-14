@@ -12,17 +12,17 @@
   },
   "dependencies": {
     "@ap/shared": "workspace:*",
-    "@astrojs/preact": "^6.1.6",
-    "@fontsource/newsreader": "^5.3.1",
-    "@fontsource/red-hat-mono": "^5.3.1",
-    "@fontsource/red-hat-text": "^5.3.1",
-    "astro": "^7.4.14",
-    "idiomorph": "^0.8.0",
-    "preact": "^11.3.0"
+    "@astrojs/preact": "catalog:",
+    "@fontsource/newsreader": "catalog:",
+    "@fontsource/red-hat-mono": "catalog:",
+    "@fontsource/red-hat-text": "catalog:",
+    "astro": "catalog:",
+    "idiomorph": "catalog:",
+    "preact": "catalog:"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@types/node": "^26.6.11",
-    "typescript": "~6.0.3"
+    "@astrojs/check": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:astro"
   }
 }

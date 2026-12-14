@@ -16,18 +16,18 @@
     "relay:deploy": "cd relay && wrangler deploy"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@anthropic-ai/claude-agent-sdk": "catalog:",
     "@ap/mcp": "workspace:*",
     "@ap/shared": "workspace:*",
-    "@hono/node-server": "^2.1.11",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "hono": "^5.0.0",
-    "playwright-core": "1.65.2",
-    "ws": "^8.23.1"
+    "@hono/node-server": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "hono": "catalog:",
+    "playwright-core": "catalog:",
+    "ws": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261210.1",
-    "@types/ws": "^8.18.2",
-    "wrangler": "^4.171.1"
+    "@cloudflare/workers-types": "catalog:",
+    "@types/ws": "catalog:",
+    "wrangler": "catalog:"
   }
 }
