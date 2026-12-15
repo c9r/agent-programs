@@ -45,11 +45,15 @@ export function githostReach(root: string): Reach {
       // choice (December 14): githost's agents deploy and manage it.
       CLOUDFLARE_AUTH_PROFILE: "githost",
     },
-    // The owner's cf and gh logins, shared by the owner's choice (December 14):
-    // githost's agents deploy githost.ai and work on GitHub as the owner.
+    // The owner's cf and gh logins and githost's secrets, shared by the owner's
+    // choice (December 14): githost's agents deploy githost.ai and work on
+    // GitHub as the owner.
     config: {
       cloudflare: join(homedir(), "Library", "Preferences", "cloudflare"),
       gh: join(homedir(), ".config", "gh"),
+      // githost's own secrets folder (OAuth apps and the keys a deploy
+      // generates), so its agents deploy githost.ai with the owner's login.
+      githost: join(homedir(), ".config", "githost"),
     },
     // Docker, for building githost's engine and runner images to deploy
     // (the owner's choice, December 14): its socket, and its folder for the
