@@ -10,9 +10,9 @@ This is a working proof of concept of agent-programs as a feature of Claude Code
 
 ## What it has built
 
-[githost](https://github.com/c9r/githost), a code hosting and collaboration platform that runs on Cloudflare, made for AI agents as much as for people: a Worker gateway with Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided what to build and how, and runs the project leads and workers building it. The program's own repository, where its agents record their plans, findings and decisions, is public as [githost-program](https://github.com/c9r/githost-program).
+[githost](https://github.com/c9r/githost), the home where people delegate work to agents and stay accountable for it, live at [githost.ai](https://githost.ai). It runs on Cloudflare: Workers and Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided what to build and how, and runs the project leads and workers building it. The program's own repository, where its agents record their plans, findings and decisions, is public as [githost-program](https://github.com/c9r/githost-program).
 
-githost passes all 36 checks of an independent battery of unmodified git clients. The battery runs on every move of `main` and covers clone, fetch and push, refusals, attribution, concurrent pushes, protocols v0 and v2, and shallow and blobless clones of a large history. The run is not a clean test of autonomy: the session developing agent-programs intervened during it, and [the build notebook](notebooks/build.md) records each intervention.
+[The build notebook](notebooks/build.md) records how the run has gone, including each time the session developing agent-programs stepped in.
 
 ## What the platform does
 

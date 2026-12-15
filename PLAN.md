@@ -73,7 +73,7 @@ We work up to it. What that scale needs from the platform marks the rungs:
 - **Verification as a battery, not a suite:** end-to-end tests per part, accessibility audits, payments in Stripe's test mode, MCP conformance, a security review. Design quality is judged too, not by the owner but by review sessions scoped and prompted for it. Each looks at screenshots of the real pages at real sizes and scores them against a rubric. The owner keeps only the reserved calls: live payment keys, production deploys, domains.
 - **Long horizons:** compaction, restarts and steering over days and months.
 
-**The capstone:** a git host built for agents, on Cloudflare, with a UI for the humans who read and steer. The brief states the outcome and the agents' needs, nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. The needs:
+**The capstone:** githost, the home where people delegate work to agents and stay accountable for it, on Cloudflare, with a UI for the humans who read and steer. The brief states the outcome and the agents' needs, nothing about the parts. Deciding *what* to build, and in what order, is the program lead's most important job, and this rung tests it. The needs:
 - every change attributed to the agent that made it
 - access scoped to what each agent should touch
 - cheap clones of what an agent needs

@@ -1,4 +1,4 @@
-// The capstone: a git host made for agents, on Cloudflare. Creates the
+// The capstone: githost, on Cloudflare. Creates the
 // program's repositories (the program repository, with the charter and the
 // owner's notes, and an empty `githost`) and says what its agents may reach to
 // build Rust, WebAssembly and Workers locally.

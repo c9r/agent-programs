@@ -1,4 +1,4 @@
-// The capstone: one program builds a git host for agents, on Cloudflare. The
+// The capstone: one program builds githost, on Cloudflare. The
 // harness plays only the owner's standing role: it approves projects. What to
 // test, and when, is the program's. Reserved calls and the lead's questions are the real owner's to
 // take up, in the UI or over Remote Control, when the owner chooses.
@@ -44,14 +44,14 @@ const say = (...a: unknown[]) => {
 // Written by this harness, which starts the program for its owner: it says
 // so, and speaks for the owner only where it states the owner's request.
 const BRIEF = [
-  "This brief comes from agent-programs' harness, which starts this program for its owner. The owner asks you to build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
+  "This brief comes from agent-programs' harness, which starts this program for its owner. The owner asks you to build githost, on Cloudflare: the home where people delegate work to agents and stay accountable for it.",
   "The charter says what agents need from it and the constraints the owner set. Read it, and `NOTES.md`.",
   `You have $${BUDGET} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
   "What to build, in what order, and how to organize the work are yours to decide; that decision matters more than any other.",
   "Bring the owner the charter's reserved calls with your recommendation. Decide everything else yourself.",
 ].join(" ");
 const GOAL =
-  "githost serves the host; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
+  "githost is live; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or githost is done; and you have sent the owner a short summary of where it stands.";
 
 if (!RESUME) createGithost(root);
 const d = await startDaemon({
