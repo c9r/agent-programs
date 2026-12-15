@@ -1803,14 +1803,21 @@ export class Daemon implements Platform {
     return `${name} now has a budget of ${money(this.agent(a.id).budget)}.`;
   }
 
-  send(caller: AgentId, to: string[], text: string): string {
+  send(caller: AgentId, given: string[], text: string): string {
     this.live(caller);
     const self = this.agent(caller);
+    // A name arrives as a model wrote it: stray spaces or a leading "@" are
+    // its typing, not part of the name.
+    const to = given.map((n) => n.trim().replace(/^@/, ""));
     const unknown = to.filter(
       (n) => n !== "owner" && !agentByName(this.state, n),
     );
+    // Quoted as received, so a name that differs only in an invisible way
+    // (a lookalike hyphen, say) shows why it didn't match.
     if (unknown.length)
-      throw new Refusal(`No agent named ${unknown.join(", ")}.`);
+      throw new Refusal(
+        `No agent named ${unknown.map((n) => JSON.stringify(n)).join(", ")}.`,
+      );
     const state = (n: string) => agentByName(this.state, n)!.state;
     const gone = to.filter(
       (n) => n !== "owner" && !LIVE.has(state(n)) && state(n) !== "failed",
