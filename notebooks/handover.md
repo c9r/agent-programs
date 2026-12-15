@@ -115,9 +115,10 @@ Running a fleet on one person's machine needs housekeeping that containers make 
 
 ## The order, from this side
 
-VISION's order stands: the work moves to githost first, then the agents. Within V7–V11, one change makes the takeover gradual instead of all at once. **Build the local runner and the plugin before container runs.** That's V8's local half, then V10. agent-programs' daemon can then hand its sessions to githost one capability at a time while the agents keep running on the owner's machine, and containers come after, once the model-credential decision is made. Each retirement is then testable on this program the day it lands.
+VISION's order stands: the work moves to githost first, then the agents. To move *this program* one capability at a time, githost needs the local runner and the plugin, because its agents run on the owner's machine and login.
+
+*Corrected December 15.* This section said to build the local runner before container runs, for that reason alone. githost took it as the product's order, and containers, which the owner had said are where githost runs agents by default, were set aside. What this one program needs in order to move says nothing about what githost is. Containers are the default and wait for nothing here.
 
 ## What's the owner's
 
-- **Model credentials in containers:** bring your own key is settled, at V8. How a managed githost.ai carries a customer's key or subscription is a reserved call, since it's billing.
-- Nothing else here needs the owner. The rest is githost-product's and its leads' to decide.
+- Nothing here needs the owner. *(Corrected December 15: this called how githost.ai carries a customer's key or subscription a reserved call. The owner never reserved it. Customers bringing their own key costs the owner nothing, and what Anthropic allows with a subscription is in `self-hosting.md`, "The constraint".)* The rest is githost-product's and its leads' to decide.
