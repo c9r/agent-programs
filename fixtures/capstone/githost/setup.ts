@@ -89,7 +89,38 @@ export function githostReach(root: string): Reach {
     connectors: ["VizMode"],
     // Cloudflare's documentation search: public, read-only, no credential.
     mcp: { "cloudflare-docs": { url: "https://docs.mcp.cloudflare.com/mcp" } },
-    ...dogfood(),
+    ...(existsSync(join(GITHOST_AI, "live")) ? githostAi(root) : dogfood()),
+  };
+}
+
+/**
+ * What the program needs from outside every agent's reach to live on
+ * githost.ai: selfhost's enrollment tools, read before they were put here,
+ * and the plugin of the release githost.ai runs. The file `live` beside them
+ * says the record has moved there; without it the dogfood is its home.
+ */
+const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
+
+/** githost.ai, where the program's record lives and every agent has an account. */
+function githostAi(root: string): Pick<Reach, "githost"> {
+  return {
+    githost: {
+      mcp: "https://mcp.githost.ai/mcp",
+      plugin: join(GITHOST_AI, "plugin"),
+      record: () => "https://githost.ai/githost/program.git",
+      // As the owner, whose token makes agents' accounts, outside any sandbox.
+      enroll: (name) => {
+        execFileSync(
+          process.execPath,
+          [
+            join(GITHOST_AI, "tools", "record-move", "record-enroll.ts"),
+            join(root, "agents"),
+            name,
+          ],
+          { stdio: "pipe", timeout: 60_000 },
+        );
+      },
+    },
   };
 }
 
