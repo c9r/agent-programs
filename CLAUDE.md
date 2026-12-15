@@ -15,7 +15,7 @@ The proof of concept for agent-programs: Claude running a program as a hierarchy
 - `notebooks/handover.md`: what agent-programs does that githost must do to take it over, as requirements on VISION's V7–V12.
 - `notebooks/self-hosting.md`: the design for githost running its own program (runners, identity, other harnesses, the path there), worked out with the owner and sent to githost's lead on December 14 for the program to plan and prepare the work.
 - `notebooks/architecture.md`: a separate-service architecture, superseded by convergence.
-- `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number (E1–E14).
+- `notebooks/validation.md`: measured facts the design rests on. Cite an entry by its number, such as E13.
 - `notebooks/evals.md`: what evaluating a program means, what to do now and later, and why; the first eval of githost, and the program-eval as a template role and rubric (`template/roles/program-eval.md`, `template/evals/rubric.md`).
 - `notebooks/owner-connector.md`: steering a program from any of the owner's Claude chats through a connector, now through the relay and later through githost: a design note, with its first step built (`program_status`, `ask_lead`, `lead_replies`; `pnpm connector` shows how to add it).
 - `notebooks/lessons.md`: what agents running a live program learned about running one, at each level, and what it asks of the platform.

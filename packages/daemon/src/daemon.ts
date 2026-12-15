@@ -2056,7 +2056,7 @@ export class Daemon implements Platform {
   meter(
     caller: AgentId,
     report: { usage?: Usage; state?: "working" | "idle" },
-  ): void {
+  ): { exhausted: boolean } {
     const a = this.agent(caller);
     if (report.usage) {
       const counts = [
@@ -2080,6 +2080,8 @@ export class Daemon implements Platform {
       this.afterBudget(caller, was, "The platform");
     }
     if (report.state) this.setState(a.id, report.state);
+    const now = this.agent(caller);
+    return { exhausted: !LIVE.has(now.state) || paused(now) };
   }
 }
 

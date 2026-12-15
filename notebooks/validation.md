@@ -624,3 +624,19 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **Seen by the owner, later on December 12:** claude.ai's Remote Control client draws no view. The owner saw the `show_status` call as a bare tool call. Anthropic's MCP Apps quickstart says Claude Code renders the tool as text, and claude.ai and Desktop draw MCP Apps only in chats, from remote connectors.
 
 **Means:** the `program` server's views are MCP Apps: a tool names a `ui://` resource in its `_meta.ui`, the resource is one self-contained page (`text/html;profile=mcp-app`) speaking MCP Apps' postMessage protocol, and the result carries the data both as structured content and as JSON text, so a host that draws nothing still gives the lead everything (`packages/mcp/src/views.ts`). The first is `show_status`. Deep links go through `ui/open-link` to the owner UI, whose address the daemon gives the server. *Reverse if:* the owner sees no view under the `show_status` call in the Remote Control conversation; then the next best is a link the lead sends to a page the daemon serves.
+
+## E38. A mod's `turn.step` covers the helpers inside a session, so a budget can stop a runaway within one turn
+
+*Claude Code 2.1.348, December 15, 2026. Two `claude -p` sessions on Haiku, each told to start three general-purpose agents at once, with a mod that logs each `turn.step` and, in the second session, answers in the model's place after the fourth.*
+
+**Happened:**
+- **Left alone:** 10 steps, 2 the session's own and 8 its helpers'. A helper's steps carry its `agentId`; the session's carry none.
+- **Cut off after 4:** the mod answered the other 13 attempts, from all three helpers and the session, and none reached the model. Output was 1,158 tokens instead of 3,267. The session ended normally.
+- **An empty answer is retried:** each helper tried three more times before it gave up, all answered by the mod.
+- **A hooks module imports only its own files and `claude-code`.** One that imports `node:fs` doesn't load, and the session says so on stderr and runs without it.
+
+**Means:**
+- The program-mod meters and stops helpers as well as the session itself, with nothing more to add.
+- The daemon's answer to each usage report says whether the budget is spent. Before, the mod learned it on its next poll, up to 3 s later.
+- Requests already under way still finish and cost, so many helpers starting at once can each get one in. A stricter cap would count each request as it starts, with an estimate settled afterward.
+- *Reverse if:* helpers come to run in processes the session's mods don't reach.

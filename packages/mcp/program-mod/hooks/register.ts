@@ -283,7 +283,12 @@ function flush($: Api): void {
 
 async function meter($: Api, report: Record<string, unknown>): Promise<void> {
   try {
-    await call($, "meter", report);
+    // The answer says whether this spent the budget, so the next request, the
+    // session's or a helper's inside it, is held back without waiting for a
+    // poll (E38).
+    const reply = await call($, "meter", report);
+    if (isRecord(reply) && typeof reply.exhausted === "boolean")
+      exhausted = reply.exhausted;
   } catch {
     // Metering is best effort; the plan's usage windows still bound the
     // session.

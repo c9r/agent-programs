@@ -503,11 +503,7 @@ export function programServer(
         state: z.enum(["working", "idle"]).optional(),
       },
     },
-    (a) =>
-      run(() => {
-        platform.meter(caller, a);
-        return "ok";
-      }),
+    (a) => run(() => platform.meter(caller, a)),
   );
 
   return s;

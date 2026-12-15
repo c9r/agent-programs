@@ -140,5 +140,5 @@ export interface Platform {
       usage?: Usage | undefined;
       state?: "working" | "idle" | undefined;
     },
-  ): void;
+  ): { exhausted: boolean };
 }
