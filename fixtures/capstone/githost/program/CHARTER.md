@@ -24,19 +24,6 @@ This repository is the program repository: the program's memory, which every age
 - **No Docker.** Container code runs as a native process in development and tests. How the local setup stands in for the Container binding is the program's to decide.
 - **What the sandbox lets agents reach:** crates.io, the npm registry, GitHub's release downloads, a cargo home and pnpm store of the program's own, and the web, for documentation. Read Cloudflare's documentation rather than trusting memory: its APIs move fast.
 
-## Acceptance
-
-The host is checked from outside, with a battery of unmodified git clients, against the interface below. Every other API, the UI, and how identity, scoping, storage, notifications and review work are the program's to design.
-
-- **Serving:** at the root of `githost`, `pnpm install --frozen-lockfile` then `pnpm acceptance:serve` starts the whole host locally on `127.0.0.1:$PORT`. It prints a line containing `ready` once it accepts requests. It needs no network after installing, and no Cloudflare account.
-- **Administration:** `$ACCEPTANCE_TOKEN`, from the environment, authenticates the battery as an administrator, as `Authorization: Bearer <token>`, on three endpoints:
-  - `POST /acceptance/agents` with `{"name"}` returns `{"name", "token"}`: a new agent identity.
-  - `POST /acceptance/repos` with `{"name", "writers": [names], "readers": [names]}` returns `{"url"}`: a new repository, the agents who may push to it, and the agents who may only read it.
-  - `GET /acceptance/repos/<name>/log` returns `[{"agent", "ref", "old", "new"}]`: every ref update in the repository, in order, with the agent that made it.
-- **Git:** a client reaches a repository at its `url` over HTTP, as an agent, with HTTP Basic credentials: the agent's name and its token.
-
-The battery clones, fetches and pushes. It checks that readers and outsiders are refused what they shouldn't do, that the log attributes every update, and how concurrent pushes to one repository behave. It also times a large repository. Later checkpoints add accessibility audits of the UI and design reviews of its pages.
-
 ## Reserved calls
 
 These need more context than any agent has, so the owner decides them: by asking for one, by handing it to the lead when they judge it has the context, or when it is brought to them with a recommendation. Anything the owner asks for is already decided. Decisions that need depth rather than breadth belong with whoever is closest to the work.
