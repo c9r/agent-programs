@@ -2124,12 +2124,16 @@ function keptLine(kept: KeptWork[]): string {
  * The first message of an agent's new session: that it is one, where its
  * memory is, and the brief it was started with. The record carries the rest.
  */
+/**
+ * A renewed session's first message: who it is, its goal as it stands now,
+ * and that the record holds where things are. Not the brief it was started
+ * with: that was written for a beginning long past, and replayed it reads as
+ * current, sending the new session back to the start. The brief stays in
+ * `whoami` for whoever wants its history.
+ */
 function renewal(a: Agent): string {
   return [
-    `You are ${a.name}, in a new session. Your earlier sessions have ended. What they did is in the program repository and the records of the work, not in this conversation: read the record before you act on anything that turns on it.`,
-    "",
-    "The brief you were started with:",
-    "",
-    a.brief,
+    `You are ${a.name}, in a new session. Your earlier sessions have ended. Where things stand is in the program repository and the records of the work, not in this conversation: read the record before you act on anything that turns on it.`,
+    ...(a.goal !== null && a.goal !== "" ? ["", `Your goal: ${a.goal}`] : []),
   ].join("\n");
 }

@@ -43,13 +43,13 @@ const say = (...a: unknown[]) => {
 
 const BRIEF = [
   "I'm the owner of this program. Build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
-  "The charter says what agents need from it, the constraints I set, and how I check it. Read it, and `NOTES.md`.",
+  "The charter says what agents need from it and the constraints I set. Read it, and `NOTES.md`.",
   `You have $${BUDGET} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
   "What to build, in what order, and how to organize the work are yours to decide; that decision matters more than any other.",
   "Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.",
 ].join(" ");
 const GOAL =
-  "githost's main serves the host locally through the charter's acceptance interface; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
+  "githost serves the host; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
 
 if (!RESUME) createGithost(root);
 const d = await startDaemon({
