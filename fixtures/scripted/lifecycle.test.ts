@@ -263,7 +263,8 @@ function last<T extends ProgramEvent["type"]>(
 /** An agent's budget as the state has it now, rounded as the log records one. */
 function budgetOf(d: Daemon, name: string) {
   const a = agentByName(d.state, name)!;
-  const r = (n: number) => Math.round(n * 10000) / 10000;
+  // `+ 0`: a hair under nothing rounds to -0, which deepEqual tells from 0.
+  const r = (n: number) => Math.round(n * 10000) / 10000 + 0;
   return {
     budget: r(a.budget),
     spent: r(a.spent),
@@ -293,6 +294,20 @@ void test("each pause, fund, stop and resume records the budgets it left: the ag
   assert.ok(
     Math.abs(funded.supervisor.headroom - (before.headroom - 1)) < 1e-4,
   );
+
+  // Taking some back: it returns to the funder, down to what's been spent.
+  d.fund(lead, "w1", -0.4);
+  const taken = last(store, "budget.funded").data.budgets!;
+  assert.ok(taken.supervisor);
+  assert.ok(
+    Math.abs(taken.agent.headroom - (funded.agent.headroom - 0.4)) < 1e-4,
+  );
+  assert.ok(
+    Math.abs(taken.supervisor.headroom - (funded.supervisor.headroom + 0.4)) <
+      1e-4,
+  );
+  assert.throws(() => d.fund(lead, "w1", -1), /the most you can take back/);
+  assert.deepEqual(budgetOf(d, "w1"), taken.agent, "a refusal changes nothing");
 
   // A stop returns what it hadn't spent to its supervisor.
   await d.stop(lead, "w1");

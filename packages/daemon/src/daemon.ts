@@ -1790,6 +1790,12 @@ export class Daemon implements Platform {
       throw new Refusal(
         `${name} is ${a.state}: resume it with \`resume\`, which can fund it at the same time.`,
       );
+    // Less than nothing takes back what the report hasn't spent or handed on.
+    const free = Math.max(headroom(a), 0);
+    if (-amount > free)
+      throw new Refusal(
+        `${name} has ${money(free)} it hasn't spent or handed on, so that's the most you can take back.`,
+      );
     this.grant(caller, self, amount, `fund ${name} ${amount}`);
     const was = paused(a);
     this.store.append(

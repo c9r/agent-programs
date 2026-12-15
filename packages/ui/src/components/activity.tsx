@@ -119,8 +119,17 @@ export function describe(s: ProgramState, e: ProgramEvent) {
       );
       return (
         <>
-          {who} gave <AgentLink name={nameOf(s, e.data.id)} />{" "}
-          {money(e.data.amount)} more
+          {e.data.amount < 0 ? (
+            <>
+              {who} took back {money(-e.data.amount)} from{" "}
+              <AgentLink name={nameOf(s, e.data.id)} />
+            </>
+          ) : (
+            <>
+              {who} gave <AgentLink name={nameOf(s, e.data.id)} />{" "}
+              {money(e.data.amount)} more
+            </>
+          )}
           {e.data.fromProject === true
             ? ` from ${b?.project?.name ?? "its project"}`
             : ""}

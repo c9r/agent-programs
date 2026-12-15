@@ -361,8 +361,9 @@ export function programServer(
   s.registerTool(
     "fund",
     {
-      description: "Give a direct report more budget from your own headroom.",
-      inputSchema: { name: z.string(), amount: z.number().positive() },
+      description:
+        "Change a direct report's budget by `amount`: more from your own headroom, or, with a negative amount, less, which returns to you what it hasn't spent or handed on.",
+      inputSchema: { name: z.string(), amount: z.number() },
     },
     (a) => run(() => platform.fund(caller, a.name, a.amount)),
   );
