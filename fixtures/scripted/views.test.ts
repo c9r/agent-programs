@@ -32,6 +32,7 @@ const ME: WhoAmI = {
   goal: "ship the thing",
   model: "opus",
   budget: { total: 100, spent: 12.5, delegated: 30, headroom: 57.5 },
+  peers: [],
   reports: [],
 };
 const STATUS: TeamStatus = {

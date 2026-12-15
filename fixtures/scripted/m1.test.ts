@@ -211,9 +211,12 @@ const scripts: Record<string, Script> = {
   },
 
   async w2(ctx) {
-    assert.equal(
-      at((await ctx.call("whoami")).json(), "supervisor"),
-      "core-lead",
+    const me: unknown = (await ctx.call("whoami")).json();
+    assert.equal(at(me, "supervisor"), "core-lead");
+    // Its peers are the others its supervisor leads, and nobody further off.
+    assert.deepEqual(
+      list(at(me, "peers")).map((p) => at(p, "name")),
+      ["w1"],
     );
     await ctx.receive(goal);
     await ctx.call("send", {

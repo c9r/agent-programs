@@ -10,12 +10,17 @@ export interface WhoAmI {
   goal: string | null;
   model: string;
   budget: { total: number; spent: number; delegated: number; headroom: number };
-  reports: Array<{
-    name: string;
-    role: string;
-    state: string;
-    project: string | null;
-  }>;
+  /** The others its supervisor leads, but the retired. */
+  peers: Colleague[];
+  reports: Colleague[];
+}
+
+/** An agent beside or below the one asking, as `whoami` names it. */
+export interface Colleague {
+  name: string;
+  role: string;
+  state: string;
+  project: string | null;
 }
 
 /** One agent as `status` reports it. */

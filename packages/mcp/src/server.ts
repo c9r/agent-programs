@@ -98,7 +98,7 @@ export function programServer(
     "whoami",
     {
       description:
-        "Your place in the program: your name, role, project, supervisor, goal, budget, and your direct reports with their states.",
+        "Your place in the program: your name, role, project, supervisor, goal, budget, and your peers (the others your supervisor leads) and direct reports with their states.",
       inputSchema: {},
     },
     () => run(() => platform.whoami(caller)),
@@ -421,7 +421,7 @@ export function programServer(
     "send",
     {
       description:
-        'Send a message to one or more agents by name, or to "owner". It reaches each recipient\'s session as a message from you. ' +
+        'Send a message to any agents in the program by name, whoever they report to, or to "owner". It reaches each recipient\'s session as a message from you. ' +
         "Keep it short, and point to files and SHAs instead of pasting them.",
       // Lenient about shape: a single name, or `message` for `text`. A failed
       // send would leave its supervisor waiting on a report it never got.

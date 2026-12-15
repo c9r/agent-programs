@@ -30,6 +30,7 @@ import {
   Refusal,
   type InboxReply,
   type AgentStatus,
+  type Colleague,
   type LogQuery,
   type TranscriptQuery,
   type Platform,
@@ -1148,6 +1149,12 @@ export class Daemon implements Platform {
       a.supervisor === "owner"
         ? "owner"
         : (this.state.agents[a.supervisor]?.name ?? a.supervisor);
+    const colleague = (r: Agent): Colleague => ({
+      name: r.name,
+      role: roleOf(r),
+      state: r.state,
+      project: r.project,
+    });
     return {
       name: a.name,
       role: roleOf(a),
@@ -1161,12 +1168,15 @@ export class Daemon implements Platform {
         delegated: money(a.delegated),
         headroom: money(headroom(a)),
       },
-      reports: reportsOf(this.state, a.id).map((r) => ({
-        name: r.name,
-        role: roleOf(r),
-        state: r.state,
-        project: r.project,
-      })),
+      peers: Object.values(this.state.agents)
+        .filter(
+          (p) =>
+            p.supervisor === a.supervisor &&
+            p.id !== a.id &&
+            p.state !== "retired",
+        )
+        .map(colleague),
+      reports: reportsOf(this.state, a.id).map(colleague),
     };
   }
 
