@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -273,6 +274,32 @@ void test("once githost is primary, an agent is enrolled and its program clone p
     // And not enrolled twice.
     ws.prepare(agent, "tok");
     assert.deepEqual(enrolled, ["w1"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("an owner config folder a program shares is linked under each agent's XDG_CONFIG_HOME and open to it", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-config-"));
+  try {
+    createFixture(root);
+    const shared = join(root, "owner-cloudflare");
+    mkdirSync(shared);
+    const ws = new Workspace(root, { config: { cloudflare: shared } });
+    ws.gitBase = "http://127.0.0.1:1/git";
+    const d = ws.prepare(
+      { id: "ag_1", name: "w1", role: "worker" } as Agent,
+      "tok",
+    );
+    const link = join(d.root, ".session", "config", "cloudflare");
+    assert.equal(realpathSync(link), realpathSync(shared));
+    const settings = JSON.stringify(
+      ws.settings({ root: d.root, cwd: d.cwd, extra: [] }),
+    );
+    assert.ok(
+      settings.includes(JSON.stringify(shared)),
+      "the shared folder is open to the sandbox",
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

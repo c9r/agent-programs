@@ -41,9 +41,22 @@ export function githostReach(root: string): Reach {
       // githost's shared binary cache: an engine and runner built for a commit
       // by one agent, fetched by the next instead of rebuilt (githost ef7fca4f).
       GITHOST_BIN_CACHE: join(root, "cache", "githost-bin"),
+      // The owner's cf login for githost.ai's account, shared by the owner's
+      // choice (December 14): githost's agents deploy and manage it.
+      CLOUDFLARE_AUTH_PROFILE: "githost",
+    },
+    config: {
+      cloudflare: join(homedir(), "Library", "Preferences", "cloudflare"),
     },
     // Where Playwright downloads its browsers, when its version moves.
-    domains: ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"],
+    domains: [
+      "cdn.playwright.dev",
+      "playwright.download.prss.microsoft.com",
+      // Cloudflare's API, its sign-in (a refreshed token), and its container registry.
+      "api.cloudflare.com",
+      "dash.cloudflare.com",
+      "registry.cloudflare.com",
+    ],
     web: true,
     // VizMode, the owner's connector for narrated, animated scenes, so an
     // agent can draw the owner a visual explainer of what it's building.

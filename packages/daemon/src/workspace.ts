@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -98,6 +99,13 @@ export interface Reach {
   common?: boolean;
   /** Variables every agent's session gets. */
   env?: Record<string, string>;
+  /**
+   * Owner folders an agent's tools find under its own `XDG_CONFIG_HOME`, by
+   * name, read and written in place, such as `{ cloudflare: "<the owner's cf
+   * folder>" }` for the owner's `cf` logins. Whatever is there reaches every
+   * agent, credentials included: a program shares only what its owner chose to.
+   */
+  config?: Record<string, string>;
   /** Whether agents may read the web, through WebFetch and WebSearch, as documentation and research need: on unless a program turns it off. */
   web?: boolean;
   /** Whether the program has browsers its agents drive: Chrome (`browser.ts`) wherever it is installed, and WebKit (`webkit.ts`) on macOS when the program reaches the web, unless this says no. */
@@ -414,6 +422,15 @@ done
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, ".session"), { recursive: true });
     mkdirSync(join(root, "tmp"), { recursive: true });
+    // The owner's config folders the program shares, linked in place under
+    // the agent's XDG_CONFIG_HOME, so a token a tool refreshes stays fresh for
+    // the owner and every agent alike.
+    const config = join(root, ".session", "config");
+    mkdirSync(config, { recursive: true });
+    for (const [name, path] of Object.entries(this.reach.config ?? {})) {
+      rmSync(join(config, name), { recursive: true, force: true });
+      symlinkSync(path, join(config, name));
+    }
     // Claude Code's sandbox gives every command the machine's shared temporary
     // folder, whatever the environment says, and zsh a TMPPREFIX for its
     // heredocs inside it, which is closed to agents; the file it sources before
@@ -720,10 +737,12 @@ done
             dirs.root,
             ...(this.reach.readable ?? []),
             ...(this.reach.writable ?? []),
+            ...Object.values(this.reach.config ?? {}),
           ],
           allowWrite: [
             dirs.root,
             ...(this.reach.writable ?? []),
+            ...Object.values(this.reach.config ?? {}),
             ...toolLockDirs(),
           ],
           // And no writing into the shared Claude Code folder's subfolders,
