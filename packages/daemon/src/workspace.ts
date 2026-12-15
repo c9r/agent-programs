@@ -446,6 +446,7 @@ done
       [
         `export TMPDIR=${JSON.stringify(join(root, "tmp"))}`,
         `export TMPPREFIX=${JSON.stringify(join(root, "tmp", "zsh"))}`,
+        ...toolchainEnv(),
         "",
       ].join("\n"),
     );
@@ -876,6 +877,43 @@ export function ownerEnv(): Record<string, string> {
     if (v !== undefined && v !== "") env[k] = v;
   }
   return env;
+}
+
+let toolchain: string[] | undefined;
+
+/**
+ * Shell lines that put Apple's real compiler and git ahead of the stand-ins in
+ * /usr/bin, or none off macOS or without Apple's tools. A stand-in looks up
+ * the tool it stands for and keeps the answer in the machine's shared
+ * temporary folder, which agents can't write: in their sandbox every `cc`
+ * starts `xcodebuild` to look again, so a build of many C files takes many
+ * times as long and loads the whole machine (E39). Homebrew's and the owner's
+ * own tools still come first.
+ */
+export function toolchainEnv(): string[] {
+  toolchain ??= findToolchain();
+  return toolchain;
+}
+
+function findToolchain(): string[] {
+  if (process.platform !== "darwin") return [];
+  const xcrun = (...args: string[]) =>
+    execFileSync("xcrun", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  try {
+    const dirs = new Set(
+      ["clang", "git"].map((tool) => dirname(xcrun("--find", tool))),
+    );
+    const real = [...dirs].join(":");
+    return [
+      `export SDKROOT=${JSON.stringify(xcrun("--show-sdk-path"))}`,
+      `case ":$PATH:" in *":${real}:"*) ;; *":/usr/bin:"*) PATH=":$PATH:"; PATH="\${PATH%%:/usr/bin:*}:${real}:/usr/bin:\${PATH#*:/usr/bin:}"; PATH="\${PATH#:}"; export PATH="\${PATH%:}" ;; esac`,
+    ];
+  } catch {
+    return [];
+  }
 }
 
 /** Runs git in `cwd`; a trailing `{ env }` replaces the environment, as an agent's own. */

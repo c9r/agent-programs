@@ -640,3 +640,14 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - The daemon's answer to each usage report says whether the budget is spent. Before, the mod learned it on its next poll, up to 3 s later.
 - Requests already under way still finish and cost, so many helpers starting at once can each get one in. A stricter cap would count each request as it starts, with an estimate settled afterward.
 - *Reverse if:* helpers come to run in processes the session's mods don't reach.
+
+## E39. In an agent's sandbox, Apple's `cc` starts `xcodebuild` for every file it compiles
+
+*macOS 26.4.1, Xcode's tools, December 15, 2026. Seen on githost's machine with forty agents working, its load past 500 on 10 cores; timed there with one small C file under `sandbox-exec` denying the shared temporary folder, as an agent's sandbox does.*
+
+- **What happened:** 82 `xcodebuild -find clang` started in 25 seconds, all from one agent's release build, whose `aws-lc-sys` compiles its C files one `cc` at a time. They used more of the processor than any other work on the machine.
+- **Why:** `/usr/bin/cc`, `clang`, `git` and the like are stand-ins that look up the real tool and remember where it is in `xcrun_db`, in the user's shared temporary folder (`/var/folders/…/T`, whatever `TMPDIR` says). The sandbox closes that folder, so nothing is remembered and every call looks again. It says so on stderr, `couldn't create cache file`, where a build hides it.
+- **What it cost:** 1.5 s a file outside the sandbox, 17 s inside it, and 0.18 s inside it with the real `cc` called directly and `SDKROOT` set.
+- **The fix:** each agent's `env.sh`, read before every command, sets `SDKROOT` and puts the real tools' folders just ahead of `/usr/bin` (`toolchainEnv()` in workspace.ts). Rust, C and C++ builds and git work that way in the sandbox. Added to the running agents' files, it took effect on their next commands: 4 starts in the same stretch, from builds already under way.
+
+**Means:** don't open the cache to agents instead. It says which program runs when the owner types `git` or `cc`, so an agent able to write it could run its own code as the owner.
