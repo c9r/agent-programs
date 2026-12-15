@@ -363,13 +363,20 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
         // A failed agent is resumed with its inbox: what arrived while it was
         // down is what it needs to carry on.
         if (r && (LIVE.has(r.state) || r.state === "failed")) {
+          // The owner's own words reach an agent as the owner's. A message
+          // something sends on the owner's behalf under a name of its own (a
+          // script, the owner's side) arrives framed under that name, so no
+          // agent takes it for the owner.
+          const owners =
+            e.data.asUser === true &&
+            (e.source?.name === undefined || e.source.name === "");
           const item: InboxItem = {
             kind: "message",
             id: e.data.id,
-            from,
+            from: owners ? from : (e.data.via ?? from),
             text: e.data.text,
           };
-          if (e.data.asUser === true) item.asUser = true;
+          if (owners) item.asUser = true;
           s.inbox[r.id]?.push(item);
         }
       }

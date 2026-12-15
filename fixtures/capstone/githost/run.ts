@@ -41,12 +41,14 @@ const say = (...a: unknown[]) => {
   appendFileSync(join(root, "harness.log"), line + "\n");
 };
 
+// Written by this harness, which starts the program for its owner: it says
+// so, and speaks for the owner only where it states the owner's request.
 const BRIEF = [
-  "I'm the owner of this program. Build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
-  "The charter says what agents need from it and the constraints I set. Read it, and `NOTES.md`.",
+  "This brief comes from agent-programs' harness, which starts this program for its owner. The owner asks you to build a git host made for AI agents, on Cloudflare, with a UI for the people who oversee them.",
+  "The charter says what agents need from it and the constraints the owner set. Read it, and `NOTES.md`.",
   `You have $${BUDGET} of notional budget, the program's whole budget; an agent that spends its own is paused until it is funded.`,
   "What to build, in what order, and how to organize the work are yours to decide; that decision matters more than any other.",
-  "Bring me the charter's reserved calls with your recommendation. Decide everything else yourself.",
+  "Bring the owner the charter's reserved calls with your recommendation. Decide everything else yourself.",
 ].join(" ");
 const GOAL =
   "githost serves the host; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or the host is done; and you have sent the owner a short summary of where it stands.";
