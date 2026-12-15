@@ -72,6 +72,9 @@ export function githostReach(root: string): Reach {
       "auth.docker.io",
       "production.cloudflare.docker.com",
       "deb.debian.org",
+      // githost.ai itself, which its agents deploy, migrate and check.
+      "githost.ai",
+      "*.githost.ai",
       // GitHub's API, for gh.
       "api.github.com",
       "uploads.github.com",
