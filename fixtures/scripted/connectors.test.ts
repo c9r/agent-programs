@@ -4,10 +4,12 @@
 // `mcpServers`) under a strict MCP config, and their permissions from
 // `Workspace.settings` (E34).
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -20,6 +22,8 @@ import {
   pickConnectors,
 } from "../../packages/daemon/src/connectors.ts";
 import { Workspace, type Reach } from "../../packages/daemon/src/workspace.ts";
+import type { Agent } from "@ap/shared";
+import { createFixture } from "../setup.ts";
 import { at, strings } from "./read.ts";
 
 const VIZMODE = {
@@ -219,4 +223,57 @@ void test("a program's public MCP servers reach every session, with their tools 
     url: "https://docs.mcp.cloudflare.com/mcp",
   });
   assert.ok(s.allow.includes("mcp__cloudflare-docs"));
+});
+
+void test("once githost is primary, an agent is enrolled and its program clone pushes there as itself", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-record-"));
+  try {
+    const base = createFixture(root);
+    const enrolled: string[] = [];
+    let primary: string | null = null;
+    const ws = new Workspace(root, {
+      githost: {
+        mcp: "http://localhost:2/mcp",
+        plugin: join(root, "none"),
+        record: () => primary,
+        // Stands in for the githost's own enrollment: an account's credentials in .githost/.
+        enroll: (name, lead) => {
+          enrolled.push(`${name}${lead ? " (lead)" : ""}`);
+          const dir = join(base.agents, name, ".githost");
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, "token"), "ght_x\n");
+          writeFileSync(
+            join(dir, "gitconfig"),
+            "[credential]\n\thelper = store\n",
+          );
+        },
+      },
+    });
+    ws.gitBase = "http://127.0.0.1:1/git";
+    const agent = { id: "ag_1", name: "w1", role: "worker" } as Agent;
+    const origin = (d: { cwd: string }) =>
+      execFileSync("git", ["-C", d.cwd, "remote", "get-url", "origin"], {
+        encoding: "utf8",
+      }).trim();
+
+    // While the daemon's copy is primary, nothing changes.
+    let d = ws.prepare(agent, "tok");
+    assert.equal(origin(d), "http://127.0.0.1:1/git/program.git");
+    assert.deepEqual(enrolled, []);
+
+    // Once githost is: enrolled at its session start, then pushing there as itself.
+    primary = "http://127.0.0.1:7800/githost/program.git";
+    d = ws.prepare(agent, "tok");
+    assert.deepEqual(enrolled, ["w1"]);
+    assert.equal(origin(d), primary);
+    assert.match(
+      readFileSync(join(d.root, ".session", "gitconfig"), "utf8"),
+      /\[include\]\n\tpath = .*\/\.githost\/gitconfig/,
+    );
+    // And not enrolled twice.
+    ws.prepare(agent, "tok");
+    assert.deepEqual(enrolled, ["w1"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

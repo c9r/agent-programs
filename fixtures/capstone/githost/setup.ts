@@ -2,6 +2,7 @@
 // program's repositories (the program repository, with the charter and the
 // owner's notes, and an empty `githost`) and says what its agents may reach to
 // build Rust, WebAssembly and Workers locally.
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -74,7 +75,36 @@ function dogfood(): Pick<Reach, "githost"> {
     // No settings yet: the dogfood's default port.
   }
   // localhost, as the dogfood serves it: githost refuses another host name.
-  return { githost: { mcp: `http://localhost:${port}/mcp`, plugin } };
+  const env = () => {
+    try {
+      return readFileSync(join(root, "dogfood.env"), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  return {
+    githost: {
+      mcp: `http://localhost:${port}/mcp`,
+      plugin,
+      // The dogfood is the program's primary copy once its mirror runs out.
+      record: () =>
+        /^MIRROR=out$/m.test(env())
+          ? `http://127.0.0.1:${port}/githost/program.git`
+          : null,
+      // The dogfood's own enrollment, run as the owner, outside any sandbox.
+      enroll: (name, lead) => {
+        execFileSync(
+          process.execPath,
+          [
+            join(root, "tools", "dogfood-enroll.ts"),
+            name,
+            ...(lead ? ["--maintainer"] : []),
+          ],
+          { stdio: "pipe", timeout: 60_000 },
+        );
+      },
+    },
+  };
 }
 
 export function createGithost(root: string): Workspace {

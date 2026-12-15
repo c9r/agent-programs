@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -127,7 +128,23 @@ export interface Reach {
    * Claude Code, outside the sandbox, as the owner, so a copy from a
    * repository agents push to would let any of them run code as the owner.
    */
-  githost?: { mcp: string; plugin: string };
+  githost?: {
+    mcp: string;
+    plugin: string;
+    /**
+     * The program repository on that githost, once it is the program's
+     * primary copy: each agent's program clone then fetches and pushes there,
+     * as itself, with the credentials enrollment wrote for it. Null while the
+     * daemon's own copy is primary. Asked at each session start.
+     */
+    record?: () => string | null;
+    /**
+     * Gives an agent its identity on that githost: an account and its
+     * credentials in `.githost/` in the agent's folder. Run, while the githost
+     * is primary, for an agent that hasn't joined, at its session start.
+     */
+    enroll?: (name: string, lead: boolean) => void;
+  };
 }
 
 export class Workspace {
@@ -429,13 +446,42 @@ done
       ].join("\n"),
       { mode: 0o600 },
     );
+    // Once the program's githost is its primary copy, the program clone
+    // fetches and pushes there as the agent itself: enrolled first if it
+    // hasn't joined, then with the credentials enrollment wrote.
+    const record = this.reach.githost?.record?.() ?? null;
+    let joined = false;
+    if (record !== null) {
+      const own = join(root, ".githost", "gitconfig");
+      if (!existsSync(own))
+        try {
+          this.reach.githost?.enroll?.(agent.name, agent.role !== "worker");
+        } catch (err) {
+          console.error(`enrolling ${agent.name} on githost failed`, err);
+        }
+      if (existsSync(own)) {
+        appendFileSync(
+          join(root, ".session", "gitconfig"),
+          `[include]\n\tpath = ${own}\n`,
+        );
+        joined = true;
+      }
+    }
     const clone = (repo: string): string => {
       const dir = join(root, repo);
       if (!existsSync(dir)) {
         git(root, "clone", "--quiet", join(this.repos, `${repo}.git`), dir);
         restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
       }
-      git(dir, "remote", "set-url", "origin", `${this.gitBase}/${repo}.git`);
+      git(
+        dir,
+        "remote",
+        "set-url",
+        "origin",
+        repo === "program" && joined && record !== null
+          ? record
+          : `${this.gitBase}/${repo}.git`,
+      );
       return dir;
     };
     return {
