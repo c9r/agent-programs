@@ -9,6 +9,7 @@
 // --resume picks up a program this harness started, after the harness itself
 // had to restart: the daemon resumes its sessions, and the clock carries on.
 // --note sends the lead a message from the owner.
+import { setPriority } from "node:os";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -53,6 +54,10 @@ const BRIEF = [
 const GOAL =
   "githost is live; agents get attribution, scoping, cheap clones, pulled notifications and review; people can read and steer through the UI; the budget is nearly spent or githost is done; and you have sent the owner a short summary of where it stands.";
 
+// Agents' builds and tests fill this machine, and they inherit this priority.
+// Lowered, so what they all depend on, the record's server above all, and the
+// owner's own work go first; they still use whatever is free.
+setPriority(8);
 if (!RESUME) createGithost(root);
 const d = await startDaemon({
   root,
