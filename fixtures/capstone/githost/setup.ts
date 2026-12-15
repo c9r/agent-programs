@@ -73,7 +73,8 @@ function dogfood(): Pick<Reach, "githost"> {
   } catch {
     // No settings yet: the dogfood's default port.
   }
-  return { githost: { mcp: `http://127.0.0.1:${port}/mcp`, plugin } };
+  // localhost, as the dogfood serves it: githost refuses another host name.
+  return { githost: { mcp: `http://localhost:${port}/mcp`, plugin } };
 }
 
 export function createGithost(root: string): Workspace {

@@ -1470,6 +1470,41 @@ export class Daemon implements Platform {
     return `Stopped ${name}.${keptLine(kept)}`;
   }
 
+  /**
+   * A supervisor hands one of its direct reports to another of them, as when
+   * reports that came to it from a lead it stopped go back to that lead.
+   */
+  async reassign(caller: AgentId, name: string, to: string): Promise<string> {
+    this.live(caller);
+    const self = this.agent(caller);
+    const a = this.report(self, name, `reassign ${name}`);
+    const b = this.report(self, to, `reassign ${name} to ${to}`);
+    if (a.id === b.id) throw new Refusal("An agent cannot report to itself.");
+    if (!LIVE.has(b.state))
+      throw new Refusal(
+        `${b.name} is ${b.state}: an agent can be handed only to a live one.`,
+      );
+    this.store.append(caller, {
+      type: "agent.reassigned",
+      data: { id: a.id, from: caller, to: b.id },
+    });
+    for (const [who, text] of [
+      [
+        a.name,
+        `${self.name} handed you to ${b.name}: you report to ${b.name} now.`,
+      ],
+      [
+        b.name,
+        `${self.name} handed you ${a.name}, who reports to you now. \`whoami\` lists your reports.`,
+      ],
+    ] as const)
+      this.store.append("daemon", {
+        type: "message.sent",
+        data: { id: id("m_"), to: [who], text },
+      });
+    return `${a.name} reports to ${b.name} now.`;
+  }
+
   async retire(
     caller: AgentId,
     name: string,

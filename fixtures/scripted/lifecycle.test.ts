@@ -376,3 +376,27 @@ void test("the state says when each agent last acted, and its supervisor's statu
   // The log folds to the same, so the UI's state has it too.
   assert.equal(replay(store.events()).agents[w1]!.lastActed, metered.ts);
 });
+
+void test("reports a stopped lead handed up go back to it with reassign", async (t) => {
+  const { d, lead } = await program(t);
+  await d.spawn(lead, { name: "pl", brief: "b", goal: "g", budget: 2 });
+  const pl = agentByName(d.state, "pl")!.id;
+  await d.spawn(pl, { name: "w1", brief: "b", goal: "g", budget: 0.5 });
+  await d.stop(lead, "pl");
+  assert.equal(agentByName(d.state, "w1")!.supervisor, lead);
+  await d.resume(lead, "pl");
+  assert.equal(
+    agentByName(d.state, "w1")!.supervisor,
+    lead,
+    "resuming leaves them where they went",
+  );
+  assert.equal(await d.reassign(lead, "w1", "pl"), "w1 reports to pl now.");
+  assert.equal(agentByName(d.state, "w1")!.supervisor, pl);
+  assert.ok(to(d, "pl").some((m) => /handed you w1/.test(m)));
+  assert.ok(to(d, "w1").some((m) => /you report to pl now/.test(m)));
+  await assert.rejects(
+    d.reassign(lead, "w1", "pl"),
+    /isn't your report|not your report|direct report/i,
+  );
+  await assert.rejects(d.reassign(lead, "pl", "pl"), /cannot report to itself/);
+});

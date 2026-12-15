@@ -67,6 +67,7 @@ export function replacedSession(platform: Platform): Platform {
     fund: refuse,
     resume: refuse,
     renew: refuse,
+    reassign: refuse,
     retire: refuse,
     send: refuse,
     project: refuse,
@@ -393,6 +394,16 @@ export function programServer(
       inputSchema: { name: z.string() },
     },
     (a) => run(() => platform.renew(caller, a.name)),
+  );
+
+  s.registerTool(
+    "reassign",
+    {
+      description:
+        "Hand a direct report `name` to another of your direct reports, `to`, who supervises it from then on; both hear of it. Reports of an agent you stop come to you, and resuming it doesn't take them back: this is how they go back. To start a report's session afresh while it keeps its own reports, `renew` it instead of stopping it.",
+      inputSchema: { name: z.string(), to: z.string() },
+    },
+    (a) => run(() => platform.reassign(caller, a.name, a.to)),
   );
 
   s.registerTool(

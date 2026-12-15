@@ -95,6 +95,7 @@ function fake(over: Partial<Platform> = {}): Platform {
     fund: no,
     resume: no,
     renew: no,
+    reassign: no,
     retire: no,
     send: no,
     project: no,
