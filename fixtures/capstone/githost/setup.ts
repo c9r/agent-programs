@@ -82,6 +82,12 @@ export function githostReach(root: string): Reach {
       // GitHub's API, for gh.
       "api.github.com",
       "uploads.github.com",
+      // Where GitHub serves a job's log from: one of twenty numbered stores,
+      // named whole because an allowed name's `*` covers only whole labels.
+      ...Array.from(
+        { length: 20 },
+        (_, i) => `productionresultssa${String(i)}.blob.core.windows.net`,
+      ),
     ],
     web: true,
     // VizMode, the owner's connector for narrated, animated scenes, so an
