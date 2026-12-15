@@ -45,8 +45,11 @@ export function githostReach(root: string): Reach {
       // choice (December 14): githost's agents deploy and manage it.
       CLOUDFLARE_AUTH_PROFILE: "githost",
     },
+    // The owner's cf and gh logins, shared by the owner's choice (December 14):
+    // githost's agents deploy githost.ai and work on GitHub as the owner.
     config: {
       cloudflare: join(homedir(), "Library", "Preferences", "cloudflare"),
+      gh: join(homedir(), ".config", "gh"),
     },
     // Where Playwright downloads its browsers, when its version moves.
     domains: [
@@ -56,6 +59,9 @@ export function githostReach(root: string): Reach {
       "api.cloudflare.com",
       "dash.cloudflare.com",
       "registry.cloudflare.com",
+      // GitHub's API, for gh.
+      "api.github.com",
+      "uploads.github.com",
     ],
     web: true,
     // VizMode, the owner's connector for narrated, animated scenes, so an
