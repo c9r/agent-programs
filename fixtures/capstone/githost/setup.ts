@@ -75,6 +75,10 @@ export function githostReach(root: string): Reach {
       // githost.ai itself, which its agents deploy, migrate and check.
       "githost.ai",
       "*.githost.ai",
+      // githost.ai's own R2 endpoint, which its deploy checks upload to
+      // directly, the way githost.ai's clients do: the one account's host,
+      // not every Cloudflare account's.
+      "cf67e82c0fcfe4c2db31091e510fa2fb.r2.cloudflarestorage.com",
       // GitHub's API, for gh.
       "api.github.com",
       "uploads.github.com",
