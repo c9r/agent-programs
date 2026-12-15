@@ -37,6 +37,7 @@ The proof of concept was done when all of these worked end to end, and they stil
 - **TypeScript only,** in a pnpm monorepo with the packages `shared`, `daemon`, `mcp` and `ui`. The UI uses Astro 7.
 - **Development runs on the owner's Claude subscription login,** not API keys.
 - **The daemon holds the only real credential.** Agents and containers get scoped, program-only access.
+- **The owner's Claude token may run their own hosted runners.** The owner decided on December 15 that it can be a secret of their own Cloudflare deployment, so that the program's agents can run in containers there. It's for the owner's own agents only, and no agent needs to read it.
 - **The UI follows the spirit of claude.ai's design,** matched by eye. Don't use Anthropic's CSS, fonts, logos or other brand assets.
 
 ## Guidance
