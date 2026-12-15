@@ -26,7 +26,7 @@ export const GITHOST = join(homedir(), ".agent-programs", "githost");
 export function githostReach(root: string): Reach {
   return {
     readable: [join(homedir(), ".rustup"), join(homedir(), ".cargo", "bin")],
-    writable: [join(root, "cache")],
+    writable: [join(root, "cache"), join(homedir(), ".docker")],
     env: {
       CARGO_HOME: join(root, "cache", "cargo"),
       RUSTUP_HOME: join(homedir(), ".rustup"),
@@ -51,6 +51,10 @@ export function githostReach(root: string): Reach {
       cloudflare: join(homedir(), "Library", "Preferences", "cloudflare"),
       gh: join(homedir(), ".config", "gh"),
     },
+    // Docker, for building githost's engine and runner images to deploy
+    // (the owner's choice, December 14): its socket, and its folder for the
+    // CLI's plugins, contexts and build cache.
+    sockets: [join(homedir(), ".docker", "run", "docker.sock")],
     // Where Playwright downloads its browsers, when its version moves.
     domains: [
       "cdn.playwright.dev",
@@ -59,6 +63,11 @@ export function githostReach(root: string): Reach {
       "api.cloudflare.com",
       "dash.cloudflare.com",
       "registry.cloudflare.com",
+      // Docker Hub's base images and Debian's packages, for image builds.
+      "registry-1.docker.io",
+      "auth.docker.io",
+      "production.cloudflare.docker.com",
+      "deb.debian.org",
       // GitHub's API, for gh.
       "api.github.com",
       "uploads.github.com",

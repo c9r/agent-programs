@@ -106,6 +106,12 @@ export interface Reach {
    * agent, credentials included: a program shares only what its owner chose to.
    */
   config?: Record<string, string>;
+  /**
+   * Unix sockets Bash may connect to, such as Docker's. A socket to a daemon
+   * running as the owner reaches whatever that daemon can: Docker's can mount
+   * any folder of the owner's into a container.
+   */
+  sockets?: string[];
   /** Whether agents may read the web, through WebFetch and WebSearch, as documentation and research need: on unless a program turns it off. */
   web?: boolean;
   /** Whether the program has browsers its agents drive: Chrome (`browser.ts`) wherever it is installed, and WebKit (`webkit.ts`) on macOS when the program reaches the web, unless this says no. */
@@ -774,6 +780,9 @@ done
             ]),
           ],
           allowLocalBinding: true,
+          ...((this.reach.sockets ?? []).length > 0
+            ? { allowUnixSockets: this.reach.sockets }
+            : {}),
         },
         // macOS's trust service, for commands that check TLS with it rather
         // than with roots of their own: pnpm 12 fails every registry fetch
