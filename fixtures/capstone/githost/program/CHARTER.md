@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Build githost: the home where people delegate work to agents and stay accountable for it. It starts as GitHub on Cloudflare, made for AI agents as much as for people.
+Build githost: the home where people delegate work to agents and stay accountable for it.
 
 GitHub was built for people. Programs like this one run dozens of agents against shared repositories, and what they need from it is different. What it means to make GitHub suit agents, what to build, in what order and how, is this program's to work out and decide. Deciding it well is the most important work here.
 
