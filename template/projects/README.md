@@ -2,7 +2,7 @@
 
 A program does its work through projects, and most projects are one of a few kinds. Each file here describes a kind: what it's for, what it delivers and where, how it's usually staffed, what tends to work and why, how done is judged, and how it tends to go wrong.
 
-- **Building:** `development.md`, `design.md`, `performance.md`, `operations.md`.
+- **Building:** `development.md`, `design.md`, `brand.md`, `performance.md`, `operations.md`.
 - **Deciding and checking:** `product.md`, `review.md`, `research.md`.
 - **Running and reaching people:** `hosted-service.md`, `documentation.md`, `support.md`, `marketing.md`, `sales.md`.
 - **Models:** `model-development.md`.
