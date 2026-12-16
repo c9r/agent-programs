@@ -134,6 +134,12 @@ function githostAi(root: string): Pick<Reach, "githost"> {
       mcp: GITHOST_AI_MCP,
       plugin: join(GITHOST_AI, "plugin"),
       record: () => "https://githost.ai/githost/program.git",
+      // githost's code, once it has moved: the switch is a file, so moving
+      // back is deleting it and restarting.
+      home: (repo) =>
+        repo === "githost" && existsSync(join(GITHOST_AI, "code-live"))
+          ? "https://githost.ai/githost/githost.git"
+          : null,
       // As the owner, whose token makes agents' accounts, outside any sandbox.
       enroll: (name) => {
         execFileSync(

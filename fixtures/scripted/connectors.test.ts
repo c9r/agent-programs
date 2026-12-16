@@ -233,11 +233,13 @@ void test("once githost is primary, an agent is enrolled and its program clone p
     const base = createFixture(root);
     const enrolled: string[] = [];
     let primary: string | null = null;
+    let codeHome: string | null = null;
     const ws = new Workspace(root, {
       githost: {
         mcp: "http://localhost:2/mcp",
         plugin: join(root, "none"),
         record: () => primary,
+        home: (repo) => (repo === "pkg" ? codeHome : null),
         // Stands in for the githost's own enrollment: an account's credentials in .githost/.
         enroll: (name, lead) => {
           enrolled.push(`${name}${lead ? " (lead)" : ""}`);
@@ -275,6 +277,24 @@ void test("once githost is primary, an agent is enrolled and its program clone p
     // And not enrolled twice.
     ws.prepare(agent, "tok");
     assert.deepEqual(enrolled, ["w1"]);
+
+    // A deliverable follows when it moves too, and back when it moves back.
+    const appOrigin = (d: { extra: string[] }) =>
+      execFileSync(
+        "git",
+        ["-C", d.extra[0] ?? "", "remote", "get-url", "origin"],
+        {
+          encoding: "utf8",
+        },
+      ).trim();
+    d = ws.prepare(agent, "tok");
+    assert.equal(appOrigin(d), "http://127.0.0.1:1/git/pkg.git");
+    codeHome = "http://127.0.0.1:7800/githost/pkg.git";
+    d = ws.prepare(agent, "tok");
+    assert.equal(appOrigin(d), codeHome);
+    codeHome = null;
+    d = ws.prepare(agent, "tok");
+    assert.equal(appOrigin(d), "http://127.0.0.1:1/git/pkg.git");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

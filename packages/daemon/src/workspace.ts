@@ -159,6 +159,12 @@ export interface Reach {
      */
     record?: () => string | null;
     /**
+     * A deliverable repository's primary copy on that githost, once the
+     * repository has moved there, for agents who have joined it; null while the
+     * daemon's copy is primary. Asked for each repository at each session start.
+     */
+    home?: (repo: string) => string | null;
+    /**
      * Gives an agent its identity on that githost: an account and its
      * credentials in `.githost/` in the agent's folder. Run, while the githost
      * is primary, for an agent that hasn't joined, at its session start.
@@ -513,14 +519,17 @@ done
         keepShared(dir);
         restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
       }
+      const home = !joined
+        ? null
+        : repo === "program"
+          ? record
+          : (this.reach.githost?.home?.(repo) ?? null);
       git(
         dir,
         "remote",
         "set-url",
         "origin",
-        repo === "program" && joined && record !== null
-          ? record
-          : `${this.gitBase}/${repo}.git`,
+        home ?? `${this.gitBase}/${repo}.git`,
       );
       return dir;
     };
