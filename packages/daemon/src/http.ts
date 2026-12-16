@@ -431,6 +431,13 @@ export function ownerApp(
       daemon.steer(needed(await body(c), "condition", "string")),
     ),
   );
+  app.post("/api/agents/:name/supervisor", async (c) =>
+    op(c, async () => {
+      const body = await c.req.json<{ to?: unknown }>();
+      if (typeof body.to !== "string") throw new Refusal("Give to.");
+      return { text: daemon.ownerReassign(c.req.param("name"), body.to) };
+    }),
+  );
   app.post("/api/lead/resume", async (c) =>
     op(c, async () => ({ text: await daemon.resumeLead() })),
   );

@@ -1554,6 +1554,43 @@ export class Daemon implements Platform {
     return `${a.name} reports to ${b.name} now.`;
   }
 
+  /**
+   * The owner hands an agent to a live one, wherever either sits: for an agent
+   * stranded under a supervisor that can no longer act for it. Its budget
+   * reservation moves as with `reassign`.
+   */
+  ownerReassign(name: string, to: string): string {
+    const a = agentByName(this.state, name);
+    const b = agentByName(this.state, to);
+    if (a === undefined) throw new Refusal(`There's no agent named ${name}.`);
+    if (b === undefined) throw new Refusal(`There's no agent named ${to}.`);
+    if (a.id === b.id) throw new Refusal("An agent cannot report to itself.");
+    if (a.state === "retired") throw new Refusal(`${a.name} is retired.`);
+    if (!LIVE.has(b.state))
+      throw new Refusal(
+        `${b.name} is ${b.state}: an agent can be handed only to a live one.`,
+      );
+    this.store.append("owner", {
+      type: "agent.reassigned",
+      data: { id: a.id, from: a.supervisor, to: b.id },
+    });
+    for (const [who, text] of [
+      [
+        a.name,
+        `The owner handed you to ${b.name}: you report to ${b.name} now.`,
+      ],
+      [
+        b.name,
+        `The owner handed you ${a.name}, who reports to you now. \`whoami\` lists your reports.`,
+      ],
+    ] as const)
+      this.store.append("daemon", {
+        type: "message.sent",
+        data: { id: id("m_"), to: [who], text },
+      });
+    return `${a.name} reports to ${b.name} now.`;
+  }
+
   async retire(
     caller: AgentId,
     name: string,
@@ -1610,8 +1647,11 @@ export class Daemon implements Platform {
         }),
       );
     const heir: AgentId | "owner" = to?.id ?? a.supervisor;
+    // Every report that isn't retired goes up, stopped ones too: only a
+    // supervisor can resume or fund an agent, and one left under a stopped
+    // supervisor would have nobody to do it.
     for (const r of reportsOf(this.state, a.id)) {
-      if (!LIVE.has(r.state)) continue;
+      if (r.state === "retired") continue;
       this.store.append(actor, {
         type: "agent.reassigned",
         data: { id: r.id, from: a.id, to: heir },

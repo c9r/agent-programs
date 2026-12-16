@@ -433,3 +433,26 @@ void test("reports a stopped lead handed up go back to it with reassign", async 
   );
   await assert.rejects(d.reassign(lead, "pl", "pl"), /cannot report to itself/);
 });
+
+void test("stopping a lead hands up its stopped reports too, and the owner can hand any agent to a live one", async (t) => {
+  const { d, lead } = await program(t);
+  await d.spawn(lead, { name: "pl", brief: "b", goal: "g", budget: 2 });
+  const pl = agentByName(d.state, "pl")!.id;
+  await d.spawn(pl, { name: "w1", brief: "b", goal: "g", budget: 0.5 });
+  await d.stop(pl, "w1");
+  await d.stop(lead, "pl");
+  assert.equal(
+    agentByName(d.state, "w1")!.supervisor,
+    lead,
+    "a stopped report goes up with the live ones",
+  );
+  // The owner hands an agent to any live one, and never to a stopped one.
+  await d.spawn(lead, { name: "pl2", brief: "b", goal: "g", budget: 2 });
+  assert.throws(() => d.ownerReassign("w1", "pl"), /only to a live one/);
+  assert.equal(d.ownerReassign("w1", "pl2"), "w1 reports to pl2 now.");
+  assert.equal(
+    agentByName(d.state, "w1")!.supervisor,
+    agentByName(d.state, "pl2")!.id,
+  );
+  assert.ok(to(d, "pl2").some((m) => /owner handed you w1/.test(m)));
+});
