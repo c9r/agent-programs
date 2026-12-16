@@ -422,6 +422,15 @@ done
   }
 
   /** The deliverable repositories, every bare repository but the program's. */
+  /** A repository's home on the program's githost, once it has moved there; null while the daemon's copy is primary. */
+  homeOf(repo: string): string | null {
+    const g = this.reach.githost;
+    if (g === undefined) return null;
+    return repo === "program"
+      ? (g.record?.() ?? null)
+      : (g.home?.(repo) ?? null);
+  }
+
   deliverables(): string[] {
     return readdirSync(this.repos)
       .filter((f) => f.endsWith(".git") && f !== "program.git")

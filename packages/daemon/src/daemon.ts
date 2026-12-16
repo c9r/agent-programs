@@ -62,6 +62,7 @@ import {
   remove,
   type AgentFolders,
   type KeptWork,
+  sendKept,
   type Regenerable,
 } from "./reclaim.ts";
 import { readLog, readTranscript } from "./reading.ts";
@@ -1676,16 +1677,28 @@ export class Daemon implements Platform {
       return [];
     const root = join(folders.agents, a.name);
     if (!existsSync(root)) return [];
-    return keepWork(
+    const when = new Date();
+    const bare = (repo: string): string => join(folders.repos, `${repo}.git`);
+    const kept = await keepWork(
       a.name,
       root,
       ["program", ...folders.deliverables()],
-      (repo) => join(folders.repos, `${repo}.git`),
-      new Date(),
+      bare,
+      when,
     ).catch((err: unknown) => {
       console.error(`keeping ${a.name}'s work failed`, err);
       return [];
     });
+    // Where a repository lives on a githost, the work goes there too, so an
+    // agent running there, a successor most of all, can reach it.
+    const homeOf = folders.homeOf?.bind(folders);
+    if (!kept.length || homeOf === undefined) return kept;
+    return sendKept(kept, a.name, root, bare, homeOf, when).catch(
+      (err: unknown) => {
+        console.error(`sending ${a.name}'s kept work home failed`, err);
+        return kept;
+      },
+    );
   }
 
   /**
@@ -2231,7 +2244,7 @@ function size(bytes: number): string {
 /** What an ended agent left unpushed and the platform kept, for the supervisor that ended it. */
 function keptLine(kept: KeptWork[]): string {
   if (!kept.length) return "";
-  return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.ref}\` (${k.what})`).join("; ")}. Fetch a ref by name to read it.`;
+  return ` It left work it hadn't pushed, which the platform kept: ${kept.map((k) => `${k.repo} \`${k.sent ?? k.ref}\` (${k.what})${k.unsent !== undefined ? `, kept only on the platform's copy as \`${k.ref}\`: its home refused it (${k.unsent})` : ""}`).join("; ")}. Fetch a ref by name to read it.`;
 }
 
 /**

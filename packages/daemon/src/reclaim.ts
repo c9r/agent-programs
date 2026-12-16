@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   appendFile,
   lstat,
@@ -51,6 +51,8 @@ export interface AgentFolders {
   repos: string;
   /** The deliverable repositories, each cloned into every agent's folder beside the program repository. */
   deliverables(): string[];
+  /** A repository's home on a githost, once it has moved there: where agents running there reach it. */
+  homeOf?(repo: string): string | null;
 }
 
 /** What one pass over an agent's folder took and left, paths relative to the folder. */
@@ -399,6 +401,10 @@ export interface KeptWork {
   sha: string;
   /** A local branch whose tip was never pushed, or the working tree's uncommitted changes, committed onto HEAD. */
   what: string;
+  /** Where it was sent on the repository's home on a githost, when it has one and took it. */
+  sent?: string;
+  /** Why the home didn't take it, when it refused. */
+  unsent?: string;
 }
 
 /** Untracked files larger than this stay out of a kept working tree: they are data or output, not work in progress. */
@@ -554,6 +560,87 @@ export async function keepWork(
     }
   }
   return kept;
+}
+
+/**
+ * Sends what `keepWork` kept to each repository's home on a githost, where an
+ * agent running there, its successor included, can reach it: each as
+ * `refs/heads/ended/<owner>/<agent>/<stamp>`, a githost's place for an agent's
+ * own ended work, pushed as the agent with the token its enrollment wrote in
+ * `.githost/token`. Only that token is read from the agent's folder, never its
+ * git config: the agent can change that, and config can run commands. A
+ * githost names an ended ref by one time each, so the kept refs after the
+ * first take the seconds after it. What a home refuses (an older base it
+ * guards, say) stays kept here, with why.
+ */
+export async function sendKept(
+  kept: KeptWork[],
+  agent: string,
+  root: string,
+  bare: (repo: string) => string,
+  homeOf: (repo: string) => string | null,
+  when: Date,
+): Promise<KeptWork[]> {
+  let token: string;
+  try {
+    token = readFileSync(join(root, ".githost", "token"), "utf8").trim();
+  } catch {
+    return kept;
+  }
+  if (!/^[\x21-\x7e]+$/.test(token)) return kept;
+  let n = 0;
+  const out: KeptWork[] = [];
+  for (const k of kept) {
+    const home = homeOf(k.repo);
+    if (home === null) {
+      out.push(k);
+      continue;
+    }
+    // The home's owner is the folder above the repository: githost.ai/githost/program.git.
+    const owner =
+      home
+        .replace(/\.git$/, "")
+        .split("/")
+        .slice(-2)[0] ?? "";
+    const stamp = new Date(when.getTime() + 1000 * n++)
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d+Z$/, "Z");
+    const to = `refs/heads/ended/${owner}/${agent}/${stamp}`;
+    const basic = Buffer.from(`${owner}/${agent}:${token}`).toString("base64");
+    try {
+      await gitOut(
+        bare(k.repo),
+        {
+          env: {
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_CONFIG_NOSYSTEM: "1",
+            GIT_TERMINAL_PROMPT: "0",
+            GIT_CONFIG_COUNT: "1",
+            GIT_CONFIG_KEY_0: "http.extraHeader",
+            GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+          },
+        },
+        "push",
+        "--quiet",
+        home,
+        `${k.sha}:${to}`,
+      );
+      out.push({ ...k, sent: to });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      out.push({
+        ...k,
+        unsent: why
+          .split("\n")
+          .filter(Boolean)
+          .slice(-2)
+          .join(" ")
+          .slice(0, 300),
+      });
+    }
+  }
+  return out;
 }
 
 /**

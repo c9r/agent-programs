@@ -179,7 +179,16 @@ export type EventBody =
       type: "work.kept";
       data: {
         id: AgentId;
-        kept: Array<{ repo: string; ref: string; sha: string; what: string }>;
+        kept: Array<{
+          repo: string;
+          ref: string;
+          sha: string;
+          what: string;
+          /** Where it was sent on the repository's githost home. */
+          sent?: string;
+          /** Why the home refused it. */
+          unsent?: string;
+        }>;
       };
     }
   /**

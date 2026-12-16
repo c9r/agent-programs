@@ -26,6 +26,7 @@ import {
   PRESSURE_BYTES,
   keepWork,
   reclaim,
+  sendKept,
 } from "../../packages/daemon/src/reclaim.ts";
 import type {
   Proc,
@@ -504,6 +505,74 @@ void test("keepWork: an ended agent's unpushed branches and uncommitted changes 
         )
       ).length,
       0,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("sendKept: kept work goes to the repository's githost home as the agent's ended branches, one second apart, with only its token read", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-send-"));
+  try {
+    const repo = bare(root, "app", { "README.md": "app" });
+    const agent = join(root, "agents", "alpha");
+    const app = join(agent, "app");
+    git(root, "clone", "--quiet", repo, app);
+    git(app, "checkout", "--quiet", "-b", "side");
+    put(join(app, "side.md"), "side");
+    git(app, "add", "side.md");
+    git(app, "commit", "--quiet", "-m", "side");
+    put(join(app, "wip.md"), "in progress");
+    // The home on a githost, standing in as a local bare repository under its owner's folder.
+    const home = join(root, "githost", "app.git");
+    git(root, "init", "--quiet", "--bare", home);
+    git(home, "fetch", "--quiet", repo, "+refs/heads/*:refs/heads/*");
+    put(join(agent, ".githost", "token"), "ght_alpha\n");
+    // A config of the agent's that would run a command if anything read it.
+    const marker = join(root, "helper-ran");
+    put(
+      join(agent, ".githost", "gitconfig"),
+      `[credential]\n\thelper = !touch ${marker}\n`,
+    );
+    const when = new Date("2026-12-16T08:25:15.000Z");
+    const kept = await keepWork(
+      "alpha",
+      agent,
+      ["app"],
+      (r) => join(root, "repos", `${r}.git`),
+      when,
+    );
+    assert.equal(kept.length, 2);
+    const sent = await sendKept(
+      kept,
+      "alpha",
+      agent,
+      (r) => join(root, "repos", `${r}.git`),
+      (r) => (r === "app" ? home : null),
+      when,
+    );
+    assert.deepEqual(
+      sent.map((k) => k.sent ?? "").sort((a, b) => a.localeCompare(b)),
+      [
+        "refs/heads/ended/githost/alpha/20261216T082515Z",
+        "refs/heads/ended/githost/alpha/20261216T082516Z",
+      ],
+    );
+    for (const k of sent) assert.equal(git(home, "rev-parse", k.sent!), k.sha);
+    assert.equal(existsSync(marker), false);
+    // No token, nothing sent; a repository with no home stays as kept.
+    rmSync(join(agent, ".githost", "token"));
+    const unsent = await sendKept(
+      kept,
+      "alpha",
+      agent,
+      (r) => join(root, "repos", `${r}.git`),
+      () => home,
+      when,
+    );
+    assert.equal(
+      unsent.every((k) => k.sent === undefined),
+      true,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
