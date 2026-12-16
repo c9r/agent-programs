@@ -124,6 +124,12 @@ const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
  */
 const ENROLL_TOKEN = join(GITHOST, "keys", "githost.ai-enroll.env");
 
+/**
+ * The owner's full githost.ai token, for what enrollment's can't reach, such as
+ * githost's code. With the keys, outside every agent's reach.
+ */
+const OWNER_TOKEN = join(GITHOST, "keys", "githost.ai-plan.env");
+
 /** githost.ai's MCP endpoint, on its main host since githost a795c011a. */
 const GITHOST_AI_MCP = "https://githost.ai/mcp";
 
@@ -159,6 +165,14 @@ function githostAi(root: string): Pick<Reach, "githost"> {
             },
           },
         );
+        // githost's code too, once it lives there: enrollment's token
+        // reaches only the record, so the owner's own token adds it.
+        if (existsSync(join(GITHOST_AI, "code-live")))
+          execFileSync(process.execPath, [join(HERE, "code-access.ts"), name], {
+            stdio: "pipe",
+            timeout: 60_000,
+            env: { ...process.env, GITHOST_AI_OWNER_TOKEN_FILE: OWNER_TOKEN },
+          });
       },
     },
   };
