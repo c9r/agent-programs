@@ -269,7 +269,7 @@ void test("milestone 2: the repository loop", async () => {
   const ws = createFixture(root);
   const d = await startDaemon({ root, scripts: (a: Agent) => scripts[a.name] });
   const s = d.daemon.state;
-  const until = async (fn: () => boolean, ms = 60_000) => {
+  const until = async (fn: () => boolean, ms = 180_000) => {
     const end = Date.now() + ms;
     while (!fn()) {
       if (Date.now() > end) {

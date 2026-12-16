@@ -67,7 +67,7 @@ async function program(
                     `timed out; script errors: ${d.scripted!.errors.map((e) => `${e.agent}: ${String(e.error)}`).join("; ")}`,
                   ),
                 ),
-              30_000,
+              120_000,
             ),
           ),
         ]);

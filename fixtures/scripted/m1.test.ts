@@ -227,7 +227,9 @@ const scripts: Record<string, Script> = {
   },
 };
 
-async function waitFor(fn: () => boolean, ms = 10_000): Promise<void> {
+// Long, because githost's agents can keep this machine busy: a limit here catches
+// a step that never comes, and isn't a measure of speed.
+async function waitFor(fn: () => boolean, ms = 120_000): Promise<void> {
   const end = Date.now() + ms;
   for (;;) {
     if (fn()) return;
@@ -298,7 +300,7 @@ void test("milestone 1: hierarchy, gate, steering", async () => {
     await owner("/lead/goal", {
       condition: "pkg has two new functions, each documented",
     });
-    await until(() => s.messages.some((m) => m.to.includes("owner")), 15_000);
+    await until(() => s.messages.some((m) => m.to.includes("owner")), 120_000);
     await until(() => agentByName(s, "w2")!.state === "stopped");
 
     assert.deepEqual(d.scripted!.errors, []);

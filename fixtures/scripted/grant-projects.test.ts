@@ -52,7 +52,7 @@ async function run(leadStartsProjects: boolean): Promise<string[]> {
     await Promise.race([
       finished,
       new Promise((_, no) =>
-        setTimeout(() => no(new Error("timed out")), 30_000),
+        setTimeout(() => no(new Error("timed out")), 120_000),
       ),
     ]);
     return seen;

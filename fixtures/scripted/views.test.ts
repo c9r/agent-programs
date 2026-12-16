@@ -238,7 +238,7 @@ void test("a refused status is an error the caller reads, not a broken view", as
   await client.close();
 });
 
-async function waitFor(fn: () => boolean, ms = 15_000): Promise<void> {
+async function waitFor(fn: () => boolean, ms = 120_000): Promise<void> {
   const deadline = Date.now() + ms;
   for (;;) {
     if (fn()) return;
