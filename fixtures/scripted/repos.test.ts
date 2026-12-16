@@ -3,11 +3,18 @@
 // push to, and main is never deleted or rewound.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import {
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Workspace } from "../../packages/daemon/src/workspace.ts";
+import { Workspace, keepShared } from "../../packages/daemon/src/workspace.ts";
 
 void test("a rewound or deleted branch leaves its tip under refs/archive", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-repos-"));
@@ -134,6 +141,53 @@ void test("a rewound or deleted branch leaves its tip under refs/archive", () =>
           (r) => r.startsWith("refs/archive/heads/main/") && r.endsWith(three),
         ),
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("an agent's clone goes on sharing a large history after git tidies it", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-shared-"));
+  try {
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+    };
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=w1", "-c", "user.email=w1@x.invalid", ...args],
+        { cwd, env, encoding: "utf8" },
+      ).trim();
+    const commit = (dir: string, name: string, bytes: number) => {
+      writeFileSync(join(dir, name), randomBytes(bytes));
+      git(dir, "add", name);
+      git(dir, "commit", "--quiet", "-m", name);
+    };
+    const first = join(root, "first");
+    git(root, "init", "--quiet", "--initial-branch=main", first);
+    commit(first, "large", 11 * 2 ** 20);
+    git(first, "repack", "-a", "-d", "-q");
+    const clone = join(root, "clone");
+    git(root, "clone", "--quiet", first, clone);
+    keepShared(clone);
+    commit(clone, "own", 100);
+    git(clone, "repack", "-a", "-d", "-q");
+    const packs = join(clone, ".git", "objects", "pack");
+    const sizes = readdirSync(packs)
+      .filter((f) => f.endsWith(".pack"))
+      .map((f) => statSync(join(packs, f)))
+      .map((f) => [f.size > 2 ** 20, f.nlink]);
+    assert.deepEqual(
+      sizes.sort((a, b) => Number(b[0]) - Number(a[0])),
+      [
+        [true, 2],
+        [false, 1],
+      ],
+      "the large pack is still shared, and only its own commit is its own",
+    );
+    git(clone, "fsck", "--strict");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

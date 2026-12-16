@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -464,8 +465,8 @@ done
     // clone's .git/config, so a checkout that records an upstream fails after
     // writing the index and leaves HEAD and the index on different branches.
     // Tidied at 15 packs, not git's 50: after a history is rewritten, each
-    // fetch can bring all of it again, and forty agents' clones held 145 GB of
-    // the same few histories. On two threads, as many agents share the machine.
+    // fetch can bring all of it again. Packs shared with other clones are kept
+    // out of it (keepShared). On two threads, as many agents share the machine.
     writeFileSync(
       join(root, ".session", "gitconfig"),
       [
@@ -509,6 +510,7 @@ done
       const dir = join(root, repo);
       if (!existsSync(dir)) {
         git(root, "clone", "--quiet", join(this.repos, `${repo}.git`), dir);
+        keepShared(dir);
         restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
       }
       git(
@@ -899,6 +901,28 @@ export function ownerEnv(): Record<string, string> {
     if (v !== undefined && v !== "") env[k] = v;
   }
   return env;
+}
+
+/** The smallest pack worth sharing, in bytes. */
+const SHARED_PACK = 10 * 2 ** 20;
+
+/**
+ * Has git leave a new clone's large packs alone. A clone made on this machine
+ * is hard links to the platform's packs, so every agent's copy of a history
+ * takes up one copy's space; without this, git's tidying would one day give
+ * each agent a copy of its own.
+ */
+export function keepShared(clone: string): void {
+  const packs = join(clone, ".git", "objects", "pack");
+  for (const name of readdirSync(packs))
+    if (
+      name.endsWith(".pack") &&
+      statSync(join(packs, name)).size >= SHARED_PACK
+    )
+      writeFileSync(
+        join(packs, name.replace(/\.pack$/, ".keep")),
+        "shared with the platform's copy\n",
+      );
 }
 
 let toolchain: string[] | undefined;
