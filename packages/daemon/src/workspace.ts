@@ -919,6 +919,8 @@ export function ownerEnv(): Record<string, string> {
     "LC_ALL",
     "TERM",
     "TMPDIR",
+    // Claude credentials as a token, which take precedence over the login.
+    "CLAUDE_CODE_OAUTH_TOKEN",
   ];
   const env: Record<string, string> = {};
   for (const k of keep) {

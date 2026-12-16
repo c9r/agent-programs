@@ -346,7 +346,7 @@ export function scrubbed(): Record<string, string> {
       v === undefined ||
       k === "CLAUDECODE" ||
       k === "AI_AGENT" ||
-      k.startsWith("CLAUDE_CODE_")
+      (k.startsWith("CLAUDE_CODE_") && k !== "CLAUDE_CODE_OAUTH_TOKEN")
     )
       continue;
     env[k] = v;
