@@ -103,6 +103,17 @@ function needed<K extends Kind>(
   return v;
 }
 
+/** A list of names the owner's request must give. */
+function names(b: Record<string, unknown>, key: string): string[] {
+  const v = b[key];
+  if (!Array.isArray(v)) throw new Refusal(`${key} must be a list of names.`);
+  return v.map((n) => {
+    if (typeof n !== "string" || n.trim() === "")
+      throw new Refusal(`${key} must be a list of names.`);
+    return n.trim();
+  });
+}
+
 /** The settings the owner's request changes. */
 function settingsPatch(b: Record<string, unknown>): Partial<Settings> {
   const patch: Partial<Settings> = {};
@@ -121,6 +132,17 @@ function settingsPatch(b: Record<string, unknown>): Partial<Settings> {
   const leadStartsProjects = given(b, "leadStartsProjects", "boolean");
   if (leadStartsProjects !== undefined)
     patch.leadStartsProjects = leadStartsProjects;
+  if (b.colleagues !== undefined) {
+    if (!Array.isArray(b.colleagues))
+      throw new Refusal("colleagues must be a list of { name, about }.");
+    patch.colleagues = b.colleagues.map((c: unknown) => {
+      if (!isRecord(c)) throw new Refusal("Each colleague is { name, about }.");
+      return {
+        name: needed(c, "name", "string").trim(),
+        about: needed(c, "about", "string").trim(),
+      };
+    });
+  }
   return patch;
 }
 
@@ -386,6 +408,20 @@ export function ownerApp(
           typeof b.via === "string" && b.via.trim() !== ""
             ? b.via.trim().slice(0, 40)
             : undefined,
+        ),
+      };
+    }),
+  );
+  // From one of the program's colleagues, to any of its agents.
+  app.post("/api/messages", async (c) =>
+    op(c, async () => {
+      const b = await body(c);
+      return {
+        ok: true,
+        id: daemon.sayAs(
+          needed(b, "from", "string"),
+          names(b, "to"),
+          needed(b, "text", "string"),
         ),
       };
     }),

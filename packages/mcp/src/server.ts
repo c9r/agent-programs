@@ -98,7 +98,7 @@ export function programServer(
     "whoami",
     {
       description:
-        "Your place in the program: your name, role, project, supervisor, goal, budget, and your peers (the others your supervisor leads) and direct reports with their states.",
+        "Your place in the program: your name, role, project, supervisor, goal, budget, and your peers (the others your supervisor leads) and direct reports with their states. Also anyone outside the program you can message, and what for.",
       inputSchema: {},
     },
     () => run(() => platform.whoami(caller)),

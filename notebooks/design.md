@@ -80,7 +80,7 @@ interface Project { name: string; budget: number; purpose: string; createdBy: Ag
 
 | Tool | Does |
 | :- | :- |
-| `whoami` | name, role, project, supervisor, and peers and direct reports with their states. Not the whole program, which would grow without bound: anyone can be messaged by name, and found by asking |
+| `whoami` | name, role, project, supervisor, and peers and direct reports with their states. Not the whole program, which would grow without bound: anyone can be messaged by name, and found by asking. Also the program's colleagues: sessions outside it, such as the owner's that looks after the platform, which agents message by name and which message any agent (`Settings.colleagues`, `POST /api/messages`) |
 | `spawn(name, brief, goal, role?, project?, model?, budget?, backend?)` | checks the hard limits and the role, and starts a direct report in `role` with its brief. Its `program-mod` then delivers the goal (E13, E22). Returns its name |
 | `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` delivers it (E13, E22) |
 | `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |

@@ -30,7 +30,7 @@ import {
   Refusal,
   type InboxReply,
   type AgentStatus,
-  type Colleague,
+  type Teammate,
   type LogQuery,
   type TranscriptQuery,
   type Platform,
@@ -696,6 +696,36 @@ export class Daemon implements Platform {
   }
 
   /**
+   * A message from one of the program's colleagues (`Settings.colleagues`) to
+   * any of its agents, framed in their sessions under the colleague's name.
+   */
+  sayAs(colleague: string, to: string[], text: string): string {
+    if (!this.colleague(colleague))
+      throw new Refusal(`${colleague} is not one of the program's colleagues.`);
+    const down = to.filter((n) => {
+      const a = agentByName(this.state, n);
+      return a === undefined || !LIVE.has(a.state);
+    });
+    if (to.length === 0 || down.length > 0)
+      throw new Refusal(
+        to.length === 0
+          ? "Give to: the agents it goes to."
+          : `Not running: ${down.join(", ")}. Nothing was sent.`,
+      );
+    const m = id("m_");
+    this.store.append(
+      "owner",
+      { type: "message.sent", data: { id: m, to, text, via: colleague } },
+      { ...currentOwnerSource(), name: colleague },
+    );
+    return m;
+  }
+
+  private colleague(name: string): boolean {
+    return this.settings().colleagues?.some((c) => c.name === name) ?? false;
+  }
+
+  /**
    * What the log already has from sessions' transcripts, read from it once:
    * the message recorded for each entry, by the entry's uuid; and the inbox
    * items each agent's session took in that its model hasn't yet been seen to
@@ -1149,7 +1179,8 @@ export class Daemon implements Platform {
       a.supervisor === "owner"
         ? "owner"
         : (this.state.agents[a.supervisor]?.name ?? a.supervisor);
-    const colleague = (r: Agent): Colleague => ({
+    const settings = this.settings();
+    const teammate = (r: Agent): Teammate => ({
       name: r.name,
       role: roleOf(r),
       state: r.state,
@@ -1175,8 +1206,11 @@ export class Daemon implements Platform {
             p.id !== a.id &&
             p.state !== "retired",
         )
-        .map(colleague),
-      reports: reportsOf(this.state, a.id).map(colleague),
+        .map(teammate),
+      reports: reportsOf(this.state, a.id).map(teammate),
+      ...(settings.colleagues === undefined || settings.colleagues.length === 0
+        ? {}
+        : { colleagues: settings.colleagues }),
     };
   }
 
@@ -1196,7 +1230,11 @@ export class Daemon implements Platform {
     const parent = this.agent(caller);
     const settings = this.settings();
     const request = `spawn ${args.name}`;
-    if (agentByName(this.state, args.name) || args.name === "owner")
+    if (
+      agentByName(this.state, args.name) ||
+      args.name === "owner" ||
+      this.colleague(args.name)
+    )
       this.refuse(caller, request, "name", `the name ${args.name} is taken`);
     const depth = parent.depth + 1;
     if (depth > settings.maxDepth)
@@ -1825,8 +1863,10 @@ export class Daemon implements Platform {
     // A name arrives as a model wrote it: stray spaces or a leading "@" are
     // its typing, not part of the name.
     const to = given.map((n) => n.trim().replace(/^@/, ""));
+    // The owner and the program's colleagues read what they're sent in the log.
+    const outside = (n: string) => n === "owner" || this.colleague(n);
     const unknown = to.filter(
-      (n) => n !== "owner" && !agentByName(this.state, n),
+      (n) => !outside(n) && !agentByName(this.state, n),
     );
     // Quoted as received, so a name that differs only in an invisible way
     // (a lookalike hyphen, say) shows why it didn't match.
@@ -1836,9 +1876,9 @@ export class Daemon implements Platform {
       );
     const state = (n: string) => agentByName(this.state, n)!.state;
     const gone = to.filter(
-      (n) => n !== "owner" && !LIVE.has(state(n)) && state(n) !== "failed",
+      (n) => !outside(n) && !LIVE.has(state(n)) && state(n) !== "failed",
     );
-    const failed = to.filter((n) => n !== "owner" && state(n) === "failed");
+    const failed = to.filter((n) => !outside(n) && state(n) === "failed");
     this.store.append(self.id, {
       type: "message.sent",
       data: { id: id("m_"), to, text },

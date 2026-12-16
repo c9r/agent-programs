@@ -93,6 +93,19 @@ export interface Settings {
    * proposes and the owner approves.
    */
   leadStartsProjects?: boolean;
+  /**
+   * Sessions outside the program that work with it, such as the owner's own
+   * session that looks after the platform. The platform doesn't run them: it
+   * records what agents send them, for them to read from the log, and carries
+   * what they send to any agent.
+   */
+  colleagues?: Colleague[];
+}
+
+/** One of `Settings.colleagues`: the name agents message it under, and what to go to it for. */
+export interface Colleague {
+  name: string;
+  about: string;
 }
 
 /**

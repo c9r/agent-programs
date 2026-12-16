@@ -70,3 +70,47 @@ void test("delivery: items stay until acknowledged, and survive a restart", asyn
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+void test("a colleague outside the program and its agents message each other by name", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-colleagues-"));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: () => idle });
+  const post = (path: string, method: string, body: unknown) =>
+    fetch(`${d.ownerUrl}/api${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${d.ownerToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
+    const lead = programLead(d.daemon.state)!.id;
+    const message = { from: "keeper", to: ["lead"], text: "Disk is clear." };
+    assert.throws(() => d.daemon.send(lead, ["keeper"], "hi"), /No agent/);
+    assert.notEqual((await post("/messages", "POST", message)).status, 200);
+
+    const colleagues = [{ name: "keeper", about: "Keeps the machine." }];
+    assert.equal(
+      (await post("/settings", "PATCH", { colleagues })).status,
+      200,
+    );
+    assert.deepEqual(d.daemon.whoami(lead).colleagues, colleagues);
+    assert.equal(d.daemon.send(lead, ["keeper"], "How's the disk?"), "Sent.");
+    assert.equal((await post("/messages", "POST", message)).status, 200);
+    const got = d.daemon.inbox(lead).items.filter((i) => i.kind === "message");
+    assert.deepEqual(
+      got.map((i) => [i.from, i.text, i.asUser ?? false]),
+      [["keeper", "Disk is clear.", false]],
+      "framed as the colleague's, never as the owner's",
+    );
+    const nobody = await post("/messages", "POST", { ...message, to: ["w9"] });
+    assert.notEqual(nobody.status, 200);
+  } finally {
+    await d.daemon.stopAll("test finished");
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

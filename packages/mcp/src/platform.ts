@@ -1,4 +1,4 @@
-import type { AgentId, Backend, InboxItem, Usage } from "@ap/shared";
+import type { AgentId, Backend, Colleague, InboxItem, Usage } from "@ap/shared";
 import type { Money, StatusAgent, StatusProject } from "./views.ts";
 
 /** What the platform tells an agent about itself and its place in the org chart. */
@@ -11,12 +11,14 @@ export interface WhoAmI {
   model: string;
   budget: { total: number; spent: number; delegated: number; headroom: number };
   /** The others its supervisor leads, but the retired. */
-  peers: Colleague[];
-  reports: Colleague[];
+  peers: Teammate[];
+  reports: Teammate[];
+  /** Who outside the program it can message, and what for. */
+  colleagues?: Colleague[];
 }
 
 /** An agent beside or below the one asking, as `whoami` names it. */
-export interface Colleague {
+export interface Teammate {
   name: string;
   role: string;
   state: string;
