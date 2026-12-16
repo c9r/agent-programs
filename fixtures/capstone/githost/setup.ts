@@ -124,6 +124,13 @@ export function githostReach(root: string): Reach {
  */
 const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
 
+/**
+ * The owner's token that makes agents' accounts on githost.ai, limited to the
+ * record. Here, and not with githost's other secrets, because every agent
+ * reads those.
+ */
+const ENROLL_TOKEN = join(GITHOST, "keys", "githost.ai-enroll.env");
+
 /** githost.ai, where the program's record lives and every agent has an account. */
 function githostAi(root: string): Pick<Reach, "githost"> {
   return {
@@ -140,7 +147,11 @@ function githostAi(root: string): Pick<Reach, "githost"> {
             join(root, "agents"),
             name,
           ],
-          { stdio: "pipe", timeout: 60_000 },
+          {
+            stdio: "pipe",
+            timeout: 60_000,
+            env: { ...process.env, ENROLL_TOKEN_FILE: ENROLL_TOKEN },
+          },
         );
       },
     },
