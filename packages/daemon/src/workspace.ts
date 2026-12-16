@@ -243,6 +243,13 @@ done
 # Installed by the agent-programs daemon: the tips kept under refs/archive
 # are the platform's alone. Any branch, main included, can be rewritten: the
 # post-receive hook keeps every tip a push replaces under refs/archive.
+# A repository that has moved to a githost names its new home in its file
+# moved. From then on only the loop that follows it there (REMOTE_USER
+# mirror) writes here, since anything else would be overwritten unseen.
+if [ -f moved ] && [ -n "$REMOTE_USER" ] && [ "$REMOTE_USER" != mirror ]; then
+  echo "this repository lives at $(cat moved) now: git remote set-url origin $(cat moved), then push again" >&2
+  exit 1
+fi
 while read old new ref; do
   case "$ref" in refs/archive/*)
     if [ -n "$REMOTE_USER" ]; then echo "refs/archive is the platform's record of rewritten branches; fetch from it, don't push to it" >&2; exit 1; fi

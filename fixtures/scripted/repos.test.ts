@@ -141,6 +141,32 @@ void test("a rewound or deleted branch leaves its tip under refs/archive", () =>
           (r) => r.startsWith("refs/archive/heads/main/") && r.endsWith(three),
         ),
     );
+
+    // Once the repository has moved, an agent's push is refused with the new
+    // address, and the loop that follows the new home still writes.
+    writeFileSync(
+      join(bare, "moved"),
+      "https://githost.example/o/program.git\n",
+    );
+    git("commit", "--quiet", "--allow-empty", "-m", "four");
+    assert.throws(
+      () =>
+        execFileSync("git", ["push", "--quiet", "origin", "HEAD:main"], {
+          cwd: clone,
+          env,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        }),
+      /lives at https:\/\/githost\.example\/o\/program\.git now/,
+    );
+    execFileSync("git", ["push", "--quiet", "origin", "HEAD:main"], {
+      cwd: clone,
+      env: { ...env, REMOTE_USER: "mirror" },
+    });
+    assert.equal(
+      git("ls-remote", "origin", "refs/heads/main").split("\t")[0],
+      git("rev-parse", "HEAD"),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
