@@ -21,13 +21,6 @@ export const GITHOST = join(homedir(), ".agent-programs", "githost");
 const CLOUDFLARE = join(homedir(), "Library", "Preferences", "cloudflare");
 
 /**
- * The agents who deploy to Cloudflare, and so open its login: githost's lead
- * and selfhost-lead say who. One of those Workers is to hold the owner's
- * Claude token. Docker is a way round this, which the owner accepts for now.
- */
-const DEPLOYERS = ["sh-cfdeploy", "runner-reliable", "keys-door"];
-
-/**
  * Rust with its wasm32 target, and caches of the program's own, beyond what
  * every program reaches: the package registries, GitHub, loopback servers for
  * `wrangler dev`, and the web. The owner's home stays unreadable, and with it
@@ -51,24 +44,23 @@ export function githostReach(root: string): Reach {
       // githost's shared binary cache: an engine and runner built for a commit
       // by one agent, fetched by the next instead of rebuilt (githost ef7fca4f).
       GITHOST_BIN_CACHE: join(root, "cache", "githost-bin"),
-      // The owner's cf login for githost.ai's account, for those who have it.
+      // The owner's cf login for githost.ai's account, shared by the owner's
+      // choice: in early development every agent deploys and manages it.
       CLOUDFLARE_AUTH_PROFILE: "githost",
     },
-    // The owner's gh login and githost's secrets, shared by the owner's choice
-    // (December 14): githost's agents work on GitHub as the owner.
+    // The owner's cf and gh logins and githost's secrets, shared with every
+    // agent by the owner's choice (December 14, and again December 15: "velocity
+    // and lack of friction is what matters" in early development, and all of
+    // it is rotated before launch).
     config: {
+      cloudflare: CLOUDFLARE,
       gh: join(homedir(), ".config", "gh"),
       // githost's own secrets folder: OAuth apps, and keys for tests.
       githost: join(homedir(), ".config", "githost"),
     },
-    // Cloudflare's login for those who deploy, and githost.ai's production keys
-    // for the one who deploys it.
+    // githost.ai's production keys, for the agent that deploys it.
     agentConfig: {
-      ...Object.fromEntries(
-        DEPLOYERS.map((name) => [name, { cloudflare: CLOUDFLARE }]),
-      ),
       "sh-cfdeploy": {
-        cloudflare: CLOUDFLARE,
         "githost-prod": join(homedir(), ".config", "githost-prod"),
       },
     },
