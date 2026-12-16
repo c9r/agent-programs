@@ -122,6 +122,24 @@ void test("a paused agent: its supervisor hears at once, in the log, and funding
   again.store.close();
 });
 
+void test("an agent running low: its supervisor hears once, before it pauses", async (t) => {
+  const { d, store, lead } = await program(t);
+  // Ten requests leave under a tenth of this, and the eleventh spends it.
+  await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 0.65 });
+  const w1 = agentByName(d.state, "w1")!.id;
+  d.inbox(w1);
+  d.meter(w1, { state: "working" });
+  const heard = () =>
+    to(d, "lead").filter((m) => /w1 is running low/.test(m)).length;
+  for (let i = 0; i < 9; i++) d.meter(w1, { usage: REQUEST });
+  assert.equal(heard(), 0);
+  assert.equal(d.meter(w1, { usage: REQUEST }).exhausted, false);
+  assert.equal(heard(), 1, "while it can still work");
+  assert.equal(d.meter(w1, { usage: REQUEST }).exhausted, true);
+  assert.equal(heard(), 1);
+  store.close();
+});
+
 void test("an agent may hand away all of its headroom, but no more", async (t) => {
   const { d, lead } = await program(t);
   d.meter(lead, { usage: REQUEST });

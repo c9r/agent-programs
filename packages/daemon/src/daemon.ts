@@ -10,6 +10,7 @@ import {
   costOf,
   headroom,
   paused,
+  runningLow,
   programLead,
   projectRemainder,
   reportsOf,
@@ -2123,10 +2124,18 @@ export class Daemon implements Platform {
         );
       const cost = costOf(report.usage);
       const was = paused(a);
+      const wasLow = runningLow(a);
       this.store.append(caller, {
         type: "usage.metered",
         data: { id: caller, usage: report.usage, cost },
       });
+      // Once, before it pauses, while funding it still saves the interruption.
+      const left = this.agent(caller);
+      if (LIVE.has(left.state) && !wasLow && runningLow(left) && !paused(left))
+        this.tellSupervisor(
+          left,
+          `${left.name} is running low: $${money(headroom(left))} is left of the $${money(left.budget - left.delegated)} it can spend itself. When that's gone it pauses, whatever it's in the middle of, until it's funded.`,
+        );
       this.afterBudget(caller, was, "The platform");
     }
     if (report.state) this.setState(a.id, report.state);

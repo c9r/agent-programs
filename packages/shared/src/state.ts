@@ -118,6 +118,15 @@ export function paused(a: Agent): boolean {
   return a.spent > 0 && Math.round(headroom(a) * 100) <= 0;
 }
 
+/**
+ * Whether an agent is close to pausing: under a tenth is left of what it can
+ * spend itself. What it set aside for its reports isn't its own to spend, so a
+ * lead with most of its budget unspent can be low.
+ */
+export function runningLow(a: Agent): boolean {
+  return a.spent > 0 && headroom(a) < (a.budget - a.delegated) / 10;
+}
+
 /** The budget the next lead of a project starts with: what its earlier leads haven't committed. */
 export function projectRemainder(s: ProgramState, project: string): number {
   const p = s.projects[project];
