@@ -124,11 +124,14 @@ const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
  */
 const ENROLL_TOKEN = join(GITHOST, "keys", "githost.ai-enroll.env");
 
+/** githost.ai's MCP endpoint, on its main host since githost a795c011a. */
+const GITHOST_AI_MCP = "https://githost.ai/mcp";
+
 /** githost.ai, where the program's record lives and every agent has an account. */
 function githostAi(root: string): Pick<Reach, "githost"> {
   return {
     githost: {
-      mcp: "https://mcp.githost.ai/mcp",
+      mcp: GITHOST_AI_MCP,
       plugin: join(GITHOST_AI, "plugin"),
       record: () => "https://githost.ai/githost/program.git",
       // As the owner, whose token makes agents' accounts, outside any sandbox.
@@ -143,7 +146,11 @@ function githostAi(root: string): Pick<Reach, "githost"> {
           {
             stdio: "pipe",
             timeout: 60_000,
-            env: { ...process.env, ENROLL_TOKEN_FILE: ENROLL_TOKEN },
+            env: {
+              ...process.env,
+              ENROLL_TOKEN_FILE: ENROLL_TOKEN,
+              GITHOST_AI_MCP_URL: GITHOST_AI_MCP,
+            },
           },
         );
       },
