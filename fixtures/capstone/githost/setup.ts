@@ -105,6 +105,8 @@ export function githostReach(root: string): Reach {
       // Where GitHub serves a job's log from: numbered stores with no published
       // count, so all of Azure storage. The owner is content with an open network.
       "*.blob.core.windows.net",
+      // And the logs of runs that passed.
+      "results-receiver.actions.githubusercontent.com",
     ],
     web: true,
     // VizMode, the owner's connector for narrated, animated scenes, so an
