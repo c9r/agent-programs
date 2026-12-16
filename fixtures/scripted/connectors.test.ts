@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -300,6 +301,38 @@ void test("an owner config folder a program shares is linked under each agent's 
       settings.includes(JSON.stringify(shared)),
       "the shared folder is open to the sandbox",
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("a folder shared with one agent reaches that agent alone, and stops when it's no longer shared", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-config-"));
+  try {
+    createFixture(root);
+    const keys = join(root, "production-keys");
+    mkdirSync(keys);
+    const reached = (ws: Workspace, name: string) => {
+      ws.gitBase = "http://127.0.0.1:1/git";
+      const d = ws.prepare(
+        { id: "ag_1", name, role: "worker" } as Agent,
+        "tok",
+      );
+      const open = JSON.stringify(
+        ws.settings({ root: d.root, cwd: d.cwd, extra: [] }),
+      ).includes(JSON.stringify(keys));
+      const linked = readdirSync(join(d.root, ".session", "config")).includes(
+        "prod",
+      );
+      assert.equal(open, linked);
+      return open;
+    };
+    const shared = new Workspace(root, {
+      agentConfig: { deployer: { prod: keys } },
+    });
+    assert.equal(reached(shared, "deployer"), true);
+    assert.equal(reached(shared, "w1"), false);
+    assert.equal(reached(new Workspace(root, {}), "deployer"), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

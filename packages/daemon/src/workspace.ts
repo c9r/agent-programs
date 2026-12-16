@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type {
   McpServerConfig,
   Settings as ClaudeSettings,
@@ -106,6 +106,11 @@ export interface Reach {
    * agent, credentials included: a program shares only what its owner chose to.
    */
   config?: Record<string, string>;
+  /**
+   * The same, for one agent and no other: folders by the agent's name, such
+   * as a production deploy's keys for the agent that deploys.
+   */
+  agentConfig?: Record<string, Record<string, string>>;
   /**
    * Unix sockets Bash may connect to, such as Docker's. A socket to a daemon
    * running as the owner reaches whatever that daemon can: Docker's can mount
@@ -433,7 +438,9 @@ done
     // the owner and every agent alike.
     const config = join(root, ".session", "config");
     mkdirSync(config, { recursive: true });
-    for (const [name, path] of Object.entries(this.reach.config ?? {})) {
+    for (const entry of readdirSync(config, { withFileTypes: true }))
+      if (entry.isSymbolicLink()) rmSync(join(config, entry.name));
+    for (const [name, path] of Object.entries(this.configFor(root))) {
       rmSync(join(config, name), { recursive: true, force: true });
       symlinkSync(path, join(config, name));
     }
@@ -521,6 +528,14 @@ done
             },
           }
         : {}),
+    };
+  }
+
+  /** The owner's config folders the agent in `root` reaches: the program's, and its own. */
+  private configFor(root: string): Record<string, string> {
+    return {
+      ...this.reach.config,
+      ...this.reach.agentConfig?.[basename(root)],
     };
   }
 
@@ -744,12 +759,12 @@ done
             dirs.root,
             ...(this.reach.readable ?? []),
             ...(this.reach.writable ?? []),
-            ...Object.values(this.reach.config ?? {}),
+            ...Object.values(this.configFor(dirs.root)),
           ],
           allowWrite: [
             dirs.root,
             ...(this.reach.writable ?? []),
-            ...Object.values(this.reach.config ?? {}),
+            ...Object.values(this.configFor(dirs.root)),
             ...toolLockDirs(),
           ],
           // And no writing into the shared Claude Code folder's subfolders,

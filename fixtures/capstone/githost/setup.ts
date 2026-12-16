@@ -55,6 +55,13 @@ export function githostReach(root: string): Reach {
       // generates), so its agents deploy githost.ai with the owner's login.
       githost: join(homedir(), ".config", "githost"),
     },
+    // githost.ai's production keys, for the agent that deploys it and no other
+    // (selfhost-lead says who that is).
+    agentConfig: {
+      "sh-cfdeploy": {
+        "githost-prod": join(homedir(), ".config", "githost-prod"),
+      },
+    },
     // Docker, for building githost's engine and runner images to deploy
     // (the owner's choice, December 14): its socket, and its folder for the
     // CLI's plugins, contexts and build cache.
