@@ -49,9 +49,8 @@ export function githostReach(root: string): Reach {
       CLOUDFLARE_AUTH_PROFILE: "githost",
     },
     // The owner's cf and gh logins and githost's secrets, shared with every
-    // agent by the owner's choice (December 14, and again December 15: "velocity
-    // and lack of friction is what matters" in early development, and all of
-    // it is rotated before launch).
+    // agent: in early development no agent should be slowed by a missing key,
+    // none of them is a production key yet, and all are rotated before launch.
     config: {
       cloudflare: CLOUDFLARE,
       gh: join(homedir(), ".config", "gh"),
