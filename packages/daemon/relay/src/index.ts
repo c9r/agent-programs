@@ -8,9 +8,15 @@
 // relay holds only the key that lets the daemon take a channel, and decides
 // nothing: who an agent is, and what it may do, is the daemon's call.
 //
-// Frames are JSON text. A request is `req`, then its body as `data` chunks,
-// then `end`; the answer is `res`, `data` chunks, `end`. Either side may send
-// `abort`. Chunks stay well under a Durable Object's WebSocket message limit.
+// Frames are JSON text (frame.ts). A request is `req`, then its body as `data`
+// chunks, then `end`; the answer is `res`, `data` chunks, `end`. Either side
+// may send `abort`. Each body flows within a window the reader opens with
+// `ack`s, so a slow reader slows its sender instead of filling the object's
+// memory. Chunks stay well under a Durable Object's WebSocket message limit.
+//
+// The socket is accepted for hibernation: between requests the object leaves
+// memory and the socket stays up, and the daemon's keepalive is answered
+// without waking it.
 import { DurableObject } from "cloudflare:workers";
 import { parseFrame, type Frame } from "./frame.ts";
 
@@ -21,7 +27,22 @@ interface Env {
 }
 
 const CHUNK = 192 * 1024;
+/**
+ * The bytes of one body either side sends ahead of the other's acks: ten
+ * chunks, enough to keep a pack moving across a round trip, and few enough
+ * that many slow readers at once stay far inside the object's memory.
+ */
+const WINDOW = 2 * 1024 * 1024;
+/**
+ * How long a caller waits on the daemon, for its answer or for the next of an
+ * answer's chunks, before it gets a 504: Cloudflare's own wait for an origin.
+ * Any frame of the exchange, an ack included, starts the wait again.
+ */
+const WAIT_MS = 100_000;
 const CHANNEL = /^[a-z0-9-]{8,64}$/;
+// The daemon's keepalive, byte for byte, as its link sends it (src/relay.ts).
+const PING = JSON.stringify({ t: "ping" } satisfies Frame);
+const PONG = JSON.stringify({ t: "pong" } satisfies Frame);
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -33,23 +54,49 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+/** A request in flight: the socket it went down, and its answer coming back. */
 interface Pending {
+  ws: WebSocket;
   /** Feeds the answer's body, which `body` reads out to the caller. */
   writer: WritableStreamDefaultWriter<Uint8Array>;
   body: ReadableStream<Uint8Array>;
   answer: (r: Response) => void;
   answered: boolean;
+  /** The request body's bytes the daemon has acked, and the sender waiting for more. */
+  acked: number;
+  wake: (() => void) | null;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 export class Relay extends DurableObject<Env> {
-  private daemon: WebSocket | null = null;
+  // Requests in flight keep the object in memory, so these never outlive a hibernation.
   private readonly pending = new Map<string, Pending>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+  }
 
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const rest = url.pathname.split("/").slice(2).join("/");
     if (rest === "connect") return this.accept(req);
     return this.forward(req, `/${rest}${url.search}`);
+  }
+
+  /** The daemon's socket: the newest one open, which a hibernation keeps. */
+  private daemon(): WebSocket | null {
+    let newest: WebSocket | null = null;
+    let at = -1;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const t = Number(this.ctx.getTags(ws)[0] ?? "0");
+      if (t > at) {
+        at = t;
+        newest = ws;
+      }
+    }
+    return newest;
   }
 
   private accept(req: Request): Response {
@@ -67,54 +114,63 @@ export class Relay extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.accept();
     // A daemon that reconnects replaces the old socket; what was in flight on
     // it is lost.
-    this.drop("the daemon reconnected");
-    this.daemon?.close(1012, "replaced");
-    this.daemon = server;
-    server.addEventListener("message", (ev) => {
-      const data: unknown = ev.data;
-      this.receive(server, data);
-    });
-    const gone = () => {
-      if (this.daemon === server) {
-        this.daemon = null;
-        this.drop("the daemon disconnected");
-      }
-    };
-    // Answer the daemon's close, or its socket waits on the closing handshake.
-    server.addEventListener("close", (ev) => {
-      gone();
+    for (const old of this.ctx.getWebSockets()) {
+      this.gone(old, "the daemon reconnected");
       try {
-        server.close(ev.code === 1005 ? 1000 : ev.code, "closing");
+        old.close(1012, "replaced");
       } catch {
         /* already closed */
       }
-    });
-    server.addEventListener("error", gone);
+    }
+    // Tagged with when it came, so the newest is the daemon's.
+    this.ctx.acceptWebSocket(server, [String(Date.now())]);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    if (typeof message === "string") this.receive(ws, message);
+  }
+
+  // Answer the daemon's close, or its socket waits on the closing handshake.
+  override webSocketClose(ws: WebSocket, code: number) {
+    this.gone(ws, "the daemon disconnected");
+    try {
+      ws.close(code === 1005 ? 1000 : code, "closing");
+    } catch {
+      /* already closed */
+    }
+  }
+
+  override webSocketError(ws: WebSocket) {
+    this.gone(ws, "the daemon disconnected");
+  }
+
   private async forward(req: Request, path: string): Promise<Response> {
-    const daemon = this.daemon;
-    if (!daemon)
+    const ws = this.daemon();
+    if (!ws)
       return new Response("the program is not connected\n", { status: 503 });
     const id = crypto.randomUUID();
     const { readable, writable } = new TransformStream<
       Uint8Array,
       Uint8Array
     >();
-    const answer = new Promise<Response>((resolve) => {
-      this.pending.set(id, {
-        writer: writable.getWriter(),
-        body: readable,
-        answer: resolve,
-        answered: false,
-      });
-    });
-    const send = (f: Frame) => daemon.send(JSON.stringify(f));
-    send({
+    let answer!: (r: Response) => void;
+    const answered = new Promise<Response>((resolve) => (answer = resolve));
+    const p: Pending = {
+      ws,
+      writer: writable.getWriter(),
+      body: readable,
+      answer,
+      answered: false,
+      acked: 0,
+      wake: null,
+      timer: null,
+    };
+    this.pending.set(id, p);
+    this.wait(id, p);
+    send(ws, {
       t: "req",
       id,
       method: req.method,
@@ -124,34 +180,46 @@ export class Relay extends DurableObject<Env> {
     // A caller that gives up cancels its request at the daemon, as a closed
     // connection would.
     req.signal?.addEventListener("abort", () => {
-      if (this.pending.delete(id))
-        send({ t: "abort", id, reason: "the caller went away" });
+      if (this.finish(id, p))
+        send(ws, { t: "abort", id, reason: "the caller went away" });
     });
     void (async () => {
       try {
+        let sent = 0;
         if (req.body) {
-          for await (const chunk of chunks(req.body))
-            send({ t: "data", id, b64: toB64(chunk) });
+          for await (const chunk of chunks(req.body)) {
+            while (sent - p.acked >= WINDOW && this.pending.get(id) === p)
+              await new Promise<void>((resolve) => (p.wake = resolve));
+            // The answer came, or the exchange ended, before the body was all sent.
+            if (this.pending.get(id) !== p) return;
+            send(ws, { t: "data", id, b64: toB64(chunk) });
+            sent += chunk.byteLength;
+          }
         }
-        send({ t: "end", id });
+        if (this.pending.get(id) === p) send(ws, { t: "end", id });
       } catch (err) {
-        send({ t: "abort", id, reason: String(err) });
+        if (this.finish(id, p)) {
+          send(ws, { t: "abort", id, reason: String(err) });
+          this.fail(p, "the request's body failed", 502);
+        }
       }
     })();
-    return answer;
+    return answered;
   }
 
-  private receive(ws: WebSocket, raw: unknown): void {
-    if (typeof raw !== "string") return;
+  private receive(ws: WebSocket, raw: string): void {
     const f = parseFrame(raw);
     if (f === null) return;
+    // The auto-response answers a ping byte for byte; this covers any other spelling.
     if (f.t === "ping") {
-      ws.send(JSON.stringify({ t: "pong" }));
+      send(ws, { t: "pong" });
       return;
     }
     if (f.t === "pong" || f.t === "req") return;
-    const p = this.pending.get(f.id);
-    if (!p) return;
+    const id = f.id;
+    const p = this.pending.get(id);
+    if (!p || p.ws !== ws) return;
+    this.wait(id, p);
     if (f.t === "res") {
       p.answered = true;
       // The daemon's answer passes through; its body follows as data frames.
@@ -163,27 +231,69 @@ export class Relay extends DurableObject<Env> {
         }),
       );
     } else if (f.t === "data") {
-      void p.writer.write(fromB64(f.b64));
+      const bytes = fromB64(f.b64);
+      // Acked once the caller's stream takes it, which is as fast as the caller reads.
+      p.writer.write(bytes).then(
+        () => {
+          if (this.pending.get(id) !== p) return;
+          send(ws, { t: "ack", id, n: bytes.byteLength });
+          this.wait(id, p);
+        },
+        () => {},
+      );
+    } else if (f.t === "ack") {
+      p.acked += f.n;
+      p.wake?.();
+      p.wake = null;
     } else if (f.t === "end") {
-      this.pending.delete(f.id);
-      void p.writer.close();
+      this.finish(id, p);
+      void p.writer.close().catch(() => {});
     } else if (f.t === "abort") {
-      this.pending.delete(f.id);
-      this.fail(p, f.reason ?? "the daemon aborted the request");
+      this.finish(id, p);
+      this.fail(p, f.reason ?? "the daemon aborted the request", 502);
     }
   }
 
-  private fail(p: Pending, reason: string): void {
+  /** (Re)starts the caller's wait on the daemon. */
+  private wait(id: string, p: Pending): void {
+    clearTimeout(p.timer);
+    p.timer = setTimeout(() => {
+      if (!this.finish(id, p)) return;
+      send(p.ws, { t: "abort", id, reason: "the caller's wait ran out" });
+      this.fail(p, "the program did not answer in time", 504);
+    }, WAIT_MS);
+  }
+
+  /** Ends an exchange; false if it had already ended. */
+  private finish(id: string, p: Pending): boolean {
+    if (this.pending.get(id) !== p) return false;
+    this.pending.delete(id);
+    clearTimeout(p.timer);
+    p.wake?.();
+    p.wake = null;
+    return true;
+  }
+
+  private fail(p: Pending, reason: string, status: number): void {
     if (!p.answered) {
       p.answered = true;
-      p.answer(new Response(`${reason}\n`, { status: 502 }));
+      p.answer(new Response(`${reason}\n`, { status }));
     }
     void p.writer.abort(reason).catch(() => {});
   }
 
-  private drop(reason: string): void {
-    for (const p of this.pending.values()) this.fail(p, reason);
-    this.pending.clear();
+  /** Fails what was in flight on a socket that's gone. */
+  private gone(ws: WebSocket, reason: string): void {
+    for (const [id, p] of this.pending)
+      if (p.ws === ws && this.finish(id, p)) this.fail(p, reason, 502);
+  }
+}
+
+function send(ws: WebSocket, f: Frame): void {
+  try {
+    ws.send(JSON.stringify(f));
+  } catch {
+    /* closed: its exchanges fail with it */
   }
 }
 

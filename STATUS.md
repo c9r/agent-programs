@@ -61,7 +61,6 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 3. **Watch the next program founded from the template** for whether project leads keep their project's status current, the one part of the record the eval run left stale.
 4. **A program that isn't software,** once the owner has said what they have in mind.
 5. **The method on AGENTS.md:** the owner decided on December 17 that githost standardizes on AGENTS.md in place of CLAUDE.md and CHARTER.md, and that the program repository goes away, moving into its code repository's wiki and issues (githost/program#395). The template's charter becomes the code repository's AGENTS.md, roles and lessons become wiki pages, and what loads the charter and the role files has to point there. Claude Code reads AGENTS.md only where no CLAUDE.md is present, unless `pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles` (user settings or `--settings`) says `claude-md-and-agents-md`. Do it when githost's product-head orders the move.
-6. **The earlier review's last open item:** the relay's WebSockets without hibernation, backpressure or request timeouts. (The mod is typed and checked since December 12: `notebooks/design.md`, "Toolchain".)
 
 ## Unverified
 

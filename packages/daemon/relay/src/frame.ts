@@ -1,9 +1,12 @@
 /**
  * The frames the relay and the daemon exchange over their WebSocket, as JSON
  * text. A request is `req`, then its body as `data` chunks, then `end`; the
- * answer is `res`, `data` chunks, `end`. Either side may send `abort`. Both
- * the relay Worker and the daemon read frames here, so each checks what the
- * other sends the same way.
+ * answer is `res`, `data` chunks, `end`. Either side may send `abort`. The
+ * side reading a body answers each `data` chunk with `ack` once it's passed
+ * on, and the side sending one keeps no more than a window unacknowledged, so
+ * a slow reader holds back its sender instead of filling either side's memory.
+ * Both the relay Worker and the daemon read frames here, so each checks what
+ * the other sends the same way.
  */
 export type Frame =
   | {
@@ -17,6 +20,7 @@ export type Frame =
   | { t: "data"; id: string; b64: string }
   | { t: "end"; id: string }
   | { t: "abort"; id: string; reason?: string }
+  | { t: "ack"; id: string; n: number }
   | { t: "ping" }
   | { t: "pong" };
 
@@ -64,6 +68,10 @@ export function parseFrame(raw: string): Frame | null {
       return typeof f.b64 === "string" ? { t: "data", id, b64: f.b64 } : null;
     case "end":
       return { t: "end", id };
+    case "ack":
+      return typeof f.n === "number" && Number.isSafeInteger(f.n) && f.n > 0
+        ? { t: "ack", id, n: f.n }
+        : null;
     case "abort":
       if (typeof f.reason === "string")
         return { t: "abort", id, reason: f.reason };
