@@ -8,7 +8,7 @@ Each project keeps its record in a folder of its own, `projects/<project>/`. Mer
 
 - **A status** says where the project stands now, so whoever picks it up starts from there. Its first sentence should be true on its own. Rewrite it whole at the end of each round, from the sources (the history, the queue, the measurements), not from memory. A status edited piecemeal keeps stale sections nobody notices.
 - **A plan** says what's intended and why. Write each decision into it when it's made, with who made it, when, and what it assumes, so a change of direction shows and can be traced.
-- **Notebooks by subject** keep what a status leaves out: the reasoning, the measurements, the dead ends. Entries that say who wrote them and when are easier to trust and to follow up. A line at the end of an agent's notes saying where it stands and what's next makes it a handover at any moment. A single line such as `Current: <branch>@<sha>; check: <state>; next: <step>` is enough for anyone to pick up from.
+- **Notebooks by subject** keep what a status leaves out: the reasoning, the measurements, the dead ends. An entry is worth what its reasons and measurements are worth, never who wrote it; its date tells a reader how old it is. A line at the end of an agent's notes saying where it stands and what's next makes it a handover at any moment. A single line such as `Current: <branch>@<sha>; check: <state>; next: <step>` is enough for anyone to pick up from.
 
 The program lead keeps the same three at the root for the program as a whole.
 
