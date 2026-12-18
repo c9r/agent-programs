@@ -105,7 +105,7 @@ export function githostReach(root: string): Reach {
     connectors: ["VizMode"],
     // Cloudflare's documentation search: public, read-only, no credential.
     mcp: { "cloudflare-docs": { url: "https://docs.mcp.cloudflare.com/mcp" } },
-    ...(existsSync(join(GITHOST_AI, "live")) ? githostAi(root) : dogfood()),
+    ...home(root),
   };
 }
 
@@ -113,7 +113,7 @@ export function githostReach(root: string): Reach {
  * What the program needs from outside every agent's reach to live on
  * githost.ai: selfhost's enrollment tools, read before they were put here,
  * and the plugin of the release githost.ai runs. The file `live` beside them
- * says the record has moved there; without it the dogfood is its home.
+ * says the record has moved there (`home`).
  */
 const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
 
@@ -132,6 +132,47 @@ const OWNER_TOKEN = join(GITHOST, "keys", "githost.ai-plan.env");
 
 /** githost.ai's MCP endpoint, on its main host since githost a795c011a. */
 const GITHOST_AI_MCP = "https://githost.ai/mcp";
+
+/**
+ * The program's githost: githost.ai with the record on it, githost.ai while the
+ * repositories stay here, or the dogfood. Each switch is a file beside
+ * githost.ai's tools, so going back is deleting it and restarting.
+ */
+function home(root: string): Pick<Reach, "githost"> {
+  if (existsSync(join(GITHOST_AI, "live"))) return githostAi(root);
+  if (existsSync(join(GITHOST_AI, "joined"))) return joinedHere(root);
+  return dogfood();
+}
+
+/**
+ * Agents that run here and work from the daemon's repositories, with their own
+ * accounts on githost.ai, where their statuses, spend and messages go. The file
+ * `joined` says who: `all`, or `leads`, since every agent that listens there
+ * costs githost.ai something for as long as it runs.
+ */
+function joinedHere(root: string): Pick<Reach, "githost"> {
+  const { githost } = githostAi(root);
+  if (githost === undefined) return {};
+  const who = readFileSync(join(GITHOST_AI, "joined"), "utf8").trim();
+  return {
+    githost: {
+      mcp: githost.mcp,
+      plugin: githost.plugin,
+      ...(githost.enroll === undefined ? {} : { enroll: githost.enroll }),
+      joins: (_name, lead) => who === "all" || (who === "leads" && lead),
+      // Enrollment writes this file last, and the dogfood's never does.
+      ours: (agentRoot) => {
+        try {
+          return /^GITHOST_URL=https:\/\/githost\.ai$/m.test(
+            readFileSync(join(agentRoot, ".githost", "githost.env"), "utf8"),
+          );
+        } catch {
+          return false;
+        }
+      },
+    },
+  };
+}
 
 /** githost.ai, where the program's record lives and every agent has an account. */
 function githostAi(root: string): Pick<Reach, "githost"> {

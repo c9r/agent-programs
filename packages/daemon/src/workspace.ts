@@ -170,6 +170,20 @@ export interface Reach {
      * is primary, for an agent that hasn't joined, at its session start.
      */
     enroll?: (name: string, lead: boolean) => void;
+    /**
+     * Whether the identity in an agent's folder (`.githost/`) is one on this
+     * githost. An agent keeps its folder when the program changes githosts, and
+     * a token from the last one must not be sent to this one. Any is, when
+     * absent.
+     */
+    ours?: (agentRoot: string) => boolean;
+    /**
+     * Whether an agent joins at its session start while the program's
+     * repositories stay with the daemon, so its statuses, spend and messages
+     * are on the githost and its pushes aren't. Once `record` gives a home,
+     * every agent joins.
+     */
+    joins?: (name: string, lead: boolean) => boolean;
   };
 }
 
@@ -507,20 +521,23 @@ done
       ].join("\n"),
       { mode: 0o600 },
     );
-    // Once the program's githost is its primary copy, the program clone
-    // fetches and pushes there as the agent itself: enrolled first if it
-    // hasn't joined, then with the credentials enrollment wrote.
-    const record = this.reach.githost?.record?.() ?? null;
+    // An agent joins the program's githost once that is the repositories'
+    // primary copy, or earlier where the program says so. Only a primary copy
+    // changes where its clones fetch and push: there, as the agent itself.
+    const githost = this.reach.githost;
+    const record = githost?.record?.() ?? null;
+    const lead = agent.role !== "worker";
     let joined = false;
-    if (record !== null) {
+    if (record !== null || githost?.joins?.(agent.name, lead) === true) {
       const own = join(root, ".githost", "gitconfig");
-      if (!existsSync(own))
+      const has = () => existsSync(own) && (githost?.ours?.(root) ?? true);
+      if (!has())
         try {
-          this.reach.githost?.enroll?.(agent.name, agent.role !== "worker");
+          githost?.enroll?.(agent.name, lead);
         } catch (err) {
           console.error(`enrolling ${agent.name} on githost failed`, err);
         }
-      if (existsSync(own)) {
+      if (record !== null && has()) {
         appendFileSync(
           join(root, ".session", "gitconfig"),
           `[include]\n\tpath = ${own}\n`,
@@ -625,7 +642,9 @@ done
 
   /** The agent's githost token, when the program has a githost and the agent has joined it. */
   githostToken(dirs: AgentDirs): string | null {
-    if (this.reach.githost === undefined) return null;
+    const githost = this.reach.githost;
+    if (githost === undefined || githost.ours?.(dirs.root) === false)
+      return null;
     let token: string;
     try {
       token = readFileSync(join(dirs.root, ".githost", "token"), "utf8").trim();

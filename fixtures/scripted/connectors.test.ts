@@ -300,6 +300,67 @@ void test("once githost is primary, an agent is enrolled and its program clone p
   }
 });
 
+void test("an agent can join a githost while its repositories stay here, and never sends it another githost's token", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-joins-"));
+  try {
+    const base = createFixture(root);
+    const enrolled: string[] = [];
+    const here = "http://127.0.0.1:1/git/program.git";
+    const ws = new Workspace(root, {
+      githost: {
+        mcp: "http://localhost:2/mcp",
+        plugin: join(root, "none"),
+        joins: (_name, lead) => lead,
+        ours: (agentRoot) => existsSync(join(agentRoot, ".githost", "new")),
+        enroll: (name) => {
+          enrolled.push(name);
+          const dir = join(base.agents, name, ".githost");
+          mkdirSync(dir, { recursive: true });
+          for (const [file, text] of [
+            ["token", "ght_new\n"],
+            ["gitconfig", "[credential]\n\thelper = store\n"],
+            ["new", ""],
+          ] as const)
+            writeFileSync(join(dir, file), text);
+        },
+      },
+    });
+    ws.gitBase = "http://127.0.0.1:1/git";
+    // Both hold an identity from the githost the program used before.
+    for (const name of ["l1", "w1"]) {
+      const dir = join(base.agents, name, ".githost");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "token"), "ght_old\n");
+      writeFileSync(join(dir, "gitconfig"), "[credential]\n");
+    }
+    const prepare = (name: string, role: string) =>
+      ws.prepare({ id: `ag_${name}`, name, role } as Agent, "tok");
+
+    const lead = prepare("l1", "project-lead");
+    assert.deepEqual(enrolled, ["l1"]);
+    assert.equal(ws.githostToken(lead), "ght_new");
+    assert.equal(
+      execFileSync("git", ["-C", lead.cwd, "remote", "get-url", "origin"], {
+        encoding: "utf8",
+      }).trim(),
+      here,
+    );
+    assert.doesNotMatch(
+      readFileSync(join(lead.root, ".session", "gitconfig"), "utf8"),
+      /\[include\]/,
+    );
+    prepare("l1", "project-lead");
+    assert.deepEqual(enrolled, ["l1"]);
+
+    // One that doesn't join keeps its folder, and its old token goes nowhere.
+    const worker = prepare("w1", "worker");
+    assert.deepEqual(enrolled, ["l1"]);
+    assert.equal(ws.githostToken(worker), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 void test("an owner config folder a program shares is linked under each agent's XDG_CONFIG_HOME and open to it", () => {
   const root = mkdtempSync(join(tmpdir(), "ap-config-"));
   try {
