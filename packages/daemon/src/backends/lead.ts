@@ -7,7 +7,7 @@ import type { Agent } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
 import { programPlugins } from "../program-plugin.ts";
 import { arrayOf, field, stringField } from "../json.ts";
-import { MOD_DIR, ownerEnv, type Workspace } from "../workspace.ts";
+import { MOD_DIR, effortOf, ownerEnv, type Workspace } from "../workspace.ts";
 
 const run = promisify(execFile);
 
@@ -60,7 +60,11 @@ export class LeadBackend implements SessionBackend {
     mkdirSync(plugins, { recursive: true });
     writeFileSync(
       settingsFile,
-      JSON.stringify(this.ws.settings(dirs), null, 2),
+      JSON.stringify(
+        { ...this.ws.settings(dirs), ...effortOf(agent) },
+        null,
+        2,
+      ),
     );
     writeFileSync(
       mcpFile,
@@ -77,6 +81,10 @@ export class LeadBackend implements SessionBackend {
     // included. The lead's variables reach its session through its settings,
     // which a background session reads its environment from (E18).
     const env = ownerEnv();
+    // Remote Control works only on the machine's own login. A token here would
+    // also become the credential of Claude Code's background service, if this
+    // is what starts it, and no session in it could connect.
+    if (this.remoteControl) delete env["CLAUDE_CODE_OAUTH_TOKEN"];
     for (const dir of [dirs.cwd, ...dirs.extra])
       ensureTrusted(this.claude, dir, env);
 

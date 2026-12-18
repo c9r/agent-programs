@@ -926,6 +926,21 @@ function restoreHeads(dir: string, record: string): void {
   }
 }
 
+/**
+ * How hard an agent thinks. Leads run at high: what they decide steers everyone
+ * under them. An agent directly under the program lead holds an area of its own,
+ * whatever its role file is called, so it counts as one. The rest keep Claude
+ * Code's default. It travels in the settings, not as an option, because a
+ * background session is restarted in place only while its options are unchanged.
+ */
+export function effortOf(
+  agent: Pick<Agent, "role" | "depth">,
+): { effortLevel: "high" } | Record<string, never> {
+  return agent.role !== "worker" || agent.depth <= 1
+    ? { effortLevel: "high" }
+    : {};
+}
+
 /** The part of the daemon's environment a session it starts keeps: an allowlist, which leaves out whatever would make it believe it is nested in a session. */
 export function ownerEnv(): Record<string, string> {
   const keep = [

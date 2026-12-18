@@ -8,7 +8,7 @@ import {
 import type { Agent } from "@ap/shared";
 import type { Reporter, SessionBackend, SessionSpec } from "../backend.ts";
 import { programPlugins } from "../program-plugin.ts";
-import { MOD_DIR, type Workspace } from "../workspace.ts";
+import { MOD_DIR, effortOf, type Workspace } from "../workspace.ts";
 
 interface Running {
   query: Query;
@@ -44,7 +44,7 @@ export class LocalBackend implements SessionBackend {
   async start(spec: SessionSpec): Promise<void> {
     const { agent } = spec;
     const dirs = this.ws.prepare(agent, spec.token);
-    const settings = this.ws.settings(dirs);
+    const settings = { ...this.ws.settings(dirs), ...effortOf(agent) };
     const program = programPlugins(dirs);
     const githost = this.ws.githostPlugin(dirs);
     if (githost !== null) program.push(githost);

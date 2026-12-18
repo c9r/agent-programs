@@ -23,6 +23,7 @@ import {
   startDaemon,
   type RunningDaemon,
 } from "../../packages/daemon/src/index.ts";
+import { effortOf } from "../../packages/daemon/src/workspace.ts";
 import { agentByName, type EventOf } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
 import { at, list, record, string, strings } from "./read.ts";
@@ -46,6 +47,7 @@ const file = __dirname + '/state.json';
 const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { n: 0, jobs: {}, calls: [] };
 const argv = process.argv.slice(2);
 s.calls.push(argv);
+if (process.env.CLAUDE_CODE_OAUTH_TOKEN && argv[0] === '--bg') s.calls.push(['a token']);
 const save = () => fs.writeFileSync(file, JSON.stringify(s));
 const [verb, id] = argv;
 if (verb === '--bg') {
@@ -164,6 +166,37 @@ function linkEvents(d: RunningDaemon): Array<string | null> {
     .filter((e): e is EventOf<"agent.session"> => e.type === "agent.session")
     .map((e) => e.data.url);
 }
+
+void test("the lead starts on the machine's login, which Remote Control needs, and thinks at high effort", async (t) => {
+  const { root, fake, start } = setup(t);
+  const was = process.env["CLAUDE_CODE_OAUTH_TOKEN"];
+  process.env["CLAUDE_CODE_OAUTH_TOKEN"] = "a-token";
+  t.after(() => {
+    if (was === undefined) delete process.env["CLAUDE_CODE_OAUTH_TOKEN"];
+    else process.env["CLAUDE_CODE_OAUTH_TOKEN"] = was;
+  });
+  const d = await start();
+  await startLead(d);
+  assert.ok(!fake().calls.some((c) => c[0] === "a token"));
+  const settings: unknown = JSON.parse(
+    readFileSync(
+      join(root, "agents", "lead", ".session", "settings.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(at(settings, "effortLevel"), "high");
+  await d.close();
+});
+
+void test("leads think at high effort, whatever their role file is called, and workers at the default", () => {
+  assert.deepEqual(effortOf({ role: "project-lead", depth: 2 }), {
+    effortLevel: "high",
+  });
+  assert.deepEqual(effortOf({ role: "worker", depth: 1 }), {
+    effortLevel: "high",
+  });
+  assert.deepEqual(effortOf({ role: "worker", depth: 2 }), {});
+});
 
 void test("a restart keeps the lead's session and its link, even when the program shares a new plugin meanwhile", async (t) => {
   const { root, fake, start } = setup(t);
