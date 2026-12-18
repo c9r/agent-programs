@@ -238,6 +238,43 @@ void test("a project has one live lead, and a resumed one takes up its remainder
   );
 });
 
+void test("an ended agent started again under its name is the same agent, with its spending and its earlier sessions", async (t) => {
+  const { d, store, lead } = await program(t);
+  await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });
+  const first = agentByName(d.state, "w1")!;
+  d.meter(first.id, { usage: REQUEST });
+  await assert.rejects(
+    d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 }),
+    /taken/,
+  );
+  await d.stop(lead, "w1");
+  const had = agentByName(d.state, "w1")!;
+  const { spent } = had;
+  const reserved = agentByName(d.state, "lead")!.delegated;
+  await d.spawn(lead, { name: "w1", brief: "b2", goal: "g2", budget: 2 });
+  const again = agentByName(d.state, "w1")!;
+  assert.equal(again.id, first.id);
+  assert.equal(again.brief, "b2");
+  assert.equal(again.spent, spent);
+  assert.notEqual(again.sessionId, first.sessionId);
+  assert.ok(Math.abs(headroom(again) - 2) < 1e-9);
+  assert.ok(
+    Math.abs(agentByName(d.state, "lead")!.delegated - reserved - 2) < 1e-9,
+  );
+  assert.equal(
+    Object.values(d.state.agents).filter((a) => a.name === "w1").length,
+    1,
+  );
+  assert.deepEqual(replay(store.events()).agents[first.id], again);
+  // A worker's spending was its supervisor's, so it can't come back as a
+  // project's lead.
+  await d.stop(lead, "w1");
+  await assert.rejects(
+    d.spawn(lead, { name: "w1", brief: "b", goal: "g", project: "p1" }),
+    /was a worker/,
+  );
+});
+
 void test("an agent that fails to resume after a restart: its supervisor hears, and messages wait for it", async (t) => {
   const { d, store, root, lead } = await program(t);
   await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });

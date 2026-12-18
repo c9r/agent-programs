@@ -1232,12 +1232,34 @@ export class Daemon implements Platform {
     const parent = this.agent(caller);
     const settings = this.settings();
     const request = `spawn ${args.name}`;
+    // A name is an agent's for good. Starting one whose session has ended
+    // carries the same agent on, in a new session, so its work stays one
+    // history and nobody has to invent a second name for it.
+    const held = agentByName(this.state, args.name);
+    if (held?.state === "failed")
+      this.refuse(
+        caller,
+        request,
+        "name",
+        `${args.name} failed and still has its session and its inbox; carry it on with resume`,
+      );
     if (
-      agentByName(this.state, args.name) ||
+      (held && (LIVE.has(held.state) || held.role === "program-lead")) ||
       args.name === "owner" ||
-      this.colleague(args.name)
+      (!held && this.colleague(args.name))
     )
       this.refuse(caller, request, "name", `the name ${args.name} is taken`);
+    // What it spent is counted where it worked, so it comes back to that work.
+    const leads = held?.role === "project-lead" ? held.project : null;
+    if (held && leads !== (args.project ?? null))
+      this.refuse(
+        caller,
+        request,
+        "project",
+        leads === null
+          ? `${args.name} was a worker; start it again without a project, or give the project's lead a name of its own`
+          : `${args.name} leads ${leads}; start it again with project ${leads}`,
+      );
     const depth = parent.depth + 1;
     if (depth > settings.maxDepth)
       this.refuse(
@@ -1319,7 +1341,7 @@ export class Daemon implements Platform {
     this.checkRole(caller, request, roleName);
 
     const agent: Agent = {
-      id: id("ag_"),
+      id: held?.id ?? id("ag_"),
       name: args.name,
       role,
       roleName,

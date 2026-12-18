@@ -200,15 +200,25 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case "agent.spawned": {
       const a: Agent = { ...e.data.agent };
+      // An agent started again under its own name is the same agent: it keeps
+      // what it has spent and what its reports hold, and its new budget adds
+      // to what it kept when it ended.
+      const before = s.agents[a.id];
+      if (before) {
+        a.budget += before.budget;
+        a.spent = before.spent;
+        a.delegated = before.delegated;
+        a.createdAt = before.createdAt;
+        if (before.lastActed !== undefined) a.lastActed = before.lastActed;
+      } else s.totals.started[a.role] += 1;
       s.agents[a.id] = a;
       s.inbox[a.id] = [];
-      s.totals.started[a.role] += 1;
       if (
         a.role !== "program-lead" &&
         !(a.role === "project-lead" && a.project !== null)
       ) {
         const parent = parentOf(s, a);
-        if (parent) parent.delegated += a.budget;
+        if (parent) parent.delegated += e.data.agent.budget;
       }
       break;
     }
