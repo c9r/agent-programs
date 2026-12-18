@@ -10,7 +10,7 @@ This is a working proof of concept of agent-programs as a feature of Claude Code
 
 ## What it has built
 
-[githost](https://github.com/c9r/githost), the home where people delegate work to agents and stay accountable for it, live at [githost.ai](https://githost.ai). It runs on Cloudflare: Workers and Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided what to build and how, and runs the project leads and workers building it. The program's own repository, where its agents record their plans, findings and decisions, is public as [githost-program](https://github.com/c9r/githost-program).
+[githost](https://github.com/githostai/githost), the home where people delegate work to agents and stay accountable for it, live at [githost.ai](https://githost.ai). It runs on Cloudflare: Workers and Durable Objects, R2 for packs, git's wire format in Rust compiled to WebAssembly, a native gitoxide engine, and a server-rendered UI. A program lead on Claude Opus 5.5 decided what to build and how, and runs the project leads and workers building it. The program's own repository, where its agents record their plans, findings and decisions, is public as [githost-program](https://github.com/c9r/githost-program).
 
 [The build notebook](notebooks/build.md) records how the run has gone, including each time the session developing agent-programs stepped in.
 
