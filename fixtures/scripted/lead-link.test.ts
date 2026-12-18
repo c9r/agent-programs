@@ -60,7 +60,7 @@ if (verb === '--bg') {
   console.log('backgrounded · ' + short + ' · lead');
 } else if (verb === 'agents') {
   save();
-  console.log(JSON.stringify(Object.entries(s.jobs).filter(([, j]) => j.running).map(([k, j]) => ({ id: k, sessionId: j.sessionId, status: 'idle' }))));
+  console.log(JSON.stringify(Object.entries(s.jobs).filter(([, j]) => j.running || argv.includes('--all')).map(([k, j]) => ({ id: k, sessionId: j.sessionId, ...(j.running ? { status: 'idle' } : {}) }))));
 } else if (verb === 'logs') {
   const j = s.jobs[id];
   save();
@@ -131,11 +131,12 @@ function setup(t: { after: (fn: () => void) => void }) {
     };
   };
   /** As after moving to another account: the same background session, on a copy of the conversation. */
-  const move = (sessionId: string) => {
+  const move = (sessionId: string): string => {
     const s = fake();
-    s.jobs[sessionId.slice(0, 8)]!.sessionId =
-      "f0000000-0000-4000-8000-000000000000";
+    const now = "f0000000-0000-4000-8000-000000000000";
+    s.jobs[sessionId.slice(0, 8)]!.sessionId = now;
     writeFileSync(stateFile, JSON.stringify(s));
+    return now;
   };
   /** As after `claude rm`: Claude Code no longer has the session. */
   const forget = (sessionId: string) => {
@@ -287,6 +288,23 @@ void test("a lead moved to another account restarts in place, never beside a sec
     1,
     "no second session",
   );
+  await d.close();
+});
+
+void test("a moved lead whose options changed resumes the conversation it has now, not the one before the move", async (t) => {
+  const { fake, move, start } = setup(t);
+  let d = await start();
+  const first = await startLead(d);
+  await d.close();
+  const now = move(first.sessionId!);
+
+  // Remote Control off is a different option list.
+  d = await start(false);
+  const { calls, jobs } = fake();
+  const bg = calls.filter((c) => c[0] === "--bg");
+  assert.equal(bg.length, 2);
+  assert.deepEqual(bg[1]!.slice(-2), ["--resume", now]);
+  assert.equal(jobs[first.sessionId!.slice(0, 8)]!.running, false);
   await d.close();
 });
 

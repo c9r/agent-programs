@@ -122,7 +122,7 @@ export class LeadBackend implements SessionBackend {
       ...(dirs.extra.length ? ["--add-dir", ...dirs.extra] : []),
     ];
 
-    const resume =
+    let resume =
       spec.resume && agent.sessionId !== null ? agent.sessionId : null;
     if (resume !== null) {
       // A background session outlives the daemon, but it is cut off from the
@@ -140,7 +140,9 @@ export class LeadBackend implements SessionBackend {
       }
       // Its options changed, or Claude Code no longer has it: resume its
       // conversation in a copy. Stop the old one first, so it never runs twice.
+      const now = await this.conversationOf(resume, env);
       await this.halt(resume);
+      resume = now;
     }
 
     const args = [
@@ -213,6 +215,22 @@ export class LeadBackend implements SessionBackend {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The session id a background session's conversation has now. Copied in
+   * place, as when the owner's account changes, it goes on under a new one, and
+   * the one the daemon recorded names the copy that stopped there.
+   */
+  private async conversationOf(
+    sessionId: string,
+    env: Record<string, string>,
+  ): Promise<string> {
+    const { stdout } = await run(this.claude, ["agents", "--json", "--all"], {
+      env,
+    });
+    const short = sessionId.slice(0, 8);
+    return listed(stdout).find((a) => a.id === short)?.sessionId ?? sessionId;
   }
 
   private async sessionIdOf(
