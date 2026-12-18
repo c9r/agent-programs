@@ -113,6 +113,12 @@ export interface Reach {
    */
   agentConfig?: Record<string, Record<string, string>>;
   /**
+   * Agents whose commands run outside the sandbox, by name: they reach
+   * whatever the owner's account does. For an agent whose work the sandbox
+   * stops, such as one that starts browsers of its own.
+   */
+  unsandboxed?: string[];
+  /**
    * Unix sockets Bash may connect to, such as Docker's. A socket to a daemon
    * running as the owner reaches whatever that daemon can: Docker's can mount
    * any folder of the owner's into a container.
@@ -791,78 +797,81 @@ done
       // agent can read them, and loads them into any later session at the same
       // path. The program repository is the program's memory (E30).
       autoMemoryEnabled: false,
-      sandbox: {
-        enabled: true,
-        failIfUnavailable: true,
-        autoAllowBashIfSandboxed: true,
-        allowUnsandboxedCommands: false,
-        filesystem: {
-          // Closed: the owner's home; the program's own folder, which holds
-          // every agent's token and the owner's (inside the home today, but
-          // nothing requires it); and the machine's shared Claude Code folder,
-          // which holds the owner's own sessions' outputs. Writing there stays
-          // open, since the sandbox's shell records its working directory there
-          // after every command.
-          denyRead: [
-            homedir(),
-            this.root,
-            `/private/tmp/claude-${process.getuid!()}`,
-          ],
-          allowRead: [
-            dirs.root,
-            ...(this.reach.readable ?? []),
-            ...(this.reach.writable ?? []),
-            ...Object.values(this.configFor(dirs.root)),
-          ],
-          allowWrite: [
-            dirs.root,
-            ...(this.reach.writable ?? []),
-            ...Object.values(this.configFor(dirs.root)),
-            ...toolLockDirs(),
-          ],
-          // And no writing into the shared Claude Code folder's subfolders,
-          // which hold the owner's sessions' scratchpads and task outputs, some
-          // of them scripts those sessions run. Its top level stays writable:
-          // the sandbox's shell writes its working directory there. (The
-          // sandbox's `/**` also matches nothing, so `*/**` would close the
-          // top level too.)
-          denyWrite: [
-            ...controls,
-            `/private/tmp/claude-${process.getuid!()}/*/*/**`,
-          ],
-        },
-        // Loopback, which every agent needs: its clones fetch and push over
-        // HTTP to the daemon's git server, which the sandbox reaches only with
-        // local binding allowed, and the program's own dev servers listen
-        // there, on IPv4 or IPv6 (workerd's prerender server connects over
-        // ::1). The daemon's ports each ask for their own credential.
-        // Beyond loopback, the common registries and GitHub, and whatever the
-        // program adds.
-        network: {
-          allowedDomains: [
-            ...new Set([
-              "127.0.0.1",
-              "::1",
-              "localhost",
-              ...((this.reach.common ?? true) ? COMMON_DOMAINS : []),
-              ...(this.reach.domains ?? []),
-            ]),
-          ],
-          allowLocalBinding: true,
-          ...((this.reach.sockets ?? []).length > 0
-            ? { allowUnixSockets: this.reach.sockets }
-            : {}),
-        },
-        // macOS's trust service, for commands that check TLS with it rather
-        // than with roots of their own: pnpm 12 fails every registry fetch
-        // without it ("invalid peer certificate: OSStatus -26276"). It fetches
-        // whatever a certificate names, so it reaches past the domains above,
-        // which a program that reaches the web already does through WebFetch.
-        // Without the web, installs come from the program's store only.
-        ...((this.reach.web ?? true)
-          ? { enableWeakerNetworkIsolation: true }
-          : {}),
-      },
+      sandbox:
+        this.reach.unsandboxed?.includes(basename(dirs.root)) === true
+          ? { enabled: false }
+          : {
+              enabled: true,
+              failIfUnavailable: true,
+              autoAllowBashIfSandboxed: true,
+              allowUnsandboxedCommands: false,
+              filesystem: {
+                // Closed: the owner's home; the program's own folder, which holds
+                // every agent's token and the owner's (inside the home today, but
+                // nothing requires it); and the machine's shared Claude Code folder,
+                // which holds the owner's own sessions' outputs. Writing there stays
+                // open, since the sandbox's shell records its working directory there
+                // after every command.
+                denyRead: [
+                  homedir(),
+                  this.root,
+                  `/private/tmp/claude-${process.getuid!()}`,
+                ],
+                allowRead: [
+                  dirs.root,
+                  ...(this.reach.readable ?? []),
+                  ...(this.reach.writable ?? []),
+                  ...Object.values(this.configFor(dirs.root)),
+                ],
+                allowWrite: [
+                  dirs.root,
+                  ...(this.reach.writable ?? []),
+                  ...Object.values(this.configFor(dirs.root)),
+                  ...toolLockDirs(),
+                ],
+                // And no writing into the shared Claude Code folder's subfolders,
+                // which hold the owner's sessions' scratchpads and task outputs, some
+                // of them scripts those sessions run. Its top level stays writable:
+                // the sandbox's shell writes its working directory there. (The
+                // sandbox's `/**` also matches nothing, so `*/**` would close the
+                // top level too.)
+                denyWrite: [
+                  ...controls,
+                  `/private/tmp/claude-${process.getuid!()}/*/*/**`,
+                ],
+              },
+              // Loopback, which every agent needs: its clones fetch and push over
+              // HTTP to the daemon's git server, which the sandbox reaches only with
+              // local binding allowed, and the program's own dev servers listen
+              // there, on IPv4 or IPv6 (workerd's prerender server connects over
+              // ::1). The daemon's ports each ask for their own credential.
+              // Beyond loopback, the common registries and GitHub, and whatever the
+              // program adds.
+              network: {
+                allowedDomains: [
+                  ...new Set([
+                    "127.0.0.1",
+                    "::1",
+                    "localhost",
+                    ...((this.reach.common ?? true) ? COMMON_DOMAINS : []),
+                    ...(this.reach.domains ?? []),
+                  ]),
+                ],
+                allowLocalBinding: true,
+                ...((this.reach.sockets ?? []).length > 0
+                  ? { allowUnixSockets: this.reach.sockets }
+                  : {}),
+              },
+              // macOS's trust service, for commands that check TLS with it rather
+              // than with roots of their own: pnpm 12 fails every registry fetch
+              // without it ("invalid peer certificate: OSStatus -26276"). It fetches
+              // whatever a certificate names, so it reaches past the domains above,
+              // which a program that reaches the web already does through WebFetch.
+              // Without the web, installs come from the program's store only.
+              ...((this.reach.web ?? true)
+                ? { enableWeakerNetworkIsolation: true }
+                : {}),
+            },
     };
   }
 }

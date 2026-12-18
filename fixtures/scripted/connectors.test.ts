@@ -418,3 +418,25 @@ void test("a folder shared with one agent reaches that agent alone, and stops wh
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+void test("an agent the program runs unsandboxed is the only one outside the sandbox", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-config-"));
+  try {
+    createFixture(root);
+    const sandboxed = (ws: Workspace, name: string) => {
+      ws.gitBase = "http://127.0.0.1:1/git";
+      const d = ws.prepare(
+        { id: "ag_1", name, role: "worker" } as Agent,
+        "tok",
+      );
+      return ws.settings({ root: d.root, cwd: d.cwd, extra: [] }).sandbox
+        ?.enabled;
+    };
+    const ws = new Workspace(root, { unsandboxed: ["lead"] });
+    assert.equal(sandboxed(ws, "lead"), false);
+    assert.equal(sandboxed(ws, "w1"), true);
+    assert.equal(sandboxed(new Workspace(root, {}), "lead"), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

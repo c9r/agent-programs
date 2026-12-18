@@ -63,6 +63,9 @@ export function githostReach(root: string): Reach {
         "githost-prod": join(homedir(), ".config", "githost-prod"),
       },
     },
+    // The lead works with the owner on what it can only judge by looking, and
+    // no browser starts inside the sandbox.
+    unsandboxed: ["lead"],
     // Docker, for building githost's engine and runner images to deploy
     // (the owner's choice, December 14): its socket, and its folder for the
     // CLI's plugins, contexts and build cache.
