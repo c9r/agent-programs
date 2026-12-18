@@ -130,6 +130,13 @@ function setup(t: { after: (fn: () => void) => void }) {
       calls: list(s.calls, "calls").map((c) => strings(c, "call")),
     };
   };
+  /** As after moving to another account: the same background session, on a copy of the conversation. */
+  const move = (sessionId: string) => {
+    const s = fake();
+    s.jobs[sessionId.slice(0, 8)]!.sessionId =
+      "f0000000-0000-4000-8000-000000000000";
+    writeFileSync(stateFile, JSON.stringify(s));
+  };
   /** As after `claude rm`: Claude Code no longer has the session. */
   const forget = (sessionId: string) => {
     const s = fake();
@@ -144,7 +151,7 @@ function setup(t: { after: (fn: () => void) => void }) {
       reach: { browser: false },
       transcripts: join(dir, "transcripts"),
     });
-  return { root, fake, forget, start };
+  return { root, fake, forget, move, start };
 }
 
 async function startLead(d: RunningDaemon) {
@@ -261,6 +268,24 @@ void test("a restart keeps the lead's session and its link, even when the progra
       ),
     ),
     "the new command is in the folder the session loads",
+  );
+  await d.close();
+});
+
+void test("a lead moved to another account restarts in place, never beside a second one", async (t) => {
+  const { fake, move, start } = setup(t);
+  let d = await start();
+  const first = await startLead(d);
+  await d.close();
+  move(first.sessionId!);
+
+  d = await start();
+  const calls = fake().calls;
+  assert.ok(calls.some((c) => c[0] === "respawn"));
+  assert.equal(
+    calls.filter((c) => c[0] === "--bg").length,
+    1,
+    "no second session",
   );
   await d.close();
 });

@@ -203,7 +203,12 @@ export class LeadBackend implements SessionBackend {
   ): Promise<boolean | undefined> {
     try {
       const { stdout } = await run(this.claude, ["agents", "--json"], { env });
-      const found = listed(stdout).find((a) => a.sessionId === sessionId);
+      // A conversation copied in place, as when the owner's account changes,
+      // has a new session id; the background session keeps its short one.
+      const short = sessionId.slice(0, 8);
+      const found = listed(stdout).find(
+        (a) => a.id === short || a.sessionId === sessionId,
+      );
       return (found?.status ?? "") !== "";
     } catch {
       return undefined;
