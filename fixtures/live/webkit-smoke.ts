@@ -3,10 +3,10 @@
 // installs playwright-core at the version `$PROGRAM_WEBKIT_PLAYWRIGHT` names,
 // finds that WebKit won't start in its own sandbox, and connects to
 // `$PROGRAM_WEBKIT` instead, where it loads a server it runs, screenshots it,
-// and can't read the owner's files or connect with a token not its own.
-// Outside the session, this checks that another agent's token reaches only
+// and can't read the owner's files or connect with a key not its own.
+// Outside the session, this checks that another agent's key reaches only
 // that agent's WebKit, that a client at another Playwright version is told
-// which to use, and that a stopped agent's token reaches nothing.
+// which to use, and that a stopped agent's key reaches nothing.
 //
 //   node fixtures/live/webkit-smoke.ts
 import {
@@ -215,11 +215,11 @@ check(
 check("it reads the session's own files", line("own-file") === "read");
 check("it cannot read the owner's files", line("owner-file") === "closed");
 check(
-  "a forged token is refused",
+  "a forged key is refused",
   line("forged").startsWith("refused") && line("forged").includes("403"),
 );
 
-// Another agent's token reaches that agent's WebKit, which reads its folder and not w1's.
+// Another agent's key reaches that agent's WebKit, which reads its folder and not w1's.
 const endpointOf = (dir: string): string => {
   const endpoint = str(
     at(
@@ -240,7 +240,7 @@ const read = async (file: string) =>
     () => "",
   );
 check(
-  "w2's token reaches a WebKit that reads w2's folder",
+  "w2's key reaches a WebKit that reads w2's folder",
   (await read(join(w2, "page.html"))).includes("BUILT-BY-W2"),
 );
 check(
@@ -274,7 +274,7 @@ check(
   refusal.startsWith("428") && refusal.includes(line("installed")),
 );
 
-// A stopped agent's token reaches nothing.
+// A stopped agent's key reaches nothing.
 const w1Endpoint = endpointOf(w1);
 await d.daemon.stopAll("smoke finished");
 const after = await webkit.connect(w1Endpoint, { timeout: 10_000 }).then(
@@ -284,7 +284,7 @@ const after = await webkit.connect(w1Endpoint, { timeout: 10_000 }).then(
   },
   (e: unknown) => (e instanceof Error ? e.message : String(e)),
 );
-check("a stopped agent's token reaches nothing", after.includes("403"));
+check("a stopped agent's key reaches nothing", after.includes("403"));
 
 await d.close();
 rmSync(ownerFile, { force: true });

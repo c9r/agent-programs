@@ -28,6 +28,7 @@ import {
 import { isRecord, parseJson } from "./json.ts";
 import type { Heads } from "./reclaim.ts";
 import { ROLE_NAME, frontMatter } from "./roles.ts";
+import { browserKey } from "./store.ts";
 
 /** The program-mod's plugin directory, which local sessions load directly. */
 export const MOD_DIR = new URL("../../mcp/program-mod", import.meta.url)
@@ -40,7 +41,7 @@ export interface AgentDirs {
   cwd: string;
   /** Its clones of the deliverable repositories. */
   extra: string[];
-  /** Its browser's DevTools endpoint, which carries its token, when the program has browsers. */
+  /** Its browser's DevTools endpoint, which carries its browser key (`store.ts`), when the program has browsers. */
   browser?: string;
   /** Its WebKit's Playwright endpoint, which carries its token, and the playwright-core version it takes, when the program has WebKit. */
   webkit?: { endpoint: string; version: string };
@@ -198,7 +199,7 @@ export class Workspace {
   readonly repos: string;
   readonly agents: string;
   readonly reach: Reach;
-  /** Where agents reach their browsers, when the program has them: each adds its token. */
+  /** Where agents reach their browsers, when the program has them: each adds its browser key. */
   browser: string | null = null;
   /** Where agents reach their WebKits, and the playwright-core version a client must match, when the program has them. */
   webkit: { base: string; version: string } | null = null;
@@ -576,11 +577,13 @@ done
       root,
       cwd: clone("program"),
       extra: this.deliverables().map(clone),
-      ...(this.browser !== null ? { browser: `${this.browser}/${token}` } : {}),
+      ...(this.browser !== null
+        ? { browser: `${this.browser}/${browserKey(token)}` }
+        : {}),
       ...(this.webkit
         ? {
             webkit: {
-              endpoint: `${this.webkit.base}/${token}`,
+              endpoint: `${this.webkit.base}/${browserKey(token)}`,
               version: this.webkit.version,
             },
           }

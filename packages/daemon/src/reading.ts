@@ -288,6 +288,30 @@ function pickSession<T extends { id: string }>(
   );
 }
 
+/**
+ * The credentials a session can print without meaning to, which no reader of
+ * its transcript needs: the platform's own, GitHub's and githost's, Claude's,
+ * Cloudflare's and AWS's keys, signed tokens, an Authorization header's value,
+ * and a password in an address.
+ */
+const CREDENTIALS: Array<[RegExp, string]> = [
+  [
+    /\b(gh[a-z]_|github_pat_|ap[a-z]_|sk-ant-|sk-|cf[a-z]{1,2}_|AKIA)[A-Za-z0-9_-]{16,}(?:\.\d+)*/g,
+    "$1[hidden]",
+  ],
+  [
+    /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+    "[hidden token]",
+  ],
+  [/\b(Bearer|Basic)(\s+)[A-Za-z0-9+/_.=-]{20,}/gi, "$1$2[hidden]"],
+  [/(:\/\/[^\s/:@"']+:)[^\s/@"'$]+(?=@)/g, "$1[hidden]"],
+];
+
+/** `text` with the credentials in it hidden, each kind still named. */
+export function hideCredentials(text: string): string {
+  return CREDENTIALS.reduce((t, [shape, to]) => t.replace(shape, to), text);
+}
+
 /** One part of a transcript entry as a reader sees it. */
 export interface EntryPart {
   /** The entry's time, HH:MM:SS. */
@@ -300,7 +324,7 @@ export interface EntryPart {
  * What one line of a session's transcript says: what the session was told
  * (`USER`; `QUEUED` when it arrived mid-turn), what the model said, each tool
  * call with its input and each result, cut to `clip` characters (by default
- * 3,000 for text and 600 for tools). Thinking, subagents' entries and the
+ * 3,000 for text and 600 for tools), with credentials hidden. Thinking, subagents' entries and the
  * session's bookkeeping give nothing.
  */
 export function entryParts(line: string, clip?: number): EntryPart[] {
@@ -313,7 +337,9 @@ export function entryParts(line: string, clip?: number): EntryPart[] {
   if (!isObject(entry) || entry.isSidechain === true) return [];
   const at =
     typeof entry.timestamp === "string" ? entry.timestamp.slice(11, 19) : "";
-  const cut = (s: string, n: number) => {
+  const cut = (whole: string, n: number) => {
+    // Before the cut, which could leave half of one that no longer looks like one.
+    const s = hideCredentials(whole);
     const max = clip ?? n;
     return s.length > max ? `${s.slice(0, max)} [… ${s.length - max} more]` : s;
   };

@@ -143,8 +143,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const mcpUrl = `http://127.0.0.1:${agents.port}/mcp`;
   ws.gitBase = `http://127.0.0.1:${agents.port}/git`;
   if (browser || webkit) {
-    // An agent's browsers, on the agents' port with its current token in the
-    // path, before any session starts, so each gets its endpoints.
+    // An agent's browsers, on the agents' port with its current browser key in
+    // the path, before any session starts, so each gets its endpoints.
     const sockets = new WebSocketServer({
       noServer: true,
       maxPayload: 256 * 1024 * 1024,
@@ -152,14 +152,13 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     agents.on(
       "upgrade",
       (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-        const [, kind, token] =
+        const [, kind, key] =
           req.url?.match(/^\/(browser|webkit)\/([A-Za-z0-9_-]+)$/) ?? [];
         const serving =
           kind === "browser" ? browser : kind === "webkit" ? webkit : null;
         const who =
-          token !== undefined ? store.agentForToken(token) : undefined;
-        const a =
-          who?.current === true ? daemon.state.agents[who.agent] : undefined;
+          key !== undefined ? store.agentForBrowserKey(key) : undefined;
+        const a = who !== undefined ? daemon.state.agents[who] : undefined;
         if (!serving || !a || !LIVE.has(a.state)) {
           socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
           return;

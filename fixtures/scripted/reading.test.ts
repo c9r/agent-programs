@@ -20,6 +20,8 @@ import {
   startDaemon,
   type Script,
 } from "../../packages/daemon/src/index.ts";
+import { hideCredentials } from "../../packages/daemon/src/reading.ts";
+import { browserKey, Store } from "../../packages/daemon/src/store.ts";
 import { programServer } from "../../packages/mcp/src/index.ts";
 import { programLead, type AgentId } from "../../packages/shared/src/index.ts";
 import { FIXTURE_SETTINGS, createFixture } from "../setup.ts";
@@ -317,6 +319,54 @@ void test("transcript: any agent lists, reads and searches a kept transcript by 
     assert.match(empty.text, /No transcripts are kept for lead/);
   } finally {
     await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("transcript: a credential a session printed is hidden from its readers, and what's around it isn't", () => {
+  // Put together here, so this file holds nothing shaped like a credential.
+  const secret = "Ab3-".repeat(8);
+  for (const [text, shown] of [
+    [
+      `ws://127.0.0.1:1/browser/apb_${secret}`,
+      "ws://127.0.0.1:1/browser/apb_[hidden]",
+    ],
+    [
+      `token ghp_${secret}.1797658.0123456789012345 ok`,
+      "token ghp_[hidden] ok",
+    ],
+    [
+      `Authorization: Basic ${"QWxh".repeat(8)}==`,
+      "Authorization: Basic [hidden]",
+    ],
+    [
+      `https://x:${secret}@githost.ai/a/b.git`,
+      "https://x:[hidden]@githost.ai/a/b.git",
+    ],
+    [`key sk-ant-${secret}`, "key sk-ant-[hidden]"],
+  ])
+    assert.equal(hideCredentials(text!), shown);
+  for (const text of [
+    "commit 687415af3e0123456789abcdef0123456789abcd on fix/lease-what-is-used",
+    "ghp_ is the prefix; see docs/api/rate-limits.md",
+    "https://githost.ai/githost/githost#268 at 10:00:01",
+    "Basic authentication is what git sends",
+  ])
+    assert.equal(hideCredentials(text), text);
+});
+
+void test("a browser key opens its agent's browsers while its session is current, and isn't its token", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-key-"));
+  const store = new Store(join(root, "daemon.db"));
+  try {
+    const agent = "a_1" as AgentId; // An id the store takes as given.
+    const first = browserKey(store.mintToken(agent));
+    assert.equal(store.agentForBrowserKey(first), agent);
+    assert.equal(store.agentForToken(first), undefined);
+    store.mintToken(agent);
+    assert.equal(store.agentForBrowserKey(first), undefined);
+  } finally {
+    store.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

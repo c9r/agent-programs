@@ -59,7 +59,7 @@ console.log(server.wsEndpoint());
  *
  * As with Chrome (`browser.ts`), each connection gets a WebKit of its own,
  * started when the agent connects and ended when it disconnects, and an agent
- * reaches it only through the daemon, with its own token. The server listens
+ * reaches it only through the daemon, with a key of its own. The server listens
  * on loopback at a random path that only the daemon learns, and the daemon
  * relays the agent's messages to it.
  *

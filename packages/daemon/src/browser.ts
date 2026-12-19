@@ -24,7 +24,7 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
  * and ended when it disconnects. The daemon reaches it over a pipe, never a
  * port: DevTools has no authentication, and any process on the machine can
  * reach a port on loopback. So an agent reaches its browser only through the
- * daemon, with its own token, and no agent can drive another's.
+ * daemon, with a key of its own, and no agent can drive another's.
  *
  * It runs outside Claude Code's sandbox, because Chrome can't start inside it
  * (it reads a sysctl the sandbox denies, and no setting allows it). It runs

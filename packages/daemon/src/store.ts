@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   apply,
   emptyState,
@@ -225,6 +225,13 @@ export class Store {
       : { agent, current: this.current.get(agent) === token };
   }
 
+  /** The agent a browser key (`browserKey`) belongs to, while its session is the current one. */
+  agentForBrowserKey(key: string): AgentId | undefined {
+    for (const [agent, token] of this.current)
+      if (browserKey(token) === key) return agent;
+    return undefined;
+  }
+
   /** The token the agent's current session holds. */
   tokenFor(agent: AgentId): string | undefined {
     return this.current.get(agent);
@@ -233,6 +240,18 @@ export class Store {
   close(): void {
     this.db.close();
   }
+}
+
+/**
+ * What opens a session's browsers, in place of its token: the key is in the
+ * browser's address, which tools print when a connection fails, and it opens
+ * the agent's browsers and nothing else. Made from the token, so it ends when
+ * the token does.
+ */
+export function browserKey(token: string): string {
+  return (
+    "apb_" + createHash("sha256").update(`browser:${token}`).digest("base64url")
+  );
 }
 
 const COLUMNS = "seq, ts, type, actor, data, source";
