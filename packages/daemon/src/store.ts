@@ -121,80 +121,6 @@ export class Store {
       .map(toEvent);
   }
 
-  /**
-   * The events matching `f`, at most `limit` of them, the earliest or with
-   * `last` the latest, oldest first; how many match in all; and the log's
-   * latest number. The log runs to hundreds of thousands of events, so SQLite
-   * filters it, and only what is returned is parsed.
-   */
-  select(
-    f: EventFilter,
-    limit: number,
-    last: boolean,
-  ): { events: ProgramEvent[]; matched: number; latest: number } {
-    const where: string[] = [];
-    const params: Array<string | number> = [];
-    if (f.after !== undefined) {
-      where.push("seq > ?");
-      params.push(f.after);
-    }
-    if (f.before !== undefined) {
-      where.push("seq < ?");
-      params.push(f.before);
-    }
-    if (f.since !== undefined) {
-      where.push("ts >= ?");
-      params.push(f.since);
-    }
-    if (f.until !== undefined) {
-      where.push("ts < ?");
-      params.push(f.until);
-    }
-    if (f.types !== undefined && f.types.length > 0) {
-      where.push(
-        `(${f.types.map((t) => (t.endsWith(".") ? "type LIKE ? ESCAPE '\\'" : "type = ?")).join(" OR ")})`,
-      );
-      params.push(
-        ...f.types.map((t) => (t.endsWith(".") ? likeText(t) + "%" : t)),
-      );
-    } else if (f.exclude !== undefined && f.exclude.length > 0) {
-      where.push(`type NOT IN (${f.exclude.map(() => "?").join(", ")})`);
-      params.push(...f.exclude);
-    }
-    if (f.involving !== undefined && f.involving.length > 0) {
-      // An event involves a principal it was caused by, or that its data
-      // names as a whole string: an id, or a name in a message's recipients.
-      const terms = f.involving.map(
-        () => "actor = ? OR data LIKE ? ESCAPE '\\'",
-      );
-      where.push(`(${terms.join(" OR ")})`);
-      params.push(
-        ...f.involving.flatMap((p) => [p, `%${likeText(JSON.stringify(p))}%`]),
-      );
-    }
-    if (f.text !== undefined && f.text !== "") {
-      // As the data's JSON spells it, so quotes and newlines match too.
-      where.push("data LIKE ? ESCAPE '\\'");
-      params.push(`%${likeText(JSON.stringify(f.text).slice(1, -1))}%`);
-    }
-    const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
-    const count = this.db
-      .prepare(`SELECT COUNT(*) AS n FROM events ${clause}`)
-      .get(...params);
-    const rows = this.db
-      .prepare(
-        `SELECT ${COLUMNS} FROM events ${clause} ORDER BY seq ${last ? "DESC" : "ASC"} LIMIT ?`,
-      )
-      .all(...params, limit);
-    if (last) rows.reverse();
-    const top = this.db.prepare("SELECT MAX(seq) AS n FROM events").get();
-    return {
-      events: rows.map(toEvent),
-      matched: Number(count?.n ?? 0),
-      latest: Number(top?.n ?? 0),
-    };
-  }
-
   subscribe(l: Listener): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -271,6 +197,79 @@ export interface EventFilter {
   involving?: string[] | undefined;
   /** Text the event's data contains, ignoring the case of ASCII letters. */
   text?: string | undefined;
+}
+
+/**
+ * The events matching `f`, at most `limit` of them, the earliest or with
+ * `last` the latest, oldest first; how many match in all; and the log's
+ * latest number. The log runs to hundreds of thousands of events, so SQLite
+ * filters it, and only what is returned is parsed.
+ */
+export function selectEvents(
+  db: DatabaseSync,
+  f: EventFilter,
+  limit: number,
+  last: boolean,
+): { events: ProgramEvent[]; matched: number; latest: number } {
+  const where: string[] = [];
+  const params: Array<string | number> = [];
+  if (f.after !== undefined) {
+    where.push("seq > ?");
+    params.push(f.after);
+  }
+  if (f.before !== undefined) {
+    where.push("seq < ?");
+    params.push(f.before);
+  }
+  if (f.since !== undefined) {
+    where.push("ts >= ?");
+    params.push(f.since);
+  }
+  if (f.until !== undefined) {
+    where.push("ts < ?");
+    params.push(f.until);
+  }
+  if (f.types !== undefined && f.types.length > 0) {
+    where.push(
+      `(${f.types.map((t) => (t.endsWith(".") ? "type LIKE ? ESCAPE '\\'" : "type = ?")).join(" OR ")})`,
+    );
+    params.push(
+      ...f.types.map((t) => (t.endsWith(".") ? likeText(t) + "%" : t)),
+    );
+  } else if (f.exclude !== undefined && f.exclude.length > 0) {
+    where.push(`type NOT IN (${f.exclude.map(() => "?").join(", ")})`);
+    params.push(...f.exclude);
+  }
+  if (f.involving !== undefined && f.involving.length > 0) {
+    // An event involves a principal it was caused by, or that its data
+    // names as a whole string: an id, or a name in a message's recipients.
+    const terms = f.involving.map(() => "actor = ? OR data LIKE ? ESCAPE '\\'");
+    where.push(`(${terms.join(" OR ")})`);
+    params.push(
+      ...f.involving.flatMap((p) => [p, `%${likeText(JSON.stringify(p))}%`]),
+    );
+  }
+  if (f.text !== undefined && f.text !== "") {
+    // As the data's JSON spells it, so quotes and newlines match too.
+    where.push("data LIKE ? ESCAPE '\\'");
+    params.push(`%${likeText(JSON.stringify(f.text).slice(1, -1))}%`);
+  }
+  const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const count = db
+    .prepare(`SELECT COUNT(*) AS n FROM events ${clause}`)
+    .get(...params);
+  const rows = db
+    .prepare(
+      `SELECT ${COLUMNS} FROM events ${clause} ORDER BY seq ${last ? "DESC" : "ASC"} LIMIT ?`,
+    )
+    .all(...params, limit);
+  if (last) rows.reverse();
+  const top = db.prepare("SELECT MAX(seq) AS n FROM events").get();
+  return {
+    events: rows.map(toEvent),
+    matched: Number(count?.n ?? 0),
+    latest: Number(top?.n ?? 0),
+  };
 }
 
 /** `text` for a LIKE pattern that escapes with a backslash: its wildcards literal. */

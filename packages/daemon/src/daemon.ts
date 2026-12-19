@@ -67,7 +67,7 @@ import {
   sendKept,
   type Regenerable,
 } from "./reclaim.ts";
-import { readLog, readTranscript } from "./reading.ts";
+import type { Reader } from "./reader.ts";
 import { keptTranscripts } from "./transcripts.ts";
 import { frontMatter } from "./roles.ts";
 import { currentOwnerSource, type Store } from "./store.ts";
@@ -2107,18 +2107,34 @@ export class Daemon implements Platform {
   /** The program's folder, where its kept transcripts are; null where none are kept. */
   programRoot: string | null = null;
 
-  log(caller: AgentId, query: LogQuery): string {
+  /** Reads the record, off the daemon's own thread. */
+  reader: Reader | null = null;
+
+  async log(caller: AgentId, query: LogQuery): Promise<string> {
     this.agent(caller);
-    return readLog(this.store, this.state, query);
+    if (this.reader === null)
+      throw new Refusal("This platform's log can't be read.");
+    return await this.reader.read({
+      kind: "log",
+      agents: Object.values(this.state.agents).map(({ id, name }) => ({
+        id,
+        name,
+      })),
+      query,
+    });
   }
 
-  transcript(caller: AgentId, query: TranscriptQuery): Promise<string> {
+  async transcript(caller: AgentId, query: TranscriptQuery): Promise<string> {
     this.agent(caller);
     const a = agentByName(this.state, query.agent);
     if (!a) throw new Refusal(`No agent is named ${query.agent}.`);
-    if (this.programRoot === null)
+    if (this.programRoot === null || this.reader === null)
       throw new Refusal("This platform keeps no transcripts.");
-    return readTranscript(keptTranscripts(this.programRoot, a.name), query);
+    return await this.reader.read({
+      kind: "transcript",
+      dir: keptTranscripts(this.programRoot, a.name),
+      query,
+    });
   }
 
   /**

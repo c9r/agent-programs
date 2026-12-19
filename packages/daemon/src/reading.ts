@@ -6,9 +6,9 @@ import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { basename, join } from "node:path";
-import type { ProgramState } from "@ap/shared";
+import type { DatabaseSync } from "node:sqlite";
 import { Refusal, type LogQuery, type TranscriptQuery } from "@ap/mcp";
-import type { Store } from "./store.ts";
+import { selectEvents } from "./store.ts";
 
 /** The platform's bookkeeping, left out of a read that doesn't name its type. */
 const BOOKKEEPING = ["usage.metered", "inbox.delivered", "inbox.seen"];
@@ -22,11 +22,10 @@ const LOG_MAX = 500;
  * caused it, its type, and its data with agents' ids given as their names.
  */
 export function readLog(
-  store: Pick<Store, "select">,
-  state: ProgramState,
+  db: DatabaseSync,
+  agents: ReadonlyArray<{ id: string; name: string }>,
   q: LogQuery,
 ): string {
-  const agents = Object.values(state.agents);
   const names = new Map<string, string>(agents.map((a) => [a.id, a.name]));
   const name = (v: string) => names.get(v) ?? v;
   let involving: string[] | undefined;
@@ -37,7 +36,8 @@ export function readLog(
     involving = a ? [a.id, a.name] : ["owner"];
   }
   const limit = Math.min(Math.max(q.limit ?? LOG_LIMIT, 1), LOG_MAX);
-  const { events, matched, latest } = store.select(
+  const { events, matched, latest } = selectEvents(
+    db,
     {
       after: q.after,
       before: q.before,

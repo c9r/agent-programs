@@ -24,6 +24,7 @@ import { ScriptedBackend, type Script } from "./backends/scripted.ts";
 import { Daemon, QUIET_MS } from "./daemon.ts";
 import { agentApp, listen, ownerApp } from "./http.ts";
 import { MachineProcesses } from "./processes.ts";
+import { Reader } from "./reader.ts";
 import { linkRelay, type RelayConfig, type RelayLink } from "./relay.ts";
 import { Store } from "./store.ts";
 import { watchPushes } from "./pushes.ts";
@@ -314,6 +315,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   if (!opts.scripts) daemon.processes = new MachineProcesses(ws.agents);
   daemon.folders = ws;
   daemon.programRoot = opts.root;
+  const reader = new Reader(join(opts.root, "daemon.db"));
+  daemon.reader = reader;
   let sweeping = false;
   const sweeper = setInterval(() => {
     if (sweeping) return;
@@ -376,6 +379,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       await webkit?.close();
       // What the transcripts gained since the last pass, before the log closes.
       await keepTranscripts();
+      await reader.close();
       store.close();
     },
   };

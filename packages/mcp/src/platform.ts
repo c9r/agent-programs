@@ -138,7 +138,7 @@ export interface Platform {
   ack(caller: AgentId, items: string[]): void;
   guide(caller: AgentId): string;
   /** The program's event log, read: every agent may read all of it. */
-  log(caller: AgentId, query: LogQuery): string;
+  log(caller: AgentId, query: LogQuery): Promise<string>;
   /** An agent's kept session transcripts, read: every agent may read any. */
   transcript(caller: AgentId, query: TranscriptQuery): Promise<string>;
   meter(
