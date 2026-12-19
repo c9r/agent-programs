@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -554,8 +555,29 @@ done
     }
     const clone = (repo: string): string => {
       const dir = join(root, repo);
-      if (!existsSync(dir)) {
-        git(root, "clone", "--quiet", join(this.repos, `${repo}.git`), dir);
+      if (!existsSync(join(dir, ".git"))) {
+        const bare = join(this.repos, `${repo}.git`);
+        if (!existsSync(dir)) git(root, "clone", "--quiet", bare, dir);
+        else {
+          // The folder is there without its clone (removed by hand, or a
+          // pass cut short): clone beside it, move the repository in, and
+          // check out, keeping what the agent left there.
+          const beside = mkdtempSync(join(root, `.${repo}-clone-`));
+          try {
+            git(
+              root,
+              "clone",
+              "--quiet",
+              "--no-checkout",
+              bare,
+              join(beside, repo),
+            );
+            renameSync(join(beside, repo, ".git"), join(dir, ".git"));
+          } finally {
+            rmSync(beside, { recursive: true, force: true });
+          }
+          git(dir, "reset", "--quiet", "--hard");
+        }
         keepShared(dir);
         restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
         restoreAside(dir, asideOf(root, repo));

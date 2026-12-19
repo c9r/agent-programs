@@ -423,6 +423,21 @@ void test("reclaim: the daemon reclaims an ended agent's folder after its grace 
       ),
       "w1's local database",
     );
+
+    // A folder left without its clone, holding only what the agent left: resumed, it's cloned into.
+    put(join(program, ".claude", "notes.md"), "the agent's");
+    await d.daemon.resume(lead.id, "w1");
+    assert.ok(LIVE.has(agentByName(d.daemon.state, "w1")!.state));
+    assert.equal(git(program, "symbolic-ref", "--short", "HEAD"), "project/x");
+    assert.equal(readFileSync(join(program, "plan.md"), "utf8"), "plan");
+    assert.equal(
+      readFileSync(join(program, ".claude", "notes.md"), "utf8"),
+      "the agent's",
+    );
+    assert.equal(
+      readFileSync(join(program, "local.db"), "utf8"),
+      "w1's local database",
+    );
   } finally {
     await d.daemon.stopAll("test over");
     await d.close();
