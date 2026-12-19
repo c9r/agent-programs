@@ -134,7 +134,7 @@ void test("processes: an agent's are told by its TMPDIR, and a stray is found on
   try {
     await new Promise((r) => setTimeout(r, 1000));
     const machine = new MachineProcesses(agents);
-    const snap = machine.list();
+    const snap = await machine.list();
     assert.deepEqual([...snap.byAgent.keys()], ["alpha"]);
     assert.deepEqual(
       snap.byAgent.get("alpha")!.sort((a, b) => a - b),
@@ -173,7 +173,7 @@ void test("processes: a live agent hears what was stopped; a stopped agent's are
     );
     const killed: number[][] = [];
     const fake: Processes = {
-      list: () => snap,
+      list: async () => snap,
       withFiles: async () => snap,
       kill: async (ps) => void killed.push([...ps].sort((a, b) => a - b)),
     };
@@ -296,7 +296,7 @@ void test("processes: after a restart, what a session inside the daemon left beh
     );
     const killed: number[][] = [];
     d.daemon.processes = {
-      list: () => snap,
+      list: async () => snap,
       withFiles: async () => snap,
       kill: async (ps) => void killed.push([...ps].sort((a, b) => a - b)),
     };

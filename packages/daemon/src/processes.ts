@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { basename, sep } from "node:path";
 import { promisify } from "node:util";
 import { stringField } from "./json.ts";
@@ -34,7 +34,7 @@ export interface Snapshot {
  * what an agent leaves behind, and it does.
  */
 export interface Processes {
-  list(): Snapshot;
+  list(): Promise<Snapshot>;
   /** `list()` with every process's open files and working directory (`Snapshot.open`). */
   withFiles(): Promise<Snapshot>;
   /** Ends these processes: TERM, so they can clean up, then KILL what's left. */
@@ -214,17 +214,18 @@ export class MachineProcesses implements Processes {
     );
   }
 
-  list(): Snapshot {
+  /** Read without holding the daemon up: ps takes seconds on a busy machine. */
+  async list(): Promise<Snapshot> {
     const uid = String(process.getuid!());
-    const ps = (args: string[]): string =>
-      execFileSync("ps", [...args, "-U", uid], {
+    const ps = async (args: string[]): Promise<string[]> => {
+      const { stdout } = await execFileAsync("ps", [...args, "-U", uid], {
         encoding: "utf8",
         maxBuffer: 256 * 1024 * 1024,
       });
+      return stdout.split("\n");
+    };
     const all = new Map<number, Proc>();
-    for (const line of ps(["-ww", "-o", "pid=,ppid=,etime=,command="]).split(
-      "\n",
-    )) {
+    for (const line of await ps(["-ww", "-o", "pid=,ppid=,etime=,command="])) {
       const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s(.*)$/.exec(line);
       if (m)
         all.set(Number(m[1]), {
@@ -235,7 +236,7 @@ export class MachineProcesses implements Processes {
         });
     }
     const byAgent = new Map<string, number[]>();
-    for (const line of ps(["-E", "-ww", "-o", "pid=,command="]).split("\n")) {
+    for (const line of await ps(["-E", "-ww", "-o", "pid=,command="])) {
       const m = /^\s*(\d+)\s(.*)$/.exec(line);
       if (!m) continue;
       const p = all.get(Number(m[1]));
@@ -256,7 +257,7 @@ export class MachineProcesses implements Processes {
    * which it skips; what it printed stands.
    */
   async withFiles(): Promise<Snapshot> {
-    const snap = this.list();
+    const snap = await this.list();
     let stdout: string;
     try {
       ({ stdout } = await execFileAsync(

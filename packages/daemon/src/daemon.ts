@@ -339,7 +339,7 @@ export class Daemon implements Platform {
    */
   async sweepProcesses(minAgeMs: number): Promise<void> {
     if (!this.processes) return;
-    const snap = this.processes.list();
+    const snap = await this.processes.list();
     for (const name of snap.byAgent.keys()) {
       const a = agentByName(this.state, name);
       if (!a || a.backend === "cloud") continue;

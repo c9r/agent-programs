@@ -746,7 +746,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
       ],
     };
     const processes: Processes = {
-      list: () => snap,
+      list: async () => snap,
       withFiles: async () => snap,
       kill: async () => {},
     };
