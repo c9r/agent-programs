@@ -129,6 +129,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // The daemon and its backends refer to each other: backends report into the
   // daemon.
   const backends: Partial<Record<Backend, SessionBackend>> = {};
+  let local: LocalBackend | undefined;
   const daemon = new Daemon(
     store,
     backends,
@@ -276,7 +277,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       console.error(
         `${refused.join(", ")} is an owner's connector, which acts as the owner; no program's agents get one`,
       );
-    backends.local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
+    local = new LocalBackend(ws, mcpUrl, daemon.reporter, claude);
+    backends.local = local;
     backends.lead = new LeadBackend(
       ws,
       mcpUrl,
@@ -295,10 +297,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // Sessions that lose their connection to the platform are restarted: a
   // program-mod polls every few seconds, so two quiet minutes mean it's gone.
   const watchedSince = performance.now();
-  const liveness = setInterval(
-    () => void daemon.reviveQuiet(QUIET_MS, watchedSince),
-    30_000,
-  );
+  // One whose mod still polls can have lost the tools alone: those are
+  // reconnected in place, with nothing of its work interrupted.
+  const liveness = setInterval(() => {
+    void daemon.reviveQuiet(QUIET_MS, watchedSince);
+    void local?.reconnect().then((ids) => {
+      for (const id of ids)
+        console.log(
+          `reconnected ${daemon.state.agents[id]?.name ?? id} to the program's tools`,
+        );
+    });
+  }, 30_000);
   // What agents' commands leave running, which only the platform can see and
   // stop. Scripted runs start no agent processes.
   // And, once an agent has ended and nothing of its runs, the disk its folder

@@ -506,9 +506,9 @@ done
     // No upstream tracking: Claude Code's sandbox won't let an agent write a
     // clone's .git/config, so a checkout that records an upstream fails after
     // writing the index and leaves HEAD and the index on different branches.
-    // Tidied at 15 packs, not git's 50: after a history is rewritten, each
-    // fetch can bring all of it again. Packs shared with other clones are kept
-    // out of it (keepShared). On two threads, as many agents share the machine.
+    // Never tidied on its own: a clone's packs are shared with every other's,
+    // and git's clean-up would write each clone a copy of them. What it does
+    // pack is on two threads, as many agents share the machine.
     writeFileSync(
       join(root, ".session", "gitconfig"),
       [
@@ -518,7 +518,7 @@ done
         "[branch]",
         "\tautoSetupMerge = false",
         "[gc]",
-        "\tautoPackLimit = 15",
+        "\tauto = 0",
         "[pack]",
         "\tthreads = 2",
         `[http "${this.gitBase}/"]`,
