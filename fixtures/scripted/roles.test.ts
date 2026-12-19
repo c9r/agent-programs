@@ -9,6 +9,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -16,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   TEMPLATE,
+  Workspace,
   git,
   startDaemon,
   type Script,
@@ -449,4 +451,51 @@ void test("a program that has written only some roles keeps the platform's guide
     }
   });
   await p.run(done.promise);
+});
+
+void test("a commit's roles and instructions are read from git once, and a new commit's afresh", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-readonce-"));
+  try {
+    createFixture(root);
+    const repo = join(root, "repos", "program.git");
+    const objects = join(repo, "objects");
+    const ws = new Workspace(root);
+    const first = ws.main()!;
+    assert.equal(first, git(repo, "rev-parse", "main"));
+    const read = (commit: string) => ({
+      roles: ws.roles(commit),
+      role: ws.role("worker", commit),
+      context: ws.programContext(commit),
+    });
+    const was = read(first);
+    assert.notEqual(was.role, null);
+    // With its objects out of reach git can answer nothing, so this is what was kept.
+    renameSync(objects, `${objects}-aside`);
+    assert.deepEqual(read(first), was);
+    renameSync(`${objects}-aside`, objects);
+
+    const work = join(root, "work");
+    mkdirSync(work);
+    git(work, "clone", "-q", repo, ".");
+    writeFileSync(join(work, "roles", "worker.md"), "# Working, changed\n");
+    git(
+      work,
+      "-c",
+      "user.name=owner",
+      "-c",
+      "user.email=owner@agents.invalid",
+      "commit",
+      "-qam",
+      "a changed role",
+    );
+    git(work, "push", "-q", "origin", "main");
+    const second = ws.main()!;
+    assert.notEqual(second, first);
+    assert.equal(ws.role("worker", second), "# Working, changed\n");
+    // Packed, main has no file of its own.
+    git(repo, "pack-refs", "--all");
+    assert.equal(ws.main(), second);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

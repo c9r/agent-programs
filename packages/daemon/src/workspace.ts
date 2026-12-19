@@ -35,6 +35,9 @@ import { browserKey } from "./store.ts";
 export const MOD_DIR = new URL("../../mcp/program-mod", import.meta.url)
   .pathname;
 
+/** A commit's id in full, which names the same files for good. */
+const COMMIT = /^[0-9a-f]{40}$/;
+
 export interface AgentDirs {
   /** Everything the agent may touch: its clones and its session files. */
   root: string;
@@ -358,8 +361,22 @@ done
     }
   }
 
-  /** The commit the program repository's `main` stands at, or null. */
+  /**
+   * The commit the program repository's `main` stands at, or null. Every
+   * session asks for its guide as its prompt is composed, and a process takes a
+   * second to start on a busy machine, which the whole daemon waits out. So the
+   * ref is read from its file where it has one, and git asked where it hasn't.
+   */
   main(): string | null {
+    try {
+      const ref = readFileSync(
+        join(this.repos, "program.git", "refs", "heads", "main"),
+        "utf8",
+      ).trim();
+      if (COMMIT.test(ref)) return ref;
+    } catch {
+      // Packed, or there is no main.
+    }
     try {
       return (
         execFileSync(
@@ -403,16 +420,8 @@ done
   roles(
     at = "main",
   ): Array<{ name: string; description: string | null }> | null {
-    let listing: string;
-    try {
-      listing = execFileSync("git", ["ls-tree", "--name-only", at, "roles/"], {
-        cwd: join(this.repos, "program.git"),
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-    } catch {
-      return null;
-    }
+    const listing = this.atCommit(at, ["ls-tree", "--name-only", at, "roles/"]);
+    if (listing === null) return null;
     const names = listing
       .split("\n")
       .map((p) => /^roles\/([a-z][a-z0-9-]*)\.md$/.exec(p)?.[1])
@@ -432,12 +441,36 @@ done
 
   /** A file as it stands on the program repository's `main`, or at commit `at`, or null. */
   private onMain(path: string, at = "main"): string | null {
+    return this.atCommit(at, ["show", `${at}:${path}`]);
+  }
+
+  /** What git answered about the commit last read, by its arguments. */
+  private readonly read = { commit: "", answers: new Map<string, string>() };
+
+  /**
+   * What `git ...args`, a read of the program repository at `at`, answers, or
+   * null when it fails. A commit doesn't change, so an answer about one is kept
+   * until another is read; a branch's is asked for each time.
+   */
+  private atCommit(at: string, args: string[]): string | null {
+    const { read } = this;
+    const key = args.join("\0");
+    if (COMMIT.test(at)) {
+      if (read.commit !== at) {
+        read.commit = at;
+        read.answers.clear();
+      }
+      const kept = read.answers.get(key);
+      if (kept !== undefined) return kept;
+    }
     try {
-      return execFileSync("git", ["show", `${at}:${path}`], {
+      const answer = execFileSync("git", args, {
         cwd: join(this.repos, "program.git"),
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       });
+      if (COMMIT.test(at)) read.answers.set(key, answer);
+      return answer;
     } catch {
       return null;
     }
