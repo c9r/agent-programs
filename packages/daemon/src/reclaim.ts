@@ -59,7 +59,11 @@ export const IDLE_PASS_MS = 10 * 60_000;
  * `STALE_TMP_MS`. A folder anything is using still stays.
  */
 export const CRITICAL_BYTES = 8 * 2 ** 30;
-/** How long what an agent left in its temporary folder goes untouched before a critical pass takes it. */
+/**
+ * How long a temporary file goes untouched before a pass takes it: what git
+ * left behind in a clone (`gitLeftovers`), and, in a critical pass, what an
+ * agent left in its temporary folder.
+ */
 export const STALE_TMP_MS = 3 * 3600_000;
 
 /** Where agents' folders and the bare repositories are: the program's `Workspace`. */
@@ -95,6 +99,7 @@ export async function freeBytes(dir: string): Promise<number> {
  * recovered, and nothing else:
  * - build output git doesn't track, anywhere in the folder (`isBuildOutput`);
  * - everything in its temporary folder, `tmp/`;
+ * - what interrupted git commands left in any repository (`gitLeftovers`);
  * - the clones the platform made (`clones`: the program repository and the
  *   deliverables) that hold no work: no uncommitted files, no commit the
  *   platform's bare repository lacks, no stash, no linked worktree and no
@@ -130,9 +135,14 @@ export async function reclaim(
       out.removed.push({ path: relative(root, path), kind, bytes });
   };
 
-  for (const { path: dir } of await findBuildOutput(root, false)) {
+  const { found, repos } = await findBuildOutput(root, false);
+  for (const { path: dir } of found) {
     if (!ended()) return out;
     await discard(dir, "build");
+  }
+  for (const path of await gitLeftovers(repos, Date.now() - STALE_TMP_MS)) {
+    if (!ended()) return out;
+    await discard(path, "tmp");
   }
   const tmp = join(root, "tmp");
   for (const name of await readdir(tmp).catch(() => [])) {
@@ -263,7 +273,7 @@ export function restoreAside(dir: string, aside: string): void {
   }
 }
 
-/** Build output in a live agent's folder, or what it left in its temporary folder, with the folder it belongs to and the space it takes. */
+/** Build output in a live agent's folder, or temporary files left in it, with the folder it belongs to and the space it takes. */
 export interface Regenerable {
   path: string;
   /** The repository holding it, or the folder it sits in outside any repository: where a process working builds it. */
@@ -279,19 +289,21 @@ export interface Regenerable {
  * Python environment, `.tox`) stay, since without them the next build fails
  * until the agent reinstalls them; `node_modules/.cache` goes. Its temporary
  * folder is searched too, for test instances' output, but only build output
- * there goes: the rest may be its session's own. Given `staleBefore`, what
- * sits at the top of its temporary folder and has had nothing in it changed
- * since goes whole, as a system's own cleaner of temporary files takes what
- * nobody has touched for a while: test instances' state and scratch clones
- * that a run left behind.
+ * there goes: the rest may be its session's own. What interrupted git commands
+ * left in its repositories before `staleBefore` goes too (`gitLeftovers`).
+ * With `critical`, what sits at the top of its temporary folder and has had
+ * nothing in it changed since then goes whole, as a system's own cleaner of
+ * temporary files takes what nobody has touched for a while: test instances'
+ * state and scratch clones that a run left behind.
  */
 export async function regenerable(
   root: string,
-  staleBefore?: number,
+  staleBefore: number,
+  critical: boolean,
 ): Promise<Regenerable[]> {
   const out: Regenerable[] = [];
   const stale: string[] = [];
-  if (staleBefore !== undefined) {
+  if (critical) {
     const tmp = join(root, "tmp");
     for (const e of await readdir(tmp, { withFileTypes: true }).catch(
       () => [],
@@ -303,10 +315,44 @@ export async function regenerable(
       out.push({ path, home: path, bytes: await sizeOf(path), kind: "tmp" });
     }
   }
-  for (const f of await findBuildOutput(root, true))
-    if (!stale.some((t) => f.path === t || f.path.startsWith(t + sep)))
+  const gone = (path: string) =>
+    stale.some((t) => path === t || path.startsWith(t + sep));
+  const { found, repos } = await findBuildOutput(root, true);
+  for (const f of found)
+    if (!gone(f.path))
       out.push({ ...f, bytes: await sizeOf(f.path), kind: "build" });
+  // Its own home: git running in the clone isn't using what an earlier git left.
+  for (const path of await gitLeftovers(repos, staleBefore))
+    if (!gone(path))
+      out.push({ path, home: path, bytes: await sizeOf(path), kind: "tmp" });
   return out.sort((a, b) => b.bytes - a.bytes);
+}
+
+/**
+ * The packs that interrupted git commands left half-written in `repos`, with
+ * nothing written to them since `staleBefore`. A fetch or repack writes a pack
+ * under a temporary name and renames it once whole, so one cut off (an agent's
+ * turn ending, a full disk) leaves up to the whole repository's size behind.
+ * Git never reads these, and deletes them itself only when it next prunes.
+ */
+async function gitLeftovers(
+  repos: string[],
+  staleBefore: number,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const repo of repos) {
+    const packs = join(repo, ".git", "objects", "pack");
+    // A worktree's `.git` is a file, and a linked folder is another repository's.
+    if ((await lstat(packs).catch(() => null))?.isDirectory() !== true)
+      continue;
+    for (const name of await readdir(packs).catch(() => [])) {
+      if (!/^(tmp_(pack|idx|rev)_|\.tmp-)/.test(name)) continue;
+      const path = join(packs, name);
+      const st = await lstat(path).catch(() => null);
+      if (st?.isFile() === true && st.mtimeMs < staleBefore) out.push(path);
+    }
+  }
+  return out;
 }
 
 /** Whether anything at or under `path` has changed since `since`, links not followed. */
@@ -357,12 +403,17 @@ const IGNORED_OUTPUT = new Set(["dist", "build", "out"]);
  * folder holding anything tracked is never build output, whatever its name.
  * For a `live` agent, what its commands run from (`RUN_FROM`, a virtual
  * environment) is left whole and not searched, apart from `node_modules/.cache`.
+ * `repos` are the repositories it came across, build output aside.
  */
 async function findBuildOutput(
   root: string,
   live: boolean,
-): Promise<Array<{ path: string; home: string }>> {
+): Promise<{
+  found: Array<{ path: string; home: string }>;
+  repos: string[];
+}> {
   const found: Array<{ path: string; home: string }> = [];
+  const repos: string[] = [];
   const own = live ? LIVE_OWN : OWN;
   const walk = async (
     dir: string,
@@ -372,6 +423,7 @@ async function findBuildOutput(
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
     const names = new Set(entries.map((e) => e.name));
     const here = names.has(".git") ? dir : repo;
+    if (here === dir) repos.push(dir);
     const home = here ?? dir;
     for (const e of entries) {
       // A Dirent for a symlink is never a directory: links aren't followed.
@@ -401,7 +453,7 @@ async function findBuildOutput(
     }
   };
   await walk(root, null, 0);
-  return found;
+  return { found, repos };
 }
 
 async function isBuildOutput(

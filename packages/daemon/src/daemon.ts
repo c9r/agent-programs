@@ -393,6 +393,8 @@ export class Daemon implements Platform {
   critical = CRITICAL_BYTES;
   /** When the next pass over idle agents' folders may run. */
   private idleNext = 0;
+  /** Whether the last such pass was a critical one (`critical`). */
+  private idleCritical = false;
   /** Each agent's folder being reclaimed now, which its next session waits for. */
   private readonly reclaiming = new Map<AgentId, Promise<void>>();
   /**
@@ -468,7 +470,8 @@ export class Daemon implements Platform {
   /**
    * Under disk pressure that ended agents' folders didn't relieve, reclaims
    * the build output idle agents hold that their next build regenerates
-   * (`regenerable`), largest first, until the volume has `relief` more free
+   * (`regenerable`), and what interrupted git commands left in their clones,
+   * largest first, until the volume has `relief` more free
    * than `pressure`. On the owner's machine most of the disk is the owner's
    * own, and idle agents' Rust `target/` folders, gigabytes each, were most of
    * what could go. A folder anything is using stays (`usersOf`), read afresh
@@ -483,13 +486,17 @@ export class Daemon implements Platform {
   private async reclaimIdle(now: number): Promise<void> {
     const folders = this.folders!;
     const processes = this.processes;
-    if (!processes || now < this.idleNext) return;
+    if (!processes) return;
     const start = await this.freeSpace(folders.agents);
     if (start >= this.pressure) return;
-    this.idleNext = now + IDLE_PASS_MS;
     const goal = this.pressure + this.relief;
     // Near full, working agents' output and stale temporary files go too (CRITICAL_BYTES).
     const critical = start < this.critical;
+    // Dozens of agents starting at once can fill a disk within minutes, so the
+    // first critical pass doesn't wait out the one before it.
+    if (now < this.idleNext && !(critical && !this.idleCritical)) return;
+    this.idleNext = now + IDLE_PASS_MS;
+    this.idleCritical = critical;
     const eligible = (a: Agent) => {
       const state = this.agent(a.id).state;
       return state === "idle" || (critical && state === "working");
@@ -504,10 +511,7 @@ export class Daemon implements Platform {
         continue;
       const root = join(folders.agents, a.name);
       if (!existsSync(root)) continue;
-      for (const r of await regenerable(
-        root,
-        critical ? now - STALE_TMP_MS : undefined,
-      ))
+      for (const r of await regenerable(root, now - STALE_TMP_MS, critical))
         found.push({ ...r, agent: a, root });
     }
     found.sort((x, y) => y.bytes - x.bytes);
@@ -572,7 +576,7 @@ export class Daemon implements Platform {
       const what = [
         list("build") && `build output nothing was using: ${list("build")}`,
         list("tmp") &&
-          `what your temporary folder held that nothing had touched for ${STALE_TMP_MS / 3600_000} hours: ${list("tmp")}`,
+          `temporary files nothing had touched for ${STALE_TMP_MS / 3600_000} hours: ${list("tmp")}`,
       ]
         .filter(Boolean)
         .join("; and ");

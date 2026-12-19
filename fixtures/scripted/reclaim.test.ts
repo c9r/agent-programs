@@ -1007,6 +1007,13 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     put(join(tmp, "held", "blob"), "x".repeat(MB));
     age(join(tmp, "held"), STALE_TMP_MS + 60_000);
 
+    // What a cut-off fetch left in a clone goes, though a command works there;
+    // one still being written stays.
+    const packs = join(w1, "busy", ".git", "objects", "pack");
+    put(join(packs, "tmp_pack_old"), "x".repeat(5 * MB));
+    age(join(packs, "tmp_pack_old"), STALE_TMP_MS + 60_000);
+    put(join(packs, "tmp_pack_new"), "x".repeat(MB));
+
     const session = 601;
     const snap: Snapshot = {
       all: new Map<number, Proc>([
@@ -1039,6 +1046,8 @@ void test("reclaim: near full, working agents' build output goes too, and what t
       [join(tmp, "scratch"), 1],
       [join(tmp, "touched"), 1],
       [join(tmp, "held"), 1],
+      [join(packs, "tmp_pack_old"), 5],
+      [join(packs, "tmp_pack_new"), 1],
     ];
     const freed = () =>
       sizes.reduce((n, [p, mb]) => n + (existsSync(p) ? 0 : mb), 0) * MB;
@@ -1060,15 +1069,21 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     assert.deepEqual(reclaimed(), []);
 
     // Near full: what nothing uses goes, largest first; a session sitting in a
-    // crate doesn't keep its output, a command working there does.
+    // crate doesn't keep its output, a command working there does. It comes a
+    // minute after the last pass, not waiting for the next one's turn.
     d.daemon.critical = base + GB;
-    await d.daemon.reclaimDisk(nothing, t0 + 11 * 60_000);
+    await d.daemon.reclaimDisk(nothing, t0 + 60_000);
     const [e, ...more] = reclaimed();
     assert.ok(e);
     assert.deepEqual(more, []);
     assert.deepEqual(
       e.data.removed.map((r) => `${r.kind} ${r.path}`),
-      ["tmp tmp/miniflare-old", "build idle/target", "tmp tmp/scratch"],
+      [
+        "tmp busy/.git/objects/pack/tmp_pack_old",
+        "tmp tmp/miniflare-old",
+        "build idle/target",
+        "tmp tmp/scratch",
+      ],
     );
     assert.deepEqual(e.data.inUse?.map((u) => u.path).sort(), [
       "busy/target",
@@ -1076,6 +1091,7 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     ]);
     for (const f of [
       "busy/target/blob",
+      "busy/.git/objects/pack/tmp_pack_new",
       "tmp/held/blob",
       "tmp/touched/blob",
       "tmp/touched/new.txt",
@@ -1088,7 +1104,7 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     assert.ok(m);
     assert.match(
       m.text,
-      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and what your temporary folder held that nothing had touched for 3 hours: tmp\/miniflare-old \(4 MB\), tmp\/scratch \(1 MB\)\. Your next build there starts cold\.$/,
+      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and temporary files nothing had touched for 3 hours: busy\/.git\/objects\/pack\/tmp_pack_old \(5 MB\), tmp\/miniflare-old \(4 MB\), tmp\/scratch \(1 MB\)\. Your next build there starts cold\.$/,
     );
   } finally {
     await d.daemon.stopAll("test over");
