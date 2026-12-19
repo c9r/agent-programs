@@ -81,6 +81,8 @@ Orphaned processes, shared temp directories, contended ports and full disks hurt
 
 Load itself is not the danger. Thirty sessions at a load average of 300 ran fine. What brought the machine down was one careless command, a search widened to every file of every branch of a large repository. The cure is the judgment the first, narrow search already showed: look where the answer could be.
 
+A service everyone shares can be slow for reasons that have nothing to do with load. githost's git server took 25 seconds to answer at a load of 170, so the load got the blame. After the fixes it answered in a tenth of a second at 156. One profile of the process named what was holding it, and the first fix alone looked complete until the request was timed again. Profile before explaining, and time the real request after each fix.
+
 ## The program lead
 
 `template/roles/program-lead.md` gives the division of labor, how to brief, and why the program's direction is the lead's. These are the ways leads have failed at it, and why.

@@ -232,6 +232,8 @@ The event log records what the platform does, and what the owner does. It is the
 - **What it doesn't record:** transcripts and file contents. The platform keeps each session's transcript beside the log, and the repositories hold the files.
 - **Why it's enough for oversight:** every decision that goes through the platform is in the log, with its stated reason: a spawn's brief, a goal, a merge's commit message. The reasoning behind decisions that never touch the platform is in the transcripts and the program repository.
 - **Storage:** the daemon appends to SQLite and rebuilds its state by replaying the log.
+- **Reading it:** the `log` and `transcript` tools run on a thread of their own (`reader.ts`), with a read-only connection to the log. A search goes through hundreds of megabytes, and the daemon's one thread also carries every agent's messages, pushes and fetches, so a search there held all of them up.
+- **Watching it:** a tool that polls reads `/api/events?after=N`, or opens `daemon.db` read-only. `/api/state` is the whole program, 48 MB for githost's, and nobody else is answered while it's written.
 - **Audit:** the log is the audit log.
 
 ### Who typed it
