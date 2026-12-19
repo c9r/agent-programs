@@ -1,6 +1,12 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import {
   appendFile,
   lstat,
@@ -18,6 +24,8 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
+
+import { parseJson } from "./json.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -79,11 +87,14 @@ export async function freeBytes(dir: string): Promise<number> {
  * - build output git doesn't track, anywhere in the folder (`isBuildOutput`);
  * - everything in its temporary folder, `tmp/`;
  * - the clones the platform made (`clones`: the program repository and the
- *   deliverables) that hold no work: no uncommitted or ignored files once their
- *   build output is gone, no commit the platform's bare repository lacks, no
- *   stash, no linked worktree and no merge or rebase in progress. A resumed
- *   agent gets a fresh clone (`Workspace.prepare`), on the branches recorded
- *   in `.session/reclaimed/`.
+ *   deliverables) that hold no work: no uncommitted files, no commit the
+ *   platform's bare repository lacks, no stash, no linked worktree and no
+ *   merge or rebase in progress. What git ignores and can't restore, once the
+ *   build output is gone, is set aside in `.session/reclaimed/` rather than
+ *   keeping the clone whole: a local database, a deploy's staged output, an
+ *   agent's notes in an ignored folder. A resumed agent gets a fresh clone
+ *   (`Workspace.prepare`), on the branches recorded there, with what was set
+ *   aside back in place.
  *
  * `.session/` stays, and so does anything else the agent left in its folder.
  * Nothing outside the folder is touched: symlinks are never followed, and
@@ -124,17 +135,29 @@ export async function reclaim(
     const st = await lstat(join(dir, ".git")).catch(() => null);
     if (st?.isDirectory() !== true) continue;
     const work = await holdsWork(dir, bare(repo));
-    if (work !== null) {
+    if (typeof work === "string") {
       out.kept.push({ path: repo, reason: work });
       continue;
     }
     if (!ended()) return out;
     await mkdir(join(root, ".session", "reclaimed"), { recursive: true });
+    if (work.ignored.length) {
+      const failed = await setAside(dir, work.ignored, asideOf(root, repo));
+      if (failed !== null) {
+        out.kept.push({
+          path: repo,
+          reason: `ignored files that couldn't be set aside (${failed})`,
+        });
+        continue;
+      }
+    }
     await writeFile(
       join(root, ".session", "reclaimed", `${repo}.json`),
       JSON.stringify(await heads(dir)) + "\n",
     );
     await discard(dir, "clone");
+    // Not removed after all: what was set aside goes back where it was.
+    if (existsSync(dir)) restoreAside(dir, asideOf(root, repo));
   }
   await rm(trash, { recursive: true, force: true });
   return out;
@@ -163,6 +186,71 @@ export async function remove(
   } catch (err) {
     console.error(`reclaiming ${path} failed`, err);
     return null;
+  }
+}
+
+/** Where `reclaim` sets aside the ignored files of the agent's clone of `repo`, and the list of them beside it. */
+export function asideOf(root: string, repo: string): string {
+  return join(root, ".session", "reclaimed", `${repo}.ignored`);
+}
+
+/**
+ * Moves each of `paths`, relative to the clone `dir`, to the same place under
+ * `aside`, and lists them in `${aside}.json` for `restoreAside`. Renames stay
+ * on the volume, so it costs no copying, and a symlink moves as a link.
+ * Returns null, or the path it couldn't move, after putting back the ones it
+ * had.
+ */
+async function setAside(
+  dir: string,
+  paths: string[],
+  aside: string,
+): Promise<string | null> {
+  const moved: string[] = [];
+  for (const p of paths) {
+    try {
+      await mkdir(dirname(join(aside, p)), { recursive: true });
+      await rename(join(dir, p), join(aside, p));
+      moved.push(p);
+    } catch (err) {
+      console.error(`setting ${p} aside failed`, err);
+      for (const m of moved)
+        await rename(join(aside, m), join(dir, m)).catch(() => {});
+      return p;
+    }
+  }
+  await writeFile(`${aside}.json`, JSON.stringify(moved) + "\n");
+  return null;
+}
+
+/**
+ * Puts back in the clone `dir` what `setAside` moved out of it: in a fresh
+ * clone, for the agent resumed, and in the same clone when it couldn't be
+ * removed after all. A listed path the checkout already has stays in `aside`,
+ * for the agent to find, so a file the repository has since started tracking
+ * wins.
+ */
+export function restoreAside(dir: string, aside: string): void {
+  const list = `${aside}.json`;
+  if (!existsSync(list)) return;
+  try {
+    const read = parseJson(readFileSync(list, "utf8"));
+    if (!Array.isArray(read)) throw new Error(`${list} is not a list of paths`);
+    let left = false;
+    for (const p of read) {
+      if (typeof p !== "string") continue;
+      const to = join(dir, p);
+      if (existsSync(to) || !existsSync(join(aside, p))) {
+        left ||= existsSync(join(aside, p));
+        continue;
+      }
+      mkdirSync(dirname(to), { recursive: true });
+      renameSync(join(aside, p), to);
+    }
+    rmSync(list);
+    if (!left) rmSync(aside, { recursive: true, force: true });
+  } catch (err) {
+    console.error(`restoring what was set aside in ${aside} failed`, err);
   }
 }
 
@@ -308,7 +396,10 @@ async function isBuildOutput(
  * tip a push rewound or deleted: the clone's own remote-tracking refs can be
  * stale, and the bare repository can't be.
  */
-async function holdsWork(dir: string, bare: string): Promise<string | null> {
+async function holdsWork(
+  dir: string,
+  bare: string,
+): Promise<string | { ignored: string[] }> {
   try {
     for (const f of [
       "MERGE_HEAD",
@@ -348,9 +439,9 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
         .slice(0, 3)
         .map((l) => l.slice(3))
         .join(", ")}${changed.length > 3 ? ", …" : ""})`;
-    const ignored = status.map((l) => l.slice(3));
-    if (ignored.length)
-      return `ignored files git can't restore (${ignored.slice(0, 3).join(", ")}${ignored.length > 3 ? ", …" : ""})`;
+    // Ignored files git can't restore don't keep the clone: they are set aside
+    // (`setAside`), and the next clone gets them back (`restoreAside`).
+    const ignored = status.map((l) => l.slice(3).replace(/\/$/, ""));
     const refs = (
       await gitOut(
         dir,
@@ -388,7 +479,7 @@ async function holdsWork(dir: string, bare: string): Promise<string | null> {
     }
     if (missing.length)
       return `commits not on the remote (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ", …" : ""})`;
-    return null;
+    return { ignored };
   } catch (err) {
     return `a repository git couldn't read (${err instanceof Error ? err.message.split("\n")[0] : String(err)})`;
   }

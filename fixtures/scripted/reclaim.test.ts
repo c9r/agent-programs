@@ -89,6 +89,7 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
       app: "",
       lib: "",
       docs: "",
+      keys: "",
     };
     for (const name of Object.keys(repos))
       repos[name] = bare(root, name, {
@@ -136,6 +137,14 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
     git(lib, "add", "-A");
     git(lib, "commit", "--quiet", "-m", "unpushed");
     put(join(lib, "target", "debug", "big"), "x");
+    // keys: clean and pushed, holding what git ignores and can't restore.
+    const keys = join(agent, "keys");
+    put(join(keys, ".gitignore"), ".wrangler/\nnotes.txt\n");
+    git(keys, "add", "-A");
+    git(keys, "commit", "--quiet", "-m", "ignore");
+    git(keys, "push", "--quiet", "origin", "main");
+    put(join(keys, ".wrangler", "state", "d1.sqlite"), "local database");
+    put(join(keys, "sub", "notes.txt"), "the agent's notes");
     // docs: a stash.
     const docs = join(agent, "docs");
     put(join(docs, "README.md"), "stashed");
@@ -156,7 +165,7 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
 
     const r = await reclaim(
       agent,
-      ["program", "app", "lib", "docs"],
+      ["program", "app", "lib", "docs", "keys"],
       (repo) => repos[repo]!,
       () => true,
     );
@@ -169,6 +178,7 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
       "build program/target",
       "build program/web/node_modules",
       "build scratch/node_modules",
+      "clone keys",
       "clone program",
       "tmp tmp/scratch",
       "tmp tmp/x.log",
@@ -196,6 +206,17 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
       "project/x",
       "side",
     ]);
+    // What git ignored is set aside, not lost.
+    const aside = join(agent, ".session", "reclaimed", "keys.ignored");
+    const asideList: unknown = JSON.parse(
+      readFileSync(`${aside}.json`, "utf8"),
+    );
+    assert.deepEqual(asideList, [".wrangler", "sub"]);
+    assert.equal(
+      readFileSync(join(aside, ".wrangler", "state", "d1.sqlite"), "utf8"),
+      "local database",
+    );
+    assert.equal(existsSync(keys), false);
     // Work stays whole: the edit, the unpushed commit, the stash, the tracked node_modules.
     assert.equal(
       readFileSync(join(app, "README.md"), "utf8"),
@@ -229,7 +250,7 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
     // A second pass finds nothing more to take.
     const again = await reclaim(
       agent,
-      ["program", "app", "lib", "docs"],
+      ["program", "app", "lib", "docs", "keys"],
       (repo) => repos[repo]!,
       () => true,
     );
@@ -295,10 +316,13 @@ void test("reclaim: the daemon reclaims an ended agent's folder after its grace 
     const program = join(w1, "program");
     await gitAsync(program, "checkout", "--quiet", "-b", "project/x", env);
     put(join(program, "plan.md"), "plan");
+    put(join(program, ".gitignore"), "local.db\n");
     await gitAsync(program, "add", "-A", env);
     await gitAsync(program, "commit", "--quiet", "-m", "plan", env);
     await gitAsync(program, "push", "--quiet", "origin", "project/x", env);
     put(join(program, "node_modules", "p", "index.js"));
+    // An ignored file git can't restore: set aside, and back on resume.
+    put(join(program, "local.db"), "w1's local database");
     put(join(w1, "tmp", "junk.txt"));
     put(join(w1, "pkg", "node_modules", "p", "index.js"));
     put(join(w1, "pkg", "README.md"), "an edit w1 never committed");
@@ -365,6 +389,14 @@ void test("reclaim: the daemon reclaims an ended agent's folder after its grace 
     assert.ok(LIVE.has(agentByName(d.daemon.state, "w1")!.state));
     assert.equal(git(program, "symbolic-ref", "--short", "HEAD"), "project/x");
     assert.equal(readFileSync(join(program, "plan.md"), "utf8"), "plan");
+    assert.equal(
+      readFileSync(join(program, "local.db"), "utf8"),
+      "w1's local database",
+    );
+    assert.equal(
+      existsSync(join(w1, ".session", "reclaimed", "program.ignored")),
+      false,
+    );
     assert.equal(git(program, "status", "--porcelain"), "");
     assert.equal(
       existsSync(join(w1, ".session", "reclaimed", "program.json")),
@@ -384,6 +416,13 @@ void test("reclaim: the daemon reclaims an ended agent's folder after its grace 
     await d.daemon.reclaimDisk(nothing, Date.now() + 31 * 60_000);
     assert.equal(reclaimed().length, 2);
     assert.equal(existsSync(program), false);
+    assert.equal(
+      readFileSync(
+        join(w1, ".session", "reclaimed", "program.ignored", "local.db"),
+        "utf8",
+      ),
+      "w1's local database",
+    );
   } finally {
     await d.daemon.stopAll("test over");
     await d.close();

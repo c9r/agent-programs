@@ -26,7 +26,7 @@ import {
   type ConnectorConfig,
 } from "./connectors.ts";
 import { isRecord, parseJson } from "./json.ts";
-import type { Heads } from "./reclaim.ts";
+import { asideOf, restoreAside, type Heads } from "./reclaim.ts";
 import { ROLE_NAME, frontMatter } from "./roles.ts";
 import { browserKey } from "./store.ts";
 
@@ -558,6 +558,7 @@ done
         git(root, "clone", "--quiet", join(this.repos, `${repo}.git`), dir);
         keepShared(dir);
         restoreHeads(dir, join(root, ".session", "reclaimed", `${repo}.json`));
+        restoreAside(dir, asideOf(root, repo));
       }
       const home = !joined
         ? null
