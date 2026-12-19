@@ -145,16 +145,21 @@ export class LocalBackend implements SessionBackend {
 
   /**
    * Reconnects the sessions that lost the platform's tools. Claude Code gives a
-   * server up for good after a few failed tries, so a session that met the
-   * daemon while it was slow would otherwise go on working, unable to send,
-   * report or be reached. Returns the agents reconnected.
+   * server up for good after a few failed tries, and asks a server that connected
+   * for its tools only once, so a session that met the daemon while it was slow
+   * would otherwise go on working, unable to send, report or be reached.
+   * Returns the agents reconnected.
    */
   async reconnect(): Promise<string[]> {
     const back = await Promise.all(
       [...this.running].map(async ([id, { query: q }]) => {
         try {
           const servers = await q.mcpServerStatus();
-          if (servers.find((s) => s.name === "program")?.status !== "failed")
+          const program = servers.find((s) => s.name === "program");
+          if (
+            program?.status !== "failed" &&
+            !(program?.status === "connected" && program.tools?.length === 0)
+          )
             return null;
           await q.reconnectMcpServer("program");
           return id;
