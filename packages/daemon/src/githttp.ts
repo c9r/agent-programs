@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
 /**
@@ -52,9 +53,12 @@ export async function gitHttp(
   if (req.body)
     // The global Request is the DOM's in a program with the DOM lib, as the
     // fixtures' is; at run time its body is Node's web stream.
-    Readable.fromWeb(req.body as NodeReadableStream<Uint8Array>)
-      .pipe(child.stdin)
-      .on("error", () => {});
+    // A push can be cut off partway, which is an error of the request's side: both
+    // sides' are caught here, since one nobody catches ends the daemon.
+    pipeline(
+      Readable.fromWeb(req.body as NodeReadableStream<Uint8Array>),
+      child.stdin,
+    ).catch(() => child.kill());
   else child.stdin.end();
 
   // CGI: header lines, a blank line, then the body.
