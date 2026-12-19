@@ -96,6 +96,8 @@ export function githostReach(root: string): Reach {
       // GitHub's API, for gh.
       "api.github.com",
       "uploads.github.com",
+      // What GitHub documents, which githost's behavior is measured against.
+      "docs.github.com",
       // Where GitHub serves a job's log from: numbered stores with no published
       // count, so all of Azure storage. The owner is content with an open network.
       "*.blob.core.windows.net",
