@@ -152,8 +152,11 @@ export interface User {
  * included; when its command line names it, as a compiler's does the folder it
  * writes into; or when its working directory is under `home`, where a build or
  * a gate script working between steps is about to write to it without holding
- * anything open. Needs `snap.open`: without it every process is taken to use
- * it, since nothing says otherwise.
+ * anything open. An agent's session, the agent's process the daemon started
+ * itself, counts only by the first two: it sits in its clone whether it is
+ * building or not, and its builds are processes of their own. Needs
+ * `snap.open`: without it every process is taken to use it, since nothing says
+ * otherwise.
  */
 export function usersOf(snap: Snapshot, dir: string[], home: string[]): User[] {
   const within = (path: string, roots: string[]) =>
@@ -178,8 +181,14 @@ export function usersOf(snap: Snapshot, dir: string[], home: string[]): User[] {
     if (!f.cwd && within(f.path, dir)) add(f.pid, "open file");
   for (const p of snap.all.values())
     if (named.some((r) => r.test(p.command))) add(p.pid, "command line");
+  const sessions = new Set(
+    [...snap.byAgent.values()]
+      .flat()
+      .filter((pid) => snap.all.get(pid)?.ppid === process.pid),
+  );
   for (const f of snap.open ?? [])
-    if (f.cwd && within(f.path, home)) add(f.pid, "working directory");
+    if (f.cwd && within(f.path, home) && !sessions.has(f.pid))
+      add(f.pid, "working directory");
   return [...out.values()];
 }
 

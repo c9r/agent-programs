@@ -22,7 +22,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { parseJson } from "./json.ts";
@@ -52,6 +52,15 @@ export const PRESSED_GRACE_MS = 30 * 60_000;
 export const RELIEF_BYTES = 10 * 2 ** 30;
 /** Under pressure that persists, how long after a pass over idle agents' folders the next waits. */
 export const IDLE_PASS_MS = 10 * 60_000;
+/**
+ * Below this much free space, a disk about to fill stops every agent's builds,
+ * so the pass takes from working agents too, not only idle ones, and takes
+ * what agents left in their temporary folders and haven't touched for
+ * `STALE_TMP_MS`. A folder anything is using still stays.
+ */
+export const CRITICAL_BYTES = 8 * 2 ** 30;
+/** How long what an agent left in its temporary folder goes untouched before a critical pass takes it. */
+export const STALE_TMP_MS = 3 * 3600_000;
 
 /** Where agents' folders and the bare repositories are: the program's `Workspace`. */
 export interface AgentFolders {
@@ -254,12 +263,13 @@ export function restoreAside(dir: string, aside: string): void {
   }
 }
 
-/** Build output in a live agent's folder, the folder it is the output of, and the space it takes. */
+/** Build output in a live agent's folder, or what it left in its temporary folder, with the folder it belongs to and the space it takes. */
 export interface Regenerable {
   path: string;
   /** The repository holding it, or the folder it sits in outside any repository: where a process working builds it. */
   home: string;
   bytes: number;
+  kind: "build" | "tmp";
 }
 
 /**
@@ -269,13 +279,45 @@ export interface Regenerable {
  * Python environment, `.tox`) stay, since without them the next build fails
  * until the agent reinstalls them; `node_modules/.cache` goes. Its temporary
  * folder is searched too, for test instances' output, but only build output
- * there goes: the rest may be its session's own.
+ * there goes: the rest may be its session's own. Given `staleBefore`, what
+ * sits at the top of its temporary folder and has had nothing in it changed
+ * since goes whole, as a system's own cleaner of temporary files takes what
+ * nobody has touched for a while: test instances' state and scratch clones
+ * that a run left behind.
  */
-export async function regenerable(root: string): Promise<Regenerable[]> {
+export async function regenerable(
+  root: string,
+  staleBefore?: number,
+): Promise<Regenerable[]> {
   const out: Regenerable[] = [];
+  const stale: string[] = [];
+  if (staleBefore !== undefined) {
+    const tmp = join(root, "tmp");
+    for (const e of await readdir(tmp, { withFileTypes: true }).catch(
+      () => [],
+    )) {
+      const path = join(tmp, e.name);
+      if (e.isSymbolicLink() || (await changedSince(path, staleBefore)))
+        continue;
+      stale.push(path);
+      out.push({ path, home: path, bytes: await sizeOf(path), kind: "tmp" });
+    }
+  }
   for (const f of await findBuildOutput(root, true))
-    out.push({ ...f, bytes: await sizeOf(f.path) });
+    if (!stale.some((t) => f.path === t || f.path.startsWith(t + sep)))
+      out.push({ ...f, bytes: await sizeOf(f.path), kind: "build" });
   return out.sort((a, b) => b.bytes - a.bytes);
+}
+
+/** Whether anything at or under `path` has changed since `since`, links not followed. */
+async function changedSince(path: string, since: number): Promise<boolean> {
+  const st = await lstat(path).catch(() => null);
+  if (!st) return false;
+  if (st.mtimeMs >= since) return true;
+  if (!st.isDirectory()) return false;
+  for (const name of await readdir(path).catch(() => []))
+    if (await changedSince(join(path, name), since)) return true;
+  return false;
 }
 
 /** Folders at the top of an agent's folder that are never build output: its session's controls, and what `reclaim` handles itself. */

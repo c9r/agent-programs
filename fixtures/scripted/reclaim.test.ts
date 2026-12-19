@@ -10,12 +10,15 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +27,7 @@ import { startDaemon, type Script } from "../../packages/daemon/src/index.ts";
 import { gitAsync } from "../../packages/daemon/src/workspace.ts";
 import {
   PRESSURE_BYTES,
+  STALE_TMP_MS,
   keepWork,
   reclaim,
   sendKept,
@@ -909,7 +913,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
     assert.ok(m);
     assert.match(
       m.text,
-      /^The disk was nearly full, so the platform removed build output nothing was using from your folder: app\/target \(4 MB\), app\/web\/\.astro \(2 MB\)\. Your next build there starts cold\.$/,
+      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: app\/target \(4 MB\), app\/web\/\.astro \(2 MB\)\. Your next build there starts cold\.$/,
     );
 
     // Still pressed: the next pass waits ten minutes, then takes what nothing uses any more.
@@ -933,6 +937,159 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
     assert.ok(existsSync(join(w2, "big", "target", "blob")));
     assert.equal(told().length, 2);
     assert.ok(LIVE.has(agentByName(d.daemon.state, "w1")!.state));
+  } finally {
+    await d.daemon.stopAll("test over");
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("reclaim: near full, working agents' build output goes too, and what their temporary folders held untouched for hours, but nothing a process uses", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-reclaim-critical-"));
+  createFixture(root);
+  const d = await startDaemon({ root, scripts: () => idle });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
+    const lead = programLead(d.daemon.state)!;
+    await d.daemon.spawn(lead.id, {
+      name: "w1",
+      brief: "b",
+      goal: "g",
+      budget: 2,
+    });
+    const w1 = join(root, "agents", "w1");
+    const real = (p: string) => join(realpathSync(root), relative(root, p));
+    const sized = (path: string, mb: number) => {
+      mkdirSync(path, { recursive: true });
+      writeFileSync(
+        join(path, "CACHEDIR.TAG"),
+        "Signature: 8a477f597d28d172789f06886806bc55",
+      );
+      writeFileSync(join(path, "blob"), Buffer.alloc(mb * MB, 1));
+    };
+    const crate = (dir: string) => {
+      put(join(dir, "Cargo.toml"), "[package]");
+      put(join(dir, ".gitignore"), "target/\n");
+      git(dir, "init", "--quiet", "-b", "main");
+      git(dir, "add", "-A");
+      git(dir, "commit", "--quiet", "-m", "seed");
+    };
+    // Sets everything at and under a path to `ms` ago.
+    const age = (path: string, ms: number) => {
+      const t = (Date.now() - ms) / 1000;
+      const walk = (p: string) => {
+        if (lstatSync(p).isDirectory())
+          for (const n of readdirSync(p)) walk(join(p, n));
+        utimesSync(p, t, t);
+      };
+      walk(path);
+    };
+
+    // idle: its session sits in the crate, as every agent's does; busy: a
+    // command of its session is working there.
+    crate(join(w1, "idle"));
+    sized(join(w1, "idle", "target"), 3);
+    crate(join(w1, "busy"));
+    sized(join(w1, "busy", "target"), 2);
+    const tmp = join(w1, "tmp");
+    sized(join(tmp, "miniflare-old"), 4);
+    age(join(tmp, "miniflare-old"), STALE_TMP_MS + 60_000);
+    // A scratch clone left with build output in it: taken whole, once.
+    crate(join(tmp, "scratch"));
+    sized(join(tmp, "scratch", "target"), 1);
+    age(join(tmp, "scratch"), STALE_TMP_MS + 60_000);
+    // Old, but one file changed lately: kept.
+    put(join(tmp, "touched", "blob"), "x".repeat(MB));
+    age(join(tmp, "touched"), STALE_TMP_MS + 60_000);
+    put(join(tmp, "touched", "new.txt"), "just now");
+    // Old, but a process has a file open in it: kept.
+    put(join(tmp, "held", "blob"), "x".repeat(MB));
+    age(join(tmp, "held"), STALE_TMP_MS + 60_000);
+
+    const session = 601;
+    const snap: Snapshot = {
+      all: new Map<number, Proc>([
+        [
+          session,
+          { pid: session, ppid: process.pid, ageMs: 0, command: "claude" },
+        ],
+        [
+          602,
+          { pid: 602, ppid: session, ageMs: 0, command: "/bin/zsh -c make" },
+        ],
+        [603, { pid: 603, ppid: session, ageMs: 0, command: "tail -f log" }],
+      ]),
+      byAgent: new Map([["w1", [session, 602, 603]]]),
+      open: [
+        { pid: session, path: real(join(w1, "idle")), cwd: true },
+        { pid: 602, path: real(join(w1, "busy")), cwd: true },
+        { pid: 603, path: real(join(tmp, "held", "blob")), cwd: false },
+      ],
+    };
+    d.daemon.processes = {
+      list: async () => snap,
+      withFiles: async () => snap,
+      kill: async () => {},
+    };
+    const sizes: Array<[string, number]> = [
+      [join(w1, "idle", "target"), 3],
+      [join(w1, "busy", "target"), 2],
+      [join(tmp, "miniflare-old"), 4],
+      [join(tmp, "scratch"), 1],
+      [join(tmp, "touched"), 1],
+      [join(tmp, "held"), 1],
+    ];
+    const freed = () =>
+      sizes.reduce((n, [p, mb]) => n + (existsSync(p) ? 0 : mb), 0) * MB;
+    const base = PRESSURE_BYTES - MB;
+    d.daemon.freeSpace = async () => base + freed();
+    d.daemon.relief = 100 * MB;
+    d.daemon.setState(agentByName(d.daemon.state, "w1")!.id, "working");
+    const reclaimed = () =>
+      d.daemon.store
+        .events()
+        .filter(
+          (e): e is EventOf<"disk.reclaimed"> => e.type === "disk.reclaimed",
+        );
+
+    // Pressed but not near full: a working agent's folder isn't touched.
+    d.daemon.critical = base - GB;
+    const t0 = Date.now();
+    await d.daemon.reclaimDisk(nothing, t0);
+    assert.deepEqual(reclaimed(), []);
+
+    // Near full: what nothing uses goes, largest first; a session sitting in a
+    // crate doesn't keep its output, a command working there does.
+    d.daemon.critical = base + GB;
+    await d.daemon.reclaimDisk(nothing, t0 + 11 * 60_000);
+    const [e, ...more] = reclaimed();
+    assert.ok(e);
+    assert.deepEqual(more, []);
+    assert.deepEqual(
+      e.data.removed.map((r) => `${r.kind} ${r.path}`),
+      ["tmp tmp/miniflare-old", "build idle/target", "tmp tmp/scratch"],
+    );
+    assert.deepEqual(e.data.inUse?.map((u) => u.path).sort(), [
+      "busy/target",
+      "tmp/held",
+    ]);
+    for (const f of [
+      "busy/target/blob",
+      "tmp/held/blob",
+      "tmp/touched/blob",
+      "tmp/touched/new.txt",
+      "idle/Cargo.toml",
+    ])
+      assert.ok(existsSync(join(w1, f)), f);
+    const [m] = d.daemon.state.messages.filter(
+      (x) => x.from === "platform" && x.to.includes("w1"),
+    );
+    assert.ok(m);
+    assert.match(
+      m.text,
+      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and what your temporary folder held that nothing had touched for 3 hours: tmp\/miniflare-old \(4 MB\), tmp\/scratch \(1 MB\)\. Your next build there starts cold\.$/,
+    );
   } finally {
     await d.daemon.stopAll("test over");
     await d.close();

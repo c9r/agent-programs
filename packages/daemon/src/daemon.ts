@@ -50,10 +50,12 @@ import {
 } from "./processes.ts";
 import {
   GRACE_MS,
+  CRITICAL_BYTES,
   IDLE_PASS_MS,
   PRESSED_GRACE_MS,
   PRESSURE_BYTES,
   RELIEF_BYTES,
+  STALE_TMP_MS,
   RETIRED_GRACE_MS,
   freeBytes,
   keepWork,
@@ -387,6 +389,8 @@ export class Daemon implements Platform {
   /** Below this much free space the disk is under pressure, and reclaiming from idle agents stops `relief` above it; a check says otherwise. */
   pressure = PRESSURE_BYTES;
   relief = RELIEF_BYTES;
+  /** Below this much free space, the pass takes from working agents and stale temporary files too; a check says otherwise. */
+  critical = CRITICAL_BYTES;
   /** When the next pass over idle agents' folders may run. */
   private idleNext = 0;
   /** Each agent's folder being reclaimed now, which its next session waits for. */
@@ -470,28 +474,40 @@ export class Daemon implements Platform {
    * what could go. A folder anything is using stays (`usersOf`), read afresh
    * just before each removal: a build an idle agent's gate or background
    * command runs fails if its output goes from under it. No pass runs without
-   * a reading of processes, since nothing would say a folder is unused. Each
-   * agent hears in one line what went, so a cold build is no surprise.
+   * a reading of processes, since nothing would say a folder is unused. Below
+   * `critical`, where a full disk is close enough to stop every agent's
+   * builds, working agents' output goes too, and so does what any of them left
+   * in its temporary folder untouched for `STALE_TMP_MS`. Each agent hears in
+   * one line what went, so a cold build is no surprise.
    */
   private async reclaimIdle(now: number): Promise<void> {
     const folders = this.folders!;
     const processes = this.processes;
     if (!processes || now < this.idleNext) return;
-    if ((await this.freeSpace(folders.agents)) >= this.pressure) return;
+    const start = await this.freeSpace(folders.agents);
+    if (start >= this.pressure) return;
     this.idleNext = now + IDLE_PASS_MS;
     const goal = this.pressure + this.relief;
-    const idle = (a: Agent) => this.agent(a.id).state === "idle";
+    // Near full, working agents' output and stale temporary files go too (CRITICAL_BYTES).
+    const critical = start < this.critical;
+    const eligible = (a: Agent) => {
+      const state = this.agent(a.id).state;
+      return state === "idle" || (critical && state === "working");
+    };
     const found: Array<Regenerable & { agent: Agent; root: string }> = [];
     for (const a of Object.values(this.state.agents)) {
       if (
-        a.state !== "idle" ||
+        !eligible(a) ||
         a.backend === "cloud" ||
         !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(a.name)
       )
         continue;
       const root = join(folders.agents, a.name);
       if (!existsSync(root)) continue;
-      for (const r of await regenerable(root))
+      for (const r of await regenerable(
+        root,
+        critical ? now - STALE_TMP_MS : undefined,
+      ))
         found.push({ ...r, agent: a, root });
     }
     found.sort((x, y) => y.bytes - x.bytes);
@@ -500,14 +516,14 @@ export class Daemon implements Platform {
       {
         agent: Agent;
         before: number;
-        removed: Array<{ path: string; kind: "build"; bytes: number }>;
+        removed: Array<{ path: string; kind: "build" | "tmp"; bytes: number }>;
         inUse: Array<{ path: string; by: string }>;
       }
     >();
     for (const f of found) {
       const free = await this.freeSpace(folders.agents);
       if (free >= goal) break;
-      if (!idle(f.agent)) continue;
+      if (!eligible(f.agent)) continue;
       let pass = passes.get(f.agent.id);
       if (!pass)
         passes.set(
@@ -524,9 +540,9 @@ export class Daemon implements Platform {
         pass.inUse.push({ path, by: describeUsers(users) });
         continue;
       }
-      if (!idle(f.agent)) continue;
+      if (!eligible(f.agent)) continue;
       const bytes = await remove(f.root, f.path);
-      if (bytes !== null) pass.removed.push({ path, kind: "build", bytes });
+      if (bytes !== null) pass.removed.push({ path, kind: f.kind, bytes });
     }
     for (const [agentId, { agent: a, before, removed, inUse }] of passes) {
       if (!removed.length) {
@@ -548,15 +564,24 @@ export class Daemon implements Platform {
           ...(inUse.length ? { inUse } : {}),
         },
       });
-      const list = removed
-        .map((r) => `${r.path} (${size(r.bytes)})`)
-        .join(", ");
+      const list = (kind: "build" | "tmp") =>
+        removed
+          .filter((r) => r.kind === kind)
+          .map((r) => `${r.path} (${size(r.bytes)})`)
+          .join(", ");
+      const what = [
+        list("build") && `build output nothing was using: ${list("build")}`,
+        list("tmp") &&
+          `what your temporary folder held that nothing had touched for ${STALE_TMP_MS / 3600_000} hours: ${list("tmp")}`,
+      ]
+        .filter(Boolean)
+        .join("; and ");
       this.store.append("daemon", {
         type: "message.sent",
         data: {
           id: id("m_"),
           to: [a.name],
-          text: `The disk was nearly full, so the platform removed build output nothing was using from your folder: ${list}. Your next build there starts cold.`,
+          text: `The disk was nearly full, so the platform removed from your folder ${what}.${list("build") ? " Your next build there starts cold." : ""}`,
         },
       });
     }
