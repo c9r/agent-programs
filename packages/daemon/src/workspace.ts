@@ -493,6 +493,44 @@ done
   }
 
   /**
+   * Each deliverable repository's instructions as they stand on its `main`:
+   * `AGENTS.md`, or `CLAUDE.md` where it has none, with `@path` imports
+   * expanded from the same commit. Agents load no settings from their clones,
+   * and a deliverable is cloned beside the program clone rather than under
+   * it, so Claude Code would read neither file on its own.
+   */
+  deliverableContexts(): Array<{ repo: string; file: string; text: string }> {
+    const out: Array<{ repo: string; file: string; text: string }> = [];
+    for (const repo of this.deliverables()) {
+      const show = (path: string): string | null => {
+        try {
+          return execFileSync("git", ["show", `main:${path}`], {
+            cwd: join(this.repos, `${repo}.git`),
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+          });
+        } catch {
+          return null;
+        }
+      };
+      for (const file of ["AGENTS.md", "CLAUDE.md"]) {
+        const top = show(file);
+        if (top === null || top.trim() === "") continue;
+        const text = top
+          .split("\n")
+          .map((line) => {
+            const m = /^@(\S+)\s*$/.exec(line);
+            return m ? (show(m[1]!) ?? line) : line;
+          })
+          .join("\n");
+        out.push({ repo, file, text: text.trimEnd() });
+        break;
+      }
+    }
+    return out;
+  }
+
+  /**
    * Where agents reach the repositories: the daemon's git server on the agents'
    * port. Set when the daemon listens. Agents never touch the bare repositories
    * on disk, so their hooks and config stay the platform's, and every push is

@@ -124,6 +124,8 @@ export interface ProgramRepository {
   main(): string | null;
   /** `CLAUDE.md` with its imports expanded, at commit `at` (by default `main`), or null. */
   programContext(at?: string): string | null;
+  /** Each deliverable repository's `AGENTS.md`, or `CLAUDE.md` where it has none, on its `main`. */
+  deliverableContexts(): Array<{ repo: string; file: string; text: string }>;
   /** The roles in `roles/` at commit `at`, with their descriptions; null when the program has no `roles/`. */
   roles(
     at?: string,
@@ -2188,10 +2190,26 @@ export class Daemon implements Platform {
       a.backend === "cloud"
         ? null
         : (this.repository?.programContext(at) ?? null);
+    // Likewise each deliverable's own instructions, which Claude Code reads
+    // only from the working directory and above, and the deliverables are
+    // cloned beside it.
+    const deliverables =
+      a.backend === "cloud"
+        ? []
+        : (this.repository?.deliverableContexts() ?? []);
     const withProgram = (text: string) =>
-      program !== null && program !== ""
-        ? `${text}\n\n# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}`
-        : text;
+      [
+        text,
+        ...(program !== null && program !== ""
+          ? [
+              `# The program's instructions (CLAUDE.md on main of the program repository)\n\n${program}`,
+            ]
+          : []),
+        ...deliverables.map(
+          (d) =>
+            `# ${d.repo}'s instructions (${d.file} on main of ${d.repo}, for work in your clone of it)\n\n${d.text}`,
+        ),
+      ].join("\n\n");
     const roles = this.repository?.roles(at) ?? null;
     if (roles === null)
       return withProgram(
