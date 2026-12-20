@@ -62,6 +62,19 @@ export function githostReach(root: string): Reach {
       "sh-cfdeploy": {
         "githost-prod": join(homedir(), ".config", "githost-prod"),
       },
+      // A Cloudflare token limited to deploying githost.ai's account and
+      // zone, in `githost-cf-deploy/token`, for the agent that deploys it.
+      "live-ops": {
+        "githost-cf-deploy": join(homedir(), ".config", "githost-cf-deploy"),
+      },
+      // A read-only analytics and logs token, in `githost-cf-observe/token`,
+      // for the agents that watch githost.ai.
+      "outside-watch": {
+        "githost-cf-observe": join(homedir(), ".config", "githost-cf-observe"),
+      },
+      "sh-sysdog": {
+        "githost-cf-observe": join(homedir(), ".config", "githost-cf-observe"),
+      },
     },
     // The lead works with the owner on what it can only judge by looking, and
     // no browser starts inside the sandbox.
