@@ -62,6 +62,8 @@ export interface DaemonOptions {
   claude?: string;
   /** What agents may reach beyond their own folders. */
   reach?: Reach;
+  /** The repository whose `main` holds the program's roles, in `roles/`: the program repository, unless the program keeps them in a deliverable. */
+  rolesRepo?: string;
   /** Whether the program lead's session takes Remote Control: on, unless no owner will use it. */
   remoteControl?: boolean;
   /**
@@ -92,7 +94,7 @@ export interface RunningDaemon {
 }
 
 export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
-  const ws = new Workspace(opts.root, opts.reach);
+  const ws = new Workspace(opts.root, opts.reach, opts.rolesRepo);
   // Browsers for the program's agents, one for each connection. Scripted runs
   // play agents without one.
   const browser =

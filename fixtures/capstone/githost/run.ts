@@ -57,6 +57,8 @@ if (!RESUME) createGithost(root);
 const d = await startDaemon({
   root,
   reach: githostReach(root),
+  // githost keeps its program's roles, for any other program to start from.
+  rolesRepo: "githost",
   remoteControl: true,
   ownerPort: 7712,
   agentPort: 7711,

@@ -217,9 +217,13 @@ export class Workspace {
    */
   ownerConnector: string | null = null;
 
-  constructor(root: string, reach: Reach = {}) {
+  /** The repository whose `main` holds the program's roles. */
+  readonly rolesRepo: string;
+
+  constructor(root: string, reach: Reach = {}, rolesRepo = "program") {
     this.root = root;
     this.reach = reach;
+    this.rolesRepo = rolesRepo;
     this.repos = join(root, "repos");
     this.agents = join(root, "agents");
     mkdirSync(this.repos, { recursive: true });
@@ -362,15 +366,16 @@ done
   }
 
   /**
-   * The commit the program repository's `main` stands at, or null. Every
+   * The commit a repository's `main` stands at, the program's unless named,
+   * or null. Every
    * session asks for its guide as its prompt is composed, and a process takes a
    * second to start on a busy machine, which the whole daemon waits out. So the
    * ref is read from its file where it has one, and git asked where it hasn't.
    */
-  main(): string | null {
+  main(repo = "program"): string | null {
     try {
       const ref = readFileSync(
-        join(this.repos, "program.git", "refs", "heads", "main"),
+        join(this.repos, `${repo}.git`, "refs", "heads", "main"),
         "utf8",
       ).trim();
       if (COMMIT.test(ref)) return ref;
@@ -383,7 +388,7 @@ done
           "git",
           ["rev-parse", "--verify", "--quiet", "main^{commit}"],
           {
-            cwd: join(this.repos, "program.git"),
+            cwd: join(this.repos, `${repo}.git`),
             encoding: "utf8",
             stdio: ["ignore", "pipe", "ignore"],
           },
@@ -412,15 +417,19 @@ done
   }
 
   /**
-   * The roles the program defines, the files `roles/<name>.md` on the program
-   * repository's `main`, with the one-line description each gives in its
-   * front matter. Null when `main` has no `roles/`: a program founded before
-   * programs defined their roles.
+   * The roles the program defines, the files `roles/<name>.md` on `main` of
+   * the repository that holds them (`rolesRepo`), or at its commit `at`, with
+   * the one-line description each gives in its front matter. Null when there
+   * is no `roles/`: a program founded before programs defined their roles.
    */
   roles(
     at = "main",
   ): Array<{ name: string; description: string | null }> | null {
-    const listing = this.atCommit(at, ["ls-tree", "--name-only", at, "roles/"]);
+    const listing = this.atCommit(
+      at,
+      ["ls-tree", "--name-only", at, "roles/"],
+      this.rolesRepo,
+    );
     if (listing === null) return null;
     const names = listing
       .split("\n")
@@ -434,9 +443,11 @@ done
     }));
   }
 
-  /** The text of `roles/<name>.md` on the program repository's `main`, or at commit `at`, or null. */
+  /** The text of `roles/<name>.md` on `main` of the roles' repository, or at its commit `at`, or null. */
   role(name: string, at = "main"): string | null {
-    return ROLE_NAME.test(name) ? this.onMain(`roles/${name}.md`, at) : null;
+    return ROLE_NAME.test(name)
+      ? this.atCommit(at, ["show", `${at}:roles/${name}.md`], this.rolesRepo)
+      : null;
   }
 
   /** A file as it stands on the program repository's `main`, or at commit `at`, or null. */
@@ -444,16 +455,27 @@ done
     return this.atCommit(at, ["show", `${at}:${path}`]);
   }
 
-  /** What git answered about the commit last read, by its arguments. */
-  private readonly read = { commit: "", answers: new Map<string, string>() };
+  /** What git answered about the commit last read in each repository, by its arguments. */
+  private readonly read = new Map<
+    string,
+    { commit: string; answers: Map<string, string> }
+  >();
 
   /**
-   * What `git ...args`, a read of the program repository at `at`, answers, or
-   * null when it fails. A commit doesn't change, so an answer about one is kept
+   * What `git ...args`, a read of a repository at `at`, the program's unless
+   * named, answers, or null when it fails. A commit doesn't change, so an answer about one is kept
    * until another is read; a branch's is asked for each time.
    */
-  private atCommit(at: string, args: string[]): string | null {
-    const { read } = this;
+  private atCommit(
+    at: string,
+    args: string[],
+    repo = "program",
+  ): string | null {
+    let read = this.read.get(repo);
+    if (read === undefined) {
+      read = { commit: "", answers: new Map() };
+      this.read.set(repo, read);
+    }
     const key = args.join("\0");
     if (COMMIT.test(at)) {
       if (read.commit !== at) {
@@ -465,7 +487,7 @@ done
     }
     try {
       const answer = execFileSync("git", args, {
-        cwd: join(this.repos, "program.git"),
+        cwd: join(this.repos, `${repo}.git`),
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       });

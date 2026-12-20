@@ -124,7 +124,9 @@ export type EventBody =
    * What an agent's session was given as its role and the program's
    * instructions when its system prompt was composed, recorded when it differs
    * from what that session was last given: the program repository's `main`
-   * commit it was composed from (null without one), the agent-programs commit
+   * commit it was composed from (null without one), the commit its role was
+   * read at where the program keeps its roles in another repository, the
+   * agent-programs commit
    * whose platform part it carried (null when unknown), and a digest of the
    * whole text, which tells whether two sessions were given the same.
    */
@@ -134,6 +136,7 @@ export type EventBody =
         id: AgentId;
         role: string;
         commit: string | null;
+        roles?: { repo: string; commit: string | null };
         platform: string | null;
         digest: string;
       };

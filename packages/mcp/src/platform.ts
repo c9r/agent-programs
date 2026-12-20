@@ -45,7 +45,7 @@ export interface SpawnArgs {
   name: string;
   brief: string;
   goal: string;
-  /** The role it works in, `roles/<role>.md` in the program repository; by default `project-lead` for a project's lead and `worker` for anyone else. */
+  /** The role it works in, `roles/<role>.md` among the program's roles; by default `project-lead` for a project's lead and `worker` for anyone else. */
   role?: string | undefined;
   project?: string | undefined;
   model?: string | undefined;

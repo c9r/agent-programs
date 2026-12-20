@@ -30,8 +30,8 @@ export interface Agent {
   name: string;
   role: Role;
   /**
-   * The role it works in, `roles/<roleName>.md` on the program repository's
-   * `main`, which its session loads as guidance. Absent for agents started
+   * The role it works in, `roles/<roleName>.md` on `main` of the repository
+   * that holds the program's roles, which its session loads as guidance. Absent for agents started
    * before programs defined their roles, whose role is `role`.
    */
   roleName?: string;

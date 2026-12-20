@@ -118,19 +118,21 @@ export function roleOf(a: Agent): string {
   return a.roleName ?? DEFAULT_ROLE[a.role];
 }
 
-/** What the daemon reads from the program repository, as it stands on `main`. */
+/** What the daemon reads from the program's repositories, as they stand on `main`. */
 export interface ProgramRepository {
-  /** The commit `main` stands at, or null. */
-  main(): string | null;
+  /** The commit a repository's `main` stands at, the program's unless named, or null. */
+  main(repo?: string): string | null;
+  /** The repository whose `main` holds the program's roles: `program`, unless the program keeps them in a deliverable. */
+  readonly rolesRepo: string;
   /** `CLAUDE.md` with its imports expanded, at commit `at` (by default `main`), or null. */
   programContext(at?: string): string | null;
   /** Each deliverable repository's `AGENTS.md`, or `CLAUDE.md` where it has none, on its `main`. */
   deliverableContexts(): Array<{ repo: string; file: string; text: string }>;
-  /** The roles in `roles/` at commit `at`, with their descriptions; null when the program has no `roles/`. */
+  /** The roles in `roles/` at commit `at` of `rolesRepo`, with their descriptions; null when it has no `roles/`. */
   roles(
     at?: string,
   ): Array<{ name: string; description: string | null }> | null;
-  /** The text of `roles/<name>.md` at commit `at`, or null. */
+  /** The text of `roles/<name>.md` at commit `at` of `rolesRepo`, or null. */
   role(name: string, at?: string): string | null;
 }
 
@@ -1402,7 +1404,7 @@ export class Daemon implements Platform {
 
   /**
    * Refuses a role the program doesn't define: one with no file in `roles/` on
-   * the program repository's `main`. An agent started anyway would work
+   * `main` of the repository that holds its roles. An agent started anyway would work
    * without the guidance it was meant to have, and nobody would know. A program
    * founded before programs defined their roles has no `roles/`, and its agents
    * work in the platform's three.
@@ -1415,7 +1417,7 @@ export class Daemon implements Platform {
           caller,
           request,
           "role",
-          `this program has no roles/ on main of its repository, so its agents work as ${Object.values(DEFAULT_ROLE).join(", ")}`,
+          `this program has no roles/ on main of ${this.rolesHome()}, so its agents work as ${Object.values(DEFAULT_ROLE).join(", ")}`,
         );
       }
       return;
@@ -1432,8 +1434,14 @@ export class Daemon implements Platform {
       caller,
       request,
       "role",
-      `there is no roles/${name}.md on main of the program repository. ${roles.length ? `Its roles: ${list}.` : "It has no role files."} Name one of those, or add roles/${name}.md to main first.`,
+      `there is no roles/${name}.md on main of ${this.rolesHome()}. ${roles.length ? `Its roles: ${list}.` : "It has no role files."} Name one of those, or add roles/${name}.md to main first.`,
     );
+  }
+
+  /** The repository that holds the program's roles, as agents know it. */
+  private rolesHome(): string {
+    const repo = this.repository?.rolesRepo ?? "program";
+    return repo === "program" ? "the program repository" : repo;
   }
 
   private async launch(
@@ -2146,15 +2154,19 @@ export class Daemon implements Platform {
    * without its front matter; the platform's part, which no role can drop; and
    * the program's `CLAUDE.md`.
    *
-   * Everything is read at one commit of `main`, and what the session was given
-   * is recorded whenever it differs from what that session had: the commit,
+   * Everything is read at one commit of `main`, the roles at one of their own
+   * repository's where they live elsewhere, and what the session was given is
+   * recorded whenever it differs from what that session had: the commits,
    * the platform's own version and a digest of the text. So the log says what
    * an agent knew when it decided, and the repository can show it again.
    */
   guide(caller: AgentId): string {
     const a = this.agent(caller);
     const main = this.repository?.main() ?? null;
-    const text = this.composeGuide(a, main ?? undefined);
+    const repo = this.repository?.rolesRepo ?? "program";
+    const rolesAt =
+      repo === "program" ? main : (this.repository?.main(repo) ?? null);
+    const text = this.composeGuide(a, main ?? undefined, rolesAt ?? undefined);
     const digest = createHash("sha256").update(text).digest("hex").slice(0, 16);
     if (this.served.get(caller) !== digest) {
       this.served.set(caller, digest);
@@ -2164,6 +2176,7 @@ export class Daemon implements Platform {
           id: caller,
           role: roleOf(a),
           commit: main,
+          ...(repo === "program" ? {} : { roles: { repo, commit: rolesAt } }),
           platform: platformVersion(),
           digest,
         },
@@ -2176,12 +2189,17 @@ export class Daemon implements Platform {
   private readonly served = new Map<AgentId, string>();
 
   /**
-   * The guide, read at commit `at` of the program repository. A program with
-   * no `roles/` there was founded before programs defined their roles, and its
+   * The guide, read at commit `at` of the program repository, its roles at
+   * commit `rolesAt` of the repository that holds them. A program with no
+   * `roles/` there was founded before programs defined their roles, and its
    * agents keep the platform's guides they started with, as does an agent in
    * one of the platform's three roles whose file the program hasn't written.
    */
-  private composeGuide(a: Agent, at: string | undefined): string {
+  private composeGuide(
+    a: Agent,
+    at: string | undefined,
+    rolesAt: string | undefined,
+  ): string {
     const name = roleOf(a);
     // A cloud session reads the program's CLAUDE.md from its clone; any other
     // loads no settings from its clone, where agents could put hooks, so it
@@ -2210,13 +2228,13 @@ export class Daemon implements Platform {
             `# ${d.repo}'s instructions (${d.file} on main of ${d.repo}, for work in your clone of it)\n\n${d.text}`,
         ),
       ].join("\n\n");
-    const roles = this.repository?.roles(at) ?? null;
+    const roles = this.repository?.roles(rolesAt) ?? null;
     if (roles === null)
       return withProgram(
         readFileSync(new URL(`without-roles/${a.role}.md`, GUIDES), "utf8"),
       );
 
-    const file = this.repository!.role(name, at);
+    const file = this.repository!.role(name, rolesAt);
     // A program that has begun defining roles may not have written all three of
     // the platform's own yet: an agent in one of those keeps the platform's
     // guide rather than being left with only its brief.
@@ -2230,8 +2248,8 @@ export class Daemon implements Platform {
     ).trimEnd();
     const where =
       file === null
-        ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of the program repository, so your brief is your guide.`
-        : `**Your role** is \`${name}\`. The guidance before this part is \`roles/${name}.md\` on \`main\` of the program repository, loaded when your session starts and after each compaction, so a change to it there reaches every session in the role.`;
+        ? `**Your role** is \`${name}\`, and \`roles/${name}.md\` is no longer on \`main\` of ${this.rolesHome()}, so your brief is your guide.`
+        : `**Your role** is \`${name}\`. The guidance before this part is \`roles/${name}.md\` on \`main\` of ${this.rolesHome()}, loaded when your session starts and after each compaction, so a change to it there reaches every session in the role.`;
     // The owner starts the one program lead; any other role can be a report's.
     const open = roles.filter((r) => r.name !== DEFAULT_ROLE["program-lead"]);
     const choices =

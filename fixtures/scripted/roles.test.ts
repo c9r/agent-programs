@@ -499,3 +499,83 @@ void test("a commit's roles and instructions are read from git once, and a new c
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+void test("a program that keeps its roles in a deliverable works in those, and the record says at which commit", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-roleselsewhere-"));
+  createFixture(root);
+  const bare = join(root, "repos", "product.git");
+  const work = mkdtempSync(join(tmpdir(), "ap-roleselsewhere-work-"));
+  const commit = (message: string) => {
+    git(work, "add", "-A");
+    git(
+      work,
+      "-c",
+      "user.name=owner",
+      "-c",
+      "user.email=owner@agents.invalid",
+      "commit",
+      "-q",
+      "-m",
+      message,
+    );
+    git(work, "push", "-q", "origin", "HEAD:main");
+  };
+  git(root, "init", "-q", "--bare", "-b", "main", bare);
+  git(work, "init", "-q", "-b", "main");
+  git(work, "remote", "add", "origin", bare);
+  mkdirSync(join(work, "roles"));
+  writeFileSync(
+    join(work, "roles", "program-lead.md"),
+    "# Leading, as the product keeps it\n",
+  );
+  writeFileSync(join(work, "roles", "designer.md"), DESIGNER);
+  commit("the roles");
+  const d = await startDaemon({
+    root,
+    rolesRepo: "product",
+    scripts: () => async () => {},
+  });
+  try {
+    d.daemon.createProgram(FIXTURE_SETTINGS);
+    const lead = await d.daemon.startLead({
+      name: "lead",
+      brief: "Lead the program.",
+      goal: "the test holds",
+    });
+    const guide = d.daemon.guide(lead.id);
+    assert.ok(guide.startsWith("# Leading, as the product keeps it"));
+    assert.ok(guide.includes("`roles/program-lead.md` on `main` of product"));
+    assert.ok(guide.includes("- `designer`: Designs what people see"));
+    assert.ok(
+      !guide.includes("`worker`:"),
+      "the program repository's own roles are not offered",
+    );
+    const served = () =>
+      d.daemon.store
+        .events()
+        .flatMap((e) => (e.type === "prompt.composed" ? [e.data] : []));
+    assert.deepEqual(served().at(-1)!.roles, {
+      repo: "product",
+      commit: git(bare, "rev-parse", "main"),
+    });
+    assert.equal(
+      served().at(-1)!.commit,
+      git(join(root, "repos", "program.git"), "rev-parse", "main"),
+    );
+    writeFileSync(
+      join(work, "roles", "program-lead.md"),
+      "# Leading, changed\n",
+    );
+    commit("a changed role");
+    assert.ok(d.daemon.guide(lead.id).startsWith("# Leading, changed"));
+    assert.equal(
+      served().at(-1)!.roles?.commit,
+      git(bare, "rev-parse", "main"),
+    );
+  } finally {
+    await d.daemon.stopAll("test finished");
+    await d.close();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});
