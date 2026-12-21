@@ -601,6 +601,9 @@ done
     // No upstream tracking: Claude Code's sandbox won't let an agent write a
     // clone's .git/config, so a checkout that records an upstream fails after
     // writing the index and leaves HEAD and the index on different branches.
+    // For the same reason `git push -u` records no upstream, so a plain
+    // `git push` pushes the current branch to its own name instead of being
+    // refused for having none.
     // Never tidied on its own: a clone's packs are shared with every other's,
     // and git's clean-up would write each clone a copy of them. What it does
     // pack is on two threads, as many agents share the machine.
@@ -612,6 +615,8 @@ done
         `\temail = ${agent.name}@agents.invalid`,
         "[branch]",
         "\tautoSetupMerge = false",
+        "[push]",
+        "\tdefault = current",
         "[gc]",
         "\tauto = 0",
         "[pack]",
