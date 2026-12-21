@@ -17,8 +17,21 @@ const HERE = new URL(".", import.meta.url).pathname;
 
 export const GITHOST = join(homedir(), ".agent-programs", "githost");
 
-/** The owner's cf logins. Whoever opens them can replace any Worker on the owner's account. */
-const CLOUDFLARE = join(homedir(), "Library", "Preferences", "cloudflare");
+/**
+ * What the owner chose to share with the program's agents, kept in the owner's
+ * own folder and never in this repository: variables, and folders for every
+ * agent or for one, as `Reach` describes them. Without the file, they share none.
+ */
+function ownersShare(): Pick<Reach, "env" | "config" | "agentConfig"> {
+  const file = join(GITHOST, "keys", "reach.json");
+  // The owner writes this file by hand in Reach's shape; nothing here can check it.
+  return existsSync(file)
+    ? (JSON.parse(readFileSync(file, "utf8")) as Pick<
+        Reach,
+        "env" | "config" | "agentConfig"
+      >)
+    : {};
+}
 
 /**
  * Rust with its wasm32 target, and caches of the program's own, beyond what
@@ -27,6 +40,7 @@ const CLOUDFLARE = join(homedir(), "Library", "Preferences", "cloudflare");
  * every credential in it.
  */
 export function githostReach(root: string): Reach {
+  const { env: ownersEnv, ...ownersFolders } = ownersShare();
   return {
     readable: [join(homedir(), ".rustup"), join(homedir(), ".cargo", "bin")],
     writable: [join(root, "cache"), join(homedir(), ".docker")],
@@ -44,38 +58,9 @@ export function githostReach(root: string): Reach {
       // githost's shared binary cache: an engine and runner built for a commit
       // by one agent, fetched by the next instead of rebuilt (githost ef7fca4f).
       GITHOST_BIN_CACHE: join(root, "cache", "githost-bin"),
-      // The owner's cf login for githost.ai's account, shared by the owner's
-      // choice: in early development every agent deploys and manages it.
-      CLOUDFLARE_AUTH_PROFILE: "githost",
+      ...ownersEnv,
     },
-    // The owner's cf and gh logins and githost's secrets, shared with every
-    // agent: in early development no agent should be slowed by a missing key,
-    // none of them is a production key yet, and all are rotated before launch.
-    config: {
-      cloudflare: CLOUDFLARE,
-      gh: join(homedir(), ".config", "gh"),
-      // githost's own secrets folder: OAuth apps, and keys for tests.
-      githost: join(homedir(), ".config", "githost"),
-    },
-    // githost.ai's production keys, for the agent that deploys it.
-    agentConfig: {
-      "sh-cfdeploy": {
-        "githost-prod": join(homedir(), ".config", "githost-prod"),
-      },
-      // A Cloudflare token limited to deploying githost.ai's account and
-      // zone, in `githost-cf-deploy/token`, for the agent that deploys it.
-      "live-ops": {
-        "githost-cf-deploy": join(homedir(), ".config", "githost-cf-deploy"),
-      },
-      // A read-only analytics and logs token, in `githost-cf-observe/token`,
-      // for the agents that watch githost.ai.
-      "outside-watch": {
-        "githost-cf-observe": join(homedir(), ".config", "githost-cf-observe"),
-      },
-      "sh-sysdog": {
-        "githost-cf-observe": join(homedir(), ".config", "githost-cf-observe"),
-      },
-    },
+    ...ownersFolders,
     // The lead works with the owner on what it can only judge by looking, and
     // no browser starts inside the sandbox.
     unsandboxed: ["lead"],
