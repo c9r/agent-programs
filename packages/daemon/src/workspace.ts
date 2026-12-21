@@ -366,11 +366,11 @@ done
   }
 
   /**
-   * The commit a repository's `main` stands at, the program's unless named,
-   * or null. Every
-   * session asks for its guide as its prompt is composed, and a process takes a
-   * second to start on a busy machine, which the whole daemon waits out. So the
-   * ref is read from its file where it has one, and git asked where it hasn't.
+   * The commit a repository's `main` stands at, the program's unless named, or
+   * null. Every session asks for its guide as its prompt is composed, and a
+   * process takes a second to start on a busy machine, which the whole daemon
+   * waits out. So the ref is read from its file where it has one, and git asked
+   * where it hasn't.
    */
   main(repo = "program"): string | null {
     try {
@@ -463,8 +463,9 @@ done
 
   /**
    * What `git ...args`, a read of a repository at `at`, the program's unless
-   * named, answers, or null when it fails. A commit doesn't change, so an answer about one is kept
-   * until another is read; a branch's is asked for each time.
+   * named, answers, or null when it fails. A commit doesn't change, so an
+   * answer about one is kept until another is read; a branch's is asked for
+   * each time.
    */
   private atCommit(
     at: string,
@@ -571,9 +572,9 @@ done
     const root = join(this.agents, agent.name);
     mkdirSync(join(root, ".session"), { recursive: true });
     mkdirSync(join(root, "tmp"), { recursive: true });
-    // The owner's config folders the program shares, linked in place under
-    // the agent's XDG_CONFIG_HOME, so a token a tool refreshes stays fresh for
-    // the owner and every agent alike.
+    // The owner's config folders the program shares, linked in place under the
+    // agent's XDG_CONFIG_HOME, so a token a tool refreshes stays fresh for the
+    // owner and every agent alike.
     const config = join(root, ".session", "config");
     mkdirSync(config, { recursive: true });
     for (const entry of readdirSync(config, { withFileTypes: true }))
@@ -595,18 +596,17 @@ done
         "",
       ].join("\n"),
     );
-    // The agent's own git config: its identity for every repository it
-    // commits in, its own clones and worktrees included, and its credential
-    // for the daemon's git server.
-    // No upstream tracking: Claude Code's sandbox won't let an agent write a
-    // clone's .git/config, so a checkout that records an upstream fails after
-    // writing the index and leaves HEAD and the index on different branches.
-    // Nor can `git push -u` record one, so a plain `git push` pushes the
-    // current branch to its own name rather than being refused for having no
-    // upstream.
-    // Never tidied on its own: a clone's packs are shared with every other's,
-    // and git's clean-up would write each clone a copy of them. What it does
-    // pack is on two threads, as many agents share the machine.
+    // The agent's own git config: its identity for every repository it commits
+    // in, its own clones and worktrees included, and its credential for the
+    // daemon's git server. No upstream tracking: Claude Code's sandbox won't
+    // let an agent write a clone's .git/config, so a checkout that records an
+    // upstream fails after writing the index and leaves HEAD and the index on
+    // different branches. Nor can `git push -u` record one, so a plain push
+    // sends the current branch to its own name rather than being refused for
+    // having no upstream. Never tidied on its own: a clone's packs are shared
+    // with every other's, and git's clean-up would write each clone a copy of
+    // them. What it does pack is on two threads, as many agents share the
+    // machine.
     writeFileSync(
       join(root, ".session", "gitconfig"),
       [
@@ -953,24 +953,24 @@ done
                   ...Object.values(this.configFor(dirs.root)),
                   ...toolLockDirs(),
                 ],
-                // And no writing into the shared Claude Code folder's subfolders,
-                // which hold the owner's sessions' scratchpads and task outputs, some
-                // of them scripts those sessions run. Its top level stays writable:
-                // the sandbox's shell writes its working directory there. (The
-                // sandbox's `/**` also matches nothing, so `*/**` would close the
-                // top level too.)
+                // And no writing into the shared Claude Code folder's
+                // subfolders, which hold the owner's sessions' scratchpads and
+                // task outputs, some of them scripts those sessions run. Its
+                // top level stays writable: the sandbox's shell writes its
+                // working directory there. (The sandbox's `/**` also matches
+                // nothing, so `*/**` would close the top level too.)
                 denyWrite: [
                   ...controls,
                   `/private/tmp/claude-${process.getuid!()}/*/*/**`,
                 ],
               },
-              // Loopback, which every agent needs: its clones fetch and push over
-              // HTTP to the daemon's git server, which the sandbox reaches only with
-              // local binding allowed, and the program's own dev servers listen
-              // there, on IPv4 or IPv6 (workerd's prerender server connects over
-              // ::1). The daemon's ports each ask for their own credential.
-              // Beyond loopback, the common registries and GitHub, and whatever the
-              // program adds.
+              // Loopback, which every agent needs: its clones fetch and push
+              // over HTTP to the daemon's git server, which the sandbox reaches
+              // only with local binding allowed, and the program's own dev
+              // servers listen there, on IPv4 or IPv6 (workerd's prerender
+              // server connects over ::1). The daemon's ports each ask for
+              // their own credential. Beyond loopback, the common registries
+              // and GitHub, and whatever the program adds.
               network: {
                 allowedDomains: [
                   ...new Set([
