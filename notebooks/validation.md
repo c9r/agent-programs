@@ -651,3 +651,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **The fix:** each agent's `env.sh`, read before every command, sets `SDKROOT` and puts the real tools' folders just ahead of `/usr/bin` (`toolchainEnv()` in workspace.ts). Rust, C and C++ builds and git work that way in the sandbox. Added to the running agents' files, it took effect on their next commands: 4 starts in the same stretch, from builds already under way.
 
 **Means:** don't open the cache to agents instead. It says which program runs when the owner types `git` or `cc`, so an agent able to write it could run its own code as the owner.
+
+## E40. On macOS 26.4, a mouse press in Playwright's headless WebKit lands far off the page, and a touch tap lands on the element
+
+*Playwright 1.66.0 (WebKit build 2405) and 1.67.0-alpha-2026-12-20 (build 2414), macOS 26.4.1, December 20, 2026. Found by one of githost's agents through `$PROGRAM_WEBKIT`; repeated with `webkit.launch()` outside any sandbox, on a page with one button.*
+
+- **What happened:** `page.click()` and `mouse.click()` reached `<html>` at the same coordinates whatever the page, its size or the point asked for: -1032,1194 in one run, -1041,1185 in another. The page's own `elementFromPoint` named the button at the point asked for. `page.click()` then waits until it times out.
+- **Where the fault is:** in WebKit or in how Playwright drives it, since neither the platform's profile nor its relay was there. The point moved between runs and not within one, as if it were the real pointer's, which wasn't checked. The newest build does the same, so a newer Playwright doesn't help.
+- **What works:** `locator.tap()` in a context made with `hasTouch: true`. The button and a link each got the touch, then `mousedown` and `click`, at the right coordinates, and the link was followed.
+
+**Means:** the guides tell agents to tap. A page tested that way sees a touch device, so what depends on hover still needs Chrome.
