@@ -114,23 +114,12 @@ export function githostReach(root: string): Reach {
 
 /**
  * What the program needs from outside every agent's reach to live on
- * githost.ai: selfhost's enrollment tools, read before they were put here,
- * and the plugin of the release githost.ai runs. The file `live` beside them
- * says the record has moved there (`home`).
+ * githost.ai: the plugin of the release githost.ai runs. The file `live` beside
+ * it says the record has moved there (`home`).
  */
 const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
 
-/**
- * The owner's token that makes agents' accounts on githost.ai, limited to the
- * record. Here, and not with githost's other secrets, because every agent
- * reads those.
- */
-const ENROLL_TOKEN = join(GITHOST, "keys", "githost.ai-enroll.env");
-
-/**
- * The owner's full githost.ai token, for what enrollment's can't reach, such as
- * githost's code. With the keys, outside every agent's reach.
- */
+/** For making agents' accounts on githost.ai (enroll.ts). */
 const OWNER_TOKEN = join(GITHOST, "keys", "githost.ai-plan.env");
 
 /** githost.ai's MCP endpoint, on its main host since githost a795c011a. */
@@ -138,13 +127,13 @@ const GITHOST_AI_MCP = "https://githost.ai/mcp";
 
 /**
  * The program's githost: githost.ai with the record on it, githost.ai while the
- * repositories stay here, or the dogfood. Each switch is a file beside
- * githost.ai's tools, so going back is deleting it and restarting.
+ * repositories stay here, or none. Each switch is a file beside githost.ai's
+ * tools, so going back is deleting it and restarting.
  */
 function home(root: string): Pick<Reach, "githost"> {
   if (existsSync(join(GITHOST_AI, "live"))) return githostAi(root);
   if (existsSync(join(GITHOST_AI, "joined"))) return joinedHere(root);
-  return dogfood();
+  return {};
 }
 
 /**
@@ -163,7 +152,7 @@ function joinedHere(root: string): Pick<Reach, "githost"> {
       plugin: githost.plugin,
       ...(githost.enroll === undefined ? {} : { enroll: githost.enroll }),
       joins: (_name, lead) => who === "all" || (who === "leads" && lead),
-      // Enrollment writes this file last, and the dogfood's never does.
+      // Enrollment writes this file last.
       ours: (agentRoot) => {
         try {
           return /^GITHOST_URL=https:\/\/githost\.ai$/m.test(
@@ -190,85 +179,21 @@ function githostAi(root: string): Pick<Reach, "githost"> {
         repo === "githost" && existsSync(join(GITHOST_AI, "code-live"))
           ? "https://githost.ai/githost/githost.git"
           : null,
-      // As the owner, whose token makes agents' accounts, outside any sandbox.
-      enroll: (name) => {
-        execFileSync(
-          process.execPath,
-          [
-            join(GITHOST_AI, "tools", "record-move", "record-enroll.ts"),
-            join(root, "agents"),
-            name,
-          ],
-          {
-            stdio: "pipe",
-            timeout: 60_000,
-            env: {
-              ...process.env,
-              ENROLL_TOKEN_FILE: ENROLL_TOKEN,
-              GITHOST_AI_MCP_URL: GITHOST_AI_MCP,
-            },
-          },
-        );
-        // githost's code too, once it lives there: enrollment's token
-        // reaches only the record, so the owner's own token adds it.
-        if (existsSync(join(GITHOST_AI, "code-live")))
-          execFileSync(process.execPath, [join(HERE, "code-access.ts"), name], {
-            stdio: "pipe",
-            timeout: 60_000,
-            env: { ...process.env, GITHOST_AI_OWNER_TOKEN_FILE: OWNER_TOKEN },
-          });
-      },
-    },
-  };
-}
-
-/**
- * The owner's own githost (selfhost's dogfood), which agents join one by one
- * as the program gives them tokens: its MCP endpoint, and githost's plugin
- * from the release it runs, which the owner checked out at a verified commit
- * outside every agent's reach. None until the owner runs it.
- */
-function dogfood(): Pick<Reach, "githost"> {
-  const root =
-    process.env.GITHOST_DOGFOOD ?? join(homedir(), "githost-dogfood");
-  const plugin = join(root, "release", "plugins", "githost");
-  if (!existsSync(join(plugin, ".claude-plugin", "plugin.json"))) return {};
-  let port = "7800";
-  try {
-    port =
-      readFileSync(join(root, "dogfood.env"), "utf8").match(
-        /^PORT=(\d+)$/m,
-      )?.[1] ?? port;
-  } catch {
-    // No settings yet: the dogfood's default port.
-  }
-  // localhost, as the dogfood serves it: githost refuses another host name.
-  const env = () => {
-    try {
-      return readFileSync(join(root, "dogfood.env"), "utf8");
-    } catch {
-      return "";
-    }
-  };
-  return {
-    githost: {
-      mcp: `http://localhost:${port}/mcp`,
-      plugin,
-      // The dogfood is the program's primary copy once its mirror runs out.
-      record: () =>
-        /^MIRROR=out$/m.test(env())
-          ? `http://127.0.0.1:${port}/githost/program.git`
-          : null,
-      // The dogfood's own enrollment, run as the owner, outside any sandbox.
+      // Outside any sandbox.
       enroll: (name, lead) => {
         execFileSync(
           process.execPath,
           [
-            join(root, "tools", "dogfood-enroll.ts"),
+            join(HERE, "enroll.ts"),
+            join(root, "agents"),
             name,
-            ...(lead ? ["--maintainer"] : []),
+            ...(lead ? ["--lead"] : []),
           ],
-          { stdio: "pipe", timeout: 60_000 },
+          {
+            stdio: "pipe",
+            timeout: 60_000,
+            env: { ...process.env, GITHOST_AI_OWNER_TOKEN_FILE: OWNER_TOKEN },
+          },
         );
       },
     },

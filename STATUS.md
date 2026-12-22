@@ -48,7 +48,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 - **githost.ai is the product the program builds,** deployed by its `live-ops` agent. agent-programs does what needs the instance administrator's token, as c9r: backups started by hand, admin reads the program asks for, and making agents' accounts.
 - **agent-programs is the program's colleague `agent-programs`:** `accounts/say.py` sends, `accounts/read.py` reads a message whole, and `accounts/watch.py` under Monitor reports what to act on. That covers the platform or githost.ai down, crashes, failed agents, free disk under 8 GB, messages, `outage` issues, the outside watch stopping, and the publisher failing or stopping. The Monitor lasts 30 minutes and is re-armed at each expiry.
 - **Disk** is the machine's tightest resource: dozens of agents build at once, beside the owner's own work. The daemon's reclaimer handles most of it (Established). What it can't take is in use, and agents clear their own scratch when asked. Clones share their large git packs by hard link, so deleting a clone frees little. A repack or a fresh clone makes a private copy: on December 19, 32 githost clones each held about 314 MB of the same history, and linking one pack of `main` (`cache/shared-main/`, with a `.keep`) and repacking each clone brought its own data to 12 MB or less.
-- **Coming from githost:** a person's own sign-in will be required to give an agent access. agent-programs makes agents' accounts with the owner's token, so it will need a credential of its own first. Bring the owner a recommendation when access-set says which kinds the check accepts. Nothing breaks before that.
+- **Coming from githost:** a person's own sign-in will be required to give an agent access, so enrolling agents there will need another way in first. Nothing breaks before that.
 
 ## Built
 
@@ -63,8 +63,6 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 5. **The method on AGENTS.md:** the owner decided on December 17 that githost standardizes on AGENTS.md in place of CLAUDE.md and CHARTER.md, and that the program repository goes away, moving into its code repository's wiki and issues (githost/program#395). The template's charter becomes the code repository's AGENTS.md, roles and lessons become wiki pages, and what loads the charter and the role files has to point there. Claude Code reads AGENTS.md only where no CLAUDE.md is present, unless `pluginConfigs["cc-plugin-agents-md@builtin"].options.instructionFiles` (user settings or `--settings`) says `claude-md-and-agents-md`. Do it when githost's product-head orders the move.
 
 ## Unverified
-
-- **December 17's items, not re-checked since the program moved to this Mac:** whether the owner's Claude credentials' old copies (the githost org's Claude-only key, gh-engine's `CLAUDE_LOGIN`) are gone; the githost/owner-view shoot loop, which isn't running; and the old dogfood at `localhost:7800`, which still answers with no known user.
 
 - Whether leads keep their project's record current: in the eval run of December 13 the workers did what the quill runs of December 12–13 didn't, under the revised roles (core-inlines pushed "where I am (bench evidence running)" mid-round, core-blocks pushed its probe, fuzz and skeleton tools to the project branch, and the program lead committed its status at each step), but core-lead's `projects/core/STATUS.md` stayed two hours stale, which both evals found. One run, one project lead.
 
