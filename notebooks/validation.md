@@ -661,3 +661,14 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **What works:** `locator.tap()` in a context made with `hasTouch: true`. The button and a link each got the touch, then `mousedown` and `click`, at the right coordinates, and the link was followed.
 
 **Means:** the guides tell agents to tap. A page tested that way sees a touch device, so what depends on hover still needs Chrome.
+
+## E41. Each agent's browser cost macOS 14 to 20 s of processor time in shader compiling, and none without the GPU
+
+*Google Chrome on an M1 Max, macOS 26.4.1, December 22, 2026. Seen on githost's machine at a load of 250 on 10 cores, with walks opening browsers one after another; then measured by starting browsers through `ProgramBrowser`, 15 s each, on one local page.*
+
+- **What happened:** two `MTLCompilerService` processes, macOS's graphics compiler, started with each browser and took 11.6 s and 8.7 s, and in another round 7.6 s and 6.1 s. Chrome's own 11 processes took about 1.5 s together.
+- **Why:** outside the platform's sandbox profile the same browser cost the compiler 0.2 s or nothing. The profile lets Chrome write only in its own folder, so most likely macOS can't save what it compiled, and compiles it again for the next browser. That it's the saving was not checked.
+- **The fix:** `--disable-gpu`. The one round in which nobody else opened a browser started no compiler. In the other two, others' browsers opened meanwhile, and each round's compilers fit theirs.
+- **What stays the same:** githost's front repository page looked the same at 1280 by 900, compared by eye. A WebGL context still opens. A page heavy in 3D or video wasn't tried.
+
+**Means:** don't open the cache folder to the profile instead. It is shared by everything the owner runs, and an agent can steer its browser.

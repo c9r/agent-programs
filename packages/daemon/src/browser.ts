@@ -79,6 +79,10 @@ export class ProgramBrowser {
         policy,
         CHROME,
         "--headless=new",
+        // On the GPU, macOS compiles Chrome's shaders again for every browser:
+        // the profile keeps it from saving them. That's 14 s or more of
+        // processor time each (E41). WebGL still works without.
+        "--disable-gpu",
         "--no-sandbox",
         `--user-data-dir=${join(dir, "profile")}`,
         "--remote-debugging-pipe",
