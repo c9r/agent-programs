@@ -22,7 +22,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { parseJson } from "./json.ts";
@@ -102,13 +102,13 @@ export async function freeBytes(dir: string): Promise<number> {
  * - what interrupted git commands left in any repository (`gitLeftovers`);
  * - the clones the platform made (`clones`: the program repository and the
  *   deliverables) that hold no work: no uncommitted files, no commit the
- *   platform's bare repository lacks, no stash, no linked worktree and no
- *   merge or rebase in progress. What git ignores and can't restore, once the
- *   build output is gone, is set aside in `.session/reclaimed/` rather than
- *   keeping the clone whole: a local database, a deploy's staged output, an
- *   agent's notes in an ignored folder. A resumed agent gets a fresh clone
- *   (`Workspace.prepare`), on the branches recorded there, with what was set
- *   aside back in place.
+ *   platform's bare repository lacks, no stash, no linked worktree, no merge
+ *   or rebase in progress and no other clone in the folder borrowing its
+ *   objects. What git ignores and can't restore, once the build output is
+ *   gone, is set aside in `.session/reclaimed/` rather than keeping the clone
+ *   whole: a local database, a deploy's staged output, an agent's notes in an
+ *   ignored folder. A resumed agent gets a fresh clone (`Workspace.prepare`),
+ *   on the branches recorded there, with what was set aside back in place.
  *
  * `.session/` stays, and so does anything else the agent left in its folder.
  * Nothing outside the folder is touched: symlinks are never followed, and
@@ -153,6 +153,14 @@ export async function reclaim(
     const dir = join(root, repo);
     const st = await lstat(join(dir, ".git")).catch(() => null);
     if (st?.isDirectory() !== true) continue;
+    const borrower = await borrowerOf(dir, repos);
+    if (borrower !== null) {
+      out.kept.push({
+        path: repo,
+        reason: `${relative(root, borrower)} borrows its objects`,
+      });
+      continue;
+    }
     const work = await holdsWork(dir, bare(repo));
     if (typeof work === "string") {
       out.kept.push({ path: repo, reason: work });
@@ -481,6 +489,32 @@ async function isBuildOutput(
     // Not ignored, or git can't say: leave it.
     return false;
   }
+}
+
+/**
+ * The first of `repos` that keeps part of its history in the clone at `dir`
+ * alone, as `git clone --shared` or `--reference` leaves it, or null. Without
+ * `dir`, git can't read that repository any more.
+ */
+async function borrowerOf(
+  dir: string,
+  repos: string[],
+): Promise<string | null> {
+  const lent = await realpath(join(dir, ".git", "objects")).catch(() => null);
+  if (lent === null) return null;
+  for (const repo of repos) {
+    const objects = join(repo, ".git", "objects");
+    const listed = await readFile(
+      join(objects, "info", "alternates"),
+      "utf8",
+    ).catch(() => "");
+    for (const line of listed.split("\n").filter(Boolean)) {
+      // Git reads a relative path from the borrower's own objects folder.
+      const from = await realpath(resolve(objects, line)).catch(() => null);
+      if (from === lent) return repo;
+    }
+  }
+  return null;
 }
 
 /**

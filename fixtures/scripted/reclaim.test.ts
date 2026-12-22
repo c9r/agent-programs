@@ -291,6 +291,36 @@ void test("reclaim: a pass stops once the agent is live again", async () => {
   }
 });
 
+void test("reclaim: a clone that another clone in the folder borrows from stays until that one is gone", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-reclaim-"));
+  try {
+    const repo = bare(root, "program", { "README.md": "p" });
+    const agent = join(root, "agents", "alpha");
+    const program = join(agent, "program");
+    const side = join(agent, "side");
+    git(root, "clone", "--quiet", repo, program);
+    git(root, "clone", "--quiet", "--shared", program, side);
+    const pass = () =>
+      reclaim(
+        agent,
+        ["program"],
+        () => repo,
+        () => true,
+      );
+    assert.deepEqual((await pass()).kept, [
+      { path: "program", reason: "side borrows its objects" },
+    ]);
+    assert.equal(git(side, "log", "-1", "--format=%s"), "seed");
+    rmSync(side, { recursive: true });
+    assert.deepEqual(
+      (await pass()).removed.map((x) => x.path),
+      ["program"],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 const idle: Script = (ctx) =>
   new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r()));
 
