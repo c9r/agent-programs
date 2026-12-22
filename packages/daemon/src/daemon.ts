@@ -484,8 +484,11 @@ export class Daemon implements Platform {
    * a reading of processes, since nothing would say a folder is unused. Below
    * `critical`, where a full disk is close enough to stop every agent's
    * builds, working agents' output goes too, and so does what any of them left
-   * in its temporary folder untouched for `STALE_TMP_MS`. Each agent hears in
-   * one line what went, so a cold build is no surprise.
+   * in its temporary folder untouched for `STALE_TMP_MS`. A critical pass
+   * takes from each agent's folder as soon as it has looked through it, since
+   * measuring every folder first took over half an hour on a busy machine
+   * while the disk went on filling. Each agent hears in one line what went, so
+   * a cold build is no surprise.
    */
   private async reclaimIdle(now: number): Promise<void> {
     const folders = this.folders!;
@@ -505,7 +508,7 @@ export class Daemon implements Platform {
       const state = this.agent(a.id).state;
       return state === "idle" || (critical && state === "working");
     };
-    const found: Array<Regenerable & { agent: Agent; root: string }> = [];
+    const all: Array<Regenerable & { agent: Agent; root: string }> = [];
     for (const a of Object.values(this.state.agents)) {
       if (
         !eligible(a) ||
@@ -515,10 +518,28 @@ export class Daemon implements Platform {
         continue;
       const root = join(folders.agents, a.name);
       if (!existsSync(root)) continue;
-      for (const r of await regenerable(root, now - STALE_TMP_MS, critical))
-        found.push({ ...r, agent: a, root });
+      const found = (await regenerable(root, now - STALE_TMP_MS, critical)).map(
+        (r) => ({ ...r, agent: a, root }),
+      );
+      if (!critical) all.push(...found);
+      else if (await this.takeIdle(found, eligible, goal, processes)) return;
     }
-    found.sort((x, y) => y.bytes - x.bytes);
+    all.sort((x, y) => y.bytes - x.bytes);
+    await this.takeIdle(all, eligible, goal, processes);
+  }
+
+  /**
+   * Removes what `reclaimIdle` found, in the order given, until the volume has
+   * `goal` free, and tells each agent what went. True once it has that much.
+   */
+  private async takeIdle(
+    found: Array<Regenerable & { agent: Agent; root: string }>,
+    eligible: (a: Agent) => boolean,
+    goal: number,
+    processes: Processes,
+  ): Promise<boolean> {
+    const folders = this.folders!;
+    let reached = false;
     const passes = new Map<
       AgentId,
       {
@@ -530,7 +551,10 @@ export class Daemon implements Platform {
     >();
     for (const f of found) {
       const free = await this.freeSpace(folders.agents);
-      if (free >= goal) break;
+      if (free >= goal) {
+        reached = true;
+        break;
+      }
       if (!eligible(f.agent)) continue;
       let pass = passes.get(f.agent.id);
       if (!pass)
@@ -593,6 +617,7 @@ export class Daemon implements Platform {
         },
       });
     }
+    return reached;
   }
 
   private async reclaimFolder(a: Agent): Promise<void> {

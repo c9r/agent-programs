@@ -1106,6 +1106,31 @@ void test("reclaim: near full, working agents' build output goes too, and what t
       m.text,
       /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and temporary files nothing had touched for 3 hours: busy\/.git\/objects\/pack\/tmp_pack_old \(5 MB\), tmp\/miniflare-old \(4 MB\), tmp\/scratch \(1 MB\)\. Your next build there starts cold\.$/,
     );
+
+    // Each folder gives up its own as soon as it's looked through, so a pass
+    // that has enough from the first leaves the next alone, though it has more.
+    await d.daemon.spawn(lead.id, {
+      name: "w2",
+      brief: "b",
+      goal: "g",
+      budget: 2,
+    });
+    const w2 = join(root, "agents", "w2");
+    d.daemon.setState(agentByName(d.daemon.state, "w2")!.id, "working");
+    crate(join(w2, "big"));
+    sized(join(w2, "big", "target"), 8);
+    sizes.push([join(w2, "big", "target"), 8]);
+    sized(join(w1, "idle", "target"), 3);
+    d.daemon.pressure = base + freed() + 3 * MB;
+    d.daemon.relief = 0;
+    await d.daemon.reclaimDisk(nothing, t0 + 3600_000);
+    assert.deepEqual(
+      reclaimed()
+        .slice(1)
+        .flatMap((r) => r.data.removed.map((x) => x.path)),
+      ["idle/target"],
+    );
+    assert.ok(existsSync(join(w2, "big", "target", "blob")));
   } finally {
     await d.daemon.stopAll("test over");
     await d.close();
