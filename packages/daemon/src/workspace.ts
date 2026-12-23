@@ -88,6 +88,8 @@ export const COMMON_DOMAINS = [
   "sum.golang.org",
   "github.com",
   "codeload.github.com",
+  // Files kept with Git LFS.
+  "github-cloud.githubusercontent.com",
   "objects.githubusercontent.com",
   "raw.githubusercontent.com",
   "release-assets.githubusercontent.com",
