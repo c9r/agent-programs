@@ -40,9 +40,11 @@ export const RETIRED_GRACE_MS = 30 * 60_000;
 /**
  * Below this much free space on the program's volume, every ended agent's
  * folder waits only `PRESSED_GRACE_MS`: a full disk stops every agent's
- * builds, which costs far more than one resumed agent's rebuild.
+ * builds, which costs far more than one resumed agent's rebuild. The disk is
+ * the owner's too, and their own work has taken 12 GB in half an hour, so this
+ * leaves room for that while the pass catches up.
  */
-export const PRESSURE_BYTES = 20 * 2 ** 30;
+export const PRESSURE_BYTES = 40 * 2 ** 30;
 export const PRESSED_GRACE_MS = 30 * 60_000;
 /**
  * When ended agents' folders don't free enough, build output that idle agents
