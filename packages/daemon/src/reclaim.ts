@@ -129,7 +129,7 @@ export async function reclaim(
 ): Promise<Reclaimed> {
   const out: Reclaimed = { removed: [], kept: [] };
   const trash = join(root, ".reclaiming");
-  await rm(trash, { recursive: true, force: true });
+  await erase(trash);
   const discard = async (
     path: string,
     kind: Reclaimed["removed"][number]["kind"],
@@ -191,9 +191,29 @@ export async function reclaim(
     // Not removed after all: what was set aside goes back where it was.
     if (existsSync(dir)) restoreAside(dir, asideOf(root, repo));
   }
-  await rm(trash, { recursive: true, force: true });
+  await erase(trash);
   return out;
 }
+
+/**
+ * Does `act` to a folder that's going away, and again with its folders made
+ * writable if that fails: nothing can be moved or removed from a folder its
+ * owner may not write, such as agents' tests leave behind. Only folders are
+ * changed: a file may be another clone's too, by a hard link.
+ */
+async function insist(path: string, act: () => Promise<void>): Promise<void> {
+  try {
+    await act();
+  } catch {
+    const each = ["-type", "d", "-exec", "chmod", "u+rwx", "{}", ";"];
+    await execFileAsync("find", [path, ...each]);
+    await act();
+  }
+}
+
+/** Deletes a folder with everything in it. */
+const erase = (path: string): Promise<void> =>
+  insist(path, () => rm(path, { recursive: true, force: true, maxRetries: 3 }));
 
 /**
  * Removes `path`, in the agent's folder `root`, by renaming it into
@@ -209,9 +229,9 @@ export async function remove(
     const trash = join(root, ".reclaiming");
     await mkdir(trash, { recursive: true });
     const to = join(trash, randomBytes(6).toString("hex"));
-    await rename(path, to);
+    await insist(path, () => rename(path, to));
     const bytes = await sizeOf(to);
-    await rm(to, { recursive: true, force: true, maxRetries: 3 });
+    await erase(to);
     // Gone once empty, unless another removal is under way.
     await rmdir(trash).catch(() => {});
     return bytes;

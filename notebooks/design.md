@@ -174,7 +174,7 @@ An agent with an account on the program's githost is known there apart from the 
 - **Stopped or retired here, stopped there,** once the platform has kept its unpushed work. A stop there takes no role, token or assignment, and leaves the agents below at work. **Resumed here, started again there,** before its session starts, and only where the platform had stopped it.
 - **Never retired there.** Retiring an account can't be undone, while `resume` here brings back a retired agent; and a githost hands what the account held to whoever made it, which for a program's agents is a person.
 - **The githost never holds up a stop.** `agent.home` records what the githost is due to hear and then that it has heard it, so a githost that doesn't answer is asked again on each sweep, across restarts too. Calls about one agent go one at a time, so a slow stop can't land after a resume.
-- **An agent that ended before any of this** is due too: 125 had ended on githost's program with their accounts still on when this went live.
+- **An agent that ended before any of this** is due too: on githost's program, 80 accounts were still on when this went live.
 - **Tests:** `fixtures/scripted/lifecycle.test.ts`. Tried on githost.ai on December 23 with throwaway agents: a stopped lead was refused everything while the agent below it went on commenting; started again, it had its token, role and issue; and what had been addressed to it meanwhile started no session in the 40 seconds watched.
 
 ## Disk

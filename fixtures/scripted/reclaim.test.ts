@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -260,6 +261,32 @@ void test("reclaim: build output and tmp go, clones holding work stay, nothing o
     );
     assert.deepEqual(again.removed, []);
     assert.equal(again.kept.length, 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("reclaim: folders nobody may write go too, those an earlier pass left behind included", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-reclaim-closed-"));
+  try {
+    const home = join(root, "agents", "w1");
+    for (const at of [".reclaiming/abc/closed", "tmp/closed/inner"]) {
+      put(join(home, at, "file"));
+      chmodSync(join(home, at), 0o555);
+      chmodSync(dirname(join(home, at)), 0o555);
+    }
+    const { removed } = await reclaim(
+      home,
+      [],
+      (r) => join(root, `${r}.git`),
+      () => true,
+    );
+    assert.deepEqual(
+      removed.map((r) => r.kind),
+      ["tmp"],
+    );
+    assert.ok(!existsSync(join(home, ".reclaiming")));
+    assert.ok(!existsSync(join(home, "tmp", "closed")));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
