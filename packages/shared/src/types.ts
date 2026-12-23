@@ -66,7 +66,13 @@ export interface Agent {
    * address people write to it at there. Gone when it's resumed here.
    */
   movedTo?: string;
+  /** What the program's githost last heard about its account there, and what it has yet to hear (`agent.home`). */
+  home?: HomeState;
+  homeDue?: HomeState;
 }
+
+/** How an agent's account stands on the program's githost. */
+export type HomeState = "working" | "stopped";
 
 export interface Project {
   name: string;

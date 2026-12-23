@@ -248,6 +248,17 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       }
       break;
     }
+    case "agent.home": {
+      const a = s.agents[e.data.id];
+      if (!a) break;
+      if (!e.data.told) a.homeDue = e.data.state;
+      else {
+        a.home = e.data.state;
+        // One that changed again while the githost was hearing this is still due.
+        if (a.homeDue === e.data.state) delete a.homeDue;
+      }
+      break;
+    }
     case "agent.stopped":
     case "agent.retired": {
       const a = s.agents[e.data.id];

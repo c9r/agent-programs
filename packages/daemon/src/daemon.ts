@@ -20,6 +20,7 @@ import {
   type BudgetState,
   type BudgetsAfter,
   type EventBody,
+  type HomeState,
   type OwnerSource,
   type Principal,
   type ProgramState,
@@ -384,6 +385,7 @@ export class Daemon implements Platform {
     // Then the disk of agents that ended with nothing running. An agent whose
     // processes were just ended had them in this reading, and waits for the next.
     await this.reclaimDisk(snap);
+    void this.tellHomes();
   }
 
   /** Agents' folders, which the daemon reclaims disk from once their agents have ended. */
@@ -1785,7 +1787,64 @@ export class Daemon implements Platform {
         type: "work.kept",
         data: { id: a.id, kept },
       });
+    // Not waited for: the agent has ended here, whether or not the githost
+    // answers. One resumed while its work was being kept is at work again.
+    if (!LIVE.has(this.agent(a.id).state)) void this.tellHome(a.id, "stopped");
     return kept;
+  }
+
+  /** The last call to the githost about each agent, which the next one about it waits for. */
+  private readonly homing = new Map<AgentId, Promise<boolean>>();
+  /** Whether a pass over what the githost has yet to hear is running (`tellHomes`). */
+  private homesPass = false;
+
+  /**
+   * Has an agent's account on the program's githost follow the agent. What
+   * became of the agent here stands whatever the githost says: a githost that
+   * doesn't answer is asked again on a later pass (`tellHomes`), across
+   * restarts too. Resolves to false when the githost didn't do it.
+   */
+  private tellHome(agent: AgentId, state: HomeState): Promise<boolean> {
+    const { name, homeDue } = this.agent(agent);
+    if (this.folders?.hasHome?.(name) !== true) return Promise.resolve(true);
+    if (homeDue !== state)
+      this.store.append("daemon", {
+        type: "agent.home",
+        data: { id: agent, state, told: false },
+      });
+    // One call at a time for each agent, about what is due by then: a stop that
+    // reached the githost after the resume would leave a working agent refused.
+    const before = this.homing.get(agent) ?? Promise.resolve(true);
+    const call = before.then(async () => {
+      const due = this.agent(agent).homeDue;
+      if (due === undefined) return true;
+      try {
+        await this.folders?.tellHome?.(name, due);
+      } catch (err) {
+        console.error(`telling githost that ${name} is ${due} failed`, err);
+        return false;
+      }
+      this.store.append("daemon", {
+        type: "agent.home",
+        data: { id: agent, state: due, told: true },
+      });
+      return true;
+    });
+    this.homing.set(agent, call);
+    return call;
+  }
+
+  /** Tells the githost what it has yet to hear of each agent, until it fails to answer. */
+  private async tellHomes(): Promise<void> {
+    if (this.homesPass) return;
+    this.homesPass = true;
+    try {
+      for (const a of Object.values(this.state.agents))
+        if (a.homeDue !== undefined && !(await this.tellHome(a.id, a.homeDue)))
+          return;
+    } finally {
+      this.homesPass = false;
+    }
   }
 
   private async keepWorkOf(a: Agent): Promise<KeptWork[]> {
@@ -1972,6 +2031,10 @@ export class Daemon implements Platform {
           data: { id: a.id, amount },
         }),
       );
+    // Before its session starts, whose first calls to the githost would be
+    // refused; only where it was this daemon that had its account stopped.
+    if (a.home === "stopped" || a.homeDue === "stopped")
+      await this.tellHome(a.id, "working");
     await this.launch(this.agent(a.id), !fresh, fresh ? renewal(a) : undefined);
     if (!LIVE.has(this.agent(a.id).state))
       return `${a.name} was stopped while it resumed.`;

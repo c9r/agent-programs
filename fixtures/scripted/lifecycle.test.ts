@@ -4,7 +4,7 @@
 // broken.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { replacedSession } from "../../packages/mcp/src/index.ts";
@@ -518,5 +518,73 @@ void test("an agent that carries on elsewhere: whoever writes to it here is told
   assert.match(again.d.send(lead, ["w1"], "gone"), /not running/);
   assert.match(await again.d.stop(lead, "w1", at), /stopped already/);
   assert.match(again.d.send(lead, ["w1"], "moved"), /write to acme\/w1/);
+  again.store.close();
+});
+
+void test("an agent's account on the program's githost stops and starts with it, in order, and is asked again when the githost didn't answer", async (t) => {
+  const { d, store, root, lead } = await program(t);
+  const asked: string[] = [];
+  let down = false;
+  let held: Promise<void> | null = null;
+  mkdirSync(join(root, "agents"));
+  const follow = (x: Daemon): void => {
+    x.folders = {
+      agents: join(root, "agents"),
+      repos: join(root, "repos"),
+      deliverables: () => [],
+      hasHome: (name) => name !== "w2",
+      tellHome: async (name, state) => {
+        await held;
+        if (down) throw new Error("no answer");
+        asked.push(`${name} ${state}`);
+      },
+    };
+    x.processes = {
+      list: async () => ({ all: new Map(), byAgent: new Map() }),
+      withFiles: async () => ({ all: new Map(), byAgent: new Map() }),
+      kill: async () => {},
+    };
+  };
+  follow(d);
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
+  for (const name of ["w1", "w2", "w3"])
+    await d.spawn(lead, { name, brief: "b", goal: "g", budget: 1 });
+
+  // Resumed while the githost is still hearing of the stop: the stop is never
+  // the last word, and the session starts once its account is at work.
+  let release = (): void => {};
+  held = new Promise((r) => (release = r));
+  await d.stop(lead, "w1");
+  const resumed = d.resume(lead, "w1", 1);
+  release();
+  await resumed;
+  held = null;
+  assert.equal(asked.at(-1), "w1 working");
+  assert.equal(agentByName(d.state, "w1")!.homeDue, undefined);
+
+  // One with no account there is left alone, and a retired one's is stopped.
+  asked.length = 0;
+  await d.stop(lead, "w2");
+  await d.retire(lead, "w3");
+  await settle();
+  assert.deepEqual(asked, ["w3 stopped"]);
+
+  // A githost that doesn't answer holds up no stop, and hears of it later.
+  asked.length = 0;
+  down = true;
+  await d.stop(lead, "w1");
+  await settle();
+  assert.equal(agentByName(d.state, "w1")!.state, "stopped");
+  assert.equal(agentByName(d.state, "w1")!.homeDue, "stopped");
+  store.close();
+  const again = open(root);
+  follow(again.d);
+  down = false;
+  await again.d.sweepProcesses(0);
+  await settle();
+  assert.deepEqual(asked, ["w1 stopped"]);
+  await again.d.sweepProcesses(0);
+  await settle();
+  assert.deepEqual(asked, ["w1 stopped"], "and only once");
   again.store.close();
 });

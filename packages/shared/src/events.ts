@@ -3,6 +3,7 @@ import type {
   AgentId,
   AgentState,
   BudgetsAfter,
+  HomeState,
   OwnerSource,
   Principal,
   Project,
@@ -65,6 +66,14 @@ export type EventBody =
         /** In a new session started from its record, not its old conversation. */
         fresh?: true;
       };
+    }
+  /**
+   * An agent that ended or resumed here, whose account on the program's githost
+   * follows: `told` false when that's due, true once the githost has done it.
+   */
+  | {
+      type: "agent.home";
+      data: { id: AgentId; state: HomeState; told: boolean };
     }
   | {
       type: "agent.reassigned";

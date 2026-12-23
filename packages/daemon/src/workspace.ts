@@ -20,7 +20,7 @@ import type {
   McpServerConfig,
   Settings as ClaudeSettings,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { Agent } from "@ap/shared";
+import type { Agent, HomeState } from "@ap/shared";
 import {
   connectorRule,
   connectorServer,
@@ -195,6 +195,15 @@ export interface Reach {
      * every agent joins.
      */
     joins?: (name: string, lead: boolean) => boolean;
+    /**
+     * Stops an agent's account there when the agent ends here, and starts the
+     * account again when the agent is resumed. Otherwise the githost goes on
+     * showing an ended agent as at work, and may start a second one. Retiring an
+     * agent here only stops its account: a githost hands what a retired account
+     * held to whoever made the account, and can't undo it. Rejects when the
+     * githost didn't do it, and is tried again later.
+     */
+    follow?: (name: string, state: HomeState) => Promise<void>;
   };
 }
 
@@ -768,6 +777,22 @@ done
             },
           }),
     };
+  }
+
+  /** Whether the agent has an account on the program's githost that follows it (`Reach.githost.follow`). */
+  hasHome(name: string): boolean {
+    const g = this.reach.githost;
+    const root = join(this.agents, name);
+    return (
+      g?.follow !== undefined &&
+      existsSync(join(root, ".githost", "token")) &&
+      g.ours?.(root) !== false
+    );
+  }
+
+  /** Has that account follow what became of the agent here. */
+  async tellHome(name: string, state: HomeState): Promise<void> {
+    await this.reach.githost?.follow?.(name, state);
   }
 
   /** The agent's githost token, when the program has a githost and the agent has joined it. */

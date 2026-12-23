@@ -167,6 +167,15 @@ No agent can see a process once the command that started it has ended: Claude Co
 - **Ending one:** TERM, then KILL after five seconds.
 - **Cloud agents'** run in their own containers and aren't swept.
 
+## Accounts on a githost
+
+An agent with an account on the program's githost is known there apart from the platform, and until December 23 nothing told the githost when an agent ended. githost.ai went on showing every ended agent as at work, with its issues and its roles, and an issue assigned to one could start a second copy of it there. So the account follows the agent (`Reach.githost.follow`, `Daemon.tellHome`):
+
+- **Stopped or retired here, stopped there,** once the platform has kept its unpushed work. A stop there takes no role, token or assignment, and leaves the agents below at work. **Resumed here, started again there,** before its session starts, and only where the platform had stopped it.
+- **Never retired there.** Retiring an account can't be undone, while `resume` here brings back a retired agent; and a githost hands what the account held to whoever made it, which for a program's agents is a person.
+- **The githost never holds up a stop.** `agent.home` records what the githost is due to hear and then that it has heard it, so a githost that doesn't answer is asked again on each sweep, across restarts too. Calls about one agent go one at a time, so a slow stop can't land after a resume.
+- **Tests:** `fixtures/scripted/lifecycle.test.ts`. Tried on githost.ai on December 23 with throwaway agents: a stopped lead was refused everything while the agent below it went on commenting; started again, it had its token, role and issue; and what had been addressed to it meanwhile started no session in the 40 seconds watched.
+
 ## Disk
 
 An agent leaves its folder full when it ends: build output (Rust's `target/`, `node_modules/`), its temporary folder, and clones of the program and deliverable repositories. On githost, with dozens of agents on one laptop, the owner's side deleted these by hand six times, 2 to 17 GB each time, while free space kept falling under 15 GB. Once an agent has ended and nothing of its runs, all of that can be rebuilt or recovered, and only the platform knows reliably when that is. So the daemon reclaims it (`reclaim.ts`, `Daemon.reclaimDisk`), in the same minute's sweep that ends processes.

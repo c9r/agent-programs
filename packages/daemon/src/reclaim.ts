@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
+import type { HomeState } from "@ap/shared";
 import { parseJson } from "./json.ts";
 
 const execFileAsync = promisify(execFile);
@@ -74,6 +75,10 @@ export interface AgentFolders {
   deliverables(): string[];
   /** A repository's home on a githost, once it has moved there: where agents running there reach it. */
   homeOf?(repo: string): string | null;
+  /** Whether the agent has an account on the program's githost that follows it. */
+  hasHome?(name: string): boolean;
+  /** Has that account follow what became of the agent here; rejects when the githost didn't do it. */
+  tellHome?(name: string, state: HomeState): Promise<void>;
 }
 
 /** What one pass over an agent's folder took and left, paths relative to the folder. */

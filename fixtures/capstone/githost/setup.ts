@@ -2,10 +2,11 @@
 // program's repositories (the program repository, with the charter and the
 // owner's notes, and an empty `githost`) and says what its agents may reach to
 // build Rust, WebAssembly and Workers locally.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import {
   Workspace,
   createRepository,
@@ -14,6 +15,8 @@ import {
 } from "../../../packages/daemon/src/index.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
+
+const execFileAsync = promisify(execFile);
 
 export const GITHOST = join(homedir(), ".agent-programs", "githost");
 
@@ -119,7 +122,7 @@ export function githostReach(root: string): Reach {
  */
 const GITHOST_AI = join(homedir(), ".agent-programs", "githost", "githost.ai");
 
-/** For making agents' accounts on githost.ai (enroll.ts). */
+/** For making agents' accounts on githost.ai, and stopping and starting them (enroll.ts, account.ts). */
 const OWNER_TOKEN = join(GITHOST, "keys", "githost.ai-plan.env");
 
 /** githost.ai's MCP endpoint, on its main host since githost a795c011a. */
@@ -151,6 +154,7 @@ function joinedHere(root: string): Pick<Reach, "githost"> {
       mcp: githost.mcp,
       plugin: githost.plugin,
       ...(githost.enroll === undefined ? {} : { enroll: githost.enroll }),
+      ...(githost.follow === undefined ? {} : { follow: githost.follow }),
       joins: (_name, lead) => who === "all" || (who === "leads" && lead),
       // Enrollment writes this file last.
       ours: (agentRoot) => {
@@ -192,6 +196,16 @@ function githostAi(root: string): Pick<Reach, "githost"> {
           {
             stdio: "pipe",
             timeout: 60_000,
+            env: { ...process.env, GITHOST_AI_OWNER_TOKEN_FILE: OWNER_TOKEN },
+          },
+        );
+      },
+      follow: async (name, state) => {
+        await execFileAsync(
+          process.execPath,
+          [join(HERE, "account.ts"), name, state],
+          {
+            timeout: 30_000,
             env: { ...process.env, GITHOST_AI_OWNER_TOKEN_FILE: OWNER_TOKEN },
           },
         );
