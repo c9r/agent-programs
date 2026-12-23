@@ -8,13 +8,15 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
  * agents whose clones live elsewhere, in cloud sessions. `git http-backend`
  * does the protocol; this only speaks CGI to it. The caller is already
  * identified: `REMOTE_USER` names it, which turns pushing on and which the
- * repositories' post-receive hook records as the pusher.
+ * repositories' post-receive hook records as the pusher. `served` hears how
+ * many bytes each answer's body came to once it has been sent.
  */
 export async function gitHttp(
   req: Request,
   repos: string,
   path: string,
   agent: string,
+  served?: (bytes: number) => void,
 ): Promise<Response> {
   if (
     !/^\/[A-Za-z0-9._-]+\.git\/(info\/refs|git-upload-pack|git-receive-pack|HEAD)$/.test(
@@ -87,6 +89,7 @@ export async function gitHttp(
     else headers.append(k, v);
   }
   const rest = buf.subarray(split + 4);
+  let bytes = rest.length;
   const body = new ReadableStream<Uint8Array>({
     async start(c) {
       if (rest.length) c.enqueue(new Uint8Array(rest));
@@ -94,9 +97,13 @@ export async function gitHttp(
         let next = await reader.next();
         next.done !== true;
         next = await reader.next()
-      )
-        c.enqueue(new Uint8Array(next.value as Buffer)); // Buffers, as above.
+      ) {
+        const chunk = next.value as Buffer; // Buffers, as above.
+        bytes += chunk.length;
+        c.enqueue(new Uint8Array(chunk));
+      }
       c.close();
+      served?.(bytes);
     },
   });
   return new Response(body, { status, headers });

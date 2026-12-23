@@ -40,13 +40,17 @@ void test("a push cut off partway fails alone: the daemon goes on answering", as
     await new Promise((r) => setTimeout(r, 100));
     assert.deepEqual(unhandled, []);
 
+    let served = -1;
     const next = await gitHttp(
       new Request(`${at}/info/refs?service=git-upload-pack`),
       root,
       "/program.git/info/refs",
       "worker",
+      (bytes) => (served = bytes),
     );
     assert.equal(next.status, 200);
+    assert.equal((await next.arrayBuffer()).byteLength, served);
+    assert.ok(served > 0, "what an answer came to is told once it's sent");
   } finally {
     process.off("uncaughtException", note);
     process.off("unhandledRejection", note);

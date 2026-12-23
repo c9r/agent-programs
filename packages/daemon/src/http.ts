@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { serve, type ServerType } from "@hono/node-server";
@@ -252,6 +253,16 @@ export function agentApp(
       ws.repos,
       c.req.path.slice("/git".length),
       a.name,
+      (bytes) => {
+        // What the repositories' traffic comes to, which nothing else here
+        // can say and which decides what a home elsewhere would cost.
+        appendFile(
+          join(ws.repos, ".requests.log"),
+          `${new Date().toISOString()}\t${a.name}\t${c.req.method}\t${c.req.path}${new URL(c.req.url).search}\t${bytes}\n`,
+        ).catch((err: unknown) =>
+          console.error("recording a git request failed", err),
+        );
+      },
     );
   });
   return app;
