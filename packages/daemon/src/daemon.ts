@@ -1794,7 +1794,7 @@ export class Daemon implements Platform {
   }
 
   /** The last call to the githost about each agent, which the next one about it waits for. */
-  private readonly homing = new Map<AgentId, Promise<boolean>>();
+  private readonly homing = new Map<AgentId, Promise<void>>();
   /** Whether a pass over what the githost has yet to hear is running (`tellHomes`). */
   private homesPass = false;
 
@@ -1802,11 +1802,11 @@ export class Daemon implements Platform {
    * Has an agent's account on the program's githost follow the agent. What
    * became of the agent here stands whatever the githost says: a githost that
    * doesn't answer is asked again on a later pass (`tellHomes`), across
-   * restarts too. Resolves to false when the githost didn't do it.
+   * restarts too.
    */
-  private tellHome(agent: AgentId, state: HomeState): Promise<boolean> {
+  private tellHome(agent: AgentId, state: HomeState): Promise<void> {
     const { name, homeDue } = this.agent(agent);
-    if (this.folders?.hasHome?.(name) !== true) return Promise.resolve(true);
+    if (this.folders?.hasHome?.(name) !== true) return Promise.resolve();
     if (homeDue !== state)
       this.store.append("daemon", {
         type: "agent.home",
@@ -1814,34 +1814,40 @@ export class Daemon implements Platform {
       });
     // One call at a time for each agent, about what is due by then: a stop that
     // reached the githost after the resume would leave a working agent refused.
-    const before = this.homing.get(agent) ?? Promise.resolve(true);
+    const before = this.homing.get(agent) ?? Promise.resolve();
     const call = before.then(async () => {
       const due = this.agent(agent).homeDue;
-      if (due === undefined) return true;
+      if (due === undefined) return;
       try {
         await this.folders?.tellHome?.(name, due);
       } catch (err) {
         console.error(`telling githost that ${name} is ${due} failed`, err);
-        return false;
+        return;
       }
       this.store.append("daemon", {
         type: "agent.home",
         data: { id: agent, state: due, told: true },
       });
-      return true;
     });
     this.homing.set(agent, call);
     return call;
   }
 
-  /** Tells the githost what it has yet to hear of each agent, until it fails to answer. */
+  /**
+   * Tells the githost what it has yet to hear of each agent, one at a time:
+   * also of an agent that ended before the platform told the githost anything.
+   */
   private async tellHomes(): Promise<void> {
     if (this.homesPass) return;
     this.homesPass = true;
     try {
-      for (const a of Object.values(this.state.agents))
-        if (a.homeDue !== undefined && !(await this.tellHome(a.id, a.homeDue)))
-          return;
+      for (const a of Object.values(this.state.agents)) {
+        const untold =
+          a.home === undefined &&
+          (a.state === "stopped" || a.state === "retired");
+        const due = a.homeDue ?? (untold ? "stopped" : undefined);
+        if (due !== undefined) await this.tellHome(a.id, due);
+      }
     } finally {
       this.homesPass = false;
     }

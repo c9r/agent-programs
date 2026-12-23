@@ -74,6 +74,12 @@ if (answer.status === 422 && answer.text.includes("already_exists")) {
     );
     if (given.status >= 300) throw refused(`its role on ${repo}`, given);
   }
+  // Its account may have been stopped when the agent last ended.
+  const started = await call(
+    "DELETE",
+    `/users/${encodeURIComponent(login)}/suspended`,
+  );
+  if (started.status >= 300) throw refused(`starting ${login}`, started);
   answer = await call("POST", `/agents/${ORG}/${name}/token`);
 }
 if (answer.status !== 201) throw refused(`making ${login}`, answer);

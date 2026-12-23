@@ -586,5 +586,15 @@ void test("an agent's account on the program's githost stops and starts with it,
   await again.d.sweepProcesses(0);
   await settle();
   assert.deepEqual(asked, ["w1 stopped"], "and only once");
+
+  // One that ended before the platform told the githost anything is told of too.
+  asked.length = 0;
+  again.d.folders = null;
+  await again.d.spawn(lead, { name: "w4", brief: "b", goal: "g", budget: 1 });
+  await again.d.stop(lead, "w4");
+  follow(again.d);
+  await again.d.sweepProcesses(0);
+  await settle();
+  assert.deepEqual(asked, ["w4 stopped"]);
   again.store.close();
 });
