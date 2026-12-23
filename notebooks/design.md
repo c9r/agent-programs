@@ -83,7 +83,7 @@ interface Project { name: string; budget: number; purpose: string; createdBy: Ag
 | `whoami` | name, role, project, supervisor, and peers and direct reports with their states. Not the whole program, which would grow without bound: anyone can be messaged by name, and found by asking. Also the program's colleagues: sessions outside it, such as the owner's that looks after the platform, which agents message by name and which message any agent (`Settings.colleagues`, `POST /api/messages`) |
 | `spawn(name, brief, goal, role?, project?, model?, budget?, backend?)` | checks the hard limits and the role, and starts a direct report in `role` with its brief. Its `program-mod` then delivers the goal (E13, E22). Returns its name |
 | `goal(name?, condition)` | sets a new goal for the caller or for a direct report. The recipient's `program-mod` delivers it (E13, E22) |
-| `status(name?)` / `stop(name)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
+| `status(name?)` / `stop(name, moved_to?)` | a direct report's state and spend, or all of them, and for the program lead its projects and whether each is approved; stops one |
 | `fund(name, amount)` | gives a direct report more of the caller's remaining budget |
 | `retire(name, successor?)` | retires a direct report and reassigns its reports, to `successor` or to the caller |
 | `send(to, text)` | sends a message to one or more agents by name, or to `owner`. The daemon queues it for each recipient and logs it |

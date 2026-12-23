@@ -48,7 +48,7 @@ Every agent, local or cloud, mounts the same HTTP MCP server. A local agent is i
 | `whoami` | Returns your supervisor and direct reports |
 | `spawn(name, brief, goal, role?, ...)` | Checks the hard limits and starts a direct report in a role the program defines, working toward its goal. Its name is its handle |
 | `goal(name?, condition)` | Sets a new goal for the caller or a direct report |
-| `status` / `stop` | A direct report's state and spend; stops one |
+| `status` / `stop` | A direct report's state and spend; stops one, naming where it carries on if it moved, which whoever writes to it is then told |
 | `fund(name, amount)` | Gives a direct report more of the caller's budget |
 | `retire(name, successor?)` | Retires a direct report and reassigns its reports |
 | `send(to, text)` | Sends a message to one or more agents by name |

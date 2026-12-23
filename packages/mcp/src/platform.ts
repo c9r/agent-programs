@@ -121,7 +121,7 @@ export interface Platform {
   spawn(caller: AgentId, args: SpawnArgs): Promise<string>;
   goal(caller: AgentId, name: string | undefined, condition: string): string;
   status(caller: AgentId, name?: string): AgentStatus | TeamStatus;
-  stop(caller: AgentId, name: string): Promise<string>;
+  stop(caller: AgentId, name: string, movedTo?: string): Promise<string>;
   fund(caller: AgentId, name: string, amount: number): string;
   resume(caller: AgentId, name: string, amount?: number): Promise<string>;
   renew(caller: AgentId, name: string): Promise<string>;

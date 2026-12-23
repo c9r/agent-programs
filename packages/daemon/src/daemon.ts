@@ -770,7 +770,10 @@ export class Daemon implements Platform {
       throw new Refusal(
         to.length === 0
           ? "Give to: the agents it goes to."
-          : `Not running: ${down.join(", ")}. Nothing was sent.`,
+          : `Not running: ${down.join(", ")}. Nothing was sent.${down
+              .flatMap((n) => this.movedNote(n))
+              .map((n) => ` ${n}.`)
+              .join("")}`,
       );
     const m = id("m_");
     this.store.append(
@@ -779,6 +782,14 @@ export class Daemon implements Platform {
       { ...currentOwnerSource(), name: colleague },
     );
     return m;
+  }
+
+  /** For an agent that carries on elsewhere, what whoever writes to it here is told; nothing for any other. */
+  private movedNote(name: string): string[] {
+    const at = agentByName(this.state, name)?.movedTo;
+    return at === undefined
+      ? []
+      : [`${name} has moved and won't receive it here: write to ${at}`];
   }
 
   private colleague(name: string): boolean {
@@ -1595,15 +1606,34 @@ export class Daemon implements Platform {
     return out;
   }
 
-  async stop(caller: AgentId, name: string): Promise<string> {
+  /**
+   * `movedTo` is where the agent carries on, if it does: whoever writes to it
+   * here is told. An agent stopped already can still be given one.
+   */
+  async stop(caller: AgentId, name: string, movedTo?: string): Promise<string> {
     this.live(caller);
     const self = this.agent(caller);
     const a = this.report(self, name, `stop ${name}`);
+    const told =
+      movedTo === undefined
+        ? ""
+        : ` Whoever writes to ${name} here is told to write to ${movedTo}.`;
+    const reason = `stopped by ${self.name}`;
+    if (a.state === "stopped" && movedTo !== undefined) {
+      this.store.append(
+        caller,
+        this.withBudgets(caller, {
+          type: "agent.stopped",
+          data: { id: a.id, reason, movedTo },
+        }),
+      );
+      return `${name} was stopped already.${told}`;
+    }
     // A failed agent can be stopped too, which returns its unspent budget.
     if (a.state === "stopped" || a.state === "retired")
       return `${name} is already ${a.state}.`;
-    const kept = await this.end(a, caller, `stopped by ${self.name}`);
-    return `Stopped ${name}.${keptLine(kept)}`;
+    const kept = await this.end(a, caller, reason, undefined, movedTo);
+    return `Stopped ${name}.${keptLine(kept)}${told}`;
   }
 
   /**
@@ -1709,6 +1739,7 @@ export class Daemon implements Platform {
     actor: AgentId | "daemon" | "owner",
     reason: string,
     to?: Agent,
+    movedTo?: string,
   ): Promise<KeptWork[]> {
     if (LIVE.has(a.state)) {
       try {
@@ -1730,7 +1761,11 @@ export class Daemon implements Platform {
         actor,
         this.withBudgets(actor, {
           type: "agent.stopped",
-          data: { id: a.id, reason },
+          data: {
+            id: a.id,
+            reason,
+            ...(movedTo === undefined ? {} : { movedTo }),
+          },
         }),
       );
     const heir: AgentId | "owner" = to?.id ?? a.supervisor;
@@ -2015,8 +2050,13 @@ export class Daemon implements Platform {
         `No agent named ${unknown.map((n) => JSON.stringify(n)).join(", ")}.`,
       );
     const state = (n: string) => agentByName(this.state, n)!.state;
+    const moved = to.flatMap((n) => (outside(n) ? [] : this.movedNote(n)));
     const gone = to.filter(
-      (n) => !outside(n) && !LIVE.has(state(n)) && state(n) !== "failed",
+      (n) =>
+        !outside(n) &&
+        !LIVE.has(state(n)) &&
+        state(n) !== "failed" &&
+        !this.movedNote(n).length,
     );
     const failed = to.filter((n) => !outside(n) && state(n) === "failed");
     this.store.append(self.id, {
@@ -2024,6 +2064,7 @@ export class Daemon implements Platform {
       data: { id: id("m_"), to, text },
     });
     const notes = [
+      ...moved,
       ...(gone.length
         ? [
             `${gone.join(", ")} ${gone.length > 1 ? "are" : "is"} not running and won't receive it`,

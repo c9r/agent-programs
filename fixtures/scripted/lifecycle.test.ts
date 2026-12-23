@@ -493,3 +493,30 @@ void test("stopping a lead hands up its stopped reports too, and the owner can h
   );
   assert.ok(to(d, "pl2").some((m) => /owner handed you w1/.test(m)));
 });
+
+void test("an agent that carries on elsewhere: whoever writes to it here is told where, until it's resumed", async (t) => {
+  const { d, store, root, lead } = await program(t);
+  await d.spawn(lead, { name: "w1", brief: "b", goal: "g", budget: 1 });
+  await d.spawn(lead, { name: "w2", brief: "b", goal: "g", budget: 1 });
+  const at = "acme/w1 on githost";
+  assert.match(
+    await d.stop(lead, "w1", at),
+    /Stopped w1\..*acme\/w1 on githost/,
+  );
+  const sent = d.send(lead, ["w1", "w2"], "hello");
+  assert.match(sent, /w1 has moved .*write to acme\/w1 on githost/);
+  assert.doesNotMatch(sent, /not running/, "said once, with the address");
+  assert.deepEqual(to(d, "w2").filter((m) => m === "hello").length, 1);
+  store.close();
+
+  const again = open(root);
+  assert.match(again.d.send(lead, ["w1"], "again"), /write to acme\/w1/);
+  await again.d.resume(lead, "w1", 1);
+  assert.equal(again.d.send(lead, ["w1"], "back"), "Sent.");
+  // Stopped first and moved later: the address can still be given.
+  await again.d.stop(lead, "w1");
+  assert.match(again.d.send(lead, ["w1"], "gone"), /not running/);
+  assert.match(await again.d.stop(lead, "w1", at), /stopped already/);
+  assert.match(again.d.send(lead, ["w1"], "moved"), /write to acme\/w1/);
+  again.store.close();
+});

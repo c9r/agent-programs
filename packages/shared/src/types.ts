@@ -61,6 +61,11 @@ export interface Agent {
    * first acts.
    */
   lastActed?: string;
+  /**
+   * Where it carries on, once it was stopped here to work elsewhere: the
+   * address people write to it at there. Gone when it's resumed here.
+   */
+  movedTo?: string;
 }
 
 export interface Project {

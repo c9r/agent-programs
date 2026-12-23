@@ -217,7 +217,16 @@ const INPUT = {
       .optional()
       .describe("Tool inputs and results whole, instead of cut."),
   }),
-  stop: z.object({ name: z.string() }),
+  stop: z.object({
+    name: z.string(),
+    moved_to: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "Where the agent carries on, if it does: its address there, such as `owner/name on githost`. Whoever writes to it here is told.",
+      ),
+  }),
   fund: z.object({ name: z.string(), amount: z.number() }),
   resume: z.object({
     name: z.string(),
@@ -397,7 +406,7 @@ export function programServer(
         "Stop a direct report's session. Its unspent budget returns to you, and its own reports become yours. What it hadn't pushed is kept under `refs/archive/ended/<name>/` in each repository, and the answer names it.",
       inputSchema: INPUT.stop,
     },
-    (a) => run(() => platform.stop(caller, a.name)),
+    (a) => run(() => platform.stop(caller, a.name, a.moved_to)),
   );
 
   s.registerTool(

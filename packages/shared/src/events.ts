@@ -31,11 +31,17 @@ export type EventBody =
    * Stopping or retiring an agent returns what it hadn't spent or handed on:
    * to its supervisor's headroom, or, for a project lead, to its project, for
    * the project's next lead. `budgets` is what that left (absent from logs
-   * older than the record of it).
+   * older than the record of it). `movedTo` is the address of an agent that
+   * carries on elsewhere (`Agent.movedTo`).
    */
   | {
       type: "agent.stopped";
-      data: { id: AgentId; reason: string; budgets?: BudgetsAfter };
+      data: {
+        id: AgentId;
+        reason: string;
+        budgets?: BudgetsAfter;
+        movedTo?: string;
+      };
     }
   | {
       type: "agent.retired";

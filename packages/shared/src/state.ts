@@ -242,7 +242,10 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
     }
     case "agent.resumed": {
       const a = s.agents[e.data.id];
-      if (a && !LIVE.has(a.state)) a.state = "starting";
+      if (a && !LIVE.has(a.state)) {
+        a.state = "starting";
+        delete a.movedTo;
+      }
       break;
     }
     case "agent.stopped":
@@ -250,6 +253,8 @@ export function apply(s: ProgramState, e: ProgramEvent): ProgramState {
       const a = s.agents[e.data.id];
       if (!a) break;
       a.state = e.type === "agent.stopped" ? "stopped" : "retired";
+      if (e.type === "agent.stopped" && e.data.movedTo !== undefined)
+        a.movedTo = e.data.movedTo;
       // Its unspent allowance goes back up; it keeps what it used and what its
       // reports hold. A project lead's goes back to its project, for the
       // project's next lead.
