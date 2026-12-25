@@ -672,3 +672,13 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **What stays the same:** githost's front repository page looked the same at 1280 by 900, compared by eye. A WebGL context still opens. A page heavy in 3D or video wasn't tried.
 
 **Means:** don't open the cache folder to the profile instead. It is shared by everything the owner runs, and an agent can steer its browser.
+
+## E42. Trying wording on real sessions: what the trial itself puts in the result
+
+*Claude Haiku 5.5 through Claude Code on macOS, December 24, 2026. Eight runs of trials of what githost tells its agents, 15 to 40 short sessions each, on made-up repositories with a fixed list of allowed commands.*
+
+- **An example that fits a test job gets copied.** Agents were asked to list what whoever merges has to do, with "Try it on the old till" as the example, and one of the four jobs was about an old till. All 5 of its sessions wrote that line as a list. With an example from none of the jobs, 0 of 5 did, and 1 of 20 over all the jobs. The first run also had no working shell (below), so the example isn't the only difference between the two.
+- **One refused command reads as no shell at all.** In "don't ask" mode, Claude Code refuses a whole command when one part isn't allowed, such as `cat > file <<EOF` or `node --check … && MAIL_PASSWORD= node send.js`. Agents then often wrote that shell access was denied, though plain `git` commands were allowed. In 3 of the 85 sessions of one trial's later runs, the agent stopped there, with the work done and never committed.
+- **A write limit has to leave Claude Code its own files.** Under a macOS sandbox profile that let sessions write only in the trial's folders and `~/.claude`, every shell command failed before it ran, and `claude -p` still answered, so a first check without a shell command passed. Claude Code keeps commands' output under `/private/tmp/claude-<uid>/<project>/` and writes `/private/tmp/claude-<hex>-cwd` after each command. Without the second, commands run and all report exit code 1.
+
+**Means:** take a trial's example from none of its jobs, count refused commands apart from what agents chose, and check a sandbox by running a command in it through Claude Code. Read what the sessions wrote before believing the count: each of the three showed there and not in the numbers.
