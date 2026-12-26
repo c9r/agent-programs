@@ -311,7 +311,11 @@ export function restoreAside(dir: string, aside: string): void {
 /** Build output in a live agent's folder, or temporary files left in it, with the folder it belongs to and the space it takes. */
 export interface Regenerable {
   path: string;
-  /** The repository holding it, or the folder it sits in outside any repository: where a process working builds it. */
+  /**
+   * Where a process working may be using it: the repository holding it, or the
+   * folder it sits in outside any repository. In the agent's temporary folder,
+   * the run's own folder at the top of it.
+   */
   home: string;
   bytes: number;
   kind: "build" | "tmp";
@@ -438,7 +442,11 @@ const IGNORED_OUTPUT = new Set(["dist", "build", "out"]);
  * folder holding anything tracked is never build output, whatever its name.
  * For a `live` agent, what its commands run from (`RUN_FROM`, a virtual
  * environment) is left whole and not searched, apart from `node_modules/.cache`.
- * `repos` are the repositories it came across, build output aside.
+ * `repos` are the repositories it came across, build output aside. In the
+ * agent's temporary folder, output's home is the whole of the run's folder at
+ * the top of it: a run that lays several trees side by side, as an upgrade
+ * test does the old version's and the new one's, works in one while it still
+ * needs another.
  */
 async function findBuildOutput(
   root: string,
@@ -459,7 +467,9 @@ async function findBuildOutput(
     const names = new Set(entries.map((e) => e.name));
     const here = names.has(".git") ? dir : repo;
     if (here === dir) repos.push(dir);
-    const home = here ?? dir;
+    const [top, run] = relative(root, dir).split(sep);
+    const home =
+      top === "tmp" && run !== undefined ? join(root, top, run) : (here ?? dir);
     for (const e of entries) {
       // A Dirent for a symlink is never a directory: links aren't followed.
       if (

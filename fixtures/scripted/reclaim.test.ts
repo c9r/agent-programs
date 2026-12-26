@@ -817,6 +817,11 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
     sized(join(w1, "locked", "target"), 6);
     sized(join(w1, "between", "target"), 5);
     sized(join(w1, "named", "target-ci"), 3);
+    // A test run in the temporary folder with two trees side by side: it works
+    // in one, and still needs what the other has built.
+    const run = join(w1, "tmp", "upgrade-1");
+    crate(join(run, "from"));
+    sized(join(run, "from", "target"), 7);
     // w2 is working: its output is never touched, however large.
     crate(join(w2, "big"));
     sized(join(w2, "big", "target"), 10);
@@ -847,6 +852,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
             command: `ls ${join(app, "target")}-old`,
           },
         ],
+        [505, { pid: 505, ppid: 1, ageMs: 0, command: "node upgrade.ts" }],
       ]),
       byAgent: new Map(),
       open: [
@@ -858,6 +864,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
         },
         { pid: 502, path: real(join(w1, "between", "src")), cwd: true },
         { pid: 504, path: real(app), cwd: false },
+        { pid: 505, path: real(join(run, "to")), cwd: true },
       ],
     };
     const processes: Processes = {
@@ -874,6 +881,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
       [join(w1, "locked", "target"), 6],
       [join(w1, "between", "target"), 5],
       [join(w1, "named", "target-ci"), 3],
+      [join(run, "from", "target"), 7],
       [join(w2, "big", "target"), 10],
     ];
     const freed = () =>
@@ -930,6 +938,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
       "between/target",
       "locked/target",
       "named/target-ci",
+      "tmp/upgrade-1/from/target",
     ]);
     assert.match(
       inUse["locked/target"]!,
@@ -940,6 +949,10 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
       inUse["named/target-ci"]!,
       /^pid 503 rustc .*\(command line\)$/,
     );
+    assert.equal(
+      inUse["tmp/upgrade-1/from/target"],
+      "pid 505 node upgrade.ts (working directory)",
+    );
     assert.equal(existsSync(join(app, "target")), false);
     assert.equal(existsSync(join(app, "web", ".astro")), false);
     assert.equal(existsSync(join(w1, ".reclaiming")), false);
@@ -948,6 +961,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
       "locked/target/blob",
       "between/target/blob",
       "named/target-ci/blob",
+      "tmp/upgrade-1/from/target/blob",
       "app/web/node_modules/.cache/blob",
       "app/web/node_modules/pkg/index.js",
       "app/.venv/pyvenv.cfg",
@@ -974,7 +988,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
     );
 
     // Still pressed: the next pass waits ten minutes, then takes what nothing uses any more.
-    base = PRESSURE_BYTES - 20 * MB;
+    base = PRESSURE_BYTES - 27 * MB;
     await d.daemon.reclaimDisk(nothing, t0 + 60_000);
     assert.equal(reclaimed().length, 1);
     snap.open = [];
@@ -984,6 +998,7 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
     assert.deepEqual(
       reclaimed()[1]!.data.removed.map((r) => r.path),
       [
+        "tmp/upgrade-1/from/target",
         "locked/target",
         "between/target",
         "named/target-ci",
