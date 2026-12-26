@@ -63,7 +63,7 @@ Milestones 1 through 6 are done, each shown by a live run on the fixture kept in
 
 ## Next
 
-1. **What the owner needs from the UI to see the program** (PLAN.md, "Intent"): Remote Control is where the owner talks to agents, and the UI is where they see the record, the people and what's happening. Find what the owner still has to ask an agent instead.
+1. **What the owner still has to ask an agent, answered on githost's Home.** githost builds this itself now (githost/githost#157, #1130, #1132), so this repository's UI gets no second version of it. Its Home no longer shows the lead's status for githost: the program moved its record into githost on December 19, and `STATUS.md` left the program repository with it. On December 26 the kinds of question the owner had kept asking since December 17 went to githost's product-head: what is held up and by whom, whether anybody is on it, whether what was merged is live, how far along long work is, and what it has cost. What remains here is to check githost's Home against those questions as #1130 lands.
 2. **The program-eval on githost,** now that its readers can use `log` and `transcript`: on the owner's request or at a phase's end, as the lead judges, not on a schedule of mine.
 3. **Watch the next program founded from the template** for whether project leads keep their project's status current, the one part of the record the eval run left stale.
 4. **A program that isn't software,** once the owner has said what they have in mind.
