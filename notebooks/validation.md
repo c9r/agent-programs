@@ -682,3 +682,15 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **A write limit has to leave Claude Code its own files.** Under a macOS sandbox profile that let sessions write only in the trial's folders and `~/.claude`, every shell command failed before it ran, and `claude -p` still answered, so a first check without a shell command passed. Claude Code keeps commands' output under `/private/tmp/claude-<uid>/<project>/` and writes `/private/tmp/claude-<hex>-cwd` after each command. Without the second, commands run and all report exit code 1.
 
 **Means:** take a trial's example from none of its jobs, count refused commands apart from what agents chose, and check a sandbox by running a command in it through Claude Code. Read what the sessions wrote before believing the count: each of the three showed there and not in the numbers.
+
+## E43. What a mod puts in `prompt.context` reaches every subagent too, as it stood when the session computed it
+
+*Claude Code 2.1.358 through the Agent SDK, Haiku, December 26, 2026. Found by one of githost's agents, whose test readers knew what was being tested; then `fixtures/live/goal-smoke.ts` on the program-mod before and after the fix, kept in `fixtures/runs/goal-smoke-2026-12-26/`.*
+
+- **What happened on githost:** the program-mod put an agent's goal into the context its conversation opens with. The agent's goal was reworded, `whoami` had the new words, and two subagents started after that quoted the old ones. One described the goal as its own, since the text says "Your goal in the program".
+- **Measured:** with that mod, a subagent started before the goal changed quoted the old goal, one started after it quoted the old goal as well, and one started after a compaction quoted the new one.
+- **Why:** Claude Code computes `prompt.context` once for a conversation, keeps the answer until a compaction, and gives subagents the same one. The event doesn't say whom it's for, so a mod can't leave subagents out.
+- **The fix:** the goal stays out of `prompt.context`. It reaches the agent as a message, as before, and the mod adds it to the conversation after each compaction (`session.compact`, whose event does say when it's a subagent's own). The three subagents then answered that they had been given no goal, and the agent quoted its current goal after the compaction.
+- **What still reaches subagents:** the folder's path, with the agent's name in it, and git's recent commit titles, which Claude Code adds by itself.
+
+**Means:** whatever is meant for the agent alone goes into its conversation, never into `prompt.context`. Seen in a local SDK session only: a background session (the program lead) and a cloud session run the same mod and weren't tried.

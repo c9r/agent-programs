@@ -3,9 +3,9 @@
 //
 // It pulls the agent's messages and goals from the `program` MCP server through
 // the session's own connection and puts them into the session, adds the agent's
-// role guide to its system prompt and its goal to its context, and meters every
-// model request. The server identifies the agent from that connection, so the
-// mod holds no credential.
+// role guide to its system prompt, says its goal again after a compaction, and
+// meters every model request. The server identifies the agent from that
+// connection, so the mod holds no credential.
 //
 // The mod can start more than once in one session. The platform hands
 // each item to a session once, whichever copy pulls it, and keeps it until the
@@ -64,9 +64,14 @@ interface StepResult {
   readonly usage?: StepUsage | null;
 }
 
-/** The context a conversation opens with: the mod adds a block. */
-interface PromptContext {
-  readonly blocks: readonly unknown[];
+/** A compaction: a subagent's own carries the subagent's id. */
+interface CompactEvent {
+  readonly agentId?: string;
+}
+
+/** The conversation after a compaction, or none when it was skipped. */
+interface Compacted {
+  readonly messages?: readonly unknown[];
 }
 
 /** The system prompt as composed: the mod adds a section. */
@@ -110,12 +115,12 @@ interface On {
     hook: () => Promise<{ isOffered: boolean }>,
   ): void;
   (
-    event: "prompt.context",
+    event: "session.compact",
     hook: (
       api: Api,
-      e: unknown,
-      next: Next<unknown, PromptContext>,
-    ) => Promise<PromptContext>,
+      e: CompactEvent,
+      next: Next<CompactEvent, Compacted>,
+    ) => Promise<Compacted>,
   ): void;
   (
     event: "prompt.compose",
@@ -384,19 +389,25 @@ export function register(on: On): void {
   // The mod's own tools are for the mod, not for Claude.
   on("tool.offer", { tool: HIDDEN }, async () => ({ isOffered: false }));
 
-  // The goal stands in the context a conversation opens with, and again after
-  // each compaction, so the agent never loses it; a change arrives as a message.
-  on("prompt.context", async ($, e, next) => {
-    const context = await next(e);
-    if (goal === null) await poll($);
-    if (goal === null || goal === "") return context;
+  // The goal reaches the agent as a message, and a compaction can summarize that
+  // message away, so the goal is said again after each one. It stays out of
+  // `prompt.context`: Claude Code computes that once and gives it to every
+  // subagent as well, which then takes its supervisor's goal, as it stood back
+  // then, for its own (E43).
+  on("session.compact", async ($, e, next) => {
+    const compacted = await next(e);
+    if (e.agentId !== undefined || compacted.messages === undefined)
+      return compacted;
+    await poll($);
+    if (goal === null || goal === "") return compacted;
     return {
-      ...context,
-      blocks: [
-        ...context.blocks,
+      ...compacted,
+      messages: [
+        ...compacted.messages,
         {
-          name: "program-mod:goal",
+          role: "user",
           text: `Your goal in the program, as it stands: ${goal}`,
+          toolUses: [],
         },
       ],
     };

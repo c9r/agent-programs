@@ -172,7 +172,7 @@ const summary = {
     .some((e) => e.type === "repo.updated" && e.data.pusher === "w1"),
   requestsWhileWaiting: waits,
   waitSeconds: WAIT_S,
-  goalInContext: raw.includes(`as it stands: ${goal}`),
+  goalInSession: raw.includes(goal),
   goalChecks: checks,
   state: a.state,
   meteredCost: a.spent,

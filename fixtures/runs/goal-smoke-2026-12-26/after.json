@@ -1,0 +1,17 @@
+{
+  "failed": "",
+  "compactions": 1,
+  "told": [
+    "none",
+    "none",
+    "none"
+  ],
+  "helpers": [
+    "NONE",
+    "NONE",
+    "NONE"
+  ],
+  "restated": true,
+  "own": "\"The CEDAR page loads in under a second.\"",
+  "ok": true
+}
