@@ -45,6 +45,8 @@ That isn't re-checking everything, which is distrust and takes the work back. It
 
 Conclusions are the same. githost built designs that problems already solved would have ruled out, after warnings and skills that addressed exactly that. Weighing advice as one view among several wasn't the failure. Concluding without checking against what was already known was. A plausible cause stated as found and relayed up unchecked sent work the wrong way several times. A cause is a claim until it's reproduced. A measurement also assumes everything it didn't vary: a service that looked slow because of its code was throttled by how it was launched, which running the same code another way would have shown at once.
 
+"There is none" needs the most care, because a reading that fell short looks the same as an empty one. A list's first page passed for the whole list, a service answered "OK" with part of what was asked and the part was counted as all, and accounts were called live because one of the three fields that end an account went unread. What helps is to know the total from somewhere else and compare, to count an incomplete answer as unread, and to say what couldn't be read beside what was. It matters most before a deletion, which often removes the only evidence.
+
 ### Tests hold measured floors, and judgment holds the rest
 
 A measured defect that becomes a test stays fixed: contrast, accessibility on every page, a counter on every response with a ceiling per route. A defect fixed only where it was reported came back elsewhere.
@@ -78,6 +80,8 @@ Short messages with a SHA and a path got acted on, and long ones got skimmed. A 
 ### A shared machine needs hygiene from the start
 
 Orphaned processes, shared temp directories, contended ports and full disks hurt every project at once, and the sandbox hides other agents' processes, so nobody could see the cause. What helped was starting a server only inside the command that stops it, putting a deadline on long runs, private temp directories, treating nothing on shared infrastructure as yours unless you created it this session, and clearing finished agents' workspaces and build output as routine.
+
+The same goes for what a program puts up outside the machine. A trial site left "as it is, decide later" stayed open to the internet for twelve days, on code that got none of the fixes made since, because nothing ever brought the decision back. Whoever puts up something temporary is best placed to say when it ends, and a decision put off needs an occasion to return on. When it does end, the order that worked was to close it to the outside, which can be undone, then read what's in it and who used it, and delete last.
 
 Load itself is not the danger. Thirty sessions at a load average of 300 ran fine. What brought the machine down was one careless command, a search widened to every file of every branch of a large repository. The cure is the judgment the first, narrow search already showed: look where the answer could be.
 
