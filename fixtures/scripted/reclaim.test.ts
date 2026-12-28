@@ -8,6 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -22,6 +23,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { startDaemon, type Script } from "../../packages/daemon/src/index.ts";
@@ -1016,10 +1018,24 @@ void test("reclaim: under disk pressure, idle agents' build output goes, largest
   }
 });
 
+/** Has `server` listen on the socket `name` in `dir`, bound by its name alone as a session's sandbox does: the whole path may be longer than a socket's may be. */
+async function listenAt(
+  server: Server,
+  dir: string,
+  name: string,
+): Promise<void> {
+  const from = process.cwd();
+  process.chdir(dir);
+  server.listen(name);
+  process.chdir(from);
+  await once(server, "listening");
+}
+
 void test("reclaim: near full, working agents' build output goes too, and what their temporary folders held untouched for hours, but nothing a process uses", async () => {
   const root = mkdtempSync(join(tmpdir(), "ap-reclaim-critical-"));
   createFixture(root);
   const d = await startDaemon({ root, scripts: () => idle });
+  const server = createServer();
   try {
     d.daemon.createProgram(FIXTURE_SETTINGS);
     await d.daemon.startLead({ name: "lead", brief: "b", goal: "g" });
@@ -1065,19 +1081,26 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     crate(join(w1, "busy"));
     sized(join(w1, "busy", "target"), 2);
     const tmp = join(w1, "tmp");
-    sized(join(tmp, "miniflare-old"), 4);
+    sized(join(tmp, "miniflare-old"), 12);
     age(join(tmp, "miniflare-old"), STALE_TMP_MS + 60_000);
     // A scratch clone left with build output in it: taken whole, once.
     crate(join(tmp, "scratch"));
-    sized(join(tmp, "scratch", "target"), 1);
+    sized(join(tmp, "scratch", "target"), 11);
     age(join(tmp, "scratch"), STALE_TMP_MS + 60_000);
     // Old, but one file changed lately: kept.
-    put(join(tmp, "touched", "blob"), "x".repeat(MB));
+    put(join(tmp, "touched", "blob"), "x".repeat(11 * MB));
     age(join(tmp, "touched"), STALE_TMP_MS + 60_000);
     put(join(tmp, "touched", "new.txt"), "just now");
     // Old, but a process has a file open in it: kept.
-    put(join(tmp, "held", "blob"), "x".repeat(MB));
+    put(join(tmp, "held", "blob"), "x".repeat(11 * MB));
     age(join(tmp, "held"), STALE_TMP_MS + 60_000);
+    // Old, but small: kept, as a session's own settings are.
+    put(join(tmp, "own", "command.gitconfig"), "[http]");
+    age(join(tmp, "own"), STALE_TMP_MS + 60_000);
+    // Old, but a server listens on a socket in it: kept.
+    put(join(tmp, "served", "blob"), "x".repeat(11 * MB));
+    await listenAt(server, join(tmp, "served"), "s.sock");
+    age(join(tmp, "served"), STALE_TMP_MS + 60_000);
 
     // What a cut-off fetch left in a clone goes, though a command works there;
     // one still being written stays.
@@ -1114,10 +1137,11 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     const sizes: Array<[string, number]> = [
       [join(w1, "idle", "target"), 3],
       [join(w1, "busy", "target"), 2],
-      [join(tmp, "miniflare-old"), 4],
-      [join(tmp, "scratch"), 1],
-      [join(tmp, "touched"), 1],
-      [join(tmp, "held"), 1],
+      [join(tmp, "miniflare-old"), 12],
+      [join(tmp, "scratch"), 11],
+      [join(tmp, "touched"), 11],
+      [join(tmp, "held"), 11],
+      [join(tmp, "served"), 11],
       [join(packs, "tmp_pack_old"), 5],
       [join(packs, "tmp_pack_new"), 1],
     ];
@@ -1151,10 +1175,10 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     assert.deepEqual(
       e.data.removed.map((r) => `${r.kind} ${r.path}`),
       [
-        "tmp busy/.git/objects/pack/tmp_pack_old",
         "tmp tmp/miniflare-old",
-        "build idle/target",
         "tmp tmp/scratch",
+        "tmp busy/.git/objects/pack/tmp_pack_old",
+        "build idle/target",
       ],
     );
     assert.deepEqual(e.data.inUse?.map((u) => u.path).sort(), [
@@ -1167,6 +1191,9 @@ void test("reclaim: near full, working agents' build output goes too, and what t
       "tmp/held/blob",
       "tmp/touched/blob",
       "tmp/touched/new.txt",
+      "tmp/own/command.gitconfig",
+      "tmp/served/blob",
+      "tmp/served/s.sock",
       "idle/Cargo.toml",
     ])
       assert.ok(existsSync(join(w1, f)), f);
@@ -1176,7 +1203,7 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     assert.ok(m);
     assert.match(
       m.text,
-      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and temporary files nothing had touched for 3 hours: busy\/.git\/objects\/pack\/tmp_pack_old \(5 MB\), tmp\/miniflare-old \(4 MB\), tmp\/scratch \(1 MB\)\. Your next build there starts cold\.$/,
+      /^The disk was nearly full, so the platform removed from your folder build output nothing was using: idle\/target \(3 MB\); and temporary files nothing had touched for 3 hours: tmp\/miniflare-old \(12 MB\), tmp\/scratch \(11 MB\), busy\/.git\/objects\/pack\/tmp_pack_old \(5 MB\)\. Your next build there starts cold\.$/,
     );
 
     // Each folder gives up its own as soon as it's looked through, so a pass
@@ -1204,6 +1231,7 @@ void test("reclaim: near full, working agents' build output goes too, and what t
     );
     assert.ok(existsSync(join(w2, "big", "target", "blob")));
   } finally {
+    server.close();
     await d.daemon.stopAll("test over");
     await d.close();
     rmSync(root, { recursive: true, force: true });

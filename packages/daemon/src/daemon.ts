@@ -484,13 +484,14 @@ export class Daemon implements Platform {
    * just before each removal: a build an idle agent's gate or background
    * command runs fails if its output goes from under it. No pass runs without
    * a reading of processes, since nothing would say a folder is unused. Below
-   * `critical`, where a full disk is close enough to stop every agent's
-   * builds, working agents' output goes too, and so does what any of them left
-   * in its temporary folder untouched for `STALE_TMP_MS`. A critical pass
-   * takes from each agent's folder as soon as it has looked through it, since
-   * measuring every folder first took over half an hour on a busy machine
-   * while the disk went on filling. Each agent hears in one line what went, so
-   * a cold build is no surprise.
+   * `critical`, where a full disk is close enough to stop every agent's builds,
+   * working agents' output goes too, and so does what any of them left in its
+   * temporary folder untouched for `STALE_TMP_MS`, where it's big enough to
+   * matter (`LEAST_TMP_BYTES`) and holds no socket. A critical pass takes from
+   * each agent's folder as soon as it has looked through it, since measuring
+   * every folder first took over half an hour on a busy machine while the disk
+   * went on filling. Each agent hears in one line what went, so a cold build is
+   * no surprise.
    */
   private async reclaimIdle(now: number): Promise<void> {
     const folders = this.folders!;

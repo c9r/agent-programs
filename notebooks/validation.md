@@ -694,3 +694,14 @@ The agent was then asked to add the marketplace from the clone's own path and in
 - **What still reaches subagents:** the folder's path, with the agent's name in it, and git's recent commit titles, which Claude Code adds by itself.
 
 **Means:** whatever is meant for the agent alone goes into its conversation, never into `prompt.context`. Seen in a local SDK session only: a background session (the program lead) and a cloud session run the same mod and weren't tried.
+
+## E44. A session's sandbox reaches the outside through a socket in its temporary folder, and doesn't make it again
+
+*Claude Code on macOS, December 27, 2026. Seen on githost's machine: two idle sessions whose temporary folders the daemon's near-full pass had cleaned.*
+
+- **What happened:** the pass took everything in idle agents' `tmp/` that nothing had changed for three hours. In two of the three folders that included `srt-mux-<pid>-0.sock`, bound when the session started. From then on every outside host answered one of them "CONNECT tunnel failed, response 502", while the platform's own tools and git server still worked. The other hadn't tried yet.
+- **Why nothing said it was in use:** a socket's time of change is when it was bound, however busy it is. `lsof` lists it under the path it was bound with, here the bare name, so a search by the folder's path misses it. The session still held it open, under a name that no longer existed.
+- **Also there, and as old as the session:** `claude-host-501/`, with the certificate and git settings its commands are given. One of the sessions wrote these again at its next turn; it didn't bind the socket again.
+- **The cure** is a restart of the session, which binds a new one.
+
+**Means:** in a live session's temporary folder, age doesn't show that something is abandoned. What the platform takes there is big enough to matter and holds no socket.

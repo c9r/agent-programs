@@ -68,6 +68,13 @@ export const CRITICAL_BYTES = 8 * 2 ** 30;
  * agent left in its temporary folder.
  */
 export const STALE_TMP_MS = 3 * 3600_000;
+/**
+ * What a critical pass takes from a live agent's temporary folder is at least
+ * this big. The pass is there for space, and the small things in that folder
+ * are often its session's own: the certificate and git settings its commands
+ * use lie there untouched for as long as it runs.
+ */
+export const LEAST_TMP_BYTES = 10 * 2 ** 20;
 
 /** Where agents' folders and the bare repositories are: the program's `Workspace`. */
 export interface AgentFolders {
@@ -330,10 +337,11 @@ export interface Regenerable {
  * folder is searched too, for test instances' output, but only build output
  * there goes: the rest may be its session's own. What interrupted git commands
  * left in its repositories before `staleBefore` goes too (`gitLeftovers`).
- * With `critical`, what sits at the top of its temporary folder and has had
- * nothing in it changed since then goes whole, as a system's own cleaner of
- * temporary files takes what nobody has touched for a while: test instances'
- * state and scratch clones that a run left behind.
+ * With `critical`, what sits at the top of its temporary folder, takes
+ * `LEAST_TMP_BYTES` or more and has had nothing in it changed since then goes
+ * whole, as a system's own cleaner of temporary files takes what nobody has
+ * touched for a while: test instances' state and scratch clones that a run
+ * left behind.
  */
 export async function regenerable(
   root: string,
@@ -350,8 +358,10 @@ export async function regenerable(
       const path = join(tmp, e.name);
       if (e.isSymbolicLink() || (await changedSince(path, staleBefore)))
         continue;
+      const bytes = await sizeOf(path);
+      if (bytes < LEAST_TMP_BYTES) continue;
       stale.push(path);
-      out.push({ path, home: path, bytes: await sizeOf(path), kind: "tmp" });
+      out.push({ path, home: path, bytes, kind: "tmp" });
     }
   }
   const gone = (path: string) =>
@@ -394,11 +404,16 @@ async function gitLeftovers(
   return out;
 }
 
-/** Whether anything at or under `path` has changed since `since`, links not followed. */
+/**
+ * Whether anything at or under `path` has changed since `since`, links not
+ * followed. A socket counts as changed however old it is: nothing is written
+ * to it while a process listens there, and `lsof` names one by the path it was
+ * bound with, often a relative one, so `usersOf` doesn't find it in use.
+ */
 async function changedSince(path: string, since: number): Promise<boolean> {
   const st = await lstat(path).catch(() => null);
   if (!st) return false;
-  if (st.mtimeMs >= since) return true;
+  if (st.mtimeMs >= since || st.isSocket()) return true;
   if (!st.isDirectory()) return false;
   for (const name of await readdir(path).catch(() => []))
     if (await changedSince(join(path, name), since)) return true;
