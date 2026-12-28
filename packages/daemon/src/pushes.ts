@@ -15,7 +15,7 @@ export function watchPushes(
   everyMs = 500,
 ): () => void {
   // The lines already in the log, which the first read goes past.
-  let skip = store.events().filter((e) => e.type === "repo.updated").length;
+  let skip = store.count("repo.updated");
   let at = 0;
   // Bytes of a line whose end hasn't been written yet.
   let partial = Buffer.alloc(0);

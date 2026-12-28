@@ -23,7 +23,7 @@ import type { Daemon, LeadArgs } from "./daemon.ts";
 import type { Workspace } from "./workspace.ts";
 import { gitHttp } from "./githttp.ts";
 import { isRecord } from "./json.ts";
-import { ownerChannel } from "./store.ts";
+import { BOOKKEEPING, ownerChannel } from "./store.ts";
 import { repoFile, repoNames, repoView, transcript } from "./views.ts";
 
 const UI_DIST = new URL("../../ui/dist/", import.meta.url).pathname;
@@ -529,7 +529,8 @@ export function ownerApp(
 /**
  * The program as the owner's pages read it: the store, the transcripts on this
  * machine, and the repositories. The log is held in memory, read from the
- * store once and followed after, since every page reads all of it. A
+ * store once and followed after, since every page reads all of it, without
+ * the platform's bookkeeping, which no page shows and is most of it. A
  * repository is read again only when a push has changed it, since every live
  * refresh of a page reads it.
  */
@@ -538,11 +539,12 @@ function ownerSource(
   root: string,
 ): { read: ProgramReader; close: () => void } {
   const store = daemon.store;
-  const log = store.events();
+  const log = [...store.except(BOOKKEEPING)];
   const changed = new Map<string, number>();
   for (const e of log)
     if (e.type === "repo.updated") changed.set(e.data.repo, e.seq);
   const off = store.subscribe((e) => {
+    if (BOOKKEEPING.includes(e.type)) return;
     log.push(e);
     if (e.type === "repo.updated") changed.set(e.data.repo, e.seq);
   });
@@ -553,7 +555,7 @@ function ownerSource(
     get state() {
       return store.state;
     },
-    // The whole log is the array itself, which pages only read.
+    // All of it is the array itself, which pages only read.
     events: (after = 0) => (after ? log.filter((e) => e.seq > after) : log),
     subscribe: (l) => store.subscribe(l),
     transcript: async (name) => {

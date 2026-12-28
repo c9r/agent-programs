@@ -98,7 +98,7 @@ function ownerPlatform(
     seqOf.set(e.data.id, e.seq);
     if (e.actor !== "owner" && e.data.to.includes("owner")) toOwner.push(e.seq);
   };
-  for (const e of store.events()) index(e);
+  for (const e of store.of(["message.sent"])) index(e);
   const off = store.subscribe(index);
   const leads = () =>
     new Set<AgentId>(

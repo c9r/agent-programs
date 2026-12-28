@@ -8,10 +8,8 @@ import { createInterface } from "node:readline";
 import { basename, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { Refusal, type LogQuery, type TranscriptQuery } from "@ap/mcp";
-import { selectEvents } from "./store.ts";
+import { BOOKKEEPING, selectEvents } from "./store.ts";
 
-/** The platform's bookkeeping, left out of a read that doesn't name its type. */
-const BOOKKEEPING = ["usage.metered", "inbox.delivered", "inbox.seen"];
 /** Where a long text is cut in a log read that doesn't ask for it whole. */
 const LOG_CLIP = 1500;
 const LOG_LIMIT = 100;

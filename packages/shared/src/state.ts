@@ -68,12 +68,28 @@ export function emptyState(): ProgramState {
   };
 }
 
+/** Where `agentByName` found each name in a state, checked again on each use. */
+const found = new WeakMap<ProgramState, Map<string, AgentId>>();
+
+/**
+ * The agent of this name, the earliest if several had it. Every message in a
+ * log looks up its sender and recipients, and a long program has hundreds of
+ * agents, so where a name was found is remembered.
+ */
 export function agentByName(s: ProgramState, name: string): Agent | undefined {
-  for (const a of Object.values(s.agents)) if (a.name === name) return a;
+  let known = found.get(s);
+  if (!known) found.set(s, (known = new Map<string, AgentId>()));
+  const at = known.get(name);
+  const last = at === undefined ? undefined : s.agents[at];
+  if (last?.name === name) return last;
+  for (const a of Object.values(s.agents))
+    if (a.name === name) {
+      known.set(name, a.id);
+      return a;
+    }
   return undefined;
 }
 
-/** The program lead: the live one, or else the latest, which the owner can resume. */
 /** Which way a message from one principal to another goes in the org chart as it stands. */
 function directionOf(
   s: ProgramState,
@@ -90,6 +106,7 @@ function directionOf(
   return "across";
 }
 
+/** The program lead: the live one, or else the latest, which the owner can resume. */
 export function programLead(s: ProgramState): Agent | undefined {
   const leads = Object.values(s.agents).filter(
     (a) => a.role === "program-lead",

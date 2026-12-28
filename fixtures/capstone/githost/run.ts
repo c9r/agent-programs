@@ -113,7 +113,7 @@ store.subscribe((e: ProgramEvent) => {
 
 if (RESUME) {
   // The run's clock starts when the program did.
-  const first = store.events()[0];
+  const [first] = store.except([]);
   if (first) t0 = Date.parse(first.ts);
   say("resumed:", root);
 } else {

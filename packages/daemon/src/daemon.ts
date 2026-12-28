@@ -429,8 +429,16 @@ export class Daemon implements Platform {
       at: new Map<AgentId, number>(),
       done: new Set<AgentId>(),
     });
-    for (const e of this.store.events(ends.seq)) {
-      ends.seq = e.seq;
+    for (const e of this.store.of(
+      [
+        "agent.stopped",
+        "agent.retired",
+        "agent.state",
+        "agent.resumed",
+        "disk.reclaimed",
+      ],
+      ends.seq,
+    )) {
       const ended =
         e.type === "agent.stopped" ||
         e.type === "agent.retired" ||
@@ -445,6 +453,7 @@ export class Daemon implements Platform {
         ends.done.add(e.data.id);
       }
     }
+    ends.seq = this.state.seq;
     const pressed = (await this.freeSpace(this.folders.agents)) < this.pressure;
     for (const a of Object.values(this.state.agents)) {
       if (LIVE.has(a.state) || a.backend === "cloud" || ends.done.has(a.id))
@@ -817,7 +826,12 @@ export class Daemon implements Platform {
     const unseen = new Map<AgentId, Array<{ id: string; text: string }>>();
     const seen = new Set<string>();
     const texts = new Map<string, string>();
-    for (const e of this.store.events()) {
+    for (const e of this.store.of([
+      "message.sent",
+      "goal.set",
+      "inbox.delivered",
+      "inbox.seen",
+    ])) {
       if (e.type === "message.sent") {
         if (e.data.inSession) messages.set(e.data.inSession.uuid, e.data.id);
         else texts.set(e.data.id, e.data.text);
@@ -852,9 +866,8 @@ export class Daemon implements Platform {
     if (!this.state.agents[agentId]) return;
     if (!this.kept) {
       this.kept = new Set();
-      for (const e of this.store.events())
-        if (e.type === "transcript.kept")
-          this.kept.add(`${e.data.id} ${e.data.sessionId}`);
+      for (const e of this.store.of(["transcript.kept"]))
+        this.kept.add(`${e.data.id} ${e.data.sessionId}`);
     }
     const key = `${agentId} ${sessionId}`;
     if (this.kept.has(key)) return;
@@ -2048,9 +2061,8 @@ export class Daemon implements Platform {
     // Reports it had when it stopped went to its supervisor or a successor,
     // and stay there; its memory still has them as its own.
     const moved = new Set<AgentId>();
-    for (const e of this.store.events())
-      if (e.type === "agent.reassigned" && e.data.from === a.id)
-        moved.add(e.data.id);
+    for (const e of this.store.of(["agent.reassigned"]))
+      if (e.data.from === a.id) moved.add(e.data.id);
     const where = [...moved]
       .map((r) => this.state.agents[r])
       .filter(

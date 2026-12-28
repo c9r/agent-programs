@@ -6,8 +6,10 @@ import {
   emptyState,
   type AgentId,
   type EventBody,
+  type EventOf,
   type OwnerSource,
   type Principal,
+  type EventType,
   type ProgramEvent,
   type ProgramState,
 } from "@ap/shared";
@@ -62,7 +64,7 @@ export class Store {
     }
     for (const row of this.db
       .prepare(`SELECT ${COLUMNS} FROM events ORDER BY seq`)
-      .all()) {
+      .iterate()) {
       apply(this.state, toEvent(row));
     }
     for (const row of this.db
@@ -114,11 +116,49 @@ export class Store {
     return e;
   }
 
+  /**
+   * The whole log after `after`, in memory at once. A long program's log is
+   * over a million events: `of` and `except` read what a question needs.
+   */
   events(after = 0): ProgramEvent[] {
     return this.db
       .prepare(`SELECT ${COLUMNS} FROM events WHERE seq > ? ORDER BY seq`)
       .all(after)
       .map(toEvent);
+  }
+
+  /** The events of these types after `after`, oldest first, each read as it's asked for. */
+  *of<T extends EventType>(
+    types: readonly T[],
+    after = 0,
+  ): Generator<EventOf<T>, void, undefined> {
+    const rows = this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM events WHERE type IN (${types.map(() => "?").join(", ")}) AND seq > ? ORDER BY seq`,
+      )
+      .iterate(...types, after);
+    // The query returns only these types, which the type system can't see.
+    for (const row of rows) yield toEvent(row) as EventOf<T>;
+  }
+
+  /** Every event but these types, oldest first, each read as it's asked for. */
+  *except(
+    types: readonly EventType[],
+  ): Generator<ProgramEvent, void, undefined> {
+    const rows = this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM events WHERE type NOT IN (${types.map(() => "?").join(", ")}) ORDER BY seq`,
+      )
+      .iterate(...types);
+    for (const row of rows) yield toEvent(row);
+  }
+
+  /** How many events of a type the log holds. */
+  count(type: EventType): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS n FROM events WHERE type = ?")
+      .get(type);
+    return Number(row?.n ?? 0);
   }
 
   subscribe(l: Listener): () => void {
@@ -181,6 +221,16 @@ export function browserKey(token: string): string {
 }
 
 const COLUMNS = "seq, ts, type, actor, data, source";
+
+/**
+ * The platform's bookkeeping, most of a long log: left out of an agent's read
+ * that doesn't name its type, and of what the owner's pages are given.
+ */
+export const BOOKKEEPING: EventType[] = [
+  "usage.metered",
+  "inbox.delivered",
+  "inbox.seen",
+];
 
 /** What `select` filters the log by; every field narrows it. */
 export interface EventFilter {
