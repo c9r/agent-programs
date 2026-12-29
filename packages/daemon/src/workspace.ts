@@ -536,17 +536,14 @@ done
   deliverableContexts(): Array<{ repo: string; file: string; text: string }> {
     const out: Array<{ repo: string; file: string; text: string }> = [];
     for (const repo of this.deliverables()) {
-      const show = (path: string): string | null => {
-        try {
-          return execFileSync("git", ["show", `main:${path}`], {
-            cwd: join(this.repos, `${repo}.git`),
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "ignore"],
-          });
-        } catch {
-          return null;
-        }
-      };
+      const main = this.atCommit(
+        "main",
+        ["rev-parse", "--verify", "main^{commit}"],
+        repo,
+      )?.trim();
+      if (main === undefined) continue;
+      const show = (path: string): string | null =>
+        this.atCommit(main, ["show", `${main}:${path}`], repo);
       for (const file of ["AGENTS.md", "CLAUDE.md"]) {
         const top = show(file);
         if (top === null || top.trim() === "") continue;

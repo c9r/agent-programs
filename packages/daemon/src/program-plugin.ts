@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringField } from "./json.ts";
@@ -42,16 +43,20 @@ export function programPlugins(dirs: AgentDirs): string[] {
     dirs.cwd,
     PARTS.map((p) => `.claude/${p}`),
   );
+  const kept = committed(dirs.cwd, [".claude/plugins"]);
+  const contents = blobs(
+    dirs.cwd,
+    [...own, ...kept].map((f) => f.sha),
+  );
   if (own.length) {
     out.push(
-      build(dirs.cwd, own, ".claude/", join(root, "program"), {
+      build(contents, own, ".claude/", join(root, "program"), {
         name: "program",
         description:
           "The program's own skills, subagents and commands, from its repository, without hooks or shell.",
       }),
     );
   }
-  const kept = committed(dirs.cwd, [".claude/plugins"]);
   for (const f of kept) {
     const name = f.path.match(
       /^\.claude\/plugins\/([A-Za-z0-9][A-Za-z0-9_-]*)\/\.claude-plugin\/plugin\.json$/,
@@ -59,12 +64,7 @@ export function programPlugins(dirs: AgentDirs): string[] {
     if (name === undefined || name === "program") continue;
     let manifest: unknown;
     try {
-      manifest = JSON.parse(
-        execFileSync("git", ["cat-file", "blob", f.sha], {
-          cwd: dirs.cwd,
-          encoding: "utf8",
-        }),
-      );
+      manifest = JSON.parse(contents.get(f.sha)?.toString("utf8") ?? "");
     } catch {
       continue;
     }
@@ -76,7 +76,7 @@ export function programPlugins(dirs: AgentDirs): string[] {
     const description = stringField(manifest, "description");
     const version = stringField(manifest, "version");
     out.push(
-      build(dirs.cwd, files, prefix, join(root, name), {
+      build(contents, files, prefix, join(root, name), {
         name,
         ...(description === undefined ? {} : { description }),
         ...(version === undefined ? {} : { version }),
@@ -88,7 +88,7 @@ export function programPlugins(dirs: AgentDirs): string[] {
 
 /** A plugin at `to` holding `files`, each at its path below `prefix`. */
 function build(
-  cwd: string,
+  contents: Map<string, Buffer>,
   files: Array<{ path: string; sha: string }>,
   prefix: string,
   to: string,
@@ -102,16 +102,60 @@ function build(
   for (const f of files) {
     const dest = join(to, f.path.slice(prefix.length));
     mkdirSync(dirname(dest), { recursive: true });
-    const blob = execFileSync("git", ["cat-file", "blob", f.sha], {
-      cwd,
-      maxBuffer: 64 << 20,
-    });
+    const data = contents.get(f.sha);
+    if (data === undefined)
+      throw new Error(`${f.path} is committed, but its clone has lost it`);
     writeFileSync(
       dest,
-      /\.md$/i.test(f.path) ? defang(blob.toString("utf8")) : blob,
+      /\.md$/i.test(f.path) ? defang(data.toString("utf8")) : data,
     );
   }
   return to;
+}
+
+/** Files read before, by the id git gives their content. */
+const read = new Map<string, Buffer>();
+
+/**
+ * The files git calls `ids`, from the clone at `cwd`, by id; one it doesn't
+ * have is left out. Every agent's clone holds the same ones, and each git
+ * process holds up the whole daemon, so one reads all that are new, and a
+ * restart reads each file once and not once for every agent. A clone is its
+ * agent's to write, though, so content is kept for the others only if it hashes
+ * to its id.
+ */
+function blobs(cwd: string, ids: string[]): Map<string, Buffer> {
+  const found = new Map<string, Buffer>();
+  const wanted: string[] = [];
+  for (const id of new Set(ids)) {
+    const kept = read.get(id);
+    if (kept === undefined) wanted.push(id);
+    else found.set(id, kept);
+  }
+  if (!wanted.length) return found;
+  const out = execFileSync("git", ["cat-file", "--batch"], {
+    cwd,
+    input: `${wanted.join("\n")}\n`,
+    maxBuffer: 256 << 20,
+  });
+  // For each, a line `<id> <type> <size>`, its content and a newline, or
+  // `<id> missing`.
+  let from = 0;
+  for (const id of wanted) {
+    const end = out.indexOf("\n", from);
+    const size = Number(out.toString("utf8", from, end).split(" ")[2]);
+    from = end + 1;
+    if (!Number.isInteger(size)) continue;
+    const data = out.subarray(from, from + size);
+    from += size + 1;
+    found.set(id, data);
+    const hash = createHash(id.length === 64 ? "sha256" : "sha1")
+      .update(`blob ${size}\0`)
+      .update(data)
+      .digest("hex");
+    if (hash === id) read.set(id, Buffer.from(data));
+  }
+  return found;
 }
 
 /** The regular files HEAD commits under `paths`. */

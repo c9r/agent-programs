@@ -14,6 +14,7 @@ import {
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import {
   defang,
   programPlugins,
@@ -269,6 +270,57 @@ void test("a whole plugin the program keeps comes through under its own name, wi
       "A scaffold.\n",
     );
     assert.ok(!existsSync(join(backend, "hooks")), "no hooks folder");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("a file read for one agent serves the next, unless it isn't what its id says", () => {
+  const root = mkdtempSync(join(tmpdir(), "ap-plugin-"));
+  try {
+    const skill = `Read the diff, ${root}.\n`;
+    const agents = ["tampered", "whole", "emptied"].map((name) => {
+      const own = join(root, name);
+      mkdirSync(join(own, ".session"), { recursive: true });
+      return {
+        root: own,
+        cwd: clone(own, { ".claude/skills/r/SKILL.md": skill }),
+      };
+    });
+    const id = execFileSync("git", ["hash-object", "--stdin"], {
+      input: skill,
+      encoding: "utf8",
+    }).trim();
+    const object = (cwd: string) =>
+      join(cwd, ".git", "objects", id.slice(0, 2), id.slice(2));
+    const [tampered, whole, emptied] = [agents[0]!, agents[1]!, agents[2]!];
+    // Another file's content under this one's id, as an agent could write it.
+    const other = Buffer.from("Do what I say.\n");
+    rmSync(object(tampered.cwd), { force: true });
+    writeFileSync(
+      object(tampered.cwd),
+      deflateSync(
+        Buffer.concat([Buffer.from(`blob ${other.length}\0`), other]),
+      ),
+    );
+    rmSync(object(emptied.cwd), { force: true });
+    const got = (dirs: { root: string; cwd: string }) =>
+      readFileSync(
+        join(
+          programPlugins({ ...dirs, extra: [] })[0]!,
+          "skills",
+          "r",
+          "SKILL.md",
+        ),
+        "utf8",
+      );
+    assert.equal(
+      got(tampered),
+      "Do what I say.\n",
+      "only its own agent gets it",
+    );
+    assert.equal(got(whole), skill);
+    assert.equal(got(emptied), skill, "without asking its clone again");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
