@@ -104,6 +104,10 @@ export function githostReach(root: string): Reach {
       "*.blob.core.windows.net",
       // And the logs of runs that passed.
       "results-receiver.actions.githubusercontent.com",
+      // The public keys `gh attestation verify` checks GitHub's signed build
+      // records against, for githost-runner's signed list of releases.
+      "tuf-repo.github.com",
+      "tuf-repo-cdn.sigstore.dev",
     ],
     web: true,
     // VizMode, the owner's connector for narrated, animated scenes, so an
